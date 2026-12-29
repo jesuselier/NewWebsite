@@ -137,6 +137,45 @@ test("a group's change, a team's own tokens, and a day that is not known stays n
   assert.equal(W.totalOf(whale, (n) => price.get(n)), 200);
 });
 
+// ---------- the wallets a member starred
+
+test("what a starred wallet has more or less of, from $1,000, in words that say how much of it", () => {
+  const px = (n) => ({ 5: 0.1, 7: 0.02 })[n] ?? 0;
+  const x = { w: "x", holds: [[5, 1000, 1000, 100, null, 1], [7, 0, -9000, 0, null, 0], [9, 50, 50, 50, 50, 0]] };
+  const y = { w: "y", holds: [[5, 700, -300, -300, null, 2], [7, 30_000, 20_000, 3000, null, 1]] };
+  const say = (span, min = 1) => W.shiftsOf([x, y], span, px, min).map((s) => [s.w, s.n, Math.round(s.tao), W.shiftWords(s)]);
+  assert.deepEqual(say("1d"), [["y", 7, 400, "3x as much"], ["x", 7, -180, "Nothing left"], ["x", 5, 100, "New in this wallet"], ["y", 5, -30, "30% less"]]);
+  assert.deepEqual(say("7d"), [["y", 7, 60, "11% more"], ["y", 5, -30, "30% less"], ["x", 5, 10, "11% more"]]);
+  assert.deepEqual(say("1d", 150).length, 2, "not every crumb");
+  assert.deepEqual(say("30d"), [], "a day that was not read is no change");
+  assert.deepEqual([0.004, -0.004, 0.999, 30].map((part) => W.shiftWords({ tao: part, part, out: false })), ["Under 1% more", "Under 1% less", "100% more", "31x as much"]);
+});
+
+test("a wallet the list doesn't know the whole past of is read from the chain, by the member's browser, and only there", () => {
+  const px = () => 1;
+  const of = (now, ...by) => ({ w: "", holds: [[5, now, ...by, 1]] });
+  assert.ok(W.pastKnown(of(9000, 10, 500, -4000), px));
+  assert.ok(W.pastKnown(of(0, -9000, -9000, -9000), px), "sold everything");
+  assert.ok(!W.pastKnown(of(9000, 10, 500, 8000), px), "too small a month ago: only its big holdings were kept");
+  assert.ok(!W.pastKnown(of(9000, 10, null, 10), px));
+  assert.match(read("lib/hub/sources-whales.ts"), /bigRows\(by, prices, KEEP_ROW, KEPT_WHOLE\)/);
+  const w = "app/(swarm)/swarm/whales/_components/";
+  const starred = read(`${w}starred.ts`);
+  assert.match(starred, /useWallets\(ws\.filter\(\(w\) => !known\.has\(w\)\)\)/);
+  assert.match(read(`${w}useLook.ts`), /await readOne\(w\);/, "one after the other");
+  assert.ok(!/fetch\(|api\//.test(starred + read(`${w}StarredShifts.tsx`) + read("app/(swarm)/swarm/terminal/_components/WatchWallets.tsx")));
+});
+
+test("stars (Jesus, Dec 29, 2026): on every row of whale watch, a view of their own there, and the other side of the Terminal's watchlist", () => {
+  const w = "app/(swarm)/swarm/whales/_components/", t = "app/(swarm)/swarm/terminal/_components/";
+  assert.match(read(`${w}Moves.tsx`), /<Star w=\{r\.w\}/);
+  assert.match(read(`${w}WhaleList.tsx`), /<Star w=\{w\}/);
+  assert.match(read(`${w}WhaleWatch.tsx`), /\{ key: "all", label: "All wallets" \},\n {2}\{ key: "mine", label: "Starred" \},/);
+  assert.match(read(`${t}Tiles.tsx`), /\{ key: "nets", label: "Subnets" \},\n {2}\{ key: "wallets", label: "Wallets" \},/);
+  assert.match(read(`${t}WatchWallets.tsx`), /<Star w=\{w\}/);
+  for (const f of ["Moves", "WhaleList", "WhaleWatch", "bits"]) assert.ok(!/Following|Follow \$/.test(read(`${w}${f}.tsx`)), f);
+});
+
 // ---------- the alerts
 
 test("Discord hears of a move once from $100,000, and again only when it has doubled", () => {

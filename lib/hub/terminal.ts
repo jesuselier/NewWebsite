@@ -226,7 +226,7 @@ export type TileKind = "chart" | "list" | "stats" | "holders" | "tape" | "feed" 
 export type Spec = { name: string; line: string; w: number; h: number; minW: number; minH: number };
 export const TILES: Readonly<Record<TileKind, Spec>> = {
   chart: { name: "Price chart", line: "Candlesticks for TAO or any subnet", w: 7, h: 5, minW: 4, minH: 4 },
-  list: { name: "Watchlist", line: "The subnets you star", w: 5, h: 5, minW: 3, minH: 3 },
+  list: { name: "Watchlist", line: "The subnets and wallets you star", w: 5, h: 5, minW: 3, minH: 3 },
   stats: { name: "One subnet", line: "Its key numbers in color", w: 4, h: 5, minW: 3, minH: 3 },
   holders: { name: "Biggest wallets", line: "Who owns the subnet you tap", w: 4, h: 5, minW: 3, minH: 3 },
   tape: { name: "Live trades", line: "Every trade as its block arrives", w: 4, h: 5, minW: 3, minH: 3 },
@@ -305,8 +305,8 @@ export type TileState = {
   go?: true;
   /** News of the starred subnets only; of one, `n` says which. */
   stars?: true;
-  /** One subnet's numbers, turned to its biggest wallets. */
-  tab?: "holders";
+  /** One subnet's numbers, turned to its biggest wallets; the watchlist, turned to the starred wallets. */
+  tab?: "holders" | "wallets";
   /** The smallest trade a subnet's own trades show; left out: the first of SIZES (tape.ts). */
   min?: SizeKey;
   /** What a list leaves out (keeps below). */
@@ -356,7 +356,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(x.pin === true ? { pin: true as const } : {}),
       ...(x.go === true ? { go: true as const } : {}),
       ...(kind === "news" && x.stars === true ? { stars: true as const } : {}),
-      ...(kind === "stats" && x.tab === "holders" ? { tab: "holders" as const } : {}),
+      ...(kind === "stats" && x.tab === "holders" ? { tab: "holders" as const } : kind === "list" && x.tab === "wallets" ? { tab: "wallets" as const } : {}),
       ...(kind === "tape" && SIZES.slice(1).some((s) => s.key === x.min) ? { min: x.min as SizeKey } : {}),
       ...(cut ? { cut } : {}),
       ...(kind === "list" && typeof x.all === "boolean" ? { all: x.all } : {}),

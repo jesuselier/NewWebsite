@@ -46,7 +46,7 @@
 .tm-head .sn-pick { flex: none; padding: 2px; } .tm-head .sn-pick button { min-height: 44px; padding: 0 12px; }
 .tm-stats > .sn-pick, .tm-body > .sn-pick { display: flex; margin-bottom: 12px; } :is(.tm-stats, .tm-body) > .sn-pick button { flex: 1 1 0; }
 /* a narrow tile: the choice goes under the name, so the name is never cut */
-@container tile (max-width: 299px) { .tm-head:has(.sn-pick) .tm-name > span:nth-child(2) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tm-head:has(.tm-choose) { flex-wrap: wrap; } .tm-choose { order: 3; flex: 1 0 100%; margin: -8px 0 0 -8px; } }
+@container tile (max-width: 299px) { .tm-head:has(.sn-pick) :is(.tm-name > span:nth-child(2), h2:not(:has(.tm-name))) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tm-head:has(.tm-choose) { flex-wrap: wrap; } .tm-choose { order: 3; flex: 1 0 100%; margin: -8px 0 0 -8px; } }
 .tm-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: var(--fill) transparent; }
 .tm-body .wh-bar { margin-top: 0; }
 .tm-body .sg-all { width: 100%; max-width: none; margin-top: 16px; font-size: 15px; }
@@ -152,6 +152,7 @@
 @media (hover: hover) { .tm-table tbody tr:hover > * { background: var(--card-2); } }
 .tm-table .so-chip { font-size: 15px; }
 /* nothing starred yet */
+.tm-wallets .wh-flat { font-size: 13px; }
 .tm-none-yet { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; padding: 32px 0; text-align: center; color: var(--swarm-text-muted); }
 .tm-none-yet p { margin: 12px 0 0; font: 400 15px/1.3 var(--swarm-font-body); }
 .tm-body .tm-none-yet .sg-all { width: auto; }

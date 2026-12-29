@@ -25,6 +25,7 @@ import Safe from "./Safe";
 import Screens from "./Screens";
 import { useSteady } from "./useSteady";
 import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
+import { WalletStars } from "./WatchWallets";
 
 const UNITS = [
   { key: "usd", label: "USD" },
@@ -37,9 +38,9 @@ const toTop = () => requestAnimationFrame(() => {
   const top = (document.querySelector(".tm-grid")?.getBoundingClientRect().top ?? 0) - (document.querySelector(".tm-tabs")?.getBoundingClientRect().bottom ?? 0);
   if (top < 0) scrollBy({ top });
 });
-type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "hold"; by: boolean } | { is: "help" } | null;
+type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "wallets" } | { is: "hold"; by: boolean } | { is: "help" } | null;
 const OF_TREND: readonly TileKind[] = ["trending", "fresh", "feed", "alerts"];
-const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", hold: "What you hold", edit: "Change this tile", help: "How to read this" } as const;
+const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile", help: "How to read this" } as const;
 
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
@@ -112,7 +113,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
 
   // a phone never opens on an empty watchlist; a first star doesn't take it away from the chart
   const [none] = useState(!kept?.length);
-  const tab = layout.tiles.find((t) => t.id === tabs[screen]) ?? layout.tiles.find((t) => !none || t.kind !== "list" || t.all) ?? layout.tiles[0];
+  const tab = layout.tiles.find((t) => t.id === tabs[screen]) ?? layout.tiles.find((t) => !none || t.kind !== "list" || t.all || t.tab) ?? layout.tiles[0];
   /** Brings a tile up: its tab on a phone, its place on a computer. */
   const go = (id: string) => {
     if (!narrow) {
@@ -150,6 +151,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
   });
   const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
   const stars = useCallback(() => setOpen({ is: "stars" }), []);
+  const starWallets = useCallback(() => setOpen({ is: "wallets" }), []);
   const hold = useCallback((by: boolean) => setOpen({ is: "hold", by }), []);
   const net = useCallback((n: number) => setLook({ n }), []);
   const wallet = useCallback((w: string) => setLook({ w }), []);
@@ -168,6 +170,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     wallet,
     edit,
     stars,
+    starWallets,
     hold,
     on: lead?.n,
     charts: layout.tiles.flatMap((t) => (t.kind === "chart" ? [t.n ?? 0] : [])),
@@ -225,6 +228,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
         {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery news={newsOn} onAdd={add} />}{saved.screens[screen] ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
         {open?.is === "stars" ? <Stars rows={view.rows} /> : null}
+        {open?.is === "wallets" ? <><header className="mw-top"><h2>Watchlist</h2></header><WalletStars view={whales} /></> : null}
         {open?.is === "hold" ? <Wallets rows={view.rows} by={open.by} /> : null}
         {open?.is === "help" ? <><header className="mw-top"><h2>How to read this</h2></header>{help}</> : null}
         {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} /> : null}

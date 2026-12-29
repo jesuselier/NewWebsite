@@ -33,6 +33,7 @@ import Feed from "./Feed";
 import Icon from "./Icon";
 import News from "./News";
 import { useChart, useNows } from "./live";
+import WatchWallets from "./WatchWallets";
 import { MonthsTile, TrendTile } from "./TaoTiles";
 
 export type Desk = {
@@ -57,8 +58,9 @@ export type Desk = {
   wallet: (w: string) => void;
   /** Opens a tile's own window. */
   edit: (id: string) => void;
-  /** Opens every subnet with its star, and what the member holds (`by`: a coin added by hand first). */
+  /** Opens every subnet with its star, every big wallet with its own, and what the member holds (`by`: a coin added by hand first). */
   stars: () => void;
+  starWallets: () => void;
   hold: (by: boolean) => void;
   /** The subnet the charts are on. */
   on: number | undefined;
@@ -99,6 +101,7 @@ export function TileHead({ t, desk }: Props) {
       <h2>{title}</h2>
       {t.kind === "tape" && t.n ? <Choose label="Smallest trade shown" value={t.min ?? SIZES[0].key} options={SIZES} onPick={(min) => desk.set(t.id, { min: min === SIZES[0].key ? undefined : min })} /> : null}
       {t.kind === "news" ? <Choose label="Whose posts" value={t.n ? "one" : t.stars ? "stars" : "all"} options={desk.on || t.n ? WHOSE : WHOSE.slice(0, 2)} onPick={(k) => desk.set(t.id, { stars: k === "stars" || undefined, ...(k === "one" ? { go: true, n: desk.on || t.n } : { go: undefined, n: undefined }) })} /> : null}
+      {t.kind === "list" && !t.all && !desk.narrow ? <Sides t={t} desk={desk} /> : null}
       {t.kind === "movers" ? <Choose label="How far back" value={back} options={backs(["h1", "d1", "d7", "d30", "d90"])} onPick={pick} /> : null}
       {t.kind === "moves" || t.kind === "whales" || t.kind === "teams" ? <Choose label="How far back" value={t.kind === "teams" && !t.back ? "7d" : spanOf(t)} options={SPANS} onPick={(k) => pick(SPAN_BACK[k])} /> : null}
     </>
@@ -110,6 +113,15 @@ const WHOSE = [
   { key: "stars", label: "Watchlist" },
   { key: "one", label: "This subnet" },
 ] as const;
+
+const SIDES = [
+  { key: "nets", label: "Subnets" },
+  { key: "wallets", label: "Wallets" },
+] as const;
+/** The watchlist's two sides: the starred subnets, and the starred wallets. */
+function Sides({ t, desk, wide }: Props & { wide?: boolean }) {
+  return <Pick wide={wide} label="What it shows" value={t.tab === "wallets" ? "wallets" : "nets"} options={SIDES} onPick={(k) => desk.set(t.id, { tab: k === "wallets" ? k : undefined })} />;
+}
 
 /** One subnet's numbers beside a chart of it: its price has been said, and the title bar has room for the tile's two sides. */
 const beside = (t: TileState, desk: Desk): boolean => t.kind === "stats" && !desk.narrow && desk.big !== t.id && desk.charts.includes(t.n ?? 0);
@@ -146,7 +158,7 @@ const FACES = [
 ] as const;
 /** One subnet's rating, or who holds it (Jesus, Dec 29, 2026: "I should be able to go to a holders tab on the left side if I want to switch to it instead of that rating"). */
 function Faces({ t, desk, wide }: Props & { wide?: boolean }) {
-  return <Pick wide={wide} label="What it shows" value={t.tab ?? "rating"} options={FACES} onPick={(k) => desk.set(t.id, { tab: k === "holders" ? k : undefined })} />;
+  return <Pick wide={wide} label="What it shows" value={t.tab === "holders" ? "holders" : "rating"} options={FACES} onPick={(k) => desk.set(t.id, { tab: k === "holders" ? k : undefined })} />;
 }
 
 const NO_MARK: string[] = [];
@@ -163,7 +175,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return t.n ? <NetTrades view={whales} n={t.n} min={t.min} rows={narrow ? 30 : 60} onWallet={desk.wallet} /> : <Tape view={whales} rows={narrow ? 12 : 60} onNet={desk.focus} />;
   if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 8 : 40} onWallet={desk.wallet} onNet={desk.net} />;
-  if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 8 : 40} search={false} onWhale={desk.wallet} />;
+  if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 8 : 40} onWhale={desk.wallet} />;
   if (t.kind === "teams") return <TeamsTile t={t} desk={desk} />;
   if (t.kind === "wallet") return <BagsTile view={view} range={BAG_RANGES.find((r) => r.key === t.range)?.key ?? "7d"} onRange={(range: BagRange) => desk.set(t.id, { range })} onCoin={(n) => (n || desk.charts.length ? () => desk.focus(n) : null)} onHold={desk.hold} />;
   if (t.kind === "alerts") return <AlertsTile view={view} whales={whales} page={desk.trend.data} onLook={(l) => (l.w ? desk.look(l) : l.n ? desk.focus(l.n) : null)} />;
@@ -272,9 +284,18 @@ const WatchRow = memo(function WatchRow({ r, cols, view, on, onNet, px, usd, uni
     </tr>
   );
 });
+/** What the member starred, subnets or wallets; on a phone the switch between them stands over the list. */
+function ListTile({ t, desk }: Props) {
+  return (
+    <>
+      {desk.narrow && !t.all ? <Sides wide t={t} desk={desk} /> : null}
+      {t.tab === "wallets" && !t.all ? <WatchWallets view={desk.whales} wide={desk.big === t.id} onWallet={desk.wallet} onAdd={desk.starWallets} /> : <NetList t={t} desk={desk} />}
+    </>
+  );
+}
 /** The subnets the member starred, and no others (Jesus, Dec 29, 2026: "it's a watchlist I'm supposed to star things to add
  * to my watchlist"); a list told to has every subnet, each with its star. */
-function ListTile({ t, desk }: Props) {
+function NetList({ t, desk }: Props) {
   const { view, narrow } = desk;
   const starred = useSubnets();
   const { live, usd, unit, at } = useNows(view);

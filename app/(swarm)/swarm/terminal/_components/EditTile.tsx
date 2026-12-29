@@ -9,6 +9,7 @@ import { toggleSubnet, useSubnets } from "../../whales/_components/follow";
 import { Mark } from "./bits";
 import Icon from "./Icon";
 import type { Desk } from "./Tiles";
+import { WalletStars } from "./WatchWallets";
 
 /** What stands first in the list of subnets: TAO's own chart, or every subnet at once. */
 const ZERO: Partial<Record<TileState["kind"], string>> = { chart: "TAO", tape: "All subnets", moves: "All subnets", news: "All subnets" };
@@ -19,6 +20,7 @@ export default function EditTile({ t, desk, title, place, count, onMove, onDrop 
   const spec = TILES[t.kind];
   const set = (next: Partial<TileState>) => desk.set(t.id, next);
   const one = isOne(t.kind);
+  const wallets = t.kind === "list" && t.tab === "wallets" && !t.all;
   const goes = t.kind === "tape" || t.kind === "moves" || t.kind === "news";
   return (
     <>
@@ -30,8 +32,8 @@ export default function EditTile({ t, desk, title, place, count, onMove, onDrop 
         <label className="tm-check"><input type="checkbox" checked={t.go === true} onChange={(e) => set(e.target.checked ? { go: true, stars: undefined, n: desk.on || undefined } : { go: undefined, n: undefined })} /><span><b>Follow the subnet I tap</b><i>Otherwise it stays on the one picked here</i></span></label>
       ) : null}
       {one || (goes && !t.go) ? <Nets rows={desk.view.rows} zero={ZERO[t.kind]} is={(n) => (n === 0 ? !t.n : t.n === n)} onPick={(n) => set({ stars: undefined, n: n || (t.kind === "chart" ? 0 : undefined) })} /> : null}
-      {t.kind === "list" ? <ListChoices t={t} rows={desk.view.rows} set={set} /> : null}
-      {CUTTABLE.includes(t.kind) ? <Cuts cut={t.cut ?? {}} set={(cut) => set({ cut })} /> : null}
+      {wallets ? <WalletStars view={desk.whales} /> : t.kind === "list" ? <ListChoices t={t} rows={desk.view.rows} set={set} /> : null}
+      {CUTTABLE.includes(t.kind) && !wallets ? <Cuts cut={t.cut ?? {}} set={(cut) => set({ cut })} /> : null}
       {narrow ? null : (
         <>
           <h3>Place and size</h3>

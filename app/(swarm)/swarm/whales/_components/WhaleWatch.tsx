@@ -6,10 +6,16 @@ import { SPANS, flowOf, totalOf, type SpanKey, type WhaleView } from "@/lib/hub/
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { Change, usePrices } from "./bits";
+import { useFollowed } from "./follow";
 import Moves from "./Moves";
 import Sheet, { type Look } from "./Sheet";
-import WhaleList from "./WhaleList";
+import StarredShifts from "./StarredShifts";
+import WhaleList, { StarredList } from "./WhaleList";
 
+const WHOSE = [
+  { key: "all", label: "All wallets" },
+  { key: "mine", label: "Starred" },
+] as const;
 const UNITS = [
   { key: "usd", label: "USD" },
   { key: "tao", label: "TAO" },
@@ -35,27 +41,49 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
   );
 }
 
-/** Whale watch: the moves, then the biggest wallets. The live trades are beside Trending (Jesus, Dec 28, 2026: "Live trades
+/** Whale watch: the moves, then the biggest wallets; or the same of the wallets the member starred. The live trades are beside Trending (Jesus, Dec 28, 2026: "Live trades
     should be by the trending tab"). */
 export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows: readonly NetRow[]; base: string }) {
+  const [whose, setWhose] = useState<(typeof WHOSE)[number]["key"]>("all");
+  const starred = useFollowed().length > 0;
   const [span, setSpan] = useState<SpanKey>("1d");
   const [look, setLook] = useState<Look | null>(null);
   const unit = useUnit(view.taoUsd !== null);
+  const onWallet = (w: string) => setLook({ w });
+  const onNet = (n: number) => setLook({ n });
   return (
     <>
       <div className="wh-picks">
+        <Pick label="Which wallets" value={whose} options={WHOSE} onPick={setWhose} />
         <Pick label="How far back" value={span} options={SPANS} onPick={setSpan} />
         {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
       </div>
-      <Totals view={view} span={span} />
-      <section className="wh-card wh-big" aria-labelledby="wh-m">
-        <h2 id="wh-m">Moves over $100,000</h2>
-        <Moves view={view} span={span} onWallet={(w) => setLook({ w })} onNet={(n) => setLook({ n })} />
-      </section>
-      <section className="wh-card wh-big" aria-labelledby="wh-b">
-        <h2 id="wh-b">Biggest wallets</h2>
-        <WhaleList view={view} span={span} onWhale={(w) => setLook({ w })} />
-      </section>
+      {whose === "mine" ? (
+        <>
+          <section className="wh-card wh-big wh-whales" aria-labelledby="wh-s">
+            <h2 id="wh-s">Starred wallets</h2>
+            <StarredList view={view} span={span} onWhale={onWallet} />
+          </section>
+          {starred ? (
+            <section className="wh-card wh-big" aria-labelledby="wh-c">
+              <h2 id="wh-c">What changed</h2>
+              <StarredShifts view={view} span={span} onWallet={onWallet} onNet={onNet} />
+            </section>
+          ) : null}
+        </>
+      ) : (
+        <>
+          <Totals view={view} span={span} />
+          <section className="wh-card wh-big" aria-labelledby="wh-m">
+            <h2 id="wh-m">Moves over $100,000</h2>
+            <Moves view={view} span={span} whole onWallet={onWallet} onNet={onNet} />
+          </section>
+          <section className="wh-card wh-big" aria-labelledby="wh-b">
+            <h2 id="wh-b">Biggest wallets</h2>
+            <WhaleList view={view} span={span} whole onWhale={onWallet} />
+          </section>
+        </>
+      )}
       <Sheet view={view} rows={rows} look={look} base={base} onLook={setLook} />
     </>
   );

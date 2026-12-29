@@ -151,6 +151,8 @@ test("the trader's screen (Jesus, Dec 29, 2026): the loaded subnet's trades unde
   assert.ok(!T.STARTS.trader.tiles.some((t) => t.kind === "holders"));
   const one = (o) => T.parseLayout({ v: 1, tiles: [{ id: "a", w: 3, h: 4, ...o }] }).tiles[0];
   assert.deepEqual([one({ kind: "stats", tab: "holders" }).tab, one({ kind: "stats", tab: "x" }).tab, one({ kind: "chart", tab: "holders" }).tab], ["holders", undefined, undefined]);
+  // the watchlist's other side is the starred wallets
+  assert.deepEqual([one({ kind: "list", tab: "wallets" }).tab, one({ kind: "list", tab: "holders" }).tab, one({ kind: "stats", tab: "wallets" }).tab], ["wallets", undefined, undefined]);
   assert.deepEqual([one({ kind: "tape", min: "1000" }).min, one({ kind: "tape", min: "100" }).min, one({ kind: "tape", min: 1000 }).min, one({ kind: "list", min: "1000" }).min], ["1000", undefined, undefined, undefined]);
   const tiles = read("app/(swarm)/swarm/terminal/_components/Tiles.tsx");
   assert.match(tiles, /t\.n \? <NetTrades view=\{whales\} n=\{t\.n\}/);

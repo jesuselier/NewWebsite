@@ -289,6 +289,46 @@ export function flowOf(w: Whale, span: SpanKey, price: (n: number) => number): n
 }
 export const totalOf = (w: Whale, price: (n: number) => number): number => w.holds.reduce((s, h) => s + h[1] * price(h[0]), 0);
 
+// ---------- the wallets a member starred
+
+/** A past day keeps everything a wallet had that was worth this much (TAO) that day, and of a smaller one only its big
+ * holdings (sources-whales.ts): what a smaller one changed by can't be told from the list. */
+export const KEPT_WHOLE = 2_000;
+/** Whether the list knows all a wallet had on each past day. Half as much again, as prices were others then. */
+export const pastKnown = (x: Whale, price: (n: number) => number): boolean =>
+  SPANS.every(({ key }) => {
+    const by = flowOf(x, key, price);
+    return by !== null && totalOf(x, price) - by >= KEPT_WHOLE * 1.5;
+  });
+
+/** A change shows from this much, in dollars. */
+export const CHANGE_USD = 1_000;
+/** One wallet's change in one subnet, in TAO at `price`. `part`: of what it had there; null: it had none. `out`: all of it is gone. */
+export type Shift = { w: string; n: number; tao: number; part: number | null; out: boolean };
+/** Everything some wallets have more or less of than before, worth `min` TAO or more, the biggest first. */
+export function shiftsOf(list: readonly Whale[], span: SpanKey, price: (n: number) => number, min: number): Shift[] {
+  const i = SPANS.findIndex((s) => s.key === span) + 2;
+  return list
+    .flatMap(({ w, holds }) =>
+      holds.flatMap((h): Shift[] => {
+        const by = h[i];
+        const tao = (by ?? 0) * price(h[0]);
+        if (by === null || Math.abs(tao) < min) return [];
+        const was = h[1] - by;
+        return [{ w, n: h[0], tao, part: by > 0 && by / h[1] >= EVERYTHING ? null : by / was, out: by < 0 && -by / was >= EVERYTHING }];
+      }),
+    )
+    .sort((a, b) => Math.abs(b.tao) - Math.abs(a.tao));
+}
+/** "New in this wallet", "12% more", "3x as much", "30% less", "Nothing left": whether it was bought or came from another wallet, nobody said. */
+export function shiftWords({ tao, part, out }: Pick<Shift, "tao" | "part" | "out">): string {
+  if (part === null) return "New in this wallet";
+  if (out) return "Nothing left";
+  const x = Math.abs(part);
+  if (part >= 1) return `${Number((part + 1).toFixed(part < 9 ? 1 : 0))}x as much`;
+  return `${x < 0.01 ? "Under 1%" : `${Math.round(x * 100)}%`} ${tao > 0 ? "more" : "less"}`;
+}
+
 /** "$1.23M", "$357K", "$940" */
 export function money(usd: number): string {
   const x = Math.abs(usd);

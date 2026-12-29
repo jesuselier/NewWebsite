@@ -53,9 +53,9 @@ export function TaoMark({ size }: { size: number }) {
   );
 }
 
-/** Follow a wallet: the star, lit once it is on. */
+/** A wallet's star: whale watch and the Terminal's watchlist keep it in sight from then on. */
 export function Star({ w, name }: { w: string; name: string }) {
-  return <StarButton on={useFollowed().includes(w)} say={`Follow ${name}`} onTap={() => toggleFollow(w)} />;
+  return <StarButton on={useFollowed().includes(w)} say={`Track ${name}`} onTap={() => toggleFollow(w)} />;
 }
 /** A subnet's star: it is on the member's watchlist, in the Terminal, from then on. */
 export function NetStar({ n, name }: { n: number; name: string }) {
