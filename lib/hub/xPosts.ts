@@ -43,6 +43,23 @@ export const dueOf = (handles: readonly string[], book: PostBook, now: number): 
     return !seen || (now - seen[0] * 1000 >= QUIET_FROM * DAY && now - seen[1] * 1000 >= AGAIN_MS);
   });
 
+/** The accounts whose name and picture are not known, or were read a month ago; one X did not know is asked about again after three days. */
+export const facesDue = (handles: readonly string[], faces: Readonly<Record<string, readonly [string, string, string, string, read: number]>>, book: PostBook, now: number): string[] =>
+  [...new Set(handles.map((h) => h.toLowerCase()))].filter((h) => (!faces[h] || now - faces[h][4] * 1000 >= 30 * DAY) && !(book[h] && now - book[h][1] * 1000 < AGAIN_MS));
+
+/** The book with what the news has seen since (news.ts): a team that posted is not asked about. The same book when there is nothing newer. */
+export function newerPosts(book: PostBook, posts: readonly { by: string; at: number }[], now: number): PostBook {
+  const out = { ...book };
+  let newer = false;
+  for (const { by, at } of posts) {
+    const s = Math.floor(at / 1000);
+    if (!out[by] || s <= out[by][0]) continue;
+    out[by] = [s, Math.floor(now / 1000)];
+    newer = true;
+  }
+  return newer ? out : book;
+}
+
 /** Whole days since its last post; null: not known. */
 export function daysQuiet(seen: PostSeen | undefined, now: number): number | null {
   if (!seen || !seen[0]) return null;

@@ -74,9 +74,12 @@ export async function getRepos(): Promise<string[]> {
 }
 
 /** Every subnet's X account, for the tick that asks when each last posted. */
-export async function getAccounts(): Promise<string[]> {
+export async function getAccounts(): Promise<[n: number, handle: string][]> {
   const got = await read();
-  return got ? got.rows.flatMap((r) => xHandle(r.netuid, r.registeredAt) ?? []) : [];
+  return got ? got.rows.flatMap((r): [number, string][] => {
+    const handle = xHandle(r.netuid, r.registeredAt);
+    return handle ? [[r.netuid, handle]] : [];
+  }) : [];
 }
 
 const nameOf = (r: SubnetRow): string => storyOf(r.netuid, r.registeredAt)?.name ?? r.name;

@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
-import { daysQuiet, dueOf, postShare, postTime, postTone, postWords, readPosts } from "../lib/hub/xPosts.ts";
+import { daysQuiet, dueOf, facesDue, newerPosts, postShare, postTime, postTone, postWords, readPosts } from "../lib/hub/xPosts.ts";
 import { scoreOf, SCORE_PARTS } from "../lib/hub/holdScore.ts";
 import { aheadOf, compareRows } from "../lib/hub/subnetCompare.ts";
 
@@ -57,6 +57,16 @@ test("only accounts whose answer could have changed are asked about: each one co
   assert.deepEqual(dueOf(["Fresh", "turned", "quiet", "quietAgain", "none", "noneAgain", "NewOne", "newone"], book, NOW), ["turned", "quietagain", "noneagain", "newone"]);
 });
 
+test("a team the news saw posting is not asked about, and a name or a picture is read again after a month", () => {
+  const book = { a: [S(NOW - 40 * DAY), S(NOW - 4 * DAY)], b: [S(NOW - DAY), S(NOW - DAY)] };
+  const next = newerPosts(book, [{ by: "a", at: NOW - 60_000 }, { by: "b", at: NOW - 3 * DAY }, { by: "unknown", at: NOW }], NOW);
+  assert.deepEqual(next, { a: [S(NOW - 60_000), S(NOW)], b: book.b });
+  assert.deepEqual([dueOf(["a", "b"], book, NOW), dueOf(["a", "b"], next, NOW)], [["a"], []]);
+  assert.equal(newerPosts(next, [{ by: "a", at: NOW - 60_000 }], NOW), next, "nothing newer: the same book, not written again");
+  const face = (days) => ["1", "A", "a", "", S(NOW - days * DAY)];
+  assert.deepEqual(facesDue(["A", "b", "c", "d"], { a: face(2), b: face(31) }, { d: [0, S(NOW - DAY)] }, NOW), ["b", "c"]);
+});
+
 test("on the comparison the one that posted recently is ahead", () => {
   const side = (size) => ({ tiles: [], facts: [{ key: "posts", label: "Last X post", tone: postTone(size), value: postWords(size), size, note: [] }], score: null });
   const row = compareRows(side(3), side(47)).know[0];
@@ -87,7 +97,7 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
     assert.equal(init.headers.Authorization, "Bearer k");
     assert.equal(init.redirect, "error");
     const names = new URL(url).searchParams.get("usernames").split(",");
-    return answer === 200 ? Response.json({ data: names.map((username) => ({ username, most_recent_tweet_id: idAt(Date.now() - 40 * DAY) })) }) : Response.json({ title: "no" }, { status: answer });
+    return answer === 200 ? Response.json({ data: names.map((username) => ({ id: `1${username.slice(5)}`, name: `The ${username}`, username, profile_image_url: "https://pbs.twimg.com/profile_images/12/a-B_c_normal.jpg", most_recent_tweet_id: idAt(Date.now() - 40 * DAY) })) }) : Response.json({ title: "no" }, { status: answer });
   };
   const warn = console.warn;
   console.warn = () => {};
@@ -97,9 +107,12 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
     const names = Array.from({ length: 116 }, (_, i) => `Team_${i}`);
     assert.equal(await postTick(names, Date.now() + 9_000), 116);
     assert.equal(asked.length, 2, "a hundred accounts a request");
-    assert.ok(asked.every((u) => new URL(u).searchParams.get("usernames").split(",").length <= 100 && u.endsWith("user.fields=most_recent_tweet_id")));
+    assert.ok(asked.every((u) => new URL(u).searchParams.get("usernames").split(",").length <= 100 && u.endsWith("user.fields=most_recent_tweet_id,profile_image_url")));
     const [ready] = await takeReady(["posts"]);
     assert.equal(Object.keys(JSON.parse(ready.body)).length, 116);
+    // the same answer says how each account shows itself, for the news
+    const faces = JSON.parse((await takeReady(["faces"]))[0].body);
+    assert.deepEqual([Object.keys(faces).length, faces.team_7.slice(0, 4)], [116, ["17", "The team_7", "team_7", "12/a-B_c_normal.jpg"]]);
     assert.equal(await postTick(names, Date.now() + 9_000), 0, "nothing is due");
     // a new team is due, but this half day's turn is taken
     assert.equal(await postTick([...names, "another"], Date.now() + 9_000), 0);

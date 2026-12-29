@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { FRESH, SCREENS, STARTS, parseSaved, type Layout, type Saved, type ScreenKey } from "@/lib/hub/terminal";
+import { FRESH, SCREENS, parseSaved, withNews, type Layout, type Saved, type ScreenKey } from "@/lib/hub/terminal";
 import { addWallets } from "../../portfolio/_components/store";
 import { addSubnets } from "../../whales/_components/follow";
 
@@ -71,7 +71,11 @@ export function ownToBags(): void {
   }
   write({ ...was, screens });
 }
-export const layoutOf = (s: Saved, screen: ScreenKey): Layout => s.screens[screen] ?? STARTS[screen];
+/** The first visit with news on the Terminal. */
+export function newsToScreens(): void {
+  const was = read();
+  if (!was.news) write(withNews(was));
+}
 
 const onStorage = (e: StorageEvent) => {
   if (e.key !== KEY && e.key !== null) return;

@@ -43,9 +43,11 @@ export function useDesk<T>(page: DeskPage | null): { data: T | null; failed: boo
         const old = Date.now() - Number(res.headers.get("X-Made") ?? Infinity) >= EVERY_MS;
         soon = old ? soon - 1 : 2;
         due = Date.now() + (old && soon >= 0 ? SOON_MS : EVERY_MS);
-        // the same numbers once more: the page has them
-        if (on) setState((was) => (text === shown && was.data ? (was.failed ? { data: was.data, failed: false } : was) : { data, failed: false }));
+        // the same numbers once more: the page has them. Said before the state is set: what is given to setState can run
+        // later, when `shown` is this answer already, and a new answer was then taken for the old one
+        const same = text === shown;
         shown = text;
+        if (on) setState((was) => (same && was.data ? (was.failed ? { data: was.data, failed: false } : was) : { data, failed: false }));
         keepDesk(page, text, Number(res.headers.get("X-Made") ?? Date.now()));
       } catch {
         due = Date.now() + AGAIN_MS;

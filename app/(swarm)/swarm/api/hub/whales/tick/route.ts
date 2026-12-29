@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { windClock } from "@/lib/hub/clock";
 import { codeTick } from "@/lib/hub/sources-code";
 import { deskTick } from "@/lib/hub/sources-desk";
+import { newsTick } from "@/lib/hub/sources-news";
 import { postTick } from "@/lib/hub/sources-posts";
 import { factsTick } from "@/lib/hub/sources-subnet-facts";
 import { getAccounts, getRepos } from "@/lib/hub/sources-subnet-pages";
@@ -11,7 +12,8 @@ import { growBook } from "@/lib/hub/sources-trades";
 // (lib/hub/clock.ts): makes the members' numbers again before
 // anyone asks for them (lib/hub/ready.ts), tells Swarm's Discord about new moves over $100,000 (lib/hub/whaleAlerts.ts) and
 // the members' phones about what they hold (lib/hub/bagAlerts.ts), and reads twice a day when each team last changed its
-// code (lib/hub/sources-code.ts) and posted on X (lib/hub/sources-posts.ts). Then the subnets' own trades (sources-trades.ts).
+// code (lib/hub/sources-code.ts) and posted on X (lib/hub/sources-posts.ts), and each time what they posted (sources-news.ts). Then
+// the subnets' own trades (sources-trades.ts).
 // Anyone may call it: it takes nothing, says nothing but how it went, and a second call finds nothing left to do.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -26,10 +28,13 @@ export async function GET(): Promise<Response> {
     const desk = await deskTick();
     // the teams' code and posts last: none of the rest waits for GitHub or X
     const code = getRepos().then((repos) => codeTick(repos, until)).catch(() => 0);
-    const posts = getAccounts().then((names) => postTick(names, until)).catch(() => 0);
+    const teams = getAccounts();
+    const posts = teams.then((all) => postTick(all.map(([, handle]) => handle), until)).catch(() => 0);
+    // the news knows whose a post is from the reading before it
+    const news = posts.then(async () => newsTick(await teams, until)).catch(() => 0);
     // the subnets' trades since the last time (lib/hub/sources-trades.ts), once this is answered
     after(() => growBook(until + 8_000));
-    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code, posts: await posts }, { headers: HEAD });
+    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code, posts: await posts, news: await news }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);
     return Response.json({ alerts: "failed" }, { status: 503, headers: HEAD });

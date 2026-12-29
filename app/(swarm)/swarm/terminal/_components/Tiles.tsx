@@ -10,6 +10,7 @@ import { amountText, priceText } from "@/lib/hub/subnetView";
 import { SIZES } from "@/lib/hub/tape";
 import { withBars } from "@/lib/hub/taoPrice";
 import { BACKS, COLS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
+import type { NewsView } from "@/lib/hub/news";
 import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
 import { SPANS, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import { useLiveBars } from "../../hub/_components/liveData";
@@ -30,6 +31,7 @@ import { Choose, Mark, Pct, Tick, Toned } from "./bits";
 import { useChartTools } from "./ChartTools";
 import Feed from "./Feed";
 import Icon from "./Icon";
+import News from "./News";
 import { useChart, useNows } from "./live";
 import { MonthsTile, TrendTile } from "./TaoTiles";
 
@@ -38,6 +40,8 @@ export type Desk = {
   whales: WhaleView;
   /** Trending and the new subnets, asked for when a tile shows them; null: on its way. */
   trend: { data: TrendPage | null; failed: boolean };
+  /** What the teams post on X, the same way. */
+  news: { data: NewsView | null; failed: boolean };
   base: string;
   narrow: boolean;
   /** The tile that has the whole window: a watchlist shows every number there. */
@@ -76,12 +80,13 @@ export function titleOf(t: TileState, desk: Desk): string {
   if (t.kind === "holders" && row) return `${row.name} wallets`;
   if (t.kind === "tape" && row) return `${row.name} trades`;
   if (t.kind === "moves" && row) return `${row.name} whales`;
+  if (t.kind === "news" && row) return `${row.name} news`;
   if (t.kind === "list" && t.all) return "All subnets";
   return TILES[t.kind].name;
 }
 
 /** Whether a title bar has more to say than the tile's name: a price, a subnet, or a choice of its own. */
-export const hasHead = (t: TileState, desk: Desk): boolean => ["movers", "moves", "whales", "teams"].includes(t.kind) || titleOf(t, desk) !== TILES[t.kind].name;
+export const hasHead = (t: TileState, desk: Desk): boolean => ["movers", "moves", "whales", "teams", "news"].includes(t.kind) || titleOf(t, desk) !== TILES[t.kind].name;
 
 /** The title bar's words and its one choice. */
 export function TileHead({ t, desk }: Props) {
@@ -93,11 +98,18 @@ export function TileHead({ t, desk }: Props) {
     <>
       <h2>{title}</h2>
       {t.kind === "tape" && t.n ? <Choose label="Smallest trade shown" value={t.min ?? SIZES[0].key} options={SIZES} onPick={(min) => desk.set(t.id, { min: min === SIZES[0].key ? undefined : min })} /> : null}
+      {t.kind === "news" ? <Choose label="Whose posts" value={t.n ? "one" : t.stars ? "stars" : "all"} options={desk.on || t.n ? WHOSE : WHOSE.slice(0, 2)} onPick={(k) => desk.set(t.id, { stars: k === "stars" || undefined, ...(k === "one" ? { go: true, n: desk.on || t.n } : { go: undefined, n: undefined }) })} /> : null}
       {t.kind === "movers" ? <Choose label="How far back" value={back} options={backs(["h1", "d1", "d7", "d30", "d90"])} onPick={pick} /> : null}
       {t.kind === "moves" || t.kind === "whales" || t.kind === "teams" ? <Choose label="How far back" value={t.kind === "teams" && !t.back ? "7d" : spanOf(t)} options={SPANS} onPick={(k) => pick(SPAN_BACK[k])} /> : null}
     </>
   );
 }
+
+const WHOSE = [
+  { key: "all", label: "All subnets" },
+  { key: "stars", label: "Watchlist" },
+  { key: "one", label: "This subnet" },
+] as const;
 
 /** One subnet's numbers beside a chart of it: its price has been said, and the title bar has room for the tile's two sides. */
 const beside = (t: TileState, desk: Desk): boolean => t.kind === "stats" && !desk.narrow && desk.big !== t.id && desk.charts.includes(t.n ?? 0);
@@ -146,6 +158,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
   if (t.kind === "holders") return t.n ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
   if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.focus} />;
+  if (t.kind === "news") return <News key={t.n ?? 0} view={view} {...desk.news} n={t.n} stars={t.stars} rows={narrow ? 15 : 40} onNet={desk.focus} onStars={desk.stars} />;
   if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return t.n ? <NetTrades view={whales} n={t.n} min={t.min} rows={narrow ? 30 : 60} onWallet={desk.wallet} /> : <Tape view={whales} rows={narrow ? 12 : 60} onNet={desk.focus} />;

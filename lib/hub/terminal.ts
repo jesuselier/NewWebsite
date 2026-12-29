@@ -221,7 +221,7 @@ export function monthsOf(days: readonly (readonly [t: number, close: number])[])
 
 // ---------- the tiles
 
-export type TileKind = "chart" | "list" | "stats" | "holders" | "tape" | "feed" | "trending" | "fresh" | "movers" | "moves" | "whales" | "teams" | "wallet" | "alerts" | "trend" | "months" | "season";
+export type TileKind = "chart" | "list" | "stats" | "holders" | "tape" | "feed" | "trending" | "fresh" | "movers" | "moves" | "whales" | "teams" | "wallet" | "alerts" | "news" | "trend" | "months" | "season";
 /** A tile's size: columns out of 12, and rows. `min`: the least it still reads well at. */
 export type Spec = { name: string; line: string; w: number; h: number; minW: number; minH: number };
 export const TILES: Readonly<Record<TileKind, Spec>> = {
@@ -239,6 +239,7 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   teams: { name: "Team wallets", line: "Which teams moved tokens out", w: 4, h: 5, minW: 3, minH: 3 },
   wallet: { name: "Portfolio", line: "What you hold and what it made", w: 5, h: 8, minW: 3, minH: 3 },
   alerts: { name: "Alerts", line: "Big moves in what you hold", w: 4, h: 5, minW: 3, minH: 3 },
+  news: { name: "News", line: "What the teams post on X", w: 4, h: 6, minW: 3, minH: 3 },
   trend: { name: "TAO trend", line: "Above or below its 20-week band", w: 4, h: 4, minW: 3, minH: 3 },
   months: { name: "TAO by month", line: "What it gained or lost each month", w: 6, h: 4, minW: 5, minH: 3 },
   season: { name: "Subnet season", line: "How many subnets beat TAO", w: 4, h: 3, minW: 3, minH: 2 },
@@ -247,7 +248,7 @@ export const KINDS = Object.keys(TILES) as TileKind[];
 /** What a tile's tab says on a phone, where one tile shows at a time. */
 export const TABS: Readonly<Record<TileKind, string>> = {
   chart: "Chart", list: "Watchlist", stats: "Numbers", holders: "Wallets", tape: "Trades", feed: "Activity", trending: "Trending", fresh: "New",
-  movers: "Movers", moves: "Moves", whales: "Whales", teams: "Teams", wallet: "Portfolio", alerts: "Alerts", trend: "TAO trend", months: "Months", season: "Season",
+  movers: "Movers", moves: "Moves", whales: "Whales", teams: "Teams", wallet: "Portfolio", alerts: "Alerts", news: "News", trend: "TAO trend", months: "Months", season: "Season",
 };
 export const COLUMNS = 12;
 export const MAX_H = 10;
@@ -302,6 +303,8 @@ export type TileState = {
   pin?: true;
   /** Trades or whale moves that go to the subnet tapped, as a chart does. */
   go?: true;
+  /** News of the starred subnets only; of one, `n` says which. */
+  stars?: true;
   /** One subnet's numbers, turned to its biggest wallets. */
   tab?: "holders";
   /** The smallest trade a subnet's own trades show; left out: the first of SIZES (tape.ts). */
@@ -352,6 +355,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(isNet(x.n) ? { n: x.n } : {}),
       ...(x.pin === true ? { pin: true as const } : {}),
       ...(x.go === true ? { go: true as const } : {}),
+      ...(kind === "news" && x.stars === true ? { stars: true as const } : {}),
       ...(kind === "stats" && x.tab === "holders" ? { tab: "holders" as const } : {}),
       ...(kind === "tape" && SIZES.slice(1).some((s) => s.key === x.min) ? { min: x.min as SizeKey } : {}),
       ...(cut ? { cut } : {}),
@@ -425,6 +429,26 @@ export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
     { kind: "stats", w: 3, h: 4, n: 64 },
   ]),
 };
+/** The two screens that also start with the teams' posts (Jesus, Dec 29, 2026: "a consistent news feed of x news onto the
+ * terminal"), where there are any (sources-news.ts newsOn): under the watchlist, and as the fourth thing on the radar. */
+const NEWS: Partial<Record<ScreenKey, Layout>> = {
+  trader: make([
+    { kind: "list", w: 3, h: 5, cols: ["price", "d1", "vol"] },
+    { kind: "chart", w: 6, h: 6, n: 64 },
+    { kind: "trending", w: 3, h: 5 },
+    { kind: "news", w: 3, h: 5 },
+    { kind: "tape", w: 3, h: 5 },
+    { kind: "stats", w: 3, h: 4, n: 64 },
+    { kind: "tape", w: 3, h: 4, n: 64, go: true },
+  ]),
+  radar: make([
+    { kind: "fresh", w: 3, h: 10 },
+    { kind: "trending", w: 3, h: 10 },
+    { kind: "feed", w: 3, h: 10 },
+    { kind: "news", w: 3, h: 10 },
+  ]),
+};
+export const startOf = (key: ScreenKey, news: boolean): Layout => (news && NEWS[key]) || STARTS[key];
 /** The screens as they once started: until Dec 29, 2026, when two of them were taller than any window, and for that day. A tap
  * on a subnet was enough to keep one, so a kept screen that still has these tiles at these sizes was never arranged by anybody. */
 const BEFORE: Partial<Record<ScreenKey, Layout[]>> = {
@@ -466,13 +490,16 @@ const shape = (l: Layout): string => l.tiles.map((t) => `${t.kind}${t.w}x${t.h}`
 /** A kept screen nobody arranged gets the new start, with everything that was chosen in it: the subnet, the range, the lines, the wallet. */
 function renewed(key: ScreenKey, kept: Layout): Layout {
   const old = BEFORE[key]?.find((l) => shape(l) === shape(kept));
-  if (!old) return kept;
+  return old ? carried(old, STARTS[key], kept) : kept;
+}
+function carried(old: Layout, next: Layout, kept: Layout): Layout {
   const n = kept.tiles.find((t) => t.kind === "chart")?.n;
   return {
     v: 1,
-    tiles: STARTS[key].tiles.map((t, at, all) => {
-      // the second tile of a kind is new
-      const i = all.findIndex((x) => x.kind === t.kind) < at ? -1 : old.tiles.findIndex((x) => x.kind === t.kind);
+    tiles: next.tiles.map((t, at, all) => {
+      // the second tile of a kind is the second there was, or new
+      const nth = all.slice(0, at).filter((x) => x.kind === t.kind).length;
+      const i = old.tiles.findIndex((x, j) => x.kind === t.kind && old.tiles.slice(0, j).filter((y) => y.kind === t.kind).length === nth);
       if (i < 0) return n && t.n !== undefined ? { ...t, n } : t;
       const was = old.tiles[i];
       const own = Object.entries(kept.tiles[i]).filter(([k, v]) => !["id", "kind", "w", "h"].includes(k) && JSON.stringify(v) !== JSON.stringify(was[k as keyof TileState]));
@@ -481,11 +508,11 @@ function renewed(key: ScreenKey, kept: Layout): Layout {
   };
 }
 /** What is kept in the browser: the screen that is open, and every screen that was changed. */
-export type Saved = { v: 1; on: ScreenKey; screens: Partial<Record<ScreenKey, Layout>> };
+export type Saved = { v: 1; on: ScreenKey; screens: Partial<Record<ScreenKey, Layout>>; /** The kept screens have had the news offered (withNews). */ news?: true };
 export const FRESH: Saved = { v: 1, on: "trader", screens: {} };
 export function parseSaved(text: string | null): Saved {
   try {
-    const raw = JSON.parse(text ?? "null") as { v?: unknown; on?: unknown; screens?: Record<string, unknown> } | null;
+    const raw = JSON.parse(text ?? "null") as { v?: unknown; on?: unknown; news?: unknown; screens?: Record<string, unknown> } | null;
     if (raw?.v !== 1) return FRESH;
     const screens: Saved["screens"] = {};
     for (const { key } of SCREENS) {
@@ -498,10 +525,26 @@ export function parseSaved(text: string | null): Saved {
     // the portfolio was an empty screen called "My own" until Dec 29, 2026: what a member put there stands under it
     const own = parseLayout(raw.screens?.own)?.tiles.filter((t) => t.kind !== "wallet" || t.addr) ?? [];
     if (own.length && !screens.portfolio) screens.portfolio = parseLayout({ v: 1, tiles: [...STARTS.portfolio.tiles, ...own] })!;
-    return { v: 1, on: raw.on === "own" ? "portfolio" : (SCREENS.find((x) => x.key === raw.on)?.key ?? "trader"), screens };
+    return { v: 1, on: raw.on === "own" ? "portfolio" : (SCREENS.find((x) => x.key === raw.on)?.key ?? "trader"), screens, ...(raw.news === true ? { news: true as const } : {}) };
   } catch {
     return FRESH;
   }
+}
+
+/** Once, when the news begins: a kept screen nobody arranged gets it, with everything that was chosen there. One that takes it off again is left alone. */
+export function withNews(saved: Saved): Saved {
+  if (saved.news) return saved;
+  const screens = { ...saved.screens };
+  for (const { key } of SCREENS) {
+    const [kept, next] = [screens[key], NEWS[key]];
+    if (kept && next && shape(kept) === shape(STARTS[key])) screens[key] = carried(STARTS[key], next, kept);
+  }
+  return { ...saved, screens, news: true };
+}
+/** A screen as it stands: the member's own, or its start. Without news there is no tile for it. */
+export function layoutOf(saved: Saved, key: ScreenKey, news: boolean): Layout {
+  const l = saved.screens[key] ?? startOf(key, news);
+  return news || !l.tiles.some((t) => t.kind === "news") ? l : { v: 1, tiles: l.tiles.filter((t) => t.kind !== "news") };
 }
 
 // ---------- changing a layout

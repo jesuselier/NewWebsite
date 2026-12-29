@@ -101,7 +101,12 @@ const DATA_HOSTS = new Set([
   "github.com",
   // when each subnet's team last posted on X (Dec 28, 2026: "if a project hasn't posted on their x in a while thats a red
   // flag"): X's own API with a key of ours, asked by the same tick only (lib/hub/sources-posts.ts)
+  // and what they posted (Dec 29, 2026: "a consistent news feed of x news onto the terminal"; lib/hub/sources-news.ts)
   "api.x.com",
+  // whether X still has a post that is shown (the same file): its own page for sites that show one, no key, server only
+  "publish.x.com",
+  // each account's picture, loaded through our own image route (lib/hub/news.ts faceUrl), never by a member's browser
+  "pbs.twimg.com",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -219,7 +224,7 @@ const PURE = [
   // the Portfolio's arithmetic (Dec 28, 2026)
   "bags",
   // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
-  "glance", "codeFeed", "subnetX", "xPosts",
+  "glance", "codeFeed", "subnetX", "xPosts", "news",
   // the clarity round (Dec 29, 2026): what each subnet does in two words, its day next to its usual one, what a label means
   "subnetTags", "marketDay", "labelNotes",
   // the Terminal's indicators and drawn lines (Dec 28, 2026)

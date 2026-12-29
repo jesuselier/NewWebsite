@@ -143,6 +143,8 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "i2.ytimg.com" },
       { protocol: "https", hostname: "i3.ytimg.com" },
       { protocol: "https", hostname: "i4.ytimg.com" },
+      // the subnets' teams as X shows them, next to their posts in the Terminal (Dec 29, 2026; lib/hub/news.ts faceUrl)
+      { protocol: "https", hostname: "pbs.twimg.com", pathname: "/profile_images/**", search: "" },
     ],
   },
 };
