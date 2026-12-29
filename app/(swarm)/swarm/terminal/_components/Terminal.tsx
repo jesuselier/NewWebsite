@@ -149,6 +149,20 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     change(lookAt(layout, n));
     go((chart ?? lead).id);
   });
+  // the radar has no chart of its own (Jesus, Dec 29, 2026: "If I'm on radar and I click on a trending subnet it should take me to it on the trader tab")
+  const trade = useSteady((n: number) => {
+    if (lead) return focus(n);
+    const trader = layoutOf(saved, "trader", newsOn);
+    const at = trader.tiles.find((t) => t.kind === "chart" && !t.pin);
+    if (!at || !view.rows.some((r) => r.n === n)) return setLook({ n });
+    keepLayout("trader", settled(trader, lookAt(trader, n)));
+    setTabs((was) => ({ ...was, trader: at.id }));
+    setUndo(null);
+    setFull(null);
+    showScreen("trader");
+    if (narrow) toTop();
+    else show(at.id);
+  });
   const pick = useSteady((id: string, n: number) => change(layout.tiles.find((t) => t.id === id)?.pin ? setTile(layout, id, { n }) : lookAt(layout, n)));
   const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
   const stars = useCallback(() => setOpen({ is: "stars" }), []);
@@ -166,6 +180,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     big,
     set,
     focus,
+    trade,
     pick,
     look: setLook,
     net,

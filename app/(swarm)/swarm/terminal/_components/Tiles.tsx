@@ -52,6 +52,8 @@ export type Desk = {
   /** A subnet was tapped: the charts go to it, or its window opens where there is none. The same function for as long as
    * the page is open, like the four below: a tile whose own numbers stand still is not drawn again (Terminal.tsx). */
   focus: (n: number) => void;
+  /** The same from a list of what moves: where nothing on the screen would follow, on the Trader screen. */
+  trade: (n: number) => void;
   /** A tile's own name was used to go to a subnet (0: TAO): every tile that follows goes along, and a pinned one goes alone. */
   pick: (id: string, n: number) => void;
   look: (l: Look) => void;
@@ -167,8 +169,8 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
   if (t.kind === "holders") return t.n ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
-  if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.focus} />;
-  if (t.kind === "news") return <News key={t.n ?? 0} view={view} whales={whales} fresh={desk.trend.data?.fresh} {...desk.news} n={t.n} stars={t.stars} posts={desk.told} rows={narrow ? 15 : 40} onNet={desk.focus} onStars={desk.stars} />;
+  if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.trade} />;
+  if (t.kind === "news") return <News key={t.n ?? 0} view={view} whales={whales} fresh={desk.trend.data?.fresh} {...desk.news} n={t.n} stars={t.stars} posts={desk.told} rows={narrow ? 15 : 40} onNet={desk.trade} onStars={desk.stars} />;
   if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return t.n ? <NetTrades view={whales} n={t.n} min={t.min} rows={narrow ? 30 : 60} onWallet={desk.wallet} /> : <Tape view={whales} rows={narrow ? 12 : 60} onNet={desk.focus} />;
@@ -235,11 +237,11 @@ function PairsTile({ t, desk }: Props) {
   const { cut } = t;
   const keep = useMemo(() => cut && ((r: TrendRow, now: Pick<Live, "px" | "usd">) => keeps(r, cut, now)), [cut]);
   if (!data) return <p className="tm-note">{failed ? "The chain didn\u2019t answer. Trying again." : "Reading the chain"}</p>;
-  if (t.kind === "fresh") return <NewList page={data} base={desk.base} onLook={desk.focus} />;
+  if (t.kind === "fresh") return <NewList page={data} base={desk.base} onLook={desk.trade} />;
   return (
     <>
       <CutLine t={t} desk={desk} left={data.rows.filter((r) => keeps(r, t.cut, { px: r.px, usd: data.taoUsd })).length} of={data.rows.length} />
-      <HotList page={data} base={desk.base} onLook={desk.focus} keep={keep} />
+      <HotList page={data} base={desk.base} onLook={desk.trade} keep={keep} />
     </>
   );
 }

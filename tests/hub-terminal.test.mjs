@@ -342,6 +342,11 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   const css = read(`${dir}_components/terminal.css`);
   assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
   assert.match(css, /:is\(\.tm-tile:hover, \.tm-tile:focus-within, \[data-full\]\) \.tm-acts \{ opacity: 1; \}/, "a tile's buttons are there for the keyboard too");
+  // what moves opens on the Trader screen from one without a chart ("If I'm on radar and I click on a trending subnet it should take me to it on the trader tab")
+  for (const l of ["<HotList", "<NewList", "<Feed", "<News"]) assert.match(tiles, new RegExp(`return ${l} [^\\n]*=\\{desk\\.trade\\}|^ +${l} [^\\n]*=\\{desk\\.trade\\}`, "m"), l);
+  assert.match(read(`${dir}_components/Terminal.tsx`), /keepLayout\("trader", settled\(trader, lookAt\(trader, n\)\)\);[\s\S]{0,160}showScreen\("trader"\);/);
+  // the rating's candles do not fade in: they are shown by the tile's height, and the fade started over at every price ("the chart seems to be spazzing out")
+  assert.match(css, /^\.tm-stats \.cc-in \{ animation: none; \}/m);
   // the empty tiles before the numbers are the member's own screen
   assert.match(read(`${dir}_components/TerminalDesk.tsx`), /layoutOf\(saved, saved\.on, news\)/);
 });

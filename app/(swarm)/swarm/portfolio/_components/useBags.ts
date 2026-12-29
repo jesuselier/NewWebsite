@@ -98,9 +98,11 @@ export function useBags(view: TermView, codes: TapeCodes) {
   const book = useMemo(() => {
     if (!story || !charts.has(0)) return null;
     const mine = wallets.flatMap((x) => books.get(x) ?? []);
-    return lotsOf(story, beganWith(mine), (n, b) => mine.reduce((s, k) => s + (heldIn(k, b - 1).get(n) ?? 0), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
+    const all = lotsOf(story, beganWith(mine), (n, b) => mine.reduce((s, k) => s + (heldIn(k, b - 1).get(n) ?? 0), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
+    return { ...all, sold: new Map(all.closed.map((c) => [`${c.b} ${c.n}`, c])), bought: new Map(all.buys.map((f) => [`${f.b} ${f.n}`, f])) };
   }, [story, charts, wallets, books, priceAt]);
-  const mixed = new Set(own.map((h) => h[0]));
+  const added = new Map(own);
+  const mixed = new Set(added.keys());
   const rows = ns.map((n) => {
     const tokens = is.get(n) ?? 0;
     const worth = tokens * (px(n) ?? 0) * rate;
@@ -121,8 +123,13 @@ export function useBags(view: TermView, codes: TapeCodes) {
   const closed = { gain: sold.reduce((s, c) => s + (unit === "usd" ? c.usd : c.tao), 0), known: sold.length, of: sold.length + (book?.blind ?? []).filter((d) => d.t >= now - spec.span).length };
   const trades = (story?.deeds ?? NO_DEEDS).map((d) => {
     const r = unit === "usd" ? priceAt(0, d.t) : 1;
-    const c = d.buy ? undefined : book?.closed.find((x) => x.b === d.b && x.n === d.n);
-    return { ...d, row: byN.get(d.n) ?? null, worth: r === null ? null : d.tao * r, price: r === null ? null : (d.tao / d.tokens) * r, gain: c ? (unit === "usd" ? c.usd : c.tao) : null, by: c ? (unit === "usd" ? c.byUsd : c.byTao) : null };
+    const c = d.buy ? undefined : book?.sold.get(`${d.b} ${d.n}`);
+    // what a buy is up or down: what its tokens were sold for and what is left of them is worth, less what they cost. Every trade since has to be known
+    const f = d.buy && past.busy === null ? book?.bought.get(`${d.b} ${d.n}`) : undefined;
+    const left = f?.left ? ((is.get(d.n) ?? 0) - (added.get(d.n) ?? 0)) * f.left * (px(d.n) ?? NaN) * rate : 0;
+    const [cost, back] = f ? (unit === "usd" ? [f.usd, f.backUsd] : [f.tao, f.backTao]) : [0, 0];
+    const up = cost > 0 && Number.isFinite(back + left) ? { gain: back + left - cost, cost } : null;
+    return { ...d, row: byN.get(d.n) ?? null, worth: r === null ? null : d.tao * r, price: r === null ? null : (d.tao / d.tokens) * r, gain: c ? (unit === "usd" ? c.usd : c.tao) : null, by: c ? (unit === "usd" ? c.byUsd : c.byTao) : null, up };
   });
   /** Not one of the wallets was read yet. */
   const waiting = wallets.some((x) => !heldNow.has(x)) && !own.length;

@@ -249,6 +249,8 @@
 @media (min-width: 1024px) { .tm-stats { display: flex; flex-direction: column; height: 100%; } .tm-stats dl { flex: 1 1 auto; grid-auto-rows: minmax(min-content, 1fr); } .tm-stats dl > div { display: flex; flex-direction: column; justify-content: center; } }
 @container wh (min-width: 560px) { .tm-stats dl { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 .tm-stats > .wh-cc { display: none; }
+/* shown by the tile's height, they are hidden for an instant each time the page changes: a fade would start over at every price, and it did (Dec 29, 2026) */
+.tm-stats .cc-in { animation: none; }
 @media (min-width: 1024px) {
   /* room to spare: bigger numbers in more even rows, or, where no chart of the subnet stands beside it, its candles
      (Jesus, Dec 29, 2026: "the design on long term is just lacking a ton of space") */

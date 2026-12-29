@@ -9132,3 +9132,13 @@ What was wrong:
 Measured on real wallets, one visitor: the line in 3 to 5 s, the first trades in 5 to 9 s, the whole week in 6 to 12 s for most, every older entry in 8 to 31 s for most and 45 s for one with a hundred trades since 2025. Two wallets at once: the week in 33 s, all of it in 41 s. A wallet a bot trades for takes about a minute, and shows what it finds on the way. A second visit reads only what is new.
 
 Checked: 36 random moments in 9 wallets against the chain itself (half of them exactly right, nine of ten within 0.6%), 23 of 23 trades right in tokens and TAO, and over 131 subnets the money (TAO out less TAO in, and what is still held) equals open and closed P/L in all but one crumb.
+
+## Dec 29, 2026: Portfolio chart: what a buy or a sell was
+
+Jesus: "for port maybe we should have the logo of the coin you bought and at what price you bought it at when you scroll over it", "like how much ur up", "or down". `MarkCard.tsx`: at a mark of the Portfolio's line (page and Terminal) a card shows the coin's logo, "Bought at" or "Sold at" and what that trade made. A sale's is what it made against its average cost; a buy's is what its own tokens are worth or were sold for since, less what they cost (`walletBook.ts` lotsOf, Fate). Several trades of a coin at one mark stand as one row with their average price, three rows at most. A tap keeps it on a phone, the arrow keys go from mark to mark. Over 114 coins of real wallets the buys' P/L adds up to open and closed P/L (half exactly, nine of ten within 0.003%).
+
+## Dec 29, 2026: Terminal: Radar to Trader, and the chart that flickered
+
+Jesus: "If I'm on radar and I click on a trending subnet it should take me to it on the trader tab". So do the new subnets, Activity and the news, on every screen without a chart; on a phone the chart's tab opens. Whales keeps its quick card.
+
+"also the chart seems to be spazzing out or something": the candles of the Long term rating are shown by their tile's height, so the browser hid and showed them again at every price and every move of the mouse, and their fade-in began anew each time, some 20 times in ten seconds. They have no fade-in now (`terminal.css`); measured 0 times. No other chart did it.
