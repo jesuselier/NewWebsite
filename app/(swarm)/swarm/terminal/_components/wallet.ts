@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { BURNS_HTTP, rpcBody } from "@/lib/hub/burnsLive";
 import { bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 
@@ -17,29 +16,4 @@ export async function readWallet(address: string): Promise<Held> {
   const [acc, stakes] = [0, 1].map((i) => all.find((x) => x.id === i));
   if (!acc || !stakes || acc.error || stakes.error || typeof stakes.result !== "string") throw new Error("wallet: no answer");
   return { free: freeTao(acc.result ?? null), stakes: stakesOf(stakes.result), signed: signedOf(acc.result ?? null) };
-}
-
-const EVERY_MS = 120_000;
-export function useWallet(address: string | undefined): Held | "wait" | "failed" | null {
-  const [state, setState] = useState<{ address: string; held: Held | "failed" } | null>(null);
-  useEffect(() => {
-    if (!address) return;
-    let on = true;
-    const ask = () => {
-      if (document.visibilityState !== "visible") return;
-      readWallet(address).then(
-        (held) => on && setState({ address, held }),
-        () => on && setState((was) => (was?.address === address && was.held !== "failed" ? was : { address, held: "failed" })),
-      );
-    };
-    ask();
-    const t = setInterval(ask, EVERY_MS);
-    document.addEventListener("visibilitychange", ask);
-    return () => {
-      on = false;
-      clearInterval(t);
-      document.removeEventListener("visibilitychange", ask);
-    };
-  }, [address]);
-  return address ? (state?.address === address ? state.held : "wait") : null;
 }

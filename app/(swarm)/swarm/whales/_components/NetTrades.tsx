@@ -1,0 +1,52 @@
+"use client";
+
+import { memo } from "react";
+import { since } from "@/lib/hub/activity";
+import { addressOf } from "@/lib/hub/myWallet";
+import { SIZES, tapeFlow, type SizeKey } from "@/lib/hub/tape";
+import type { WhaleView } from "@/lib/hub/whales";
+import { usePrices } from "./bits";
+import { useNames } from "./names";
+import { useNetTrades } from "./netTrades";
+
+const DAY = 86_400_000;
+/** "40 min", "3 hours", "24 hours". */
+const long = (ms: number): string => (ms < 5_400_000 ? `${Math.max(1, Math.round(ms / 60_000))} min` : `${Math.min(24, Math.round(ms / 3_600_000))} hours`);
+
+/** The trades of the subnet that is loaded (Jesus, Dec 29, 2026: "a recent trades tab for the subnet that's loaded"), the newest on top; a tap opens the wallet. */
+function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick<WhaleView, "at" | "taoUsd" | "price" | "who" | "codes">; n: number; min?: SizeKey; rows: number; onWallet: (w: string) => void }) {
+  const { trades, since: from, now, wait } = useNetTrades(n, view.codes);
+  const { usd, amount } = usePrices(view);
+  const name = useNames(view);
+  const least = Number(min) / (usd ?? 200);
+  const shown = trades.filter((t) => t.tao >= least).slice(0, rows);
+  const start = Math.max(from ?? now, now - DAY);
+  const { bought, sold } = tapeFlow(trades, start);
+  const all = bought + sold;
+  return (
+    <div className="wh-tape wh-own">
+      {all > 0 ? (
+        <div className="wh-flow">
+          <p><span>Bought <b className="up">{amount(bought)}</b></span><i>Past {long(now - start)}</i><span>Sold <b className="dn">{amount(sold)}</b></span></p>
+          <div aria-hidden="true"><i style={{ width: `${(bought / all) * 100}%` }} /></div>
+        </div>
+      ) : null}
+      {shown.length ? (
+        <ul className="wh-trades">
+          {shown.map((t) => (
+            <li key={t.id}>
+              <button type="button" onClick={() => onWallet(addressOf(t.w))}>
+                <span className="wh-t">{since(now - t.ts)}</span>
+                <b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b>
+                <strong>{amount(t.tao)}</strong>
+                <i>{name(t.w)}</i>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="wh-none">{trades.length ? "No trade this big lately." : wait ? "Reading its trades" : "No trade lately. New ones show up here on their own."}</p>}
+    </div>
+  );
+}
+
+export default memo(NetTrades);

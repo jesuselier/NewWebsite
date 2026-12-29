@@ -14,6 +14,7 @@
 
 .pf-two { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; margin-top: 16px; }
 .pf-total { margin: 0; font: 800 var(--h1)/1.05 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); font-variant-numeric: tabular-nums; }
+.pf-sum { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pf-by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; min-height: 24px; margin: 8px 0 0; font: 600 17px/1.4 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
 .pf-by i { font: 400 17px/1.4 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 /* from the edge to the last price, which keeps its place in the margin */

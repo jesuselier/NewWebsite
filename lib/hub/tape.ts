@@ -14,6 +14,14 @@ export const EVENTS_KEY = "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8
 export type TapeCodes = { pallet: number; added: number; removed: number; swapped: number };
 export type Trade = { /** The same trade, whoever reports it. */ id: string; block: number; ts: number; /** The wallet's 32 bytes, hex. */ w: string; n: number; buy: boolean; tao: number };
 
+/** The smallest trade a list shows, in dollars. */
+export const SIZES = [
+  { key: "100", label: "$100+" },
+  { key: "1000", label: "$1K+" },
+  { key: "10000", label: "$10K+" },
+] as const;
+export type SizeKey = (typeof SIZES)[number]["key"];
+
 const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
 const hexOf = (b: Uint8Array, at: number, n: number): string => {
   let s = "";

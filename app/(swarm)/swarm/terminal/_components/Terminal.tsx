@@ -1,12 +1,15 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
-import { NEXT_KEY, chartUrl, deskUrl, ownersUrl } from "@/lib/hub/deskAsk";
-import { KINDS, MAX_TILES, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { NEXT_KEY, chartUrl, deskUrl, ownersUrl, tradesUrl } from "@/lib/hub/deskAsk";
+import { KINDS, MAX_TILES, STARTS, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useDesk } from "../../_member/useDesk";
 import Window from "../../_member/Window";
+import First from "../../portfolio/_components/First";
+import { useAny, useCoins } from "../../portfolio/_components/Tiles";
+import Wallets from "../../portfolio/_components/Wallets";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useSubnets } from "../../whales/_components/follow";
@@ -16,10 +19,9 @@ import EditTile, { Stars } from "./EditTile";
 import Grid from "./Grid";
 import Icon from "./Icon";
 import { warmChart } from "./live";
-import { keepLayout, layoutOf, ownToStars, showScreen, useNarrow, useReady, useSaved } from "./store";
+import { keepLayout, layoutOf, ownToBags, ownToStars, showScreen, useNarrow, useReady, useSaved } from "./store";
 import Safe from "./Safe";
 import Screens from "./Screens";
-import Strip, { stripOf } from "./Strip";
 import { useSteady } from "./useSteady";
 import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
 
@@ -34,9 +36,9 @@ const toTop = () => requestAnimationFrame(() => {
   const top = (document.querySelector(".tm-grid")?.getBoundingClientRect().top ?? 0) - (document.querySelector(".tm-tabs")?.getBoundingClientRect().bottom ?? 0);
   if (top < 0) scrollBy({ top });
 });
-type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "help" } | null;
-const OF_TREND: readonly TileKind[] = ["trending", "fresh", "feed"];
-const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", edit: "Change this tile", help: "How to read this" } as const;
+type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "hold"; by: boolean } | { is: "help" } | null;
+const OF_TREND: readonly TileKind[] = ["trending", "fresh", "feed", "alerts"];
+const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", hold: "What you hold", edit: "Change this tile", help: "How to read this" } as const;
 
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
@@ -57,7 +59,11 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   const [full, setFull] = useState<string | null>(null);
   const [tabs, setTabs] = useState<Partial<Record<string, string>>>({});
   const screen = saved.on;
-  const layout = layoutOf(saved, screen);
+  // the portfolio starts on the biggest thing in it
+  const coin = useFirstCoin(view, screen === "portfolio" && !saved.screens.portfolio);
+  const layout = useMemo(() => (coin === null ? layoutOf(saved, screen) : lookAt(STARTS.portfolio, coin)), [saved, screen, coin]);
+  /** Nothing in it yet: one question, not four empty tiles. */
+  const first = !useAny() && screen === "portfolio" && !saved.screens.portfolio;
   const trend = useDesk<TrendPage>(layout.tiles.some((t) => OF_TREND.includes(t.kind)) ? "trending" : null);
   const big = !narrow && layout.tiles.some((t) => t.id === full) ? full : null;
   // a tile nothing was changed in stays the one it was, down to the object: it is not drawn again
@@ -81,7 +87,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   }, [big]);
 
   // the next visit asks for what this screen reads before its code is there (DeskFirst.tsx)
-  const reads = [...new Set(layout.tiles.flatMap((t) => (OF_TREND.includes(t.kind) ? [deskUrl("trending")] : t.kind === "chart" ? [chartUrl(t.n ?? 0)] : t.kind === "holders" && t.n ? [ownersUrl(t.n)] : [])))].join(" ");
+  const reads = [...new Set(layout.tiles.flatMap((t) => (OF_TREND.includes(t.kind) ? [deskUrl("trending")] : t.kind === "chart" ? [chartUrl(t.n ?? 0)] : (t.kind === "holders" || t.tab) && t.n ? [ownersUrl(t.n)] : t.kind === "tape" && t.n ? [tradesUrl(t.n)] : [])))].join(" ");
   useEffect(() => {
     try {
       localStorage.setItem(NEXT_KEY, JSON.stringify(reads ? reads.split(" ") : []));
@@ -90,9 +96,12 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
     }
   }, [reads]);
   const kept = useSubnets();
-  useEffect(() => ownToStars(), []);
+  useEffect(() => {
+    ownToStars();
+    ownToBags();
+  }, []);
   // the charts of the watchlist are there before they are tapped
-  const near = stripOf(view.rows, kept).slice(0, 8).join();
+  const near = (kept?.length ? kept : view.rows.map((r) => r.n)).slice(0, 8).join();
   useEffect(() => {
     const t = setTimeout(() => near && near.split(",").forEach((n) => warmChart(Number(n))), 2_000);
     return () => clearTimeout(t);
@@ -138,6 +147,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   });
   const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
   const stars = useCallback(() => setOpen({ is: "stars" }), []);
+  const hold = useCallback((by: boolean) => setOpen({ is: "hold", by }), []);
   const net = useCallback((n: number) => setLook({ n }), []);
   const wallet = useCallback((w: string) => setLook({ w }), []);
   const desk: Desk = {
@@ -154,6 +164,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
     wallet,
     edit,
     stars,
+    hold,
     on: lead?.n,
     charts: layout.tiles.flatMap((t) => (t.kind === "chart" ? [t.n ?? 0] : [])),
   };
@@ -165,16 +176,19 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
     <div className="tm" data-on={ready || undefined}>
       <div className="tm-top">
         <Screens on={screen} onPick={(key) => { setUndo(null); setFull(null); showScreen(key); }} />
-        <Strip view={view} on={(chart ?? lead)?.n} onNet={(n) => (n === 0 && !chart ? null : () => desk.focus(n))} onEdit={stars} />
         <div className="tm-tools">
           {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
-          {layout.tiles.length > 1 ? <button type="button" className="btn-out tm-arrange" onClick={() => setOpen({ is: "order" })}>Arrange</button> : null}
-          {layout.tiles.length ? <button type="button" className="btn-out tm-add" onClick={() => setOpen({ is: "add" })}><Icon of="plus" size={20} /><span>Add a tile</span></button> : null}
+          {first ? null : (
+            <div className="tm-do">
+              {layout.tiles.length > 1 ? <button type="button" className="btn-out tm-arrange" onClick={() => setOpen({ is: "order" })}>Arrange</button> : null}
+              {layout.tiles.length ? <button type="button" className="btn-out tm-add" onClick={() => setOpen({ is: "add" })}><Icon of="plus" size={20} /><span>Add a tile</span></button> : null}
+            </div>
+          )}
         </div>
       </div>
-      {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
+      {layout.tiles.length && !first ? <Tabs tiles={layout.tiles} on={tab.id} word={word} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
 
-      {layout.tiles.length ? (
+      {first ? <div className="tm-first"><First onHand={() => hold(true)} /></div> : layout.tiles.length ? (
         <Grid
           key={screen}
           layout={narrow ? { v: 1, tiles: [tab] } : layout}
@@ -205,8 +219,9 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
 
       <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
-        {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}{saved.screens[screen] && screen !== "own" ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
+        {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}{saved.screens[screen] ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
         {open?.is === "stars" ? <Stars rows={view.rows} /> : null}
+        {open?.is === "hold" ? <Wallets rows={view.rows} by={open.by} /> : null}
         {open?.is === "help" ? <><header className="mw-top"><h2>How to read this</h2></header>{help}</> : null}
         {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} /> : null}
       </Window>
@@ -215,6 +230,14 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { keepLayout(screen, undo.was); setUndo(null); }}>Undo</button></p> : null}
     </div>
   );
+}
+
+/** The most valuable coin the member holds (0: only TAO), once their wallets were read, and the same one for as long as the page is open; null: not known, or not asked for. */
+function useFirstCoin(view: TermView, on: boolean): number | null {
+  const coins = useCoins(view, on);
+  const [is, setIs] = useState<number | null>(null);
+  if (is === null && coins?.length) setIs(coins.find((n) => n > 0) ?? 0);
+  return on ? is : null;
 }
 
 /** A computer's screen of tiles stands there at once, and each fills a moment later without holding up the page. */

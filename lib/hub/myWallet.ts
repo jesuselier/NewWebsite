@@ -26,6 +26,24 @@ export function bytesOf(address: string): Uint8Array | null {
   return out[0] === 42 && sum[0] === out[33] && sum[1] === out[34] ? out.slice(1, 33) : null;
 }
 
+/** The address of a wallet's 32 bytes, given as hex. */
+export function addressOf(raw: string): string {
+  const body = Uint8Array.from([42, ...Array.from({ length: 32 }, (_, i) => parseInt(raw.slice(i * 2, i * 2 + 2), 16))]);
+  const sum = blake2b(new Uint8Array([...PRE, ...body]), { dkLen: 64 });
+  // bytes to base 58, by hand
+  const digits = [0];
+  for (const b of [...body, sum[0], sum[1]]) {
+    let carry = b;
+    for (let i = 0; i < digits.length; i++) {
+      carry += digits[i] << 8;
+      digits[i] = carry % 58;
+      carry = Math.floor(carry / 58);
+    }
+    for (; carry; carry = Math.floor(carry / 58)) digits.push(carry % 58);
+  }
+  return digits.reverse().map((d) => B58[d]).join("");
+}
+
 const hex = (b: Uint8Array): string => Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
 /** System.Account's key for a wallet. */
 export const accountKey = (raw: Uint8Array): string => `0x26aa394eea5630e07c48ae0c9558cef7b99d880ec681799c0cf30e8886371da9${hex(blake2b(raw, { dkLen: 16 }))}${hex(raw)}`;

@@ -20,6 +20,7 @@ const NOTHING: readonly Holding[] = [];
 export const useWallets = (): readonly string[] => wallets.use() ?? NO_WALLETS;
 export const useOwn = (): readonly Holding[] => own.use() ?? NOTHING;
 export const toggleWallet = wallets.toggle;
+export const addWallets = wallets.add;
 export const putOwn = own.put;
 /** Null: this browser has never shown any news. */
 export const useSeen = (): readonly string[] | null => seen.use();

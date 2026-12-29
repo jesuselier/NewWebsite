@@ -1,24 +1,27 @@
 "use client";
 
-import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { BAG_RANGES, type BagRange } from "@/lib/hub/bags";
 import type { IndKey } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
 import { VERDICTS } from "@/lib/hub/holdScore";
-import { bytesOf } from "@/lib/hub/myWallet";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
+import { SIZES } from "@/lib/hub/tape";
 import { withBars } from "@/lib/hub/taoPrice";
 import { BACKS, COLS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
 import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
-import { SPANS, shortWallet, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import { SPANS, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import { useLiveBars } from "../../hub/_components/liveData";
+import { AlertsTile, BagsTile } from "../../portfolio/_components/Tiles";
 import CandleView from "../../subnets/_components/CandleView";
 import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
 import { HotList, NewList } from "../../trending/_components/TrendLists";
-import { Change, Net, NetStar, TaoMark, usePrices } from "../../whales/_components/bits";
+import { Change, Net, NetStar, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
 import Moves from "../../whales/_components/Moves";
+import NetTrades from "../../whales/_components/NetTrades";
 import type { Look } from "../../whales/_components/Sheet";
 import { Ten, warmNet } from "../../whales/_components/SubnetCard";
 import Tape from "../../whales/_components/Tape";
@@ -29,7 +32,6 @@ import Feed from "./Feed";
 import Icon from "./Icon";
 import { useChart, useNows } from "./live";
 import { MonthsTile, TrendTile } from "./TaoTiles";
-import { useWallet } from "./wallet";
 
 export type Desk = {
   view: TermView;
@@ -51,8 +53,9 @@ export type Desk = {
   wallet: (w: string) => void;
   /** Opens a tile's own window. */
   edit: (id: string) => void;
-  /** Opens every subnet with its star. */
+  /** Opens every subnet with its star, and what the member holds (`by`: a coin added by hand first). */
   stars: () => void;
+  hold: (by: boolean) => void;
   /** The subnet the charts are on. */
   on: number | undefined;
   /** Every subnet a chart on this screen shows. */
@@ -89,11 +92,15 @@ export function TileHead({ t, desk }: Props) {
   return (
     <>
       <h2>{title}</h2>
+      {t.kind === "tape" && t.n ? <Choose label="Smallest trade shown" value={t.min ?? SIZES[0].key} options={SIZES} onPick={(min) => desk.set(t.id, { min: min === SIZES[0].key ? undefined : min })} /> : null}
       {t.kind === "movers" ? <Choose label="How far back" value={back} options={backs(["h1", "d1", "d7", "d30", "d90"])} onPick={pick} /> : null}
       {t.kind === "moves" || t.kind === "whales" || t.kind === "teams" ? <Choose label="How far back" value={t.kind === "teams" && !t.back ? "7d" : spanOf(t)} options={SPANS} onPick={(k) => pick(SPAN_BACK[k])} /> : null}
     </>
   );
 }
+
+/** One subnet's numbers beside a chart of it: its price has been said, and the title bar has room for the tile's two sides. */
+const beside = (t: TileState, desk: Desk): boolean => t.kind === "stats" && !desk.narrow && desk.big !== t.id && desk.charts.includes(t.n ?? 0);
 
 function PriceHead({ t, desk, title }: Props & { title: string }) {
   const row = rowOf(desk, t.n);
@@ -103,8 +110,7 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
   const px = tao ? usd : now?.px === undefined || now.px === null ? null : unit === "usd" ? now.px * (usd ?? 0) : now.px;
   const was = desk.view.taoWas[0];
   const by = tao ? (usd !== null && was ? usd / was - 1 : null) : row && now ? changeOf(row, "d1", { ...now, at }, desk.view) : null;
-  // beside a chart of the same subnet its price has been said
-  const said = t.kind === "stats" && !desk.narrow && desk.big !== t.id && desk.charts.includes(t.n ?? 0);
+  const said = beside(t, desk);
   return (
     <>
       {row && t.kind === "chart" ? <NetStar n={row.n} name={row.name} /> : null}
@@ -117,25 +123,37 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
         </button>
         {px !== null && !said ? <span className="tm-px"><Tick value={tao ? usd : now!.px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
       </h2>
+      {row && said ? <Faces t={t} desk={desk} /> : null}
     </>
   );
 }
 
+const FACES = [
+  { key: "rating", label: "Rating" },
+  { key: "holders", label: "Holders" },
+] as const;
+/** One subnet's rating, or who holds it (Jesus, Dec 29, 2026: "I should be able to go to a holders tab on the left side if I want to switch to it instead of that rating"). */
+function Faces({ t, desk, wide }: Props & { wide?: boolean }) {
+  return <Pick wide={wide} label="What it shows" value={t.tab ?? "rating"} options={FACES} onPick={(k) => desk.set(t.id, { tab: k === "holders" ? k : undefined })} />;
+}
+
 const NO_MARK: string[] = [];
+const Holders = ({ n, desk }: { n: number; desk: Desk }) => <Ten key={n} bare n={n} mark={NO_MARK} view={desk.whales} onWhale={desk.wallet} />;
 export function TileBody({ t, desk }: Props) {
   const { view, whales, narrow } = desk;
   if (t.kind === "chart") return <ChartTile t={t} desk={desk} />;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
-  if (t.kind === "holders") return t.n ? <Ten key={t.n} bare n={t.n} mark={NO_MARK} view={whales} onWhale={desk.wallet} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
+  if (t.kind === "holders") return t.n ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
   if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.focus} />;
   if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
-  if (t.kind === "tape") return <Tape view={whales} only={t.n} rows={narrow ? 12 : 60} onNet={desk.focus} />;
+  if (t.kind === "tape") return t.n ? <NetTrades view={whales} n={t.n} min={t.min} rows={narrow ? 30 : 60} onWallet={desk.wallet} /> : <Tape view={whales} rows={narrow ? 12 : 60} onNet={desk.focus} />;
   if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 8 : 40} onWallet={desk.wallet} onNet={desk.net} />;
   if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 8 : 40} search={false} onWhale={desk.wallet} />;
   if (t.kind === "teams") return <TeamsTile t={t} desk={desk} />;
-  if (t.kind === "wallet") return <WalletTile t={t} desk={desk} />;
+  if (t.kind === "wallet") return <BagsTile view={view} range={BAG_RANGES.find((r) => r.key === t.range)?.key ?? "7d"} onRange={(range: BagRange) => desk.set(t.id, { range })} onCoin={(n) => (n || desk.charts.length ? () => desk.focus(n) : null)} onHold={desk.hold} />;
+  if (t.kind === "alerts") return <AlertsTile view={view} whales={whales} page={desk.trend.data} onLook={(l) => (l.w ? desk.look(l) : l.n ? desk.focus(l.n) : null)} />;
   if (t.kind === "trend") return <TrendTile view={view} />;
   if (t.kind === "months") return <MonthsTile view={view} tall={narrow} />;
   return <SeasonTile desk={desk} />;
@@ -303,10 +321,13 @@ function StatsTile({ t, desk }: Props) {
   const { live } = useNows(view);
   const row = rowOf(desk, t.n);
   if (!row) return <p className="tm-note">Pick a subnet at the top of this tile.</p>;
+  const faces = beside(t, desk) ? null : <Faces wide t={t} desk={desk} />;
+  if (t.tab) return <>{faces}<Holders n={row.n} desk={desk} /></>;
   const now = live(row);
   // three columns of a name over its number: all twelve at a glance (Jesus, Dec 29, 2026: "on one screen")
   return (
     <div className="tm-stats">
+      {faces}
       {row.score !== null && row.verdict ? (
         <p className="tm-score" data-v={row.verdict}><b>{row.score}</b><span>{VERDICTS[row.verdict]}<i>{row.why ?? "Trade or hold score"}</i></span><a href={`${base}/${row.slug}`}>Open page</a></p>
       ) : <p className="tm-score"><span>No score yet</span><a href={`${base}/${row.slug}`}>Open page</a></p>}
@@ -398,73 +419,6 @@ export function TeamList({ view, span, rows, onNet }: { view: WhaleView; span: S
   );
 }
 const TeamsTile = ({ t, desk }: Props) => <TeamList view={desk.whales} span={t.back ? spanOf(t) : "7d"} rows={desk.narrow ? 12 : 200} onNet={desk.net} />;
-
-// ---------- a wallet
-
-function WalletTile({ t, desk }: Props) {
-  const { view } = desk;
-  const { live, usd, unit } = useNows(view);
-  const held = useWallet(t.addr);
-  const [text, setText] = useState("");
-  const [wrong, setWrong] = useState(false);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    if (!bytesOf(text)) setWrong(true);
-    else {
-      desk.set(t.id, { addr: text.trim() });
-      setText("");
-    }
-  };
-  if (!t.addr)
-    return (
-      <form className="tm-ask" onSubmit={save}>
-        <label>
-          <span>Bittensor address</span>
-          <input value={text} onChange={(e) => { setText(e.target.value); setWrong(false); }} placeholder="5..." autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={wrong || undefined} />
-        </label>
-        <button type="submit" className="btn-out">Show wallet</button>
-        <p>{wrong ? "That is not a Bittensor address. It starts with a 5 and has 48 characters." : "The public address only. It stays in this browser."}</p>
-      </form>
-    );
-  if (held === "wait" || held === null) return <p className="tm-note">Reading the wallet</p>;
-  const clear = <button type="button" className="tm-link" onClick={() => desk.set(t.id, { addr: undefined })}>Change wallet</button>;
-  if (held === "failed") return <><p className="tm-note">The chain didn&rsquo;t answer. It is asked again in two minutes.</p>{clear}</>;
-  const taoWas = view.taoWas[0];
-  const staked = held.stakes.find((s) => s[0] === 0)?.[1] ?? 0;
-  // each holding's worth now and, at what is held now, a day ago; in TAO, then in the chosen unit
-  const rows = [
-    ...(held.free + staked >= 0.01 ? [{ n: 0, name: "TAO", row: null, now: held.free + staked, was: held.free + staked as number | null }] : []),
-    ...held.stakes.flatMap(([n, tokens]) => {
-      const row = view.rows.find((r) => r.n === n);
-      const px = row ? live(row).px : null;
-      if (n === 0 || !row || px === null || tokens * px < 0.01) return [];
-      const open = row.was.tao[0];
-      return [{ n, name: row.name, row, now: tokens * px, was: open === null ? null : tokens * open }];
-    }),
-  ].sort((a, b) => b.now - a.now);
-  const total = rows.reduce((s, r) => s + r.now, 0);
-  const inUnit = (tao: number, rate: number | null) => (unit === "usd" ? tao * (rate ?? usd ?? 0) : tao);
-  const change = (list: typeof rows) => {
-    const known = list.filter((r) => r.was !== null);
-    const was = known.reduce((s, r) => s + inUnit(r.was!, taoWas), 0);
-    return was > 0 && (unit === "tao" || taoWas !== null) ? known.reduce((s, r) => s + inUnit(r.now, usd), 0) / was - 1 : null;
-  };
-  const amount = (tao: number) => (unit === "usd" ? usdPrice(tao * usd!) : amountText(tao, "tao"));
-  return (
-    <div className="tm-wallet">
-      <p className="tm-worth"><b>{amount(total)}</b><span><Pct by={change(rows)} none="" /><i>24 hours</i></span></p>
-      <p className="tm-addr"><span>{shortWallet(t.addr)}</span>{clear}</p>
-      {rows.length ? (
-        <ul className="tm-rows">
-          {rows.map((r) => {
-            const inside = <>{r.row ? <Mark row={r.row} size={28} /> : <TaoMark size={28} />}<b>{r.name}</b><strong>{amount(r.now)}</strong><Pct by={change([r])} none={r.row ? noChange(r.row, "d1") : ""} /></>;
-            return <li key={r.n}>{r.n ? <button type="button" onClick={() => desk.focus(r.n)}>{inside}</button> : <div>{inside}</div>}</li>;
-          })}
-        </ul>
-      ) : <p className="tm-note">Nothing in this wallet yet.</p>}
-    </div>
-  );
-}
 
 // ---------- subnets against TAO
 

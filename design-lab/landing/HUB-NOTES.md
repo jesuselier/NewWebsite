@@ -8890,3 +8890,28 @@ brim but it's a watchlist I'm supposed to star things to add to my watchlist".
   chart instead.
 - A list can still be told to have every subnet (its sliders, "All subnets"): the Long term screen's is, by score. Subnets
   once picked for a single list became stars (`ownToStars`, terminal/_components/store.ts).
+
+## Dec 29, 2026: the Terminal's Portfolio, and one subnet's own trades
+
+Jesus: "My own should be portfolio / And the coins at the top Tao, chutes, ridge is kinda odd to have there when the other tabs
+exist" and "Instead of whale wallets being on terminal that should be a recent trades tab for the subnet that's loaded / I
+should be able to go to a "holders" tab on the left side if I want to switch to it instead of that rating".
+
+- **Portfolio** is the fifth screen, where "My own" was: what it is all worth over time with the coins under it, the chart and
+  the rating of the coin tapped (the most valuable one to begin with), and the alerts. It is the Portfolio page's own code and
+  its own wallets: `useBags` has the sums, `WorthNow` the total, the line and the ranges, `Alerts` the list. The wallets are
+  read once for the page however many tiles show them (`follow` in portfolio/_components/past.ts). With nothing in it yet
+  there is one card, "Add your wallet". Tiles a member had on "My own" stand under it (`parseSaved`), and a wallet once typed
+  into a tile joined the portfolio's (`ownToBags`).
+- **The row of coins is gone.** On a phone the currency stands where it was, beside the menu of screens. TAO's chart is the
+  first in the list under the chart's name.
+- **Trades of the loaded subnet** stand under the chart (`NetTrades.tsx`): bought against sold, then each trade with its wallet,
+  which a tap opens; the title bar has the smallest trade shown. The live tape starts six minutes back and most subnets trade a
+  few times an hour, so our server keeps the past day by subnet (`sources-trades.ts`, `tradeBook.ts`): each block is read once
+  from the archive node for all members, 100 at a time in some four seconds, the newest first, by one server at once, and the
+  last 100 trades of each subnet go to the store. The hours before are read after an answer has gone out and with the
+  half-hour's work. An answer goes back only as far as no block is missing, and the page says how far that is. What comes
+  after, the browser hears from the chain itself.
+- **Rating or Holders** on the rating tile: in its title bar beside a chart of the same subnet, over its numbers elsewhere.
+- A Trader screen nobody arranged gets all of this by itself; an arranged one keeps its tiles ("Start this screen over" in "Add
+  a tile" brings the new one).
