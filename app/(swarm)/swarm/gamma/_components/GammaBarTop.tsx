@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
 import Finder from "../../subnets/_components/Finder";
@@ -11,10 +12,10 @@ import "../../_member/member.css";
  * here on every page but the quiz. Under 1,024 px the pages are in the bar at the foot of the screen instead (TabBar,
  * beside the header: a fixed box inside its blurred glass would stick to the header). There a members' page has its name
  * in the bar, beside the logo's mark, as an app does (`title`, or the page's own), and not once more under it (tabbar.css).
- * A server component.
+ * `tabs`: what stands there instead of the pages (the Terminal's members' pages, so its tiles start higher). A server component.
  */
 const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale watch" } as const;
-export default function GammaBarTop({ links, name, title, here = "gamma" }: { links: HubLinks; name?: string; title?: string; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
+export default function GammaBarTop({ links, name, title, tabs, here = "gamma" }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>
@@ -25,7 +26,7 @@ export default function GammaBarTop({ links, name, title, here = "gamma" }: { li
           <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
         </a>
         {now ? <span className="ga-name" aria-hidden="true">{now}</span> : null}
-        {name ? <span className="ga-tag">{name}</span> : <PageTabs links={links} here={here} />}
+        {name ? <span className="ga-tag">{name}</span> : (tabs ?? <PageTabs links={links} here={here} />)}
         <nav className="ga-r" aria-label="Swarm">
           {name ? null : <Finder base={links.subnets} bar />}
           <a className="btn-out ga-back hub-go" href={links.hub}>

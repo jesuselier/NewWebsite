@@ -8,5 +8,5 @@ import Terminal from "./Terminal";
 
 export default function TerminalDesk({ base }: { base: string }) {
   const { data, failed } = useDesk<{ view: TermView; whales: WhaleView }>("terminal");
-  return data ? <Terminal view={data.view} whales={data.whales} base={base} /> : <Waiting failed={failed} tall={[512, 512, 424, 424]} />;
+  return data ? <Terminal view={data.view} whales={data.whales} base={base} /> : <Waiting failed={failed} tall={[512, 512, 512]} />;
 }

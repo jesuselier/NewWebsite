@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { KINDS, MAX_TILES, SCREENS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { KINDS, MAX_TILES, SCREENS, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useDesk } from "../../_member/useDesk";
@@ -15,7 +15,7 @@ import Icon from "./Icon";
 import { keepLayout, layoutOf, showScreen, useNarrow, useReady, useSaved } from "./store";
 import Safe from "./Safe";
 import Strip from "./Strip";
-import { TileBody, TileHead, titleOf, type Desk } from "./Tiles";
+import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
 
 const UNITS = [
   { key: "usd", label: "USD" },
@@ -23,6 +23,11 @@ const UNITS = [
 ] as const;
 /** Scrolls to a tile that is off the screen, once it is there. */
 const show = (id: string) => requestAnimationFrame(() => document.querySelector(`.tm-tile[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+/** On a phone a list was scrolled down: the next tile starts right under its tab. */
+const toTop = () => requestAnimationFrame(() => {
+  const top = (document.querySelector(".tm-grid")?.getBoundingClientRect().top ?? 0) - (document.querySelector(".tm-tabs")?.getBoundingClientRect().bottom ?? 0);
+  if (top < 0) scrollBy({ top });
+});
 type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "follow" } | null;
 const OF_TREND: readonly TileKind[] = ["trending", "fresh", "feed"];
 const WINDOWS = { add: "Add a tile", order: "Arrange", follow: "Subnets you follow", edit: "Change this tile" } as const;
@@ -30,7 +35,9 @@ const WINDOWS = { add: "Add a tile", order: "Arrange", follow: "Subnets you foll
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
  * organize the different subnets, metrics they're looking at or for"): five screens of tiles, each one the member's own to
- * change, kept in this browser. What it shows is the same page for every member.
+ * change, kept in this browser. What it shows is the same page for every member. On a computer the tiles fill the window,
+ * and one can take all of it for a while; on a phone one shows at a time, its tab over it (Jesus, Dec 29, 2026: "people can
+ * get the information they need on one screen").
  */
 export default function Terminal({ view, whales, base }: { view: TermView; whales: WhaleView; base: string }) {
   const saved = useSaved();
@@ -40,9 +47,13 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const [open, setOpen] = useState<Open>(null);
   const [look, setLook] = useState<Look | null>(null);
   const [undo, setUndo] = useState<{ was: Layout | null; words: string } | null>(null);
+  /** The tile with the whole window (a computer), and the one each screen has open (a phone). */
+  const [full, setFull] = useState<string | null>(null);
+  const [tabs, setTabs] = useState<Partial<Record<string, string>>>({});
   const screen = saved.on;
   const layout = layoutOf(saved, screen);
   const trend = useDesk<TrendPage>(layout.tiles.some((t) => OF_TREND.includes(t.kind)) ? "trending" : null);
+  const big = !narrow && layout.tiles.some((t) => t.id === full) ? full : null;
   const change = useCallback((next: Layout) => keepLayout(screen, next), [screen]);
   const close = useCallback(() => setOpen(null), []);
 
@@ -52,11 +63,34 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     return () => clearTimeout(t);
   }, [undo]);
 
+  useEffect(() => {
+    if (!big) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]") && setFull(null);
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [big]);
+
+  const tab = layout.tiles.find((t) => t.id === tabs[screen]) ?? layout.tiles[0];
+  /** Brings a tile up: its tab on a phone, its place on a computer. */
+  const go = (id: string) => {
+    if (!narrow) {
+      if (big && big !== id) setFull(null);
+      return show(id);
+    }
+    setTabs((was) => ({ ...was, [screen]: id }));
+    toTop();
+  };
   const add = (kind: TileKind) => {
     const next = addTile(layout, kind);
     change(next);
     close();
-    show(next.tiles[next.tiles.length - 1].id);
+    go(next.tiles[next.tiles.length - 1].id);
+  };
+  const again = () => {
+    setUndo({ was: layout, words: "Back to the first layout" });
+    keepLayout(screen, null);
+    setFull(null);
+    close();
   };
   const drop = (t: TileState) => {
     setUndo({ was: layout, words: `${titleOf(t, desk)} removed` });
@@ -71,45 +105,49 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     trend,
     base,
     narrow,
+    big,
     set: (id, next) => change(setTile(layout, id, next)),
     focus: (n) => {
       if (!lead) return setLook({ n });
       change(lookAt(layout, n));
-      show((n === 0 && chart ? chart : lead).id);
+      go((chart ?? lead).id);
     },
     look: setLook,
     edit: (id) => setOpen({ is: "edit", id }),
     on: lead?.n,
   };
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;
-  const full = layout.tiles.length >= MAX_TILES;
+  const packed = layout.tiles.length >= MAX_TILES;
+  /** Two of a kind are told apart by their subnets. */
+  const word = (t: TileState) => (layout.tiles.filter((x) => x.kind === t.kind).length > 1 ? titleOf(t, desk) : TABS[t.kind]);
   return (
     <div className="tm" data-on={ready || undefined}>
       <div className="tm-top">
-        <Pick label="Screen" value={screen} options={SCREENS} onPick={(key) => { setUndo(null); showScreen(key); }} />
-        <div>
-          {saved.screens[screen] && screen !== "own" ? <button type="button" className="tm-link" onClick={() => { setUndo({ was: layout, words: "Back to the first layout" }); keepLayout(screen, null); }}>Start over</button> : null}
+        <Pick label="Screen" value={screen} options={SCREENS} onPick={(key) => { setUndo(null); setFull(null); showScreen(key); }} />
+        <Strip view={view} on={(chart ?? lead)?.n} onNet={(n) => (n === 0 && !chart ? null : () => desk.focus(n))} onEdit={() => setOpen({ is: "follow" })} />
+        <div className="tm-tools">
           {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
           {layout.tiles.length > 1 ? <button type="button" className="btn-out tm-arrange" onClick={() => setOpen({ is: "order" })}>Arrange</button> : null}
-          {layout.tiles.length ? <button type="button" className="btn-out tm-add" onClick={() => setOpen({ is: "add" })}><Icon of="plus" size={20} />Add a tile</button> : null}
+          {layout.tiles.length ? <button type="button" className="btn-out tm-add" onClick={() => setOpen({ is: "add" })}><Icon of="plus" size={20} /><span>Add a tile</span></button> : null}
         </div>
       </div>
-
-      <Strip view={view} on={(chart ?? lead)?.n} onNet={(n) => (n === 0 && !chart ? null : () => desk.focus(n))} onEdit={() => setOpen({ is: "follow" })} />
+      {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
 
       {layout.tiles.length ? (
         <Grid
           key={screen}
-          layout={layout}
+          layout={narrow ? { v: 1, tiles: [tab] } : layout}
           narrow={narrow}
+          big={big}
           onLayout={change}
           title={(t) => titleOf(t, desk)}
-          head={(t) => (
+          bare={(t) => !hasHead(t, desk)}
+          head={(t) => narrow ? <TileHead t={t} desk={desk} /> : (
             <>
               <TileHead t={t} desk={desk} />
               <span className="tm-acts">
                 <button type="button" onClick={() => desk.edit(t.id)}><span className="sr-only">Change {titleOf(t, desk)}</span><Icon of="edit" size={20} /></button>
-                <button type="button" onClick={() => drop(t)}><span className="sr-only">Remove {titleOf(t, desk)}</span><Icon of="close" size={20} /></button>
+                <button type="button" onClick={() => setFull(big ? null : t.id)}><span className="sr-only">{big ? "Show every tile again" : `Give ${titleOf(t, desk)} the whole screen`}</span><Icon of={big ? "small" : "big"} size={20} /></button>
               </span>
             </>
           )}
@@ -124,13 +162,31 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
 
       <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
-        {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{full ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}</> : null}
+        {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}{saved.screens[screen] && screen !== "own" ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
         {open?.is === "follow" ? <Follows rows={view.rows} /> : null}
         {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} /> : null}
       </Window>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
 
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { keepLayout(screen, undo.was); setUndo(null); }}>Undo</button></p> : null}
+    </div>
+  );
+}
+
+/** One tile at a time on a phone: every tile's name in a row that stays under the bar, and the open one's own choices. */
+function Tabs({ tiles, on, word, onPick, onEdit }: { tiles: readonly TileState[]; on: string; word: (t: TileState) => string; onPick: (id: string) => void; onEdit: () => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  // the open one is brought into the row, which a tap on a subnet can change too
+  useEffect(() => {
+    const el = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el) row.current?.scrollTo({ left: el.offsetLeft - (row.current.clientWidth - el.offsetWidth) / 2, behavior: "smooth" });
+  }, [on]);
+  return (
+    <div className="tm-tabs">
+      <div ref={row} role="group" aria-label="Tiles">
+        {tiles.map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}</button>)}
+      </div>
+      <button type="button" className="tm-more" onClick={onEdit}><span className="sr-only">Change this tile</span><Icon of="edit" size={20} /></button>
     </div>
   );
 }

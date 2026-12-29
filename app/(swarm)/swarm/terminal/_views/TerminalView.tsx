@@ -14,20 +14,21 @@ import "../../trending/_components/trending.css";
 import "../_components/terminal.css";
 
 // The members' terminal (Dec 28, 2026). joinswarm.ai/terminal shows members this, and everyone else terminal/page.tsx.
-// Its numbers come after it (lib/hub/sources-desk.ts).
+// Its numbers come after it (lib/hub/sources-desk.ts). On a computer the bar has the members' pages in it and the tiles
+// start right under one row of controls, so a whole screen of them shows at once (Dec 29, 2026).
 export default function TerminalView({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh tmv">
       <DeskFirst page="terminal" />
-      <GammaBarTop links={links} here="terminal" />
+      <GammaBarTop links={links} here="terminal" tabs={<MemberTabs links={links} here="terminal" />} />
       <main>
         <div className="tm-in">
-          <header className="tm-title"><h1>Terminal</h1><MemberTabs links={links} here="terminal" /></header>
+          <h1 className="sr-only">Terminal</h1>
           <TerminalDesk base={links.subnets} />
           <details className="hr">
             <summary>How to read this</summary>
             <dl className="sf-why">
-              <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, pull its bottom right corner to resize it, and use the sliders to choose what it shows. Your screens are kept in this browser.</dd></div>
+              <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, pull its bottom right corner to resize it, and use the sliders to choose what it shows. The arrows beside them give it the whole screen, and Escape gives it back. Your screens are kept in this browser.</dd></div>
               <div><dt>Tap a subnet</dt><dd>In any list, and the charts and the biggest wallets go to it, unless you told one to stay where it is.</dd></div>
               <div><dt>Follow a subnet</dt><dd>The plus over the tiles, or the star in a subnet&rsquo;s window. The row on top and the Following part of Activity are yours alone.</dd></div>
               <div><dt>Filters</dt><dd>The sliders on Watchlist, Trending and Movers leave out subnets by market cap, volume or score.</dd></div>

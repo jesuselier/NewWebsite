@@ -113,9 +113,10 @@ export function hourStep(readAt: number, now: number): number | null {
 export function changeOf(r: Pick<TermRow, "hour" | "was">, back: Back, live: Live, view: Pick<TermView, "at" | "taoHour">): number | null {
   let was: number | null = null;
   if (back === "h1") {
-    const i = hourStep(view.at, live.at);
-    const [px, tao] = i === null ? [null, null] : [r.hour[i], view.taoHour[i]];
-    was = px === null ? null : live.unit === "usd" ? tao && px * tao : px;
+    // a reading that did not come through left every subnet's hour blank for ten minutes: the one next to it stands in
+    const s = hourStep(view.at, live.at);
+    const i = s === null ? undefined : [s, s + 1, s - 1].find((x) => r.hour[x] && (live.unit === "tao" || view.taoHour[x]));
+    was = i === undefined ? null : live.unit === "usd" ? r.hour[i]! * view.taoHour[i]! : r.hour[i];
   } else was = (live.unit === "usd" ? r.was.usd : r.was.tao)[BACKS.findIndex((b) => b.key === back) - 1];
   const now = live.px === null ? null : live.unit === "usd" ? (live.usd === null ? null : live.px * live.usd) : live.px;
   return was && now !== null ? now / was - 1 : null;
@@ -226,7 +227,7 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   chart: { name: "Price chart", line: "Candlesticks for TAO or any subnet", w: 7, h: 5, minW: 4, minH: 4 },
   list: { name: "Watchlist", line: "Your subnets, your numbers", w: 5, h: 5, minW: 3, minH: 3 },
   stats: { name: "One subnet", line: "Its key numbers in color", w: 4, h: 5, minW: 3, minH: 3 },
-  holders: { name: "Biggest wallets", line: "Who owns the subnet you tap", w: 4, h: 5, minW: 4, minH: 3 },
+  holders: { name: "Biggest wallets", line: "Who owns the subnet you tap", w: 4, h: 5, minW: 3, minH: 3 },
   tape: { name: "Live trades", line: "Every trade as its block arrives", w: 4, h: 5, minW: 3, minH: 3 },
   feed: { name: "Activity", line: "Trades, moves and new subnets together", w: 4, h: 6, minW: 3, minH: 3 },
   trending: { name: "Trending", line: "Moves over 5%, the newest on top", w: 4, h: 6, minW: 3, minH: 3 },
@@ -241,6 +242,11 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   season: { name: "Subnet season", line: "How many subnets beat TAO", w: 4, h: 3, minW: 3, minH: 2 },
 };
 export const KINDS = Object.keys(TILES) as TileKind[];
+/** What a tile's tab says on a phone, where one tile shows at a time. */
+export const TABS: Readonly<Record<TileKind, string>> = {
+  chart: "Chart", list: "Watchlist", stats: "Numbers", holders: "Wallets", tape: "Trades", feed: "Activity", trending: "Trending", fresh: "New",
+  movers: "Movers", moves: "Moves", whales: "Whales", teams: "Teams", wallet: "My wallet", trend: "TAO trend", months: "Months", season: "Season",
+};
 export const COLUMNS = 12;
 export const MAX_H = 10;
 export const MAX_TILES = 24;
@@ -366,7 +372,43 @@ export const SCREENS = [
   { key: "own", label: "My own", short: "Mine" },
 ] as const;
 export type ScreenKey = (typeof SCREENS)[number]["key"];
+/** Each fills one computer screen (Jesus, Dec 29, 2026: "ways to optimize the site so people can get the information they
+ * need on one screen for the terminal"): ten rows with no hole, and the grid makes the rows as tall as the window allows. */
+export const FIT = 10;
 export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
+  // one subnet in the middle, with its numbers and its owners under its chart; what to look at on both sides
+  trader: make([
+    { kind: "list", w: 3, h: 10, cols: ["price", "d1", "vol"] },
+    { kind: "chart", w: 6, h: 6, n: 64 },
+    { kind: "trending", w: 3, h: 5 },
+    { kind: "tape", w: 3, h: 5 },
+    { kind: "stats", w: 3, h: 4, n: 64 },
+    { kind: "holders", w: 3, h: 4, n: 64 },
+  ]),
+  radar: make([
+    { kind: "fresh", w: 4, h: 10 },
+    { kind: "trending", w: 4, h: 10 },
+    { kind: "feed", w: 4, h: 10 },
+  ]),
+  whales: make([
+    { kind: "moves", w: 7, h: 5 },
+    { kind: "tape", w: 5, h: 5 },
+    { kind: "whales", w: 7, h: 5 },
+    { kind: "teams", w: 5, h: 5 },
+  ]),
+  holder: make([
+    { kind: "list", w: 6, h: 6, cols: ["score", "d90", "revenue", "inflation", "team"], sort: "score" },
+    { kind: "stats", w: 3, h: 6, n: 64 },
+    { kind: "wallet", w: 3, h: 6 },
+    { kind: "trend", w: 3, h: 4 },
+    { kind: "months", w: 6, h: 4 },
+    { kind: "season", w: 3, h: 4 },
+  ]),
+  own: { v: 1, tiles: [] },
+};
+/** The screens as they started until Dec 29, 2026, two of them taller than any window. A tap on a subnet was enough to keep
+ * one, so a kept screen that still has these tiles at these sizes was never arranged by anybody. */
+const BEFORE: Partial<Record<ScreenKey, Layout>> = {
   trader: make([
     { kind: "chart", w: 7, h: 6, n: 64 },
     { kind: "list", w: 5, h: 6, cols: ["price", "h1", "d1", "vol"] },
@@ -393,8 +435,24 @@ export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
     { kind: "season", w: 5, h: 4 },
     { kind: "wallet", w: 7, h: 4 },
   ]),
-  own: { v: 1, tiles: [] },
 };
+const shape = (l: Layout): string => l.tiles.map((t) => `${t.kind}${t.w}x${t.h}`).join();
+/** A kept screen nobody arranged gets the new start, with everything that was chosen in it: the subnet, the range, the lines, the wallet. */
+function renewed(key: ScreenKey, kept: Layout): Layout {
+  const old = BEFORE[key];
+  if (!old || shape(old) !== shape(kept)) return kept;
+  const n = kept.tiles.find((t) => t.kind === "chart")?.n;
+  return {
+    v: 1,
+    tiles: STARTS[key].tiles.map((t) => {
+      const i = old.tiles.findIndex((x) => x.kind === t.kind);
+      if (i < 0) return n && t.n !== undefined ? { ...t, n } : t;
+      const was = old.tiles[i];
+      const own = Object.entries(kept.tiles[i]).filter(([k, v]) => !["id", "kind", "w", "h"].includes(k) && JSON.stringify(v) !== JSON.stringify(was[k as keyof TileState]));
+      return { ...t, ...Object.fromEntries(own) };
+    }),
+  };
+}
 /** What is kept in the browser: the screen that is open, and every screen that was changed. */
 export type Saved = { v: 1; on: ScreenKey; screens: Partial<Record<ScreenKey, Layout>> };
 export const FRESH: Saved = { v: 1, on: "trader", screens: {} };
@@ -405,7 +463,7 @@ export function parseSaved(text: string | null): Saved {
     const screens: Saved["screens"] = {};
     for (const { key } of SCREENS) {
       const l = parseLayout(raw.screens?.[key]);
-      if (l) screens[key] = l;
+      if (l) screens[key] = renewed(key, l);
     }
     return { v: 1, on: SCREENS.find((x) => x.key === raw.on)?.key ?? "trader", screens };
   } catch {
