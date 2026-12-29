@@ -63,6 +63,25 @@ test("a gain is what the worth did apart from what was put in: prices, rewards a
   assert.equal(B.worthOver([0, 1], [new Map(), new Map()], () => 1).by, null);
 });
 
+test("bought and sold again between two moments of the chart: what that made counts, and is the same however far apart they are", () => {
+  // 100 TAO; 10 of it into subnet 64 at hour 1, back as 12 at hour 3, and 5 into it at hour 9, worth 6 at the end
+  const deeds = [[1, 64, 10, -10], [3, 64, -12, 12], [9, 64, 5, -5]];
+  const had = (t) => new Map(t < 1 ? [[0, 100]] : t < 3 ? [[0, 90], [64, 100]] : t < 9 ? [[0, 102]] : [[0, 97], [64, 50]]);
+  const px = (n, t) => (n === 0 ? 1 : t < 9 ? 0.1 + 0.01 * t : 0.12);
+  const over = (grid) => B.worthOver(grid, grid.map(had), (n, i) => px(n, grid[i]), grid.slice(1).map((t, i) => {
+    const m = new Map();
+    for (const [at, n, by, tao] of deeds) if (at > grid[i] && at <= t) m.set(n, (m.get(n) ?? 0) + by).set(0, (m.get(0) ?? 0) + tao);
+    return m;
+  }));
+  for (const grid of [[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], [0, 4, 8, 10], [0, 5, 10], [0, 10]]) {
+    const w = over(grid);
+    near(w.gain, 3, 1e-9);
+    near(w.each.get(64).gain, 3, 1e-9);
+    near(w.gain, w.worth[w.worth.length - 1] - w.worth[0], 1e-9);
+    near(w.moved, 0, 1e-9);
+  }
+});
+
 test("the chart's moments and prices: the clock's own steps, the open of a candle, else the last close", () => {
   const g = B.gridOf(1.5 * H, 5.2 * H, H);
   assert.deepEqual(g.map((t) => t / H), [1.5, 2, 3, 4, 5, 5.2]);
@@ -79,9 +98,10 @@ test("the chart's moments and prices: the clock's own steps, the open of a candl
   assert.equal(B.priceIn(c, H, 3.5 * H), 11);
   assert.equal(B.priceIn(c, H, H), null);
   for (const r of B.BAG_RANGES) assert.equal(B.gridOf(0, r.span, r.step).length, r.span / r.step + 1, r.key);
-  const bw = B.bestWorst([0, 12 * H, D, 2 * D], [0, 5, 3, 13], D);
+  const bw = B.bestWorst([0, 12 * H, D, 2 * D], { made: [0, 5, 3, 13], worth: [9, 9, 9, 9] }, D);
   assert.deepEqual(bw, { best: { t: D, by: 10 }, worst: { t: 0, by: 3 } });
-  assert.equal(B.bestWorst([0, H], [0, 5], D), null, "one day has no best and worst");
+  assert.equal(B.bestWorst([0, H], { made: [0, 5], worth: [9, 9] }, D), null, "one day has no best and worst");
+  assert.deepEqual(B.bestWorst([0, D, 2 * D, 3 * D, 4 * D], { made: [0, 0, 5, 7, 7], worth: [0, 0, 9, 9, 9] }, D), { best: { t: D, by: 5 }, worst: { t: 3 * D, by: 0 } }, "nor is a day before anything was held one");
 });
 
 test("the alerts: only what is held, major moves alone, each once, the newest first", () => {
@@ -121,8 +141,11 @@ test("the addresses and amounts stay in the browser: none of the page's files ca
   }
   const past = read(`${DIR}_components/past.ts`);
   // the public node is asked gently: few blocks at a time, a rest when it says no, and only while the page is looked at
-  assert.match(past, /const LOOKS = 96;\nconst FULLS = 24;/);
-  assert.match(past, /const REST_MS = \[2_000, 8_000, 15_000, 20_000\] as const;/);
+  assert.match(past, /const LANES = 8;\nconst BURST = 150;\nconst EACH_SECOND = 3\.3;/, "under its 370 requests a minute");
+  assert.match(past, /const REST_MS = \[1_000, 3_000, 8_000, 15_000\] as const;/);
+  // one page of the member's reads at a time, and the others show what it finds
+  assert.match(past, /navigator\.locks\.request\("swarm-bags", run\)/);
+  assert.match(past, /addEventListener\("storage", other\)/);
   assert.match(past, /while \(document\.visibilityState === "visible"\)/);
   assert.match(read("lib/hub/burnsLive.ts"), /export const ARCHIVE_HTTP = "https:\/\/archive\.chain\.opentensor\.ai:443";/);
   // the page everyone else gets shows nothing but the door

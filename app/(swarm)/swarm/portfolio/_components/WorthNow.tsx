@@ -1,19 +1,23 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { BAG_RANGES, type BagRange } from "@/lib/hub/bags";
+import { BAG_RANGES } from "@/lib/hub/bags";
 import { utcClock, utcDay } from "@/lib/hub/format";
 import Pick from "../../subnets/_components/Pick";
 import { Pct, Tick } from "../../terminal/_components/bits";
-import { toggleHidden } from "./store";
+import { putRange, toggleHidden } from "./store";
 import type { Bagful } from "./useBags";
 import WorthChart from "./WorthChart";
 
 /** What it is all worth, what it made, its line over the range and the choice of ranges: the page's and the Terminal's. `side`: beside the total. */
-export default function WorthNow({ b, range, onRange, side }: { b: Bagful; range: BagRange; onRange: (next: BagRange) => void; side?: ReactNode }) {
+export default function WorthNow({ b, side }: { b: Bagful; side?: ReactNode }) {
   const [at, setAt] = useState<number | null>(null);
-  const { w, grid, total, drawn, money, signed, spec, past } = b;
+  const { w, grid, total, drawn, sure, money, signed, range, spec, past } = b;
+  const done = Math.round((past.busy ?? 0.97) * 100);
+  const slow = past.failed ? "The chain is slow, asking again" : null;
   const shown = at === null || at >= grid.length ? null : { worth: w.worth[at], made: w.made[at], t: grid[at] };
+  // a line that falls beside a gain: money went out. Said from a hundredth of the most there was
+  const moved = Math.abs(w.moved) >= Math.max(...w.worth) / 100;
   const words = `${money(shown?.worth ?? total)}${shown ? `, ${utcDay(shown.t)}, ${utcClock(shown.t)}` : ""}`;
   return (
     <>
@@ -22,13 +26,15 @@ export default function WorthNow({ b, range, onRange, side }: { b: Bagful; range
         {side}
       </div>
       <p className="pf-by">
-        {shown ? <><b className={shown.made >= 0 ? "up" : "dn"}>{signed(shown.made)}</b><i>{utcDay(shown.t)}, {utcClock(shown.t)}</i></>
-          : drawn ? <><b className={w.gain >= 0 ? "up" : "dn"}>{signed(w.gain)}</b><Pct by={w.by} none="" /><i>{spec.label}</i></> : <i>&nbsp;</i>}
+        {shown ? <>{sure ? <b className={shown.made >= 0 ? "up" : "dn"}>{signed(shown.made)}</b> : null}<i>{utcDay(shown.t)}, {utcClock(shown.t)}</i></>
+          // what it made waits for every trade in the range: half of them would be a wrong number
+          : drawn && !sure ? <><i role="status">{slow ?? "Finding your trades"}</i><s aria-hidden="true"><u style={{ width: `${done}%` }} /></s></>
+          : drawn ? <><b className={w.gain >= 0 ? "up" : "dn"}>{signed(w.gain)}</b><Pct by={w.by} none="" /><i>{spec.label}</i>{moved ? <i>{money(Math.abs(w.moved))} {w.moved > 0 ? "added" : "taken out"}</i> : null}</> : <i>&nbsp;</i>}
       </p>
-      {drawn ? <WorthChart grid={grid} worth={w.worth} trades={b.trades} up={w.gain >= 0} at={shown ? at : null} onAt={setAt} words={words} /> : (
-        <div className="pf-read"><p role="status">{past.busy === null ? "Reading the prices" : "Reading your wallet\u2019s past"}</p><i><u style={{ width: `${Math.round((past.busy ?? 0.9) * 100)}%` }} /></i></div>
+      {drawn ? <WorthChart grid={grid} worth={w.worth} trades={b.trades} up={sure ? w.gain >= 0 : total >= w.worth[0]} at={shown ? at : null} onAt={setAt} words={words} /> : (
+        <div className="pf-read"><p role="status">{past.line ? "Reading the prices" : (slow ?? "Reading your wallet")}</p><i><u style={{ width: `${past.line ? 90 : 40}%` }} /></i></div>
       )}
-      <Pick wide label="Range" value={range} options={BAG_RANGES} onPick={(k) => { setAt(null); onRange(k); }} />
+      <Pick wide label="Range" value={range} options={BAG_RANGES} onPick={(k) => { setAt(null); putRange(k); }} />
     </>
   );
 }

@@ -12,7 +12,10 @@ const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const near = (a, b, by = 1e-9) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
 const HEAD = 1_000_000;
 const px = (n) => (n === 0 ? 1 : 0.1);
-/** A chain with one wallet on it: `acts` change what it has at their block. Rewards: one part in a million a block. */
+/**
+ * A chain with one wallet on it: `acts` change what it has at their block. Rewards: one part in a million a block. `m`:
+ * what the block's events say of it, when that is more than one trade for the TAO that moved.
+ */
 function chain(acts, start = { x: 0, f: 0, h: {} }, rewards = 0) {
   const at = (b) => {
     const s = { x: start.x, f: start.f, h: { ...start.h } };
@@ -24,18 +27,27 @@ function chain(acts, start = { x: 0, f: 0, h: {} }, rewards = 0) {
   };
   let looks = 0;
   let fulls = 0;
+  let events = 0;
   return {
     look: (b) => (looks++, ((s) => [b, s.x, s.f])(at(b))),
     full: (b) => (fulls++, ((s) => ({ b, t: b * 12_000, x: s.x, f: s.f, h: [...(s.f ? [[0, s.f]] : []), ...Object.entries(s.h).map(([n, x]) => [Number(n), x])] }))(at(b))),
-    count: () => ({ looks, fulls }),
+    act: (b) => (events++, { b, m: acts.filter((a) => a.b === b).flatMap((a) => a.m ?? Object.entries(a.h ?? {}).map(([n, by]) => [Number(n), by, Math.abs(a.tao ?? 0) > 0.01 ? Math.abs(a.tao) : 0])) }),
+    count: () => ({ looks, fulls, events }),
   };
 }
-function find(c, from, also = []) {
-  let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);
+/** Asks as the browser does (past.ts), one round after the other; `each` sees the book after every one. */
+function find(c, from, each = () => {}, k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)])) {
   let rounds = 0;
-  for (let next; (next = W.nextLooks(W.lineOf(k), from, 96)).length; rounds++) { assert.ok(next.length <= 96 && rounds < 60 && next.every((b) => b >= from && b < HEAD)); k = W.withRead(k, next.map(c.look), []); }
-  for (let next; (next = W.nextFulls(k, from, px, also)).length; rounds++) { assert.ok(rounds < 200); k = W.withRead(k, [], next.slice(0, 16).map(c.full)); }
-  return { k, rounds };
+  for (; ; rounds++) {
+    assert.ok(rounds < 400, "it comes to an end");
+    const acts = W.nextActs(k, from).slice(0, 3);
+    const fulls = W.nextFulls(k, from, px, true).slice(0, 7);
+    const looks = W.nextLooks(W.lineOf(k), from, rounds % 2 === 0);
+    if (!acts.length && !fulls.length && !looks.length) return { k, rounds };
+    assert.ok(looks.length <= 12 && looks.every((b) => b >= from && b <= k.fulls.at(-1).b));
+    k = W.withRead(k, looks.map(c.look), fulls.map(c.full), acts.map(c.act));
+    each(k);
+  }
 }
 
 test("every trade is found to its block, with the price that was really paid, in few questions", () => {
@@ -48,17 +60,54 @@ test("every trade is found to its block, with the price that was really paid, in
     { b: 990_000, x: 1 }, // something signed that is no trade
   ]);
   const { k, rounds } = find(c, 600_000);
-  const s = W.storyOf([k], 600_000, px);
+  const s = W.storyOf([k], px);
   assert.deepEqual(s.deeds.map((d) => [d.b, d.n, d.buy, d.tokens]), [[950_001, 51, true, 12], [950_000, 64, false, 245], [800_777, 64, true, 290], [800_001, 64, true, 200]]);
   near(s.deeds[3].tao, 20.01, 1e-9);
   assert.deepEqual(s.flows.map((f) => [f.b, f.n, f.tokens]), [[700_123, 0, 100]]);
-  assert.ok(s.since <= 600_000 * 12_000);
+  assert.ok(s.sinceBlock <= 600_000);
   const n = c.count();
-  assert.ok(n.looks < 330 && n.fulls <= 14 && rounds < 8, JSON.stringify({ ...n, rounds }));
-  // a wallet nothing happened to takes one round of them
+  assert.ok(n.looks < 330 && n.fulls <= 9 && n.events === 6 && rounds < 45, JSON.stringify({ ...n, rounds }));
+  // a wallet nothing happened to takes only the first look at the way there
   const quiet = chain([], { x: 9, f: 5, h: { 64: 100 } });
-  find(quiet, 600_000);
-  assert.deepEqual(quiet.count(), { looks: 13, fulls: 2 });
+  find(quiet, 949_600);
+  assert.deepEqual(quiet.count(), { looks: 8, fulls: 8, events: 0 });
+});
+
+test("the newest trade shows first, and each one as soon as it is found", () => {
+  // Jesus, Dec 29, 2026: "reading your wallets past looks stuck", "recent trades doesnt show anything"
+  const c = chain(Array.from({ length: 12 }, (_, i) => ({ b: 951_111 + i * 4_000, tao: -1, h: { 64: 10 } })), { x: 1, f: 50, h: {} });
+  const seen = [];
+  const { k } = find(c, 949_600, (book) => seen.push([W.storyOf([book], px).deeds, W.lineOf(book).length]));
+  assert.ok(seen.findIndex(([d]) => d.length) <= 6, "the first in a few trips to the node");
+  assert.ok(new Set(seen.map(([d]) => d.length)).size > 4, "and then more and more of them");
+  const all = W.storyOf([k], px).deeds.map((d) => d.b);
+  assert.equal(all.length, 12);
+  // what shows is always the newest of them, without a hole, at the price that stays
+  for (const [d] of seen) assert.deepEqual(d.map((x) => [x.b, x.tokens, x.tao]), all.slice(0, d.length).map((b) => [b, 10, 1]));
+});
+
+test("the names of the blocks asked for next came along with the answer before", () => {
+  const c = chain(Array.from({ length: 9 }, (_, i) => ({ b: 951_111 + i * 5_003, tao: -1, h: { 64: 10 } })), { x: 1, f: 50, h: {} });
+  let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);
+  const names = new Set([HEAD, ...W.gridOf(W.lineOf(k), 949_600)]);
+  for (let i = 0, next; (next = W.nextLooks(W.lineOf(k), 949_600, i % 2 === 0)).length; i++) {
+    for (const b of next) assert.ok(names.has(b), `${b}`);
+    for (const b of W.aheadOf(W.lineOf(k), next)) names.add(b);
+    k = W.withRead(k, next.map(c.look));
+  }
+  assert.equal(W.nextActs(k, 949_600).length, 9);
+});
+
+test("what is being asked is not asked twice, and an answer that never came is asked again", () => {
+  const c = chain([{ b: 960_000, tao: -1, h: { 64: 10 } }, { b: 980_000, tao: -1, h: { 64: 10 } }], { x: 1, f: 50, h: {} });
+  let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);
+  const busy = new Set();
+  for (let next; (next = W.nextLooks(W.lineOf(k), 949_600, true, busy)).length; ) { assert.ok(next.every((b) => !busy.has(b))); next.forEach((b) => busy.add(b)); }
+  // half of them come back
+  const back = [...busy].filter((_, i) => i % 2);
+  k = W.withRead(k, back.map(c.look));
+  const { k: done } = find(c, 949_600, undefined, k);
+  assert.deepEqual(W.storyOf([done], px).deeds.map((d) => d.b), [980_000, 960_000]);
 });
 
 test("a visit later asks only for what is new, and what is kept is small", () => {
@@ -70,83 +119,178 @@ test("a visit later asks only for what is new, and what is kept is small", () =>
   assert.equal(W.upToDate(k, { x: 5, f: 40, h: [[0, 40], [64, 100]] }, px), false, "it signed something");
   assert.equal(W.upToDate(k, { x: 4, f: 45, h: [[0, 45], [64, 100]] }, px), false, "TAO came in");
   assert.equal(W.upToDate(k, { x: 4, f: 40, h: [[0, 40], [64, 150]] }, px), false, "tokens came in");
-  assert.deepEqual([W.nextLooks(W.lineOf(k), 600_000, 48), W.nextFulls(k, 600_000, px), W.nextEvents(k, 600_000, px)], [[], [], []], "nothing left to ask");
+  assert.deepEqual([W.nextLooks(W.lineOf(k), 600_000), W.nextFulls(k, 600_000, px, true), W.nextActs(k, 600_000)], [[], [], []], "nothing left to ask");
   // three thousand blocks later it sold
   const later = chain([...acts, { b: HEAD + 1_500, tao: 12, h: { 64: -100 } }], { x: 3, f: 50, h: {} });
   k = W.withRead(k, [], [later.full(HEAD + 3_000)]);
-  const next = W.nextLooks(W.lineOf(k), 600_000, 48);
+  const next = W.nextLooks(W.lineOf(k), 600_000);
   assert.ok(next.length && next.every((b) => b > HEAD), "only since the last visit");
-  for (let n = next; n.length; n = W.nextLooks(W.lineOf(k), 600_000, 48)) k = W.withRead(k, n.map(later.look), []);
-  for (let n; (n = W.nextFulls(k, 600_000, px)).length; ) k = W.withRead(k, [], n.map(later.full));
-  assert.deepEqual(W.storyOf([k], 600_000, px).deeds.map((d) => [d.b, d.buy, d.tao]), [[HEAD + 1_500, false, 12], [900_000, true, 10]]);
-  // before the new block is found, what was known stays known up to the last visit
-  assert.ok(JSON.stringify(W.thin(k)).length < 2_000);
+  k = find(later, 600_000, undefined, k).k;
+  assert.ok(later.count().looks < 60 && later.count().events === 1);
+  assert.deepEqual(W.storyOf([k], px).deeds.map((d) => [d.b, d.buy, d.tao]), [[HEAD + 1_500, false, 12], [900_000, true, 10]]);
+  assert.ok(JSON.stringify(W.thin(k)).length < 6_000);
 });
 
 test("tokens that went from one subnet into another, and tokens somebody sent", () => {
-  const c = chain([{ b: 900_000, tao: -0.0001, h: { 64: -100, 51: 90 } }, { b: 910_000, x: 0, h: { 4: 500 } }, { b: 920_000, h: { 51: -40 } }], { x: 1, f: 3, h: { 64: 300 } });
-  let { k } = find(c, 600_000);
-  assert.deepEqual(W.nextEvents(k, 600_000, px), [900_000], "the block's own events say what it was for");
-  // until they were read nothing is said about it, nor about what came before: a guessed price would be a wrong profit
-  assert.deepEqual(W.storyOf([k], 600_000, px).deeds, []);
-  assert.equal(W.storyOf([k], 600_000, px).sinceBlock, 900_000);
-  const without = W.storyOf([{ ...k, fulls: k.fulls.map((r) => (r.b === 900_000 ? { ...r, s: [] } : r)) }], 600_000, px);
-  assert.deepEqual(without.deeds.map((d) => [d.n, d.buy, d.tao]).sort((a, b) => a[0] - b[0]), [[51, true, 9], [64, false, 10]], "at what they are worth when the events say nothing");
-  k = { ...k, fulls: k.fulls.map((r) => (r.b === 900_000 ? { ...r, s: [[64, -9.7], [51, 9.7]] } : r)) };
-  assert.deepEqual(W.nextEvents(k, 600_000, px), []);
-  const s = W.storyOf([k], 600_000, px);
+  const swap = { b: 900_000, tao: -0.0001, h: { 64: -100, 51: 90 }, m: [[64, -100, 9.7], [51, 90, 9.7]] };
+  const c = chain([swap, { b: 910_000, x: 0, h: { 4: 500 } }, { b: 920_000, h: { 51: -40 } }], { x: 1, f: 3, h: { 64: 300 } });
+  const { k } = find(c, 600_000);
+  const s = W.storyOf([k], px);
   assert.deepEqual(s.deeds.map((d) => [d.b, d.n, d.buy, d.tao]).sort((a, b) => a[1] - b[1]), [[900_000, 51, true, 9.7], [900_000, 64, false, 9.7]]);
-  assert.deepEqual(s.flows.map((f) => [f.b, f.n, f.tokens]), [[920_000, 51, -40], [910_000, 4, 500]], "sent out, and sent in though nothing was signed here");
-  // two trades in one block share the TAO by what they are worth
-  const both = find(chain([{ b: 900_000, tao: -30, h: { 64: 100, 51: 200 } }], { x: 1, f: 40, h: {} }), 600_000).k;
-  const two = W.storyOf([{ ...both, fulls: both.fulls.map((r) => (r.b === 900_000 ? { ...r, s: [] } : r)) }], 600_000, px);
-  assert.deepEqual(two.deeds.map((d) => [d.n, d.tao]).sort((a, b) => a[0] - b[0]), [[51, 20], [64, 10]]);
+  assert.deepEqual(s.flows.map((f) => [f.n, f.tokens]), [[51, -40], [4, 500]], "sent out, and sent in though nothing was signed here");
+  // what was signed for is known to its block; what came by itself to its day, and in a week to its hours
+  assert.equal(s.flows[0].b, 920_000);
+  assert.ok(s.flows[1].b >= 910_000 && s.flows[1].b <= 917_200, `${s.flows[1].b}`);
+  const week = W.storyOf([find(chain([{ b: 970_000, x: 0, h: { 4: 500 } }], { x: 0, f: 3, h: {} }), 949_600).k], px).flows;
+  assert.ok(week.length === 1 && week[0].b >= 970_000 && week[0].b <= 971_200, JSON.stringify(week));
+  // until its events were read nothing is said about a block, nor about what came before: a guessed price would be a wrong profit
+  const unread = W.storyOf([{ ...k, acts: k.acts.filter((a) => a.b !== 900_000) }], px);
+  assert.deepEqual([unread.deeds, unread.sinceBlock], [[], 900_000]);
+  assert.deepEqual(W.nextActs({ ...k, acts: k.acts.filter((a) => a.b !== 900_000) }, 600_000), [900_000]);
+  // two trades in one block, each for its own TAO
+  const both = find(chain([{ b: 900_000, tao: -30, h: { 64: 100, 51: 200 }, m: [[64, 100, 11], [51, 200, 19]] }], { x: 1, f: 40, h: {} }), 600_000).k;
+  assert.deepEqual(W.storyOf([both], px).deeds.map((d) => [d.n, d.tao]).sort((a, b) => a[0] - b[0]), [[51, 19], [64, 11]]);
+});
+
+test("tokens sent in and sold soon after: they were there before the sale, at what they were worth", () => {
+  // on a real wallet: 82.7 tokens bought, 383.8 sent in by another, all of them sold, between two of the readings
+  const c = chain([{ b: 990_000, tao: -10, h: { 51: 83 } }, { b: 990_260, x: 0, h: { 51: 384 } }, { b: 990_495, tao: 56, h: { 51: -467 } }, { b: 992_000, tao: -30, h: { 51: 250 } }], { x: 4, f: 90, h: {} });
+  for (const from of [949_600, 400_000]) {
+    const { k } = find(c, from);
+    const s = W.storyOf([k], () => 0.12);
+    assert.deepEqual(s.deeds.map((d) => [d.b, d.buy, Math.round(d.tokens)]), [[992_000, true, 250], [990_495, false, 467], [990_000, true, 83]]);
+    assert.ok(s.flows.length === 1 && s.flows[0].b > 990_000 && s.flows[0].b <= 990_495 && Math.abs(s.flows[0].tokens - 384) < 2, JSON.stringify(s.flows));
+    const l = W.lotsOf(s, new Map(), (n, b) => W.heldAt(k, b - 1).get(n) ?? 0, () => 1, () => 0.12);
+    near(l.closed[0].tao, 56 - 10 - 384 * 0.12, 0.3);
+    near(l.lots.get(51).tao, 30, 0.1);
+  }
+});
+
+test("a payout every day is not hunted day by day", () => {
+  const c = chain([...Array.from({ length: 60 }, (_, i) => ({ b: 562_000 + i * 7_200, x: 0, h: { 80: 220 } })), ...Array.from({ length: 8 }, (_, i) => ({ b: 640_000 + i * 45_000, tao: 9, h: { 80: -1_300 } }))], { x: 40, f: 5, h: { 80: 400 } });
+  const { k } = find(c, 400_000);
+  const { looks, fulls } = c.count();
+  assert.ok(fulls < 230, `${fulls} readings of all it held`);
+  // the steps of the week on the screen are for the week: what lies before it is not read as closely, though it is known
+  const had = k.fulls.length;
+  const wide = W.withRead({ looks: W.lineOf(k), fulls: k.fulls.filter((r, i) => i === 0 || r.b > 949_600), acts: k.acts }, []);
+  assert.ok(had > 40 && W.nextFulls(wide, 949_600, () => 0.01, true).every((b) => b > 949_600 - 50_400));
+  const s = W.storyOf([k], () => 0.01);
+  assert.equal(s.deeds.length, 8);
+  const { closed, blind } = W.lotsOf(s, new Map(), (n, b) => W.heldAt(k, b - 1).get(n) ?? 0, () => 1, () => 0.01);
+  assert.ok(looks < 1_500 && closed.length + blind.length === 8 && blind.length <= 1, JSON.stringify([looks, blind.length]));
+  // paid out at 0.01 each, sold at 0.007
+  assert.ok(closed.every((x) => x.tao < 0 && x.tao > -5), JSON.stringify(closed.map((x) => x.tao)));
+});
+
+test("tokens moved from one validator to another are no trade", () => {
+  // the same wallet, the same subnet: nothing was bought. It signed something, and that is all
+  const c = chain([{ b: 900_000, tao: -10, h: { 64: 100 } }, { b: 930_000, m: [] }], { x: 1, f: 30, h: {} });
+  const s = W.storyOf([find(c, 600_000).k], px);
+  assert.deepEqual([s.deeds.map((d) => d.b), s.flows], [[900_000], []]);
 });
 
 test("the member's own wallets are one: what one sent the other is no trade, and keeps its entry", () => {
   const a = chain([{ b: 800_000, tao: -10, h: { 64: 100 } }, { b: 900_000, tao: -0.0002, h: { 64: -100 } }, { b: 905_000, tao: -5 }], { x: 1, f: 30, h: {} });
   const b = chain([{ b: 900_000, x: 0, h: { 64: 100 } }, { b: 905_000, x: 0, tao: 5 }], { x: 7, f: 60, h: {} });
   const ka = find(a, 600_000).k;
-  const also = W.storyOf([ka], 600_000, px).flows.filter((f) => f.n !== 0 && f.tokens < 0).map((f) => f.b);
-  assert.deepEqual(also, [900_000]);
-  const kb = find(b, 600_000, also).k;
-  const s = W.storyOf([ka, kb], 600_000, px);
+  // the events of a block are read for all the member's wallets at once
+  const kb = W.withRead(find(b, 600_000).k, [899_999, 900_000].map(b.look), [], [{ b: 900_000, m: [[64, 100, 0]] }]);
+  assert.deepEqual(W.storyOf([ka], px).flows.filter((f) => f.n !== 0).map((f) => [f.b, f.tokens]), [[900_000, -100]]);
+  const s = W.storyOf([ka, kb], px);
   assert.deepEqual([s.deeds.length, s.flows], [1, []]);
+  // also before the other's own book found anything
+  const told = W.withRead(W.withRead(W.NO_BOOK, [], [b.full(HEAD), b.full(600_000)]), [899_999, 900_000, 904_999, 905_000].map(b.look), [], [{ b: 900_000, m: [[64, 100, 0]] }, { b: 905_000, m: [] }]);
+  assert.deepEqual(W.storyOf([ka, told], px).flows, []);
 });
 
-test("the bar of the first visit starts empty, only fills, and is full when all is known", () => {
+test("two wallets, one read further back than the other: what is known of each counts", () => {
+  const a = chain([{ b: 700_000, tao: -10, h: { 64: 100 } }, { b: 980_000, tao: 15, h: { 64: -100 } }], { x: 0, f: 30, h: {} });
+  const b = chain([{ b: 970_000, tao: -10, h: { 4: 100 } }, { b: 985_000, tao: 11, h: { 4: -100 } }], { x: 0, f: 30, h: {} });
+  const old = chain([{ b: 985_000, tao: 5, h: { 51: -40 } }], { x: 3, f: 30, h: { 51: 100 } });
+  const [ka, kb, kc] = [find(a, 600_000).k, find(b, 949_600).k, find(old, 949_600).k];
+  const over = (books) => {
+    const s = W.storyOf(books, px);
+    const l = W.lotsOf(s, W.beganWith(books), (n, at) => books.reduce((sum, k) => sum + (W.heldAt(k, at - 1).get(n) ?? 0), 0), () => 200, px);
+    return { s, sold: l.closed.map((c) => [c.n, Math.round(c.tao * 100) / 100]), blind: l.blind.map((d) => d.n), lots: [...l.lots.keys()] };
+  };
+  assert.deepEqual(over([ka]).sold, [[64, 5]]);
+  assert.deepEqual(over([kb]).sold, [[4, 1]]);
+  // adding the second leaves the first's entry where it was; everything both did is known from the later of the two on
+  const both = over([ka, kb]);
+  assert.deepEqual([both.sold, both.blind, both.s.sinceBlock >= 949_600], [[[4, 1], [64, 5]], [], true]);
+  assert.deepEqual(over([kb, ka]).sold, both.sold);
+  // what one held already when its known time begins has no entry, and takes nobody else's away
+  const three = over([ka, kb, kc]);
+  assert.deepEqual([three.sold, three.blind, three.lots], [[[4, 1], [64, 5]], [51], []]);
+});
+
+test("TAO that goes in steps too small to count is no trade, and is not looked for without end", () => {
+  // what a proxy, a claim or a fee takes: each under a thousandth of a TAO, together over it
+  const drops = [[958_000, 0.0007], [963_500, 0.0008], [968_200, 0.0006]];
+  const c = { look: (b) => [b, 6, 0.58 - drops.reduce((s, [at, x]) => s + (b >= at ? x : 0), 0)] };
+  let k = { looks: [], fulls: [{ b: 950_000, t: 1, x: 6, f: 0.58, h: [[0, 0.58]] }, { b: 1_000_000, t: 2, x: 6, f: c.look(1_000_000)[2], h: [[0, 0.5779]] }], acts: [] };
+  let asked = 0;
+  for (let blocks; (blocks = W.nextLooks(W.lineOf(k), 950_000)).length; ) {
+    asked += blocks.length;
+    assert.ok(asked < 400, "it asks for ever");
+    k = W.withRead(k, blocks.map(c.look));
+  }
+  assert.deepEqual(W.deedBlocks(W.lineOf(k), 950_000), { at: [], since: 950_000 });
+  // and what is kept stays settled, however often something is added
+  for (let i = 0; i < 3; i++) k = W.withRead(k, [c.look(955_000 + i)]);
+  assert.deepEqual(W.nextLooks(W.lineOf(k), 950_000), []);
+});
+
+test("the bar of the first visit starts empty and is full when all is known", () => {
   const c = chain([{ b: 700_123, tao: 100, x: 0 }, { b: 800_001, tao: -20.01, h: { 64: 200 } }, { b: 950_777, tao: -30, h: { 4: 290 } }, { b: 960_000, tao: 12, h: { 64: -100 } }], { x: 3, f: 10, h: {} });
-  let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);
-  const seen = [W.doneOf(k, 600_000, px)];
-  for (let next; (next = W.nextLooks(W.lineOf(k), 600_000, 96)).length; ) seen.push(W.doneOf((k = W.withRead(k, next.map(c.look), [])), 600_000, px));
-  for (let next; (next = W.nextFulls(k, 600_000, px)).length; ) seen.push(W.doneOf((k = W.withRead(k, [], next.slice(0, 4).map(c.full))), 600_000, px));
+  const seen = [W.doneOf(W.withRead(W.NO_BOOK, [], [c.full(HEAD)]), 600_000)];
+  find(c, 600_000, (k) => seen.push(W.doneOf(k, 600_000)));
   assert.equal(seen[0], 0);
   assert.equal(seen.at(-1), 1);
-  assert.ok(seen.every((x, i) => i === 0 || x >= seen[i - 1]), seen.map((x) => x.toFixed(2)).join(" "));
-  assert.ok(seen.filter((x) => x > 0 && x < 1).length >= 4, "and there is something to see of it");
+  assert.ok(new Set(seen.map((x) => x.toFixed(2))).size >= 6, "and there is something to see of it");
 });
 
 test("staking rewards are no trade, and one that trades all day is not read to its beginning", () => {
   const slow = chain([{ b: 700_000, tao: -10, h: { 64: 1000 } }], { x: 0, f: 20, h: {} }, 2e-7); // 2% in 100,000 blocks
   const { k } = find(slow, 600_000);
-  const s = W.storyOf([k], 600_000, px);
+  const s = W.storyOf([k], px);
   assert.deepEqual([s.deeds.length, s.flows.length], [1, 0]);
   assert.ok(slow.count().fulls <= 12, `${slow.count().fulls}`);
-  const busy = chain(Array.from({ length: 5_000 }, (_, i) => ({ b: 700_000 + i * 60, tao: i % 2 ? 1 : -1, h: { 64: i % 2 ? -10 : 10 } })), { x: 0, f: 20, h: {} });
+  // what was held between the readings follows from the trade and the rewards since
+  near(W.heldAt(k, 700_000).get(64), 1000, 1);
+  near(W.heldAt(k, 850_000).get(64), slow.full(850_000).h.find((x) => x[0] === 64)[1], 20);
+  const busy = chain(Array.from({ length: 1_000 }, (_, i) => ({ b: 940_000 + i * 60, tao: i % 2 ? 1 : -1, h: { 64: i % 2 ? -10 : 10 } })), { x: 0, f: 20, h: {} });
   const got = find(busy, 600_000).k;
-  const all = W.storyOf([got], 600_000, px);
+  const all = W.storyOf([got], px);
   assert.equal(all.deeds.length, W.MOST_DEEDS);
   assert.equal(all.deeds[0].b, 999_940, "the newest are there");
-  assert.ok(all.since > 990_000 * 12_000, "and it says since when");
-  assert.ok(busy.count().looks < 1_800, `${busy.count().looks}`);
-  assert.equal(W.wholeStory(got, 600_000, px), true, "going further back finds nothing more");
+  assert.ok(all.sinceBlock > 970_000, "and it says since when");
+  assert.ok(busy.count().looks < 3_000, `${busy.count().looks}`);
+  assert.equal(W.wholeStory(got, px), true, "going further back finds nothing more");
+});
+
+test("it goes further back while the entry of something held, or sold lately, is not known", () => {
+  const c = chain([{ b: 700_000, tao: -10, h: { 64: 100 } }, { b: 710_000, tao: -10, h: { 51: 100 } }, { b: 980_000, tao: 12, h: { 51: -100 } }], { x: 0, f: 30, h: {} });
+  const week = find(c, 949_600).k;
+  assert.equal(W.wholeStory(week, px), false, "64 is held");
+  const month = find(c, 690_000, undefined, week).k;
+  assert.equal(W.wholeStory(month, px, 949_600), true);
+  const sold = find(chain([{ b: 710_000, tao: -10, h: { 51: 100 } }, { b: 980_000, tao: 12, h: { 51: -100 } }], { x: 0, f: 30, h: {} }), 949_600).k;
+  assert.equal(W.wholeStory(sold, px, 949_600), false);
+  // nor does it stop while the list is short and the wallet did something before: its last trades may be months old
+  const still = chain([{ b: 700_000, tao: -10, h: { 64: 100 } }, { b: 705_000, tao: 12, h: { 64: -100 } }], { x: 0, f: 30, h: {} });
+  const none = find(still, 949_600).k;
+  assert.deepEqual([W.storyOf([none], px).deeds.length, W.wholeStory(none, px)], [0, false]);
+  const all = find(still, 690_000, undefined, none).k;
+  assert.deepEqual([W.storyOf([all], px).deeds.length, W.wholeStory(all, px)], [2, true]);
 });
 
 test("entries at the average cost, and what every sale made", () => {
   const T = (b) => b * 12_000;
   const deed = (b, n, buy, tokens, tao) => ({ b, t: T(b), n, buy, tokens, tao });
   const usd = (t) => (t < T(150) ? 100 : 200);
-  const held = { 100: 0, 110: 100, 160: 201, 170: 101 };
+  const held = { 100: 0, 110: 100, 160: 201, 161: 101, 170: 101 };
   const story = { deeds: [deed(170, 64, false, 101, 15), deed(160, 64, false, 100, 30), deed(110, 64, true, 100, 20), deed(100, 64, true, 100, 10)], flows: [], since: 0, sinceBlock: 0 };
   // a token of rewards had come by block 160
   const { lots, closed, blind } = W.lotsOf(story, new Map(), (_, b) => held[b], usd, () => 0.1);
@@ -162,8 +306,15 @@ test("entries at the average cost, and what every sale made", () => {
   near(some.tao / some.paid, 0.15);
   near(some.usd / some.paid, 15);
   // held since before anything is known: no entry and no profit are made up, until all of it is gone
-  const old = W.lotsOf({ ...story, deeds: [deed(200, 64, true, 10, 5), ...story.deeds] }, new Map([[64, 50]]), (_, b) => ({ 100: 50, 110: 150, 160: 250, 170: 101 })[b], usd, () => 0.1);
+  const old = W.lotsOf({ ...story, deeds: [deed(200, 64, true, 10, 5), ...story.deeds] }, new Map([[64, 50]]), (_, b) => ({ 100: 50, 110: 150, 160: 250, 170: 101, 201: 10 })[b], usd, () => 0.1);
   assert.deepEqual([old.closed.length, old.blind.length, old.lots.get(64)], [0, 2, { paid: 10, tao: 5, usd: 1000 }]);
+  // more sold than anybody knows of: no profit out of nothing (it said +$8,110 of a sale that made $35), and none on the rest either
+  const free = W.lotsOf({ ...story, deeds: [deed(170, 64, false, 400, 80), deed(110, 64, true, 100, 20)] }, new Map(), (_, b) => ({ 110: 0, 170: 480, 171: 80 })[b], usd, () => 0.2);
+  assert.deepEqual([free.closed.length, free.blind.length, free.lots.size], [0, 1, 0]);
+  // a few more than were bought cost what they are worth
+  const few = W.lotsOf({ ...story, deeds: [deed(170, 64, false, 110, 22), deed(110, 64, true, 100, 20)] }, new Map(), (_, b) => ({ 110: 0, 170: 110, 171: 0 })[b], usd, () => 0.2);
+  assert.equal(few.blind.length, 0);
+  near(few.closed[0].tao, 0, 0.01);
   // tokens that came from elsewhere cost what they were worth that day
   assert.deepEqual(W.lotsOf({ deeds: [], flows: [{ b: 100, t: T(100), n: 4, tokens: 50 }], since: 0, sinceBlock: 0 }, new Map(), () => 0, usd, () => 0.1).lots.get(4), { paid: 50, tao: 5, usd: 500 });
 });
@@ -172,9 +323,9 @@ test("a fresh trade is a step, not a slope: buying makes nothing by itself", () 
   // what was wrong: 10 TAO became 100 tokens at the end of the week, and the line drew them as if they had come bit by bit
   const c = chain([{ b: 999_000, tao: -10, h: { 64: 100 } }], { x: 1, f: 20, h: {} });
   const { k } = find(c, 949_600);
-  const s = W.storyOf([k], 949_600, px);
+  const s = W.storyOf([k], px);
   const grid = Array.from({ length: 43 }, (_, i) => (949_600 + i * 1_200) * 12_000);
-  const held = grid.map((t) => addUp([heldAt(k.fulls, t)]));
+  const held = grid.map((t) => addUp([heldAt(W.pointsOf(k), t)]));
   // the token went from 0.05 to 0.1 TAO over the week, before it was bought
   const at = (n, i) => (n === 0 ? 1 : 0.05 + (0.05 * i) / 42);
   const put = W.putsOf(s, Infinity, grid, () => 1, () => 0.1);

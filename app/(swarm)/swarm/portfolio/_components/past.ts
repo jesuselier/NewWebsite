@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useId, useRef, useSyncExternalStore } from "react";
+import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { holdingsOf, type Holding, type Reading } from "@/lib/hub/bags";
 import { ARCHIVE_HTTP, KEY, rpcBody, uintLE } from "@/lib/hub/burnsLive";
 import { accountKey, bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
-import { EVENTS_KEY, bytesOfHex, rawOfAddress, tradesOf, type TapeCodes } from "@/lib/hub/tape";
-import { NO_BOOK, doneOf, lineOf, nextEvents, nextFulls, nextLooks, storyOf, thin, upToDate, wholeStory, withRead, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
+import { EVENTS_KEY, actOf, bytesOfHex, rawOfAddress, type TapeCodes } from "@/lib/hub/tape";
+import { NO_BOOK, aheadOf, doneOf, gridOf, lineOf, nextActs, nextFulls, nextLooks, standing, thin, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
 import { readAccounts, readWallet } from "../../terminal/_components/wallet";
 
 // What the member's wallets hold now, held before and traded (Dec 28 and 29, 2026), read by their own browser from
 // Bittensor's public nodes: the addresses go nowhere else. The past never changes, so what was read once is kept in the
 // browser, and a visit reads only what is new.
 const NOW_KEY = "swarm-bags-now";
-const BOOK_KEY = "swarm-bags-book";
+const BOOK_KEY = "swarm-bags-acts";
 /** How often a wallet is asked whether anything happened (200 bytes), and every how many times all it holds is read again. */
 const PEEK_MS = 20_000;
 const ALL_EVERY = 6;
@@ -106,72 +106,149 @@ export function useHeldNow(wallets: readonly string[]): HeldNow {
 }
 
 type Answer = { id: number; result?: unknown; error?: unknown };
-async function ask(calls: readonly (readonly [method: string, params: readonly unknown[]])[]): Promise<unknown[]> {
-  const res = await fetch(ARCHIVE_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${calls.map(([m, p], i) => rpcBody(i, m, [...p])).join(",")}]`, signal: AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(`past: HTTP ${res.status}`);
-  const all = (await res.json()) as Answer[];
-  return calls.map((_, i) => {
-    const a = all.find((x) => x.id === i);
-    if (!a || a.error) throw new Error("past: no answer");
-    return a.result ?? null;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+/**
+ * The archive node answers one address some 370 requests a minute and 40 questions a second, after the first 1,000. The
+ * first of these are asked as fast as they come, and then so many a second that it never has to say no.
+ */
+const LANES = 8;
+const BURST = 150;
+const EACH_SECOND = 3.3;
+let lanes = LANES;
+let purse = { left: BURST, t: 0 };
+const spend = (by: number): number => {
+  const t = Date.now();
+  purse = { left: Math.min(BURST, purse.left + ((t - purse.t) / 1000) * EACH_SECOND) - by, t };
+  return purse.left;
+};
+/** It said no: nothing is asked for a moment, longer each time, and then fewer at once. Those that were under way are the same no. */
+let quiet = 0;
+let refused = 0;
+const slower = (ms: number) => {
+  if (Date.now() < quiet) return;
+  lanes = Math.max(2, lanes - 2);
+  quiet = Date.now() + Math.min(30_000, ms * 2 ** refused++);
+};
+/** The blocks asked about on this visit, by number. */
+const hashes = new Map<number, string>();
+type Call = readonly [method: string, params: readonly unknown[]];
+type Asked = { calls: readonly Call[]; ms: number; done: (answers: unknown[]) => void; fail: (e: unknown) => void };
+/** While there are this many requests to spare, each question goes by itself and is back the soonest. Then those that wait go as one, up to so many calls. */
+const SPARE = 30;
+const TOGETHER = 36;
+const waiting: Asked[] = [];
+let sending = false;
+/** Sends what waits, as fast as the node takes it. */
+async function send(): Promise<void> {
+  if (sending) return;
+  sending = true;
+  while (waiting.length) {
+    const left = spend(0);
+    const still = Math.max(quiet - Date.now(), ((1 - left) * 1000) / EACH_SECOND);
+    if (still > 0) {
+      await wait(still);
+      continue;
+    }
+    const some = [waiting.shift()!];
+    for (let n = some[0].calls.length; left < SPARE && waiting.length && (n += waiting[0].calls.length) <= TOGETHER; ) some.push(waiting.shift()!);
+    spend(1);
+    void post(some);
+  }
+  sending = false;
+}
+async function post(some: readonly Asked[]): Promise<void> {
+  try {
+    const calls = some.flatMap((x) => x.calls);
+    const res = await fetch(ARCHIVE_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${calls.map(([m, p], i) => rpcBody(i, m, [...p])).join(",")}]`, signal: AbortSignal.timeout(Math.max(...some.map((x) => x.ms))) });
+    if (!res.ok) {
+      if (res.status === 429 || res.status === 503) slower(5_000);
+      throw new Error(`past: HTTP ${res.status}`);
+    }
+    const all = new Map([(await res.json()) as Answer | Answer[]].flat().map((a) => [a.id, a]));
+    const out = calls.map((_, i) => {
+      const a = all.get(i);
+      return !a || a.error ? undefined : (a.result ?? null);
+    });
+    if (out.includes(undefined)) slower(800);
+    else {
+      refused = 0;
+      lanes = Math.min(LANES, lanes + 1);
+    }
+    let at = 0;
+    for (const x of some) x.done(out.slice(at, (at += x.calls.length)));
+  } catch (e) {
+    for (const x of some) x.fail(e);
+  }
+}
+/** What the archive node answers; undefined: it would not answer that one now. `ahead`: blocks whose names come along, for the next questions. */
+async function ask(calls: readonly Call[], ms = 12_000, ahead: readonly number[] = []): Promise<unknown[]> {
+  const names = [...new Set(ahead)].filter((b) => !hashes.has(b));
+  const all = await new Promise<unknown[]>((done, fail) => {
+    waiting.push({ calls: names.length ? [...calls, ["chain_getBlockHash", [names]]] : calls, ms, done, fail });
+    void send();
   });
+  if (names.length) {
+    const got = all.pop();
+    if (Array.isArray(got) && got.length === names.length) got.forEach((h, i) => typeof h === "string" && hashes.set(names[i], h));
+  }
+  return all;
 }
 const timeOf = (raw: unknown): number => Number(uintLE(raw as string) ?? 0);
 
-/** The chain's last block and its time: every other block's number follows from it. */
-async function head(): Promise<{ block: number; t: number }> {
-  const [h, t] = await ask([["chain_getHeader", []], ["state_getStorage", [KEY.now]]]);
-  return { block: parseInt((h as { number: string }).number, 16), t: timeOf(t) };
-}
-const parts = <T,>(l: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, (i + 1) * n));
-/** The blocks asked about on this visit: a trade is read where it was found, and that trip to the node was half the wait. */
-const hashes = new Map<number, string>();
-const hashesOf = async (blocks: readonly number[]): Promise<string[]> => {
-  const miss = [...new Set(blocks)].filter((b) => !hashes.has(b));
-  if (miss.length) {
-    const [all] = await ask([["chain_getBlockHash", [miss]]]);
-    if (!Array.isArray(all) || all.length !== miss.length || all.some((h) => typeof h !== "string")) throw new Error("past: no blocks");
-    if (hashes.size > 20_000) hashes.clear();
-    miss.forEach((b, i) => hashes.set(b, (all as string[])[i]));
-  }
-  return blocks.map((b) => hashes.get(b)!);
+const numberOf = (header: unknown): number => {
+  if (!header) throw new Error("past: no answer");
+  return parseInt((header as { number: string }).number, 16);
 };
-/** So many questions for the node in one POST, and so many of those at a time. What it would not answer is left out; nothing at all is a failure. */
-async function each<T, R>(jobs: readonly T[], per: number, read: (part: T[]) => Promise<R[]>): Promise<R[]> {
-  const got = await Promise.allSettled(parts(jobs, per).map(read));
-  const good = got.flatMap((g) => (g.status === "fulfilled" ? g.value : []));
-  if (jobs.length && !good.length) throw new Error("past: no answer");
+/** The chain's last block. */
+const head = async (): Promise<number> => numberOf((await ask([["chain_getHeader", []]]))[0]);
+const hashesOf = async (blocks: readonly number[]): Promise<string[]> => {
+  if (hashes.size > 50_000) hashes.clear();
+  if (blocks.some((b) => !hashes.has(b))) await ask([], undefined, blocks);
+  const all = blocks.map((b) => hashes.get(b));
+  if (all.includes(undefined)) throw new Error("past: no blocks");
+  return all as string[];
+};
+/** What came of it; nothing at all is a failure. */
+const some = <T,>(got: readonly (T | null)[]): T[] => {
+  const good = got.filter((x) => x !== null);
+  if (got.length && !good.length) throw new Error("past: no answer");
   return good;
-}
+};
 /** How often the wallet had signed and its free TAO at some blocks. */
-async function readLooks(w: string, blocks: readonly number[]): Promise<Look[]> {
+async function readLooks(w: string, blocks: readonly number[], ahead?: readonly number[]): Promise<Look[]> {
   const key = accountKey(bytesOf(w)!);
   const ids = await hashesOf(blocks);
-  return each(blocks.map((b, i) => [b, ids[i]] as const), 8, async (part) => (await ask(part.map(([, h]) => ["state_getStorage", [key, h]] as const))).map((a, i): Look => [part[i][0], signedOf(a), freeTao(a)]));
+  return some((await ask(ids.map((h) => ["state_getStorage", [key, h]] as const), undefined, ahead)).map((a, i): Look | null => (a === undefined ? null : [blocks[i], signedOf(a), freeTao(a)])));
 }
-/** Everything the wallets held at some blocks. */
-async function readFulls(jobs: readonly { w: string; b: number }[]): Promise<{ w: string; r: Full }[]> {
-  const blocks = [...new Set(jobs.map((j) => j.b))];
+/** Everything a wallet held at some blocks. `known`: when that was and what the account was then, where that is known already. */
+async function readFulls(w: string, blocks: readonly number[], known: (b: number) => { t: number; x: number; f: number } | null = () => null): Promise<Full[]> {
   const ids = await hashesOf(blocks);
-  return each(jobs, 4, async (part) => {
-    const got = await ask(part.flatMap(({ w, b }) => {
-      const h = ids[blocks.indexOf(b)];
-      return [["state_getStorage", [KEY.now, h]] as const, ...walletAsks(bytesOf(w)!).map(([m, p]) => [m, [...p, h]] as const)];
-    }));
-    return part.map(({ w, b }, i) => {
-      const [t, acc, st] = got.slice(i * 3, i * 3 + 3);
-      return { w, r: short({ b, t: timeOf(t), x: signedOf(acc), f: freeTao(acc), h: holdingsOf(freeTao(acc), stakesOf(st)) }) };
-    });
-  });
+  const [account, stakes] = walletAsks(bytesOf(w)!);
+  const each = blocks.map((b, i) => ({ b, is: known(b), h: ids[i] }));
+  const got = await ask(each.flatMap(({ is, h }) => [[stakes[0], [...stakes[1], h]] as const, ...(is ? [] : [["state_getStorage", [KEY.now, h]] as const, [account[0], [...account[1], h]] as const])]), 20_000);
+  let at = 0;
+  return some(each.map(({ b, is }) => {
+    const [st, t, acc] = got.slice(at, (at += is ? 1 : 3));
+    if (st === undefined || (!is && (!t || acc === undefined))) return null;
+    const then = is ?? { t: timeOf(t), x: signedOf(acc), f: freeTao(acc) };
+    return short({ b, ...then, h: holdingsOf(then.f, stakesOf(st)) });
+  }));
 }
-/** The TAO each of the wallet's trades in a block was for, by subnet, from the block's own events. */
-async function readSaid(w: string, b: number, codes: TapeCodes): Promise<Holding[]> {
-  const [h] = await hashesOf([b]);
-  const [raw] = await ask([["state_getStorage", [EVENTS_KEY, h]]]);
-  const mine = rawOfAddress(w);
-  const by = new Map<number, number>();
-  for (const t of raw ? tradesOf(bytesOfHex(String(raw)), codes, b, 0) : []) if (t.w === mine) by.set(t.n, (by.get(t.n) ?? 0) + (t.buy ? t.tao : -t.tao));
-  return [...by];
+/** The same at the newest block, in one trip: the node was asked which one before and after. */
+async function readNewest(w: string): Promise<Full> {
+  const [a, t, acc, st, b] = await ask([["chain_getHeader", []], ["state_getStorage", [KEY.now]], ...walletAsks(bytesOf(w)!), ["chain_getHeader", []]], 20_000);
+  if (numberOf(a) !== numberOf(b) || !t || acc === undefined || st === undefined) throw new Error("past: no answer");
+  return short({ b: numberOf(a), t: timeOf(t), x: signedOf(acc), f: freeTao(acc), h: holdingsOf(freeTao(acc), stakesOf(st)) });
+}
+/** What some blocks' own events say they did to each of the wallets. `moved`: what the first one's TAO did in them. */
+async function readActs(wallets: readonly string[], blocks: readonly number[], moved: (b: number) => number, codes: TapeCodes): Promise<{ w: string; act: Act }[]> {
+  const ids = await hashesOf(blocks);
+  const raws = await ask(ids.map((h) => ["state_getStorage", [EVENTS_KEY, h]] as const), 20_000);
+  return some(raws.map((raw, i) => {
+    if (!raw) return null;
+    const bytes = bytesOfHex(String(raw));
+    return wallets.map((w, j) => ({ w, act: { b: blocks[i], m: actOf(bytes, codes, rawOfAddress(w), j ? 0 : moved(blocks[i])) } })).filter((x, j) => !j || x.act.m.length);
+  })).flat();
 }
 
 /** Any wallet now, and as it was so many days ago (null: that day was not read): the wallet window's (whales/_components/useLook.ts). */
@@ -181,169 +258,217 @@ export async function readNow(w: string): Promise<Reading> {
 }
 export async function readWas(w: string, days: readonly number[]): Promise<(Reading | null)[]> {
   const at = await head();
-  const blocks = days.map((d) => Math.max(1, Math.round(at.block - (d * 86_400_000) / BLOCK_MS)));
-  const got = await readFulls(blocks.map((b) => ({ w, b })));
-  return blocks.map((b) => got.find((x) => x.r.b === b)?.r ?? null);
+  const blocks = days.map((d) => Math.max(1, Math.round(at - (d * DAY_MS) / BLOCK_MS)));
+  const got = await readFulls(w, blocks);
+  return blocks.map((b) => got.find((r) => r.b === b) ?? null);
 }
 
 // ---------- before: the wallets' own books (lib/hub/walletBook.ts)
 
 const DAY_MS = 86_400_000;
-/** The first day a subnet's token could be held: Feb 13, 2025. */
-const FIRST_MS = Date.UTC(2025, 1, 13);
+/** The first block a subnet's token could be held at (Feb 13, 2025): asked about one before it, the chain only fails. */
+const FIRST_BLOCK = 4_920_360;
 /** After the range on the screen, how much further back it goes while a coin it holds has no entry yet. */
-const DEEPER = [90, 365, 99_999] as const;
-/** Blocks looked at in one go, in POSTs of 8; and those everything is read at, in POSTs of 4. */
-const LOOKS = 96;
-const FULLS = 24;
-/** The node says no when it was asked too much: it is left alone for a while, and after the last of these until the next look at the wallet. */
-const REST_MS = [2_000, 8_000, 15_000, 20_000] as const;
+const DEEPER = [30, 90, 365, 99_999] as const;
+/** The node gave nothing at all: it is left alone for longer each time, and after the last of these until the next look at the wallet. */
+const REST_MS = [1_000, 3_000, 8_000, 15_000] as const;
+/** And after all of them. */
+const AGAIN_MS = 30_000;
+/** So often the same question goes unanswered before it is let go for this visit. */
+const TRIES = 8;
 /** The archive node can be a block or two behind the one the wallet was read from. */
 const LAG_MS = 12_000;
+/** What was found shows this often, and is kept: another page, or this one opened again, goes on from there. */
+const TELL_MS = 700;
 
-type Book = Kept & { /** How far back all of it was read, days. */ reach: number };
-const isBook = (x: unknown): x is Book => typeof x === "object" && x !== null && Number.isFinite((x as Book).reach) && Array.isArray((x as Book).looks) && (x as Book).looks.every(isLook) && Array.isArray((x as Book).fulls) && (x as Book).fulls.every(isFull);
-type Told = { books: ReadonlyMap<string, Book>; /** The part that is done of what is being read for the screen, by wallet and range. */ part: ReadonlyMap<string, number>; /** Older trades are still being looked for. */ deeper: boolean; failed: boolean };
-const UNTOLD: Told = { books: new Map(), part: new Map(), deeper: false, failed: false };
+const isAct = (x: unknown): x is Act => typeof x === "object" && x !== null && Number.isFinite((x as Act).b) && Array.isArray((x as Act).m) && (x as Act).m.every((l) => Array.isArray(l) && l.length === 3 && l.every(Number.isFinite));
+const isBook = (x: unknown): x is Kept => typeof x === "object" && x !== null && Array.isArray((x as Kept).looks) && (x as Kept).looks.every(isLook) && Array.isArray((x as Kept).fulls) && (x as Kept).fulls.every(isFull) && Array.isArray((x as Kept).acts) && (x as Kept).acts.every(isAct);
+type Told = { books: ReadonlyMap<string, Kept>; /** Something is still being looked for, older trades once `busy` is null. */ deeper: boolean; failed: boolean };
+const UNTOLD: Told = { books: new Map(), deeper: false, failed: false };
 let told: Told | null = null;
-/** What has been read so far, shown once a range is whole: half of it would be a wrong number. */
-const reading = new Map<string, Book>();
+/** What has been read so far, a moment ahead of what is shown. */
+let reading = new Map<string, Kept>();
 const listening = new Set<() => void>();
+const fromStore = () => new Map(kept(BOOK_KEY, isBook));
 const toldNow = (): Told => {
   if (told) return told;
-  const books = new Map(kept(BOOK_KEY, isBook));
-  for (const [w, k] of books) reading.set(w, k);
+  reading = fromStore();
   try {
-    // the readings of before Dec 29, 2026, that had no blocks
-    localStorage.removeItem("swarm-bags-past");
+    // the readings of before, that were kept in another way
+    for (const old of ["swarm-bags-past", "swarm-bags-book"]) localStorage.removeItem(old);
   } catch {}
-  return (told = { ...UNTOLD, books });
+  return (told = { ...UNTOLD, books: new Map(reading) });
 };
 const tell = (next: Partial<Told>) => {
   told = { ...toldNow(), ...next };
   for (const l of listening) l();
 };
+let shownAt = 0;
+/** Shows and keeps what was read. */
+function show(more: Partial<Told> = {}): void {
+  shownAt = Date.now();
+  const names = new Set([...wants.values()].flatMap((x) => x.wallets));
+  if (names.size) keep(BOOK_KEY, Object.fromEntries([...reading].filter(([w]) => names.has(w)).map(([w, k]) => [w, thin(k)])));
+  tell({ books: new Map(reading), ...more });
+}
+/** What another tab has read is shown here too. */
+const other = (e: StorageEvent) => {
+  if (e.key !== BOOK_KEY || here) return;
+  reading = fromStore();
+  tell({ books: new Map(reading), failed: false });
+};
 const listen = (l: () => void) => {
+  if (!listening.size) addEventListener("storage", other);
   listening.add(l);
-  return () => void listening.delete(l);
+  return () => {
+    listening.delete(l);
+    if (!listening.size) removeEventListener("storage", other);
+  };
 };
 
 type Want = { wallets: readonly string[]; days: number; px: (n: number) => number; codes: () => TapeCodes };
 const wants = new Map<string, Want>();
-let at: { block: number; t: number; got: number } | null = null;
 /** When a wallet was last read at the archive's newest block. */
 const fresh = new Map<string, number>();
-const blockOf = (days: number): number => Math.max(1, Math.round(at!.block - Math.min(days * DAY_MS, at!.t - FIRST_MS) / BLOCK_MS));
+/** The block so many days before the newest one of a book, at which its reading ends. */
+const blockOf = (k: Kept, days: number): number => {
+  const last = k.fulls[k.fulls.length - 1];
+  return Math.max(FIRST_BLOCK, Math.round(last.b - (days * DAY_MS) / BLOCK_MS));
+};
+/** Whether everything since `from` was read. */
+const isDone = (k: Kept, from: number, px: (n: number) => number, rough: boolean): boolean => !nextLooks(lineOf(k), from).length && !nextActs(k, from).length && !nextFulls(k, from, px, rough).length;
 
-/** Older trades the node would not give: not asked for again on this visit. */
-const stuck = new Set<string>();
-type Job = { run: () => Promise<void>; /** For entries older than the screen's range: what to give up when the node won't. */ deep?: string };
-/** The next thing to read, the screen's range first; null: nothing is missing. */
-function next(): Job | null {
+/** What is being asked right now, and how often a question went unanswered. */
+const busy = new Map<string, Set<number>>();
+const tries = new Map<string, number>();
+type Job = { key: string; /** One of a kind at a time. */ lead?: boolean; run: () => Promise<void> };
+const put = (w: string, looks: readonly Look[], fulls: readonly Full[] = [], acts: readonly Act[] = []) => void reading.set(w, withRead(reading.get(w) ?? NO_BOOK, looks, fulls, acts));
+/** The next thing to read, the screen's range first; null: nothing is missing that is not being asked. `led`: somebody is after the newest trade already. */
+function next(led: boolean): Job | null {
   // the longest range first: it has the others in it
   const all = [...wants.values()].sort((a, b) => b.days - a.days);
+  const given = (key: string) => (tries.get(key) ?? 0) >= TRIES;
+  const job = (kind: string, w: string, blocks: readonly number[], run: Job["run"], lead = false): Job | null => {
+    const key = `${kind} ${w} ${blocks[0]}`;
+    if (given(key)) return null;
+    const mine = busy.get(`${kind} ${w}`) ?? new Set();
+    busy.set(`${kind} ${w}`, mine);
+    for (const b of blocks) mine.add(b);
+    return { key, lead, run: () => run().finally(() => blocks.forEach((b) => mine.delete(b))) };
+  };
+  const asked = (kind: string, w: string): ReadonlySet<number> => busy.get(`${kind} ${w}`) ?? new Set();
   for (const deep of [false, true])
     for (const want of all)
       for (const w of want.wallets) {
         const now = heldNow().now.get(w);
         if (!now) continue;
-        const k = reading.get(w) ?? { ...NO_BOOK, reach: 0 };
-        const put = (add: Kept, more: Partial<Book> = {}) => void reading.set(w, { ...k, ...add, ...more });
-        if (!upToDate(k, now, want.px) && Date.now() - (fresh.get(w) ?? 0) > LAG_MS)
-          return {
-            run: async () => {
-              at = { ...(await head()), got: Date.now() };
-              const [{ r }] = await readFulls([{ w, b: at.block }]);
-              fresh.set(w, Date.now());
-              put(withRead(k, [], [r]));
-            },
-          };
+        const k = reading.get(w) ?? NO_BOOK;
+        if (!upToDate(k, now, want.px) && Date.now() - (fresh.get(w) ?? 0) > LAG_MS && !asked("now", w).size) {
+          const got = job("now", w, [0], async () => {
+            put(w, [], [await readNewest(w)]);
+            fresh.set(w, Date.now());
+            const k = reading.get(w)!;
+            const from = blockOf(k, want.days);
+            await hashesOf([...nextFulls(k, from, want.px, true), ...gridOf(lineOf(k), from)]);
+          });
+          if (got) return got;
+        }
         if (!k.fulls.length) continue;
-        if (!at || Date.now() - at.got > 600_000)
-          return {
-            run: async () => {
-              at = { ...(await head()), got: Date.now() };
-            },
-          };
-        // tokens another of the member's wallets sent somewhere may have come here
-        const others = want.wallets.filter((x) => x !== w && reading.has(x)).flatMap((x) => storyOf([reading.get(x)!], 0, want.px).flows.filter((f) => f.n !== 0 && f.tokens < 0).map((f) => f.b));
-        let before: number | null = null;
+        let before = false;
         for (const days of deep ? [want.days, ...DEEPER.filter((d) => d > want.days)] : [want.days]) {
-          const from = blockOf(days);
-          if (before !== null && (wholeStory(k, before, want.px) || stuck.has(`${w} ${days}`))) break;
-          before = from;
-          const looks = nextLooks(lineOf(k), from, LOOKS);
-          const fulls = looks.length ? [] : nextFulls(k, from, want.px, others).slice(0, FULLS);
-          const said = looks.length || fulls.length ? [] : nextEvents(k, from, want.px).slice(0, 4);
-          const newest = k.fulls[k.fulls.length - 1].b;
-          if (looks.length || fulls.length || said.length)
-            return { deep: deep ? `${w} ${days}` : undefined, run: async () => {
-              if (!deep) {
-                // a bar only ever fills
-                const { part } = toldNow();
-                const key = `${w} ${days}`;
-                tell({ part: new Map(part).set(key, Math.max(part.get(key) ?? 0, doneOf(k, from, want.px))) });
-              } else if (!toldNow().deeper) tell({ deeper: true });
-              if (looks.length) put(withRead(k, await readLooks(w, looks.filter((b) => b <= newest)), []));
-              else if (fulls.length) put(withRead(k, [], (await readFulls(fulls.map((b) => ({ w, b })))).map((x) => x.r)));
-              else {
-                const got = await Promise.all(said.map((b) => readSaid(w, b, want.codes())));
-                put({ looks: k.looks, fulls: k.fulls.map((r) => (said.includes(r.b) ? { ...r, s: got[said.indexOf(r.b)] } : r)) });
-              }
-            } };
-          const shown = toldNow().books.get(w);
-          if (k.reach < days || shown?.fulls !== k.fulls) {
-            const done = { ...k, reach: Math.max(k.reach, days) };
-            reading.set(w, done);
-            const books = new Map(toldNow().books).set(w, done);
-            const names = new Set([...wants.values()].flatMap((x) => x.wallets));
-            keep(BOOK_KEY, Object.fromEntries([...books].filter(([x]) => names.has(x)).map(([x, b]) => [x, { ...thin(b), reach: b.reach }])));
-            return { run: async () => tell({ books, failed: false }) };
-          }
+          if (before && wholeStory(k, want.px, blockOf(k, want.days))) break;
+          const rough = days === want.days;
+          const from = blockOf(k, days);
+          const fulls = nextFulls(k, from, want.px, rough).filter((b) => !asked("full", w).has(b)).slice(0, k.fulls[0].b <= from ? 6 : 1);
+          const found = nextActs(k, from).filter((b) => !asked("act", w).has(b));
+          const acts = found.slice(0, found.length > 6 ? 3 : 1);
+          const looks = [!led, false].map((lead) => ({ lead, blocks: nextLooks(lineOf(k), from, lead, asked("look", w)).filter((b) => b <= k.fulls[k.fulls.length - 1].b) })).find((x) => x.blocks.length);
+          const got = (acts.length ? job("act", w, acts, async () => {
+            const at = new Map(lineOf(k).map((l) => [l[0], l[2]]));
+            for (const x of await readActs([w, ...want.wallets.filter((y) => y !== w && reading.has(y))], acts, (b) => (at.get(b) ?? 0) - (at.get(b - 1) ?? 0), want.codes()))
+              // tokens another of the member's own wallets got in it: that one signed nothing, so nothing else tells
+              put(x.w, x.w === w ? [] : await readLooks(x.w, [x.act.b - 1, x.act.b]), [], [x.act]);
+          }) : null)
+            ?? (fulls.length ? job("full", w, fulls, async () => put(w, [], await readFulls(w, fulls, (b) => standing(k, b)))) : null)
+            ?? (looks ? job("look", w, looks.blocks, async () => put(w, await readLooks(w, looks.blocks, aheadOf(lineOf(k), looks.blocks))), looks.lead) : null);
+          if (got) return got;
+          // the part before it waits until this one is whole
+          if (!isDone(k, from, want.px, rough)) break;
+          before = true;
         }
       }
   return null;
 }
 
 let digging = false;
-/** Reads until nothing is missing, one question after the other; a hidden page stops. */
+/** This page is the one that reads. */
+let here = false;
+/** Reads until nothing is missing, a few questions at a time; a hidden page stops. */
+async function readAll(): Promise<void> {
+  const running = new Map<Promise<void>, Job>();
+  /** So many times in a row nothing came back; `since`: what was asked before the last of them says nothing new. */
+  let missed = 0;
+  let since = 0;
+  tries.clear();
+  while (document.visibilityState === "visible") {
+    const still = quiet - Date.now();
+    for (let job; still <= 0 && running.size < lanes && (job = next([...running.values()].some((j) => j.lead))); ) {
+      const mine = job;
+      const began = Date.now();
+      const run: Promise<void> = mine.run().then(
+        () => {
+          missed = 0;
+          // no question is of use twice in one reading, but for what the wallet has now
+          if (mine.key.startsWith("now ")) tries.delete(mine.key);
+          else tries.set(mine.key, (tries.get(mine.key) ?? 0) + 1);
+        },
+        () => {
+          tries.set(mine.key, (tries.get(mine.key) ?? 0) + 1);
+          if (began < since) return;
+          since = Date.now();
+          quiet = Math.max(quiet, since + REST_MS[Math.min(missed++, REST_MS.length - 1)]);
+        },
+      ).finally(() => void running.delete(run));
+      running.set(run, mine);
+    }
+    if (missed > REST_MS.length + 2) return show({ failed: true, deeper: false });
+    if (!running.size && still <= 0) {
+      // what went unanswered every time: asked again at the next look at the wallet
+      const left = [...wants.values()].some((x) => x.wallets.some((w) => reading.get(w)?.fulls.length && !isDone(reading.get(w)!, blockOf(reading.get(w)!, x.days), x.px, true)));
+      return left ? show({ failed: true, deeper: false }) : undefined;
+    }
+    await Promise.race([...running.keys(), ...(still > 0 ? [wait(still)] : [])]);
+    if (Date.now() - shownAt > TELL_MS) show({ failed: false, deeper: true });
+  }
+}
+/** One page at a time reads; the others show what it finds, and go on where it stopped. */
 async function dig(): Promise<void> {
   if (digging) return;
   digging = true;
-  let missed = 0;
-  try {
+  const run = async () => {
+    here = true;
     toldNow();
-    while (document.visibilityState === "visible") {
-      const job = next();
-      if (!job) break;
-      try {
-        await job.run();
-        missed = 0;
-      } catch {
-        if (missed >= REST_MS.length) {
-          if (!job.deep) {
-            tell({ failed: true });
-            break;
-          }
-          stuck.add(job.deep);
-          missed = 0;
-          continue;
-        }
-        await new Promise((r) => setTimeout(r, REST_MS[missed++]));
-      }
-    }
+    // another page may have come further
+    const far = (k: Kept | undefined) => (k ? (k.fulls[k.fulls.length - 1]?.b ?? 0) * 1e4 + k.looks.length + k.acts.length : 0);
+    for (const [w, k] of fromStore()) if (far(k) > far(reading.get(w))) reading.set(w, k);
+    await readAll();
+  };
+  try {
+    if (navigator.locks) await navigator.locks.request("swarm-bags", run);
+    else await run();
   } finally {
-    digging = false;
-    if (toldNow().deeper) tell({ deeper: false });
+    digging = here = false;
+    if (told && (told.deeper || [...reading].some(([w, k]) => told!.books.get(w) !== k))) show({ deeper: false });
   }
 }
 
-export type Past = Pick<Told, "books" | "deeper" | "failed"> & { /** Still reading what the screen shows: the part that is done, 0 to 1. */ busy: number | null };
+export type Past = Told & { /** Still reading what the screen shows: the part that is done, 0 to 1. */ busy: number | null; /** All the wallets held can be drawn over the range, though not every trade in it is known yet. */ line: boolean };
 /** What is known of the wallets' past in this browser, without asking for more. */
 export const useBooks = (): ReadonlyMap<string, Kept> => useSyncExternalStore(listen, toldNow, () => UNTOLD).books;
 /** Everything the wallets held and did over so many days, and after that until every coin's entry is known. `px`: each token's price in TAO, to know a big change from a small one. */
 export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Reading>, days: number, px: (n: number) => number, codes: TapeCodes): Past {
-  const { books, part, deeper, failed } = useSyncExternalStore(listen, toldNow, () => UNTOLD);
+  const all = useSyncExternalStore(listen, toldNow, () => UNTOLD);
+  const { books, failed } = all;
   const id = useId();
   const last = useRef({ px, codes });
   useEffect(() => {
@@ -357,12 +482,24 @@ export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Rea
     return () => void wants.delete(id);
   }, [id, key, days]);
   useEffect(() => {
+    if (!failed) return;
+    const t = setTimeout(() => void dig(), AGAIN_MS);
+    return () => clearTimeout(t);
+  }, [failed, books]);
+  useEffect(() => {
     void dig();
     // one more look when the archive had not come as far as the wallet's own reading
     const t = setTimeout(() => void dig(), LAG_MS + 1_000);
     return () => clearTimeout(t);
   }, [now]);
-  const left = failed ? [] : wallets.filter((w) => (books.get(w)?.reach ?? 0) < days);
-  return { books, deeper, failed, busy: left.length ? (wallets.length - left.length + left.reduce((s, w) => s + (part.get(`${w} ${days}`) ?? 0), 0)) / wallets.length : null };
+  const { left, line } = useMemo(() => {
+    const each = wallets.map((w) => {
+      const k = books.get(w);
+      if (!k?.fulls.length) return { part: 0, line: false };
+      const from = blockOf(k, days);
+      return { part: isDone(k, from, px, true) ? 1 : Math.min(0.97, doneOf(k, from)), line: k.fulls[0].b <= from };
+    });
+    return { left: each.some((x) => x.part < 1) ? each.reduce((s, x) => s + x.part, 0) / each.length : null, line: each.every((x) => x.line) };
+  }, [wallets, books, days, px]);
+  return { ...all, busy: left, line };
 }
-

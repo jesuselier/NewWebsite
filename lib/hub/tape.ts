@@ -50,27 +50,68 @@ function phaseBefore(b: Uint8Array, at: number): number {
   return at >= 1 && (b[at - 1] === 1 || b[at - 1] === 2) ? at - 1 : -1;
 }
 
+/** What a block's events say about one stake: `n` 0: staked TAO. `fee`: null in the blocks of before Apr 2025, whose records had none. */
+export type StakeLine = { at: number; w: string; n: number; buy: boolean; tokens: number; tao: number; fee: number | null };
+
+/** Every stake that was added or removed in one block's events, in their order. `only`: the 32 bytes of one wallet, hex. */
+export function linesOf(b: Uint8Array, codes: TapeCodes, only?: string): StakeLine[] {
+  const out: StakeLine[] = [];
+  const ends = (at: number) => b[at] === 0 && (at + 1 === b.length || b[at + 1] <= 2);
+  for (let at = b.indexOf(codes.pallet); at !== -1 && at + 2 < b.length; at = b.indexOf(codes.pallet, at + 1)) {
+    const kind = b[at + 1];
+    if (kind !== codes.added && kind !== codes.removed) continue;
+    if (phaseBefore(b, at) === -1) continue;
+    const p = at + 2;
+    // wallet, validator, TAO, tokens, subnet, fee
+    const now = ends(p + 90);
+    if (!now && !ends(p + 82)) continue;
+    const [rao, n] = [uint(b, p + 64, 8), uint(b, p + 80, 2)];
+    if (n >= MAX_SUBNET || rao / 1e9 >= MAX_TAO) continue;
+    const w = hexOf(b, p, 32);
+    const buy = kind === codes.added;
+    const fee = now ? uint(b, p + 82, 8) / 1e9 : null;
+    // a sale's fee is taken in tokens, on top of those that were sold
+    if (!only || only === w) out.push({ at, w, n, buy, tokens: uint(b, p + 72, 8) / 1e9 + (buy ? 0 : (fee ?? 0)), tao: rao / 1e9, fee });
+    at = p + (now ? 89 : 81);
+  }
+  return out;
+}
+
+/**
+ * Whether tokens were really bought or sold. Tokens that only move (to another validator, or into another wallet) are
+ * written as a sale and a purchase as well, but nobody pays a fee for them: one in six of the records was that, and they
+ * stood among the trades until Dec 29, 2026. In a swap only the sale pays; the purchase is told by that sale. `mine`: the
+ * same wallet's lines in the block.
+ */
+export const isTrade = (x: StakeLine, mine: readonly StakeLine[]): boolean => (x.fee ?? 1) > 0 || mine.some((y) => y.buy !== x.buy && y.n !== x.n && (y.fee ?? 0) > 0 && Math.abs(y.tao - x.tao) <= 0.02 * x.tao);
+
 /**
  * The trades in one block's events, in their order. A swap between two subnets is a sale and a purchase, and the chain
  * writes it as both: its StakeSwapped comes on top of the two and was counted as two more until Dec 29, 2026.
  */
 export function tradesOf(b: Uint8Array, codes: TapeCodes, block: number, ts: number): Trade[] {
-  const out: Trade[] = [];
-  const ends = (at: number) => b[at] === 0 && (at + 1 === b.length || b[at + 1] <= 2);
-  for (let at = b.indexOf(codes.pallet); at !== -1 && at + 2 < b.length; at = b.indexOf(codes.pallet, at + 1)) {
-    const kind = b[at + 1];
-    if (kind !== codes.added && kind !== codes.removed) continue;
-    const from = phaseBefore(b, at);
-    if (from === -1) continue;
-    const p = at + 2;
-    // wallet, validator, TAO, tokens, subnet, fee
-    if (!ends(p + 90)) continue;
-    const [rao, n] = [uint(b, p + 64, 8), uint(b, p + 80, 2)];
-    if (n === 0 || n >= MAX_SUBNET || rao === 0 || rao / 1e9 >= MAX_TAO) continue;
-    out.push({ id: `${block}-${at}-0`, block, ts, w: hexOf(b, p, 32), n, buy: kind === codes.added, tao: rao / 1e9 });
-    at = p + 89;
+  const all = linesOf(b, codes);
+  return all.filter((x) => x.n !== 0 && x.tao > 0 && isTrade(x, all.filter((y) => y.w === x.w))).map((x) => ({ id: `${block}-${x.at}-0`, block, ts, w: x.w, n: x.n, buy: x.buy, tao: x.tao }));
+}
+
+/** What a block did to one wallet: tokens that came (more than 0) or went, by subnet, and the TAO they were traded for; 0: they only moved. */
+export type ActLine = readonly [n: number, tokens: number, tao: number];
+/** `moved`: what its TAO did in that block, for the records that say no fee. */
+export function actOf(b: Uint8Array, codes: TapeCodes, w: string, moved: number): ActLine[] {
+  const mine = linesOf(b, codes, w).filter((x) => x.tokens > 0);
+  const paid = mine.reduce((s, x) => s + (x.buy ? -x.tao : x.tao), 0);
+  const known = mine.every((x) => x.fee !== null);
+  // before there was a fee in them: what moved for nothing left the TAO as it was
+  const still = !known && Math.abs(paid) > 0.001 && Math.abs(moved) < Math.abs(paid) * 0.3;
+  const by = new Map<string, [number, number, number]>();
+  for (const x of mine) {
+    const trade = x.n !== 0 && (known ? isTrade(x, mine) : !still);
+    const key = `${x.n} ${trade ? x.buy : ""}`;
+    const l = by.get(key) ?? [x.n, 0, 0];
+    by.set(key, [x.n, l[1] + (x.buy ? x.tokens : -x.tokens), l[2] + (trade ? x.tao : 0)]);
   }
-  return out;
+  // from one validator to another in the same subnet: nothing came or went
+  return [...by.values()].filter((l) => Math.abs(l[1]) > 1e-6).map(([n, tokens, tao]): ActLine => [n, Number(tokens.toPrecision(10)), Number(tao.toPrecision(10))]);
 }
 
 /** Trades kept, the newest first; the same block heard twice counts once, and a fork's copy replaces the first one's. */

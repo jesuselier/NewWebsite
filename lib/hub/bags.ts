@@ -139,11 +139,12 @@ export function worthOver(grid: readonly number[], held: readonly ReadonlyMap<nu
     let step = 0;
     let came = 0;
     let base = 0;
-    for (const n of new Set([...held[i].keys(), ...held[i + 1].keys()])) {
-      const [a, b] = [price(n, i), price(n, i + 1)];
+    // what was bought and sold again between the two is held at neither: what that made counts as well
+    for (const n of new Set([...held[i].keys(), ...held[i + 1].keys(), ...(said?.keys() ?? [])])) {
+      const [x, y] = [held[i].get(n) ?? 0, held[i + 1].get(n) ?? 0];
+      const [a, b] = x || y ? [price(n, i), price(n, i + 1)] : [0, 0];
       if (a === null || b === null) continue;
-      const x = held[i].get(n) ?? 0;
-      const grew = (held[i + 1].get(n) ?? 0) * b - x * a;
+      const grew = y * b - x * a;
       const gain = said ? grew - (said.get(n) ?? 0) : x * (b - a);
       step += gain;
       came += grew - gain;
@@ -162,10 +163,11 @@ export function worthOver(grid: readonly number[], held: readonly ReadonlyMap<nu
   return { worth, made, gain: made[made.length - 1], by: known ? grown - 1 : null, moved, each: new Map([...each].map(([n, e]) => [n, { gain: e.gain, by: e.base > 0 ? e.gain / e.base : null }])) };
 }
 
-/** The best and the worst day of a range (its hours, for the last day), from what had been made at each moment. */
-export function bestWorst(grid: readonly number[], made: readonly number[], per: number): { best: { t: number; by: number }; worst: { t: number; by: number } } | null {
+/** The best and the worst day of a range (its hours, for the last day), from what had been made at each moment. `worth`: what was held then; a day with nothing in the wallet is neither. */
+export function bestWorst(grid: readonly number[], { made, worth }: Pick<Worth, "made" | "worth">, per: number): { best: { t: number; by: number }; worst: { t: number; by: number } } | null {
   const days = new Map<number, number>();
   for (let i = 0; i + 1 < grid.length; i++) {
+    if (!(worth[i] > 0 || worth[i + 1] > 0)) continue;
     const day = Math.floor(grid[i] / per) * per;
     days.set(day, (days.get(day) ?? 0) + made[i + 1] - made[i]);
   }
