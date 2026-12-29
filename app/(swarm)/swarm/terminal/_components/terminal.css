@@ -46,7 +46,7 @@
 .tm-head .sn-pick { flex: none; padding: 2px; } .tm-head .sn-pick button { min-height: 44px; padding: 0 12px; }
 .tm-stats > .sn-pick, .tm-body > .sn-pick { display: flex; margin-bottom: 12px; } :is(.tm-stats, .tm-body) > .sn-pick button { flex: 1 1 0; }
 /* a narrow tile: the choice goes under the name, so the name is never cut */
-@container tile (max-width: 299px) { .tm-head:has(.sn-pick) .tm-name > span:nth-child(2) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tm-head:has(.tm-choose) { flex-wrap: wrap; } .tm-choose { order: 3; flex: 1 0 100%; margin: -8px 0 0 -8px; } }
+@container tile (max-width: 299px) { .tm-head:has(.sn-pick) :is(.tm-name > span:nth-child(2), h2:not(:has(.tm-name))) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tm-head:has(.tm-choose) { flex-wrap: wrap; } .tm-choose { order: 3; flex: 1 0 100%; margin: -8px 0 0 -8px; } }
 .tm-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: var(--fill) transparent; }
 .tm-body .wh-bar { margin-top: 0; }
 .tm-body .sg-all { width: 100%; max-width: none; margin-top: 16px; font-size: 15px; }
@@ -152,6 +152,7 @@
 @media (hover: hover) { .tm-table tbody tr:hover > * { background: var(--card-2); } }
 .tm-table .so-chip { font-size: 15px; }
 /* nothing starred yet */
+.tm-wallets .wh-flat { font-size: 13px; }
 .tm-none-yet { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; padding: 32px 0; text-align: center; color: var(--swarm-text-muted); }
 .tm-none-yet p { margin: 12px 0 0; font: 400 15px/1.3 var(--swarm-font-body); }
 .tm-body .tm-none-yet .sg-all { width: auto; }
@@ -184,6 +185,29 @@
 .tm-what b { font-weight: 600; }
 .tm-what i { margin-top: 2px; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 @media (prefers-reduced-motion: no-preference) { .tm-feed li[data-new] > button { animation: tr-in 2.4s ease; } }
+
+/* ---------- the teams' posts on X (Dec 29, 2026) ---------- */
+.tn { margin: 0; padding: 0; list-style: none; }
+.tn li { padding: 4px 0; border-top: 1px solid var(--line); }
+.tn li:first-child { border-top: 0; }
+.tn a { color: inherit; text-decoration: none; }
+.tn-by { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.tn-by > a { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; }
+.tn-by > a:first-child > span:last-child { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.tn-by :is(b, i) { overflow: hidden; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+.tn-by b { flex: 0 1 auto; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); } .tn-by span > i { flex: 0 1000 auto; }
+.tn-by .sn-logo i { overflow: visible; }
+.tn-face { flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--card-2); object-fit: cover; }
+.tn-by > .tn-at { flex: none; gap: 4px; margin-right: -8px; padding: 0 8px; border-radius: 8px; font-variant-numeric: tabular-nums; }
+.tn-text { margin: 0; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text); white-space: pre-line; overflow-wrap: anywhere; }
+.tn-text[data-shut] { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 5; line-clamp: 5; }
+.tn-text a { font-weight: 600; }
+.tn-do { display: flex; align-items: center; justify-content: space-between; margin: 0 -8px; }
+.tn-do button { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; font: 600 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); cursor: pointer; }
+.tn-do .tn-more { flex: none; font-weight: 400; }
+.tn-net > b:first-of-type { overflow: hidden; font-weight: 600; color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .tn-by > a:hover, .tn-by > a:hover b, .tn-more:hover { color: var(--swarm-text); } .tn-do .tn-net:hover, .tn-by > .tn-at:hover { background: var(--card-2); } .tn-text a:hover { text-decoration: underline; } }
+@media (prefers-reduced-motion: no-preference) { .tn li[data-new] { animation: tr-in 2.4s ease; } }
 
 /* ---------- lists of subnets ---------- */
 .tm-rows { margin: 8px 0 0; padding: 0; list-style: none; }
@@ -376,6 +400,7 @@
   .tm-body .wh-trades button { min-height: 36px; padding: 0 8px; }
   .pf-tile .pf-eye { width: 36px; height: 36px; } .tm .tm-body .pf-do .btn-out { height: 36px; padding: 0 12px; }
   .tm-body .tm-rows li > :is(button, div) { min-height: 36px; padding: 4px 8px; }
+  .tn-by > a, .tn-do button { min-height: 32px; } .tn-text { line-height: 1.4; } .tn-text[data-shut] { -webkit-line-clamp: 4; line-clamp: 4; }
   .tm-scroll { margin: 0 -12px; }
   .tm-table thead button { min-width: 0; min-height: 32px; }
   .tm-table tbody :is(th, td) { height: 36px; }

@@ -8,6 +8,7 @@ export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`
 export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;
 export const tradesUrl = (n: number): string => `/swarm/api/hub/trades/${n}`;
+export const NEWS_URL = "/swarm/api/hub/news";
 
 /** Where the Terminal writes what its open screen reads besides its own numbers, for the next visit's first request. */
 export const NEXT_KEY = "swarm-terminal-next";
@@ -23,7 +24,7 @@ declare global {
 
 /** The page's first script: it asks while the code is still on its way. Only addresses of the shapes above are asked for. */
 export function firstScript(page: DeskPage, next = false): string {
-  const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|(chart|whales|trades)\\/\\d{1,4})$/.test(u))a(u)})}catch(e){}` : "";
+  const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|news|(chart|whales|trades)\\/\\d{1,4})$/.test(u))a(u)})}catch(e){}` : "";
   return `(function(){var f=window.swarmFirst={};function a(u){(f[u]=fetch(u)).catch(function(){})}a("${deskUrl(page)}");${more}})()`;
 }
 

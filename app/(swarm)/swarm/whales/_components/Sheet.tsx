@@ -3,7 +3,7 @@
 import { useCallback, useState } from "react";
 import type { NetRow } from "@/lib/hub/terminal";
 import { lookOf } from "@/lib/hub/walletLook";
-import { KIND_TAG, SPANS, calledAs, flowOf, totalOf, type Whale } from "@/lib/hub/whales";
+import { KIND_TAG, SPANS, calledAs, flowOf, pastKnown, totalOf, type Whale } from "@/lib/hub/whales";
 import LabelForm from "../../_member/LabelForm";
 import { useLabels } from "../../_member/labels";
 import Window from "../../_member/Window";
@@ -18,7 +18,7 @@ export type Look = { w?: string; n?: number };
  * The window over whale watch (Jesus, Dec 28, 2026: "For whale on each subnet I should be able to see top 10 wallets by
  * clicking on it with the whale in question being highlighted"; "if I click on an address it should show me holdings
  * quickly / If I click on the subnet it should show me the subnet quickly"). A wallet that is not in the page's own lists is
- * read from the chain by the browser, and so is a pasted one, with its TAO (`whole`). `off`: the page's numbers did not come.
+ * read from the chain by the browser, and so is one the lists don't know the whole past of, and a pasted one, with its TAO (`whole`). `off`: the page's numbers did not come.
  */
 type Props = { view: NetView; rows: readonly NetRow[]; look: Look | null; base: string; onLook: (next: Look | null) => void; whole?: boolean; off?: boolean; /** More about the subnet it shows. */ extra?: Extra };
 export default function Sheet({ view: page, rows, look, base, onLook, whole, off, extra }: Props) {
@@ -29,16 +29,19 @@ export default function Sheet({ view: page, rows, look, base, onLook, whole, off
   }, [onLook]);
   const w = look?.n === undefined ? look?.w : undefined;
   const listed = w ? (page.whales.find((x) => x.w === w) ?? page.movers.find((x) => x.w === w)) : undefined;
-  const got = useLook(w && (whole || !listed) ? w : undefined);
+  const known = listed !== undefined && pastKnown(listed, (n) => page.price[n] ?? 0);
+  const got = useLook(w && (whole || !known) ? w : undefined);
   const names = useNames(w !== undefined && page.who[w] === undefined);
   const { price } = usePrices(page);
   const view = names ? { ...page, who: { ...names, ...page.who } } : page;
   const priced = Object.keys(page.price).length > 0;
-  const whale = w && priced && got !== null && typeof got === "object" ? lookOf(w, got.now, got.was, price, listed) : listed;
+  const looked = w && priced && got !== null && typeof got === "object" ? lookOf(w, got.now, got.was, price, listed) : null;
+  // one the lists have opens at once: it doesn't get a line more when its past comes
+  const whale = looked && listed && !whole ? { ...looked, tao: undefined } : (looked ?? listed);
   return (
     <Window open={look !== null} label={w ? "Wallet" : look?.w ? "Biggest wallets" : "Subnet"} at={`${look?.w ?? ""}${look?.n ?? ""}`} onClose={close} onBack={from ? () => { onLook(from); setFrom(null); } : undefined}>
       {whale ? (
-        <WhaleCard x={whale} view={view} sure={names !== null || page.who[whale.w] !== undefined} wait={got !== null && typeof got === "object" && got.was === null} onNet={(n) => { setFrom(look); onLook({ w: whale.w, n }); }} />
+        <WhaleCard x={whale} view={view} sure={names !== null || page.who[whale.w] !== undefined} wait={(got !== null && typeof got === "object" && got.was === null) || (!known && got === "wait")} onNet={(n) => { setFrom(look); onLook({ w: whale.w, n }); }} />
       ) : w ? (
         <>
           {got === "typo" ? <header className="mw-top"><h2>Not a wallet</h2></header> : <Title w={w} view={view} sure={false} />}

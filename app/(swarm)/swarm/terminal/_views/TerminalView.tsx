@@ -1,4 +1,5 @@
 import type { HubLinks } from "@/lib/hub/links";
+import { newsOn } from "@/lib/hub/sources-news";
 import DeskFirst from "../../_member/DeskFirst";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
@@ -14,12 +15,13 @@ import "../../trending/_components/trending.css";
 import "../../portfolio/_components/portfolio.css";
 import "../_components/terminal.css";
 
-const HELP = (
+const help = (news: boolean) => (
   <dl className="tm-help">
     <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, and pull its bottom right corner to resize it. Point at it for its two buttons: the sliders choose what it shows, the arrows give it the whole screen, and Escape gives it back. On a phone, Arrange changes the order. Your screens are kept in this browser.</dd></div>
     <div><dt>Tap a subnet</dt><dd>In any list, and the chart, its numbers and its trades go to it, unless you told one to stay where it is.</dd></div>
-    <div><dt>Watchlist</dt><dd>Tap the star next to a subnet to add it, and again to take it off. The Starred part of Activity goes by the same stars.</dd></div>
+    <div><dt>Watchlist</dt><dd>Tap the star next to a subnet or a wallet to add it, and again to take it off. Whale watch has the same wallets, and the Starred part of Activity goes by the same stars.</dd></div>
     <div><dt>Filters</dt><dd>The sliders on Watchlist, Trending and Movers leave out subnets by market cap, volume or score.</dd></div>
+    {news ? <div><dt>News</dt><dd>What the subnets&rsquo; teams post on X, without replies and reposts, the newest on top. The menu in its title bar goes to your watchlist, or to the subnet on the chart.</dd></div> : null}
     <div><dt>TAO trend</dt><dd>The band runs between the average of the past 20 weeks and the 21-week EMA, an average that gives recent weeks more weight. Many traders call it an uptrend above the band and a downtrend below it.</dd></div>
     <div><dt>Subnet season</dt><dd>How many subnets gained on TAO itself. Three in four or more is a subnet season, one in four or fewer a TAO season.</dd></div>
     <div><dt>Team wallets</dt><dd>What left the wallets each team is known to own. Tokens that moved may have been sold, or paid to staff, or sent to another wallet.</dd></div>
@@ -31,6 +33,7 @@ const HELP = (
 // Its numbers come after it (lib/hub/sources-desk.ts). On a computer the bar has the members' pages in it and the tiles
 // start right under one row of controls, so a whole screen of them shows at once (Dec 29, 2026).
 export default function TerminalView({ links }: { links: HubLinks }) {
+  const news = newsOn();
   return (
     <div className="gam sn wh tmv">
       <DeskFirst page="terminal" next />
@@ -38,7 +41,7 @@ export default function TerminalView({ links }: { links: HubLinks }) {
       <main>
         <div className="tm-in">
           <h1 className="sr-only">Terminal</h1>
-          <TerminalDesk base={links.subnets} help={HELP} foot={`${DISCLAIMER} From the Bittensor chain and Hyperliquid.`} />
+          <TerminalDesk base={links.subnets} news={news} help={help(news)} foot={`${DISCLAIMER} From the Bittensor chain${news ? ", X" : ""} and Hyperliquid.`} />
         </div>
       </main>
       <SubnetLife live />

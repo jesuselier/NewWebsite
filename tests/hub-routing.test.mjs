@@ -134,7 +134,8 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
   assert.deepEqual(redirects.filter((r) => !r.has), []);
   assert.deepEqual(redirects.filter((r) => !isSite(r) && !isSwarm(r)), []);
   assert.deepEqual(config.images, {
-    remotePatterns: ["i", "i1", "i2", "i3", "i4"].map((h) => ({ protocol: "https", hostname: `${h}.ytimg.com` })),
+    // the teams' pictures on X (Dec 29, 2026), those and nothing else of that host
+    remotePatterns: [...["i", "i1", "i2", "i3", "i4"].map((h) => ({ protocol: "https", hostname: `${h}.ytimg.com` })), { protocol: "https", hostname: "pbs.twimg.com", pathname: "/profile_images/**", search: "" }],
   });
   assert.deepEqual(config.outputFileTracingIncludes, { "/swarm/page-not-found": ["./public/swarm-site/404.html"] });
   assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "outputFileTracingIncludes", "redirects", "rewrites"]);

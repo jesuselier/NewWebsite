@@ -151,6 +151,8 @@ test("the trader's screen (Jesus, Dec 29, 2026): the loaded subnet's trades unde
   assert.ok(!T.STARTS.trader.tiles.some((t) => t.kind === "holders"));
   const one = (o) => T.parseLayout({ v: 1, tiles: [{ id: "a", w: 3, h: 4, ...o }] }).tiles[0];
   assert.deepEqual([one({ kind: "stats", tab: "holders" }).tab, one({ kind: "stats", tab: "x" }).tab, one({ kind: "chart", tab: "holders" }).tab], ["holders", undefined, undefined]);
+  // the watchlist's other side is the starred wallets
+  assert.deepEqual([one({ kind: "list", tab: "wallets" }).tab, one({ kind: "list", tab: "holders" }).tab, one({ kind: "stats", tab: "wallets" }).tab], ["wallets", undefined, undefined]);
   assert.deepEqual([one({ kind: "tape", min: "1000" }).min, one({ kind: "tape", min: "100" }).min, one({ kind: "tape", min: 1000 }).min, one({ kind: "list", min: "1000" }).min], ["1000", undefined, undefined, undefined]);
   const tiles = read("app/(swarm)/swarm/terminal/_components/Tiles.tsx");
   assert.match(tiles, /t\.n \? <NetTrades view=\{whales\} n=\{t\.n\}/);
@@ -334,7 +336,7 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
   assert.match(css, /:is\(\.tm-tile:hover, \.tm-tile:focus-within, \[data-full\]\) \.tm-acts \{ opacity: 1; \}/, "a tile's buttons are there for the keyboard too");
   // the empty tiles before the numbers are the member's own screen
-  assert.match(read(`${dir}_components/TerminalDesk.tsx`), /layoutOf\(saved, saved\.on\)/);
+  assert.match(read(`${dir}_components/TerminalDesk.tsx`), /layoutOf\(saved, saved\.on, news\)/);
 });
 
 // ---------- what is drawn again, and when (Dec 29, 2026; Jesus: "less laggy and update more consistently")

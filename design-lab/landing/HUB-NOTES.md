@@ -8915,3 +8915,45 @@ should be able to go to a "holders" tab on the left side if I want to switch to 
 - **Rating or Holders** on the rating tile: in its title bar beside a chart of the same subnet, over its numbers elsewhere.
 - A Trader screen nobody arranged gets all of this by itself; an arranged one keeps its tiles ("Start this screen over" in "Add
   a tile" brings the new one).
+
+## Dec 29, 2026: the teams' own X posts in the Terminal
+
+Jesus: "what would it take to get a consistent news feed of x news onto the terminal?" and "leave replies out".
+
+- **The News tile**: what the subnets' teams post on X, the newest on top, of every subnet, of the watchlist, or of the one on
+  the chart (the menu in its title bar). Under a post its subnet and that one's day; a tap loads its chart. It stands under the
+  watchlist on the Trader screen and is the fourth column of the Radar. A kept screen nobody arranged gets it once
+  (`withNews`); an arranged one gets it from "Add a tile".
+- **Nothing of it is there without the key** (`newsOn`): X_API_TOKEN in Vercel, the one "Quiet on X" uses, then a redeploy.
+- **What X is asked** (`lib/hub/news.ts`, `sources-news.ts`): its search, for the 116 accounts in some six questions, with
+  replies and reposts left out in the question. X charges half a cent for each post it hands out and nothing for an answer
+  without one, so each question starts where the last one ended. At most once in three minutes, while a member has the tile
+  open, and with the half-hour's work otherwise. **It stops at 5,000 posts in a calendar month, 25 dollars** (`MONTH_MOST`),
+  and starts again on the 1st. The first time it reads six days.
+- **What is kept**: a week of posts, and a quiet team's last three for a month. A post deleted on X comes down: each is looked
+  for twice a day through X's own page for sites that show posts, which is free. When that page finds nothing at all, nothing
+  comes down.
+- **How a post is shown** follows X's rules for it: whose it is with a link, its words unchanged, and the way to it on X. No
+  pictures and no X script, and the accounts' pictures come through our own image address, so X learns nothing about a member.
+- The accounts' names and pictures come with the answer "Quiet on X" pays for, once a month. A team the news saw posting is not
+  asked about there any more.
+- **A bug it brought to light**, in `useDesk.ts` too: a page that was busy drawing could take a new answer for the one it
+  already had, and showed the old numbers until the next one, ten minutes later.
+
+## Dec 29, 2026: starred wallets, on Whale watch and on the Terminal's watchlist
+
+Jesus: "for whale watch we should be able to star wallets we want to track" and "whale watch stars should be able to be put
+onto the watchlist on terminal". There was a star before, in the list of the biggest wallets only, under the word Following.
+
+- **A star on every row**, of the moves too. A wallet that is in no list: its whole address in the search of the biggest
+  wallets, or in the site's search.
+- **All wallets or Starred**, at the top of Whale watch. Starred has every starred wallet with what it is worth and what that
+  changed by, and under it everything that changed from $1,000 up (`shiftsOf`), not from $100,000. Those lines say "New in this
+  wallet" and "30% less", never bought or sold: tokens that came from another wallet are in them.
+- **The Terminal's watchlist has two sides**, Subnets and Wallets (`TileState.tab`), with the same stars. "Add wallets" lists
+  the biggest with their stars and takes any address.
+- **Where a starred wallet's numbers come from** (`starred.ts`): the page's own list when that knows the wallet's whole past
+  (`pastKnown`). A past day keeps every holding only of a wallet worth 2,000 TAO or more that day, so 146 of the 243 listed ones
+  (Dec 29) can't have their changes told from it: those, and wallets in no list, are read from the chain by the member's own
+  browser, one after the other, again every ten minutes. The wallet window does the same now; it showed some small holdings as
+  new that had been there all along. Nobody else learns which wallets are watched.

@@ -7,7 +7,7 @@ import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittenso
 import { addressFrom, rawFrom } from "./ss58";
 import type { TapeCodes } from "./tape";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "./whaleNames";
-import { MOVE_USD, SPANS, WHALES, bigRows, foldStakes, groupOf, movesOf, teamMoves, topWhales, whaleRows, type Group, type Move, type Prices, type SpanKey, type Stakes, type TeamMove, type Whale, type WhaleNet, type WhaleView, type Who } from "./whales";
+import { KEPT_WHOLE, MOVE_USD, SPANS, WHALES, bigRows, foldStakes, groupOf, movesOf, teamMoves, topWhales, whaleRows, type Group, type Move, type Prices, type SpanKey, type Stakes, type TeamMove, type Whale, type WhaleNet, type WhaleView, type Who } from "./whales";
 
 // Whale watch's readings (Dec 28, 2026), for the members' pages only:
 //   hub-bt-stakes-day-v3   who held what at a past block: one call to the archive node a block (11 MB, about 15 s),
@@ -23,7 +23,6 @@ const DAY_BLOCKS = 7_200;
 const STEP: Record<SpanKey, number> = { "1d": 600, "7d": DAY_BLOCKS, "30d": DAY_BLOCKS };
 /** What is kept of a past day, in TAO: a holding from here up, and everything of a wallet this big. */
 const KEEP_ROW = 100;
-const KEEP_ALL = 2_000;
 
 const bytesOf = (hex: unknown): Uint8Array => {
   if (typeof hex !== "string") throw new Error("whales: no answer");
@@ -64,7 +63,7 @@ const dayCached = cached(
     if (typeof hash !== "string") throw new Error(`whales: no block ${block}`);
     const [raw] = await rpc.batch([["state_call", [...ALL, hash]]]);
     const by = foldStakes(bytesOf(raw));
-    const rows = bigRows(by, prices, KEEP_ROW, KEEP_ALL);
+    const rows = bigRows(by, prices, KEEP_ROW, KEPT_WHOLE);
     // 32 bytes as 43 characters; the subnet and its tokens side by side
     return sized("stakes day", { rows: rows.map(([w, held]: DayRow): [string, ...number[]] => [short(w), ...held.flat()]) });
   },
