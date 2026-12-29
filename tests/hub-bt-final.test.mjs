@@ -126,6 +126,6 @@ test("V16, V14: the subnet heatmap's Up tile keeps 'of 138' together; its lists 
   const sub = src.slice(src.indexOf("export function SubnetHeatmapBody("));
   assert.ok(sub.length > 1000);
   assert.ok(sub.includes("{num(stats.up)} <TileUnit>{`of\\u00a0${num(stats.known)}`}</TileUnit>"));
-  assert.ok(sub.includes('{ term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` }'));
+  assert.ok(sub.includes('{ term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${subnetMoverFloor(usd)} market cap or more` }'));
   assert.ok(!sub.includes("ordered at each minute's refresh"));
 });

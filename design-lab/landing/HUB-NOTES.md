@@ -8741,3 +8741,30 @@ Jesus: "Live trades should be by the trending tab".
 - The page's answer carries the chain's codes for a trade (`TrendDeskPage`), from whale watch's reading; if that fails, the
   rest of the page stands. On a phone the chain is followed only while the trades are the ones shown.
 - While the last blocks are on their way the list says so, not "No trade this size yet".
+
+## Dec 29, 2026: every number with something to compare it to, and the hub in segments
+
+From an audit of what other trading sites and dashboards show that ours did not (Jesus: "Build all of them"), then
+"bittensor hub needs to be segmented I reckon".
+
+- **One money everywhere**: every page starts in dollars, with one USD or TAO choice kept in the browser
+  (`subnets/_components/unit.ts`, the hub's own store is gone). The hub measured a day in TAO and the subnet pages in
+  dollars, so one said 19 up and the other 3. In dollars a change is the subnet's own times TAO's (`live.ts` `inDollars`);
+  one whose TAO price then is not known stays in TAO and says "1M τ". Trending is still 5% in an hour in TAO, as Jesus set
+  it, and its head says "Move τ". The Supply chart keeps a switch of its own, from TAO.
+- **One name everywhere**: the subnet pages' names replace the chain's at the source ("Lium", not "lium.io").
+- **What it does in two words** (`subnetTags.ts`): 137 of them, by hand, next to the name in every list. A number that
+  registered after `TAGS_AT` has none until its words are looked at again. In the screener on phones of 390 to 421 px
+  there is no room beside the candles, so none shows there.
+- **Its day** (`marketDay.ts`): volume next to a normal day (the middle of its last 30, from 7 days on), what people
+  bought and sold in 24 hours (the chain's own buys left out), and where the price stands between its 90-day low and high.
+- **Low volume**: a Trending move with under $25,000 traded in a day says so in orange.
+- **Whale moves**: one wallet's sells are one line, with how much of its bag went: "Sold everything" when no subnet token
+  is left, "Sold all" of this one, "Sold 72%".
+- **Up and down past day** at the top of the Subnets list, counted once for every page (`subnetView.ts` `upDown`).
+- **Every label opens its meaning** (`Term.tsx`, the browser's own popover); the "What these mean" lists are gone.
+- **A red score is a serious risk** and the list names it: "Removal risk" or "Thin market" (a pool under 1,000 TAO).
+- **Burns by day** on phones writes every other bar's number, so none overlap.
+- **The hub in segments**: Subnets, TAO and Market in a switch beside the title, their panels in a row of tabs under it,
+  one panel at a time on every screen (`hubParts.ts`, `parts.css`). It was so on phones; on a computer it was one page of
+  11,200 px. The sidebar's list of panels said the same as the tabs, so it left, and Hub joined the members' pages there.

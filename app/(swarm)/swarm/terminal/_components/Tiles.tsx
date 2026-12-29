@@ -234,7 +234,7 @@ function ListTile({ t, desk }: Props) {
           <tbody>
             {shown.map((r) => (
               <tr key={r.n} aria-current={desk.on === r.n || undefined} onClick={() => desk.focus(r.n)}>
-                <th scope="row"><button type="button"><Mark row={r} size={28} /><b>{r.name}</b></button></th>
+                <th scope="row"><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></th>
                 {cols.map((c) => <td key={c}><Cell r={r} col={c} now={live(r)} view={view} /></td>)}
               </tr>
             ))}
@@ -258,7 +258,7 @@ function StatsTile({ t, desk }: Props) {
   return (
     <div className="tm-stats">
       {row.score !== null && row.verdict ? (
-        <p className="tm-score" data-v={row.verdict}><b>{row.score}</b><span>{VERDICTS[row.verdict]}<i>Trade or hold score</i></span><a href={`${base}/${row.slug}`}>Open page</a></p>
+        <p className="tm-score" data-v={row.verdict}><b>{row.score}</b><span>{VERDICTS[row.verdict]}<i>{row.why ?? "Trade or hold score"}</i></span><a href={`${base}/${row.slug}`}>Open page</a></p>
       ) : <p className="tm-score"><span>No score yet</span><a href={`${base}/${row.slug}`}>Open page</a></p>}
       <dl>
         {STAT_COLS.map((c) => <div key={c}><dt>{colOf(c).label}</dt><dd><Cell r={row} col={c} now={now} view={view} /></dd></div>)}

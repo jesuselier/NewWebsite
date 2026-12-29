@@ -48,25 +48,25 @@ test("the page: the h1, the subnets and TAO, then The Attention Cycle, Crypto ma
   const bt = once(page, /<BittensorSection\s/, "Bittensor");
   const at = [h1, bt, once(page, "<AttentionSection />", "Attention"), once(page, /<SentimentSection\s/, "Crypto market"), once(page, "<ExchangesSection />", "Exchanges"), once(page, "<Footer links={links} />", "the footer")];
   assert.deepEqual([...at].sort((a, b) => a - b), at);
-  // only the Updated stamp and the intro's end between the h1 and the subnets; the stamp is the chain's, the first panel's
-  assert.match(page.slice(h1, bt), /^<h1>[^<]*<\/h1>\s*<Updated at=\{bittensor\.ok \? bittensor\.asOf : [^\n]* \/>\s*<\/div>\s*$/);
-  // the stored view's mark and the part a phone shows are set before the panels, whatever their order
+  // only the Updated stamp, the parts' switch and the row of panels between the h1 and the subnets; the stamp is the chain's
+  assert.match(page.slice(h1, bt), /^<h1>[^<]*<\/h1>\s*<Updated at=\{bittensor\.ok \? bittensor\.asOf : [^\n]* \/>\s*<PartSwitch \/>\s*<\/div>\s*<PartPanels \/>\s*$/);
+  // the stored view's mark and the part on screen are set before the panels, whatever their order
   assert.ok(page.indexOf("heatViewScript() + partsScript()") < page.indexOf('<main className="main"'));
 });
 
-test("the parts (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented\"): three, each anchor in one, the script shows the one a link is in, and on a phone the one panel it is about", () => {
+test("the parts (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented\"; Dec 29: \"bittensor hub needs to be segmented\"): three, each anchor in one; the script shows the part a link is in, and of it the one panel it is about", () => {
   assert.deepEqual(PARTS.map((p) => [p.key, p.label, p.panels.length]), [["subnets", "Subnets", 9], ["tao", "TAO", 4], ["market", "Market", 4]]);
   const ids = PARTS.flatMap((p) => p.panels.map((x) => x.id));
   assert.equal(new Set(ids).size, ids.length, "no panel twice");
   for (const p of PARTS) for (const x of p.panels) assert.equal(PART_OF[x.id], p.key);
   // the script run as a browser runs it: the address's part first, then a tapped link's, a switch never animated
-  const run = (hash, phone = true) => {
+  const run = (hash) => {
     const on = {};
     const html = { dataset: {}, style: {} };
     const seen = [];
     const document = { documentElement: html, getElementById: (id) => ({ scrollIntoView: () => seen.push(id) }) };
     const location = { hash };
-    new Function("document", "location", "addEventListener", "setTimeout", "matchMedia", partsScript())(document, location, (k, f) => (on[k] = f), () => {}, (q) => ({ matches: q === "(max-width:1023px)" && phone }));
+    new Function("document", "location", "addEventListener", "setTimeout", partsScript())(document, location, (k, f) => (on[k] = f), () => {});
     return { html, on, location, seen };
   };
   assert.equal(run("").html.dataset.seg, "subnets");
@@ -75,9 +75,6 @@ test("the parts (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented\"
   // the panel: a part's own link shows its first one, an old link the one it became
   for (const [hash, panel] of [["", "screener"], ["#top", "screener"], ["#bittensor", "tao"], ["#staking", "staking"], ["#ac-law", "attention"], ["#sentiment", "crypto-heatmap"], ["#sentiment-btc", "trending"], ["#us-macro", "us-macro"], ["#nothing-here", "screener"]]) assert.equal(run(hash).html.dataset.panel, panel, hash);
   for (const [id, panel] of Object.entries(PANEL_OF)) assert.ok(ids.includes(panel), id);
-  const wide = run("", false);
-  wide.on.click({ target: { closest: () => ({ getAttribute: () => "#dca" }) } });
-  assert.equal(wide.html.style.scrollBehavior, undefined, "a wide screen glides to the panel as before");
   const p = run("");
   const tap = (href) => p.on.click({ target: { closest: () => ({ getAttribute: () => href }) } });
   tap("#dca");
@@ -98,8 +95,9 @@ test("the parts (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented\"
   const css = read(`${HUB}parts.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   for (const k of ["subnets", "tao", "market"]) assert.ok(css.includes(`html[data-seg="${k}"] .main > [data-part]:not([data-part="${k}"])`), k);
   assert.ok(!/(?<!html\[data-seg="\w+"\]) \.main > \[data-part\]/.test(css));
-  // one panel at a time under 1,024 px: every panel has the rule that leaves it alone on the screen
-  const phone = css.slice(css.indexOf("@media (max-width: 1023px)"));
+  // one panel at a time, on every screen: every panel has the rule that leaves it alone there, outside any width's own rules
+  const phone = css.slice(css.indexOf('html[data-seg="subnets"] .main'), css.indexOf("@media (min-width: 1024px) {\n  .side > .ps"));
+  assert.ok(!phone.includes("@media"));
   for (const id of ids) {
     if (["attention", "crypto-heatmap", "us-macro"].includes(id)) assert.match(phone, new RegExp(`html(:is\\([^)]*)?\\[data-panel="${id}"\\][^{]*#exchanges\\)`), id);
     else assert.ok(id === "exchanges" ? phone.includes('html[data-panel="exchanges"] .main :is(#attention, #sentiment)') : phone.includes(`html[data-panel="${id}"] .main .panel:not(#${id})`), id);
@@ -107,7 +105,7 @@ test("the parts (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented\"
   assert.ok(!/(?<!html[^,{}]*)\.panel:not\(#/.test(css), "nothing is hidden without the script");
 });
 
-test("the phone's switch and rows of panels: plain links to the page's own anchors, from the one list", () => {
+test("the switch and the rows of panels: plain links to the page's own anchors, from the one list", () => {
   const src = read(`${C}Parts.tsx`);
   assert.ok(!/use client/.test(src));
   assert.match(src, /<nav className="ps" aria-label="Parts of the hub">\s*\{PARTS\.map\(\(p, i\) => \(\s*<a key=\{p\.key\} href=\{i \? `#\$\{p\.at\}` : "#top"\} data-part-link=\{p\.key\}>/);

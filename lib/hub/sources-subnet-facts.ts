@@ -311,13 +311,14 @@ const scoreCached = cached(
         // what the chain adds to the pool each block, and what it buys the token with: both end up in the pool
         emitted: Math.round((tokens(added.get(a.n) ?? 0) + tokens(bought.get(a.n) ?? 0)) * 7_200 * 100) / 100,
         tax,
+        buys: Math.round(tokens(bought.get(a.n) ?? 0) * 7_200),
         gamma: Math.round(pace.get(a.n) ?? 0),
       };
     });
     if (data.length < 50) throw new Error(`scores: only ${data.length} subnets`);
     return sized("btscore", { data, asOf: Date.now() });
   },
-  ["hub-bt-score-v4"],
+  ["hub-bt-score-v5"],
   { revalidate: 3600, tags: ["hub-bt-score"] },
 );
 

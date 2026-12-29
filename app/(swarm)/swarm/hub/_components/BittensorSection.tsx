@@ -152,7 +152,7 @@ export default function BittensorSection(props: {
             <div className="scr-empty" />
           )}
         </PanelShell>
-        <TrendingPanel bittensor={bittensor} bthist={props.bthist} renderedAt={renderedAt} />
+        <TrendingPanel bittensor={bittensor} bthist={props.bthist} taoUsd={taoUsd} renderedAt={renderedAt} />
         <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} base={props.subnetsHref} renderedAt={renderedAt} />
         <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
         <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />

@@ -135,7 +135,9 @@
 .tm-table tbody :is(th, td) { height: 48px; border-top: 1px solid var(--line); }
 .tm-table tbody tr { cursor: pointer; }
 .tm-table tbody th button { display: flex; align-items: center; gap: 8px; max-width: 168px; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; color: inherit; cursor: pointer; }
-.tm-table tbody th b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.tm-table tbody th button > span { min-width: 0; text-align: left; }
+.tm-table tbody th :is(b, small) { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; }
+.tm-table tbody th small { font: 400 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .tm-table tr[aria-current] > * { background: var(--card-2); }
 @media (hover: hover) { .tm-table tbody tr:hover > * { background: var(--card-2); } }
 .tm-table .so-chip { font-size: 15px; }

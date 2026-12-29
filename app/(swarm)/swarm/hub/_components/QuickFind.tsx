@@ -5,7 +5,7 @@ import { changeCell, findWords, logoSrc, moneyText } from "@/lib/hub/bittensorSc
 import { cutWallet, isWallet } from "@/lib/hub/walletLook";
 import { WalletLook, warmLook } from "../../_member/walletAsk";
 import ScreenerLogo from "./ScreenerLogo";
-import { isSlashKey, parseQuick, quickGo, quickMatches, quickStep, useQuickRows, type QuickRow } from "./quickFindStore";
+import { isSlashKey, parseQuick, quickGo, quickMatches, quickStep, quickUsd, useQuickRows, type QuickRow } from "./quickFindStore";
 import "../quick-find.css";
 
 type Where = "desk" | "sheet";
@@ -396,13 +396,14 @@ export function Results({
 }) {
   // a press never takes the focus from the field (the combobox keeps it; the row is taken on click)
   const keep = (e: MouseEvent) => e.preventDefault();
+  const usd = quickUsd();
   return (
     <>
       {none ? <div className="qf-none">{cut ? "This address isn’t whole" : "No subnet matches"}</div> : null}
       <ul className="qf-list" role="listbox" id={list} aria-label="Subnets">
         {found.map((r, i) => {
           const c = changeCell(r.d1);
-          const px = r.priceTao !== null && Number.isFinite(r.priceTao) ? moneyText("priceTao", r.priceTao, null) : null;
+          const px = r.priceTao !== null && Number.isFinite(r.priceTao) ? `${moneyText("priceTao", r.priceTao, usd)}${usd === null ? " τ" : ""}` : null;
           return (
             <li
               key={r.netuid}
@@ -417,10 +418,10 @@ export function Results({
               <ScreenerLogo netuid={r.netuid} name={r.name} logo={shownLogo(r.netuid, r.logo)} />
               <span className="qf-nm">
                 <span className="qf-name">{r.name}</span>
-                <span className="qf-sn">{`SN${r.netuid}`}</span>
+                <span className="qf-sn">{`SN${r.netuid}`}{r.tag ? <small>{r.tag}</small> : null}</span>
               </span>
               <span className="qf-v">
-                {px ? <span className="qf-px">{`${px} τ`}</span> : null}
+                {px ? <span className="qf-px">{px}</span> : null}
                 {c.dir === "na" ? null : c.dir === "new" ? (
                   <span className="qf-d1 scr-new">1D new</span>
                 ) : (

@@ -21,7 +21,7 @@ export type DeskPage = "terminal" | "whales" | "trending";
 /** An answer older than this is handed out all the same, and a newer one made right after. */
 const FRESH_MS = 600_000;
 /** The number goes up whenever the browser's side needs something an older answer does not have. */
-const readyDesk = (page: DeskPage) => `desk3:${page}`;
+const readyDesk = (page: DeskPage) => `desk4:${page}`;
 const kept = new Map<DeskPage, Ready>();
 const making = new Map<DeskPage, Promise<Ready | null>>();
 const old = (r: Ready | null | undefined): boolean => !r || Date.now() - r.at >= FRESH_MS;

@@ -5,6 +5,7 @@ import { findNames, type NameRow } from "@/lib/hub/subnetNames";
 import { cutWallet, isWallet } from "@/lib/hub/walletLook";
 import { WalletLook, signedIn, warmLook } from "../../_member/walletAsk";
 import Logo from "./Logo";
+import Named from "./Named";
 import "./finder.css";
 
 const NAMES = "/swarm/api/hub/subnets";
@@ -171,7 +172,7 @@ export default function Finder({ base, keep, label = "Search", bar, onPick, not 
                       }}
                     >
                       <Logo netuid={r.n} name={r.name} logo={r.logo} size={36} />
-                      <b>{r.name}</b>
+                      <Named name={r.name} tag={r.tag} />
                       <span>Subnet {r.n}</span>
                     </a>
                   </li>

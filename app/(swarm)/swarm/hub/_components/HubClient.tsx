@@ -15,9 +15,8 @@ const BUSY_MS = 30_000;
  * - Gold handoff: html[data-cta] is "in" while the bottom CTA's gold button is on screen (the sidebar or top-bar Join
  *   Swarm then turns to the outline style), "out" otherwise.
  * - The CTA ring runs one lap (2.4 s) when its button comes into view, again on hover or focus; nothing loops.
- * - Scrollspy: aria-current on the link of the panel being read (at the page's end, the last one on screen). When the
- *   reader enters another part its drop down opens and the last one closes; one they opened by hand stays until then.
- *   On phones the part's row of panels (Parts.tsx) keeps that panel's link in view, and only the shown part counts.
+ * - The panel on screen: aria-current on its link in the row of panels (Parts.tsx), which keeps that link in view, and on
+ *   its part's in the switch.
  * - The page keeps itself current (Jesus, Dec 7, 2026: "it can update live as it updates in the market"; this replaces
  *   the old rule that data never changes in front of the reader). It asks the server for a newer copy of the page
  *   (router.refresh(): the same cached ISR page's RSC payload, about 100 KB brotli; no source is called from the
@@ -180,73 +179,25 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     }
     cleanups.push(() => io.disconnect());
 
-    // Scrollspy: what the nav links to (lib/hub/hubParts.ts, read from the links' data-spy), in page order.
-    const spyIds = [...new Set([...document.querySelectorAll<HTMLElement>("[data-spy]")].map((a) => a.dataset.spy || ""))].filter(Boolean);
-    // the drop down holding the panel being read is open, the others closed (`name` does it alone in newer browsers)
-    const openOnly = (box: HTMLElement, group: Element | null) => {
-      for (const d of box.querySelectorAll<HTMLDetailsElement>("details.nav-g")) if (d.open !== (d === group)) d.open = d === group;
-    };
-    let raf = 0;
-    let read = "";
-    const narrow = matchMedia("(max-width: 1023px)");
-    const spy = () => {
-      raf = 0;
-      // on a phone the one panel on screen (lib/hub/hubParts.ts partsScript)
-      let current = narrow.matches ? (html.dataset.panel ?? "") : "";
-      // a panel in a part the phone is not showing has no box
-      const at = current ? [] : spyIds.flatMap((id) => {
-        const el = document.getElementById(id);
-        return el && el.getClientRects().length ? [{ id, top: el.getBoundingClientRect().top }] : [];
-      });
-      for (const p of at) if (p.top <= 140) current = p.id;
-      // At the page's end the last sections can never reach that line on tall screens (only the
-      // footer sits under them): there the last section on screen is the one being read.
-      if (at.length && Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2) {
-        for (const p of at) if (p.top < innerHeight) current = p.id;
-      }
-      if (current === read) return;
-      read = current;
-      for (const a of document.querySelectorAll<HTMLElement>("[data-spy]")) {
-        if (a.dataset.spy !== current) {
-          a.removeAttribute("aria-current");
-          continue;
-        }
-        a.setAttribute("aria-current", "location");
-        const box = a.closest("details");
-        const nav = a.closest<HTMLElement>(".side-nav");
-        if (nav && box) openOnly(nav, box);
-        const row = a.closest<HTMLElement>(".pb");
-        if (row && row.clientWidth) row.scrollTo({ left: a.offsetLeft - (row.clientWidth - a.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
-        // the open list scrolls on its own on a short screen, under its name: the panel being read stays in its view
-        if (box) {
-          const keep = () => {
-            const at = a.getBoundingClientRect(), view = box.getBoundingClientRect();
-            if (at.bottom > view.bottom - 12) box.scrollTop += at.bottom - view.bottom + 48;
-            else if (at.top < view.top + 44) box.scrollTop -= view.top + 44 - at.top;
-          };
-          keep();
-          // a list that has only just been opened grows for a moment (hub.css), and is measured again once it has
-          setTimeout(keep, 260);
-        }
-      }
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(spy);
-    };
-    spy();
-    addEventListener("scroll", onScroll, { passive: true });
-    cleanups.push(() => removeEventListener("scroll", onScroll));
-    // the part a phone shows (lib/hub/hubParts.ts partsScript sets it): said on its link, and read from its top
-    const part = () => {
+    // The panel on screen and its part (lib/hub/hubParts.ts partsScript sets both): said on their links, and the row of
+    // panels moved so the panel's own is in view.
+    const mark = () => {
       for (const a of document.querySelectorAll<HTMLElement>("[data-part-link]")) {
         if (a.dataset.partLink === html.dataset.seg) a.setAttribute("aria-current", "true");
         else a.removeAttribute("aria-current");
       }
-      read = "";
-      onScroll();
+      for (const a of document.querySelectorAll<HTMLElement>("[data-spy]")) {
+        if (a.dataset.spy !== html.dataset.panel) {
+          a.removeAttribute("aria-current");
+          continue;
+        }
+        a.setAttribute("aria-current", "location");
+        const row = a.closest<HTMLElement>(".pb");
+        if (row && row.clientWidth) row.scrollTo({ left: a.offsetLeft - (row.clientWidth - a.offsetWidth) / 2, behavior: reduce ? "auto" : "smooth" });
+      }
     };
-    part();
-    const parts = new MutationObserver(part);
+    mark();
+    const parts = new MutationObserver(mark);
     parts.observe(html, { attributeFilter: ["data-seg", "data-panel"] });
     cleanups.push(() => parts.disconnect());
 

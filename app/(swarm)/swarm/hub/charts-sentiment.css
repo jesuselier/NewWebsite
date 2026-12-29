@@ -81,7 +81,8 @@ html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
 .trd-sub:hover .scr-name { text-decoration: underline; text-decoration-color: var(--swarm-hive); text-underline-offset: 3px; }
 .trd-sub:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 6px; }
 .trd-nm { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; }
-.trd-nm .scr-sn { flex: none; font-size: 12px; }
+.trd-nm .scr-sn { flex: 0 1 auto; min-width: 0; font-size: 12px; }
+.trd-low { font-weight: 600; color: #FF9230; }
 @container (max-width: 879px) { .trd .n { width: 96px; } }
 @container (max-width: 699px) { .trd .trd-x { display: none; } }
 @container (max-width: 599px) {
@@ -92,8 +93,10 @@ html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
   .trd-sub { gap: 8px; }
   /* the subnet's number under its name, as in the screener */
   .trd-nm { flex-direction: column; gap: 1px; }
-  .trd-nm .scr-name { max-width: 100%; }
+  .trd-nm :is(.scr-name, .scr-sn) { max-width: 100%; }
   .trd-nm .scr-sn { font-size: 11px; }
+  /* room for one of them: the warning first */
+  .trd-low + small { display: none; }
 }
 @container (max-width: 339px) { .trd .trd-w { display: none; } }
 /* past the first ten (eight on a phone): behind Show all, every row without JavaScript */

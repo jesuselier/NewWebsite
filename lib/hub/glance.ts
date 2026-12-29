@@ -10,16 +10,18 @@ export const LINK_KINDS = ["Website", "Code", "X", "Discord"] as const;
 export type LinkRow = string[];
 export const linkRow = (links: readonly { label: string; href: string }[]): LinkRow => LINK_KINDS.map((k) => links.find((l) => l.label === k)?.href ?? "");
 
-/** What can go wrong, the worst first: the readings its score calls a risk. */
+/** What can go wrong, the worst first: the readings its score calls a risk, and a market too small to sell in (`thin`). The
+ * first two make its score red whatever its points are. */
 export const FLAGS = [
   { key: "removal", label: "Removal risk" },
+  { key: "thin", label: "Thin market" },
   { key: "posts", label: "Quiet on X" },
   { key: "holders", label: "One big holder" },
   { key: "team", label: "Team can sell" },
   { key: "pool", label: "Pool shrinking" },
   { key: "inflation", label: "High inflation" },
-] as const satisfies readonly { key: ScoreCard["parts"][number]["key"]; label: string }[];
-/** This many at once and it is one to be careful with; a removal risk is enough by itself. */
+] as const satisfies readonly { key: ScoreCard["parts"][number]["key"] | "thin"; label: string }[];
+/** This many at once and it is one to be careful with; a red score is enough by itself. */
 export const MANY_FLAGS = 3;
 
 /** For members: what stands out about a subnet. Amounts in TAO. */
@@ -28,6 +30,9 @@ export type Sig = {
   vol: number | null;
   in1: number | null;
   in7: number | null;
+  /** The day's volume as so many normal days, and what people bought and sold in it (marketDay.ts). */
+  busy: number | null;
+  side: [bought: number, sold: number] | null;
   /** A week of moves over $100,000: bought minus sold, the wallets that bought and the ones that sold. */
   wh: [tao: number, buyers: number, sellers: number] | null;
   /** Its part of the emissions next to its part of all subnets' market cap: 2 is twice its size. */
@@ -52,8 +57,8 @@ export function whaleSums(moves: readonly Move[] | null, price: (n: number) => n
   return by;
 }
 
-export const flagsOf = (parts: readonly { key: string; tone?: string }[]): number[] =>
-  FLAGS.flatMap((f, i) => (parts.some((p) => p.key === f.key && p.tone === "risk") ? [i] : []));
+export const flagsOf = (parts: readonly { key: string; tone?: string }[], thin: boolean): number[] =>
+  FLAGS.flatMap((f, i) => ((f.key === "thin" ? thin : parts.some((p) => p.key === f.key && p.tone === "risk")) ? [i] : []));
 
 /** What a filter reads of a subnet. `d7`: its price over seven days, in TAO. */
 export type Glance = { n: number; cap: number | null; d7: number | null; score?: [number, Verdict]; code?: CodeSeen; sig?: Sig };
@@ -68,7 +73,7 @@ export const FILTERS: readonly { key: FilterKey; label: string; say: string }[] 
   { key: "quiet", label: "Quiet buying", say: "TAO is flowing in and the price has moved less than 5% in 7 days." },
   { key: "emit", label: "Emissions ahead", say: "Emissions are the new TAO Bittensor pays out. These get more than their size." },
   { key: "code", label: "Shipping code", say: "The team changed its public code in the past 7 days." },
-  { key: "watch", label: "Watch out", say: "Close to removal, or three warnings at once." },
+  { key: "watch", label: "Watch out", say: "Close to removal, hard to sell, or three warnings at once." },
 ];
 
 const FLAT = 0.05;
@@ -91,5 +96,6 @@ export function rankIn(x: Glance, key: FilterKey, starred: readonly number[], no
   if (key === "flow") return part !== null && part >= IN_MIN ? part : null;
   if (key === "quiet") return part !== null && part >= IN_MIN && x.d7 !== null && Math.abs(x.d7) < FLAT ? part : null;
   if (key === "emit") return s.em !== null && s.em >= AHEAD ? s.em : null;
-  return s.fl.includes(0) || s.fl.length >= MANY_FLAGS ? (s.fl.includes(0) ? 10 : 0) + s.fl.length : null;
+  const red = s.fl.some((i) => i < 2);
+  return red || s.fl.length >= MANY_FLAGS ? (red ? 10 : 0) + s.fl.length : null;
 }

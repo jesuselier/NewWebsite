@@ -12,12 +12,10 @@ import {
   LAPSE_AHEAD_MS,
   MONEY_COLS,
   SCR_COLUMNS,
-  UNIT_KEY,
   colLabel,
   flowDir,
   hiddenCols,
   moneyText,
-  parseUnit,
   screenerItems,
 } from "../lib/hub/bittensorScreener.ts";
 import { subnetTiles } from "../lib/hub/charts/heatmap.ts";
@@ -177,19 +175,17 @@ test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
   assert.ok(!/hub-bt-recent-v[2345678]"\]/.test(src));
 });
 
-test("τ or $: amount headers swap τ for $, the changes say τ, the rest stay; the choice is τ unless it reads usd", () => {
+test("τ or $: amount headers swap τ for $; a change left in τ beside the dollars says so; the rest stay", () => {
   const label = (key, unit) => colLabel(SCR_COLUMNS.find((c) => c.key === key), unit);
   assert.deepEqual(
     SCR_COLUMNS.map((c) => colLabel(c, "usd")),
-    ["Cap #", "Subnet", "Emission", "Price $", "1H τ", "4H τ", "1D τ", "1W τ", "1M τ", "MCap $", "Vol 24h $", "Flow 1D $", "Vol/Cap", "Liquidity $", "Root Prop"],
+    ["Cap #", "Subnet", "Emission", "Price $", "1H", "4H", "1D", "1W", "1M", "MCap $", "Vol 24h $", "Flow 1D $", "Vol/Cap", "Liquidity $", "Root Prop"],
   );
   assert.deepEqual(SCR_COLUMNS.map((c) => colLabel(c, "tao")), SCR_COLUMNS.map((c) => c.label));
-  assert.equal(label("d1", "usd"), "1D τ");
+  assert.equal(label("d1", "usd"), "1D");
+  assert.equal(colLabel(SCR_COLUMNS.find((c) => c.key === "m1"), "usd", ["h1", "h4", "d1", "w1"]), "1M τ", "TAO's price a month ago is not known");
   assert.deepEqual(MONEY_COLS, ["priceTao", "marketCapTao", "vol24h", "poolTao", "flow1d"]);
   assert.deepEqual(CHANGE_COLS, ["h1", "h4", "d1", "w1", "m1"]);
-  assert.equal(UNIT_KEY, "swarm-hub-unit-v1");
-  assert.equal(parseUnit("usd"), "usd");
-  for (const x of ["tao", null, undefined, "USD", "", "{}", 1]) assert.equal(parseUnit(x), "tao");
 });
 
 test("τ or $: each amount in TAO or at the TAO price, with the hub's own formats", () => {
@@ -237,15 +233,17 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   assert.match(table, /\{ value: "usd", label: "\$", disabled: !hasUsd \}/);
   assert.match(table, /const usd = liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, useLiveMids\(\)\);/);
   assert.match(table, /const unit: ScreenerUnit = chosen === "usd" && hasUsd \? "usd" : "tao";/);
-  const store = read("app/(swarm)/swarm/hub/_components/unitStore.ts");
-  // every localStorage read and write inside try/catch; the server and hydration render τ
+  // one choice for the whole site, in dollars until the reader says otherwise (Dec 29, 2026)
+  for (const f of ["ScreenerTable.tsx", "SubnetDetail.tsx", "charts/Heatmap.tsx", "charts/TrendingView.tsx"]) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), /import \{ (?:setUnit, )?useUnit \} from "(?:\.\.\/)+subnets\/_components\/unit";/, f);
+  const store = read("app/(swarm)/swarm/subnets/_components/unit.ts");
+  // every localStorage read and write inside try/catch; the server and hydration render dollars
   const uses = [...store.matchAll(/localStorage/g)].filter((u) => !/^\s*\/\//.test(store.slice(store.lastIndexOf("\n", u.index) + 1, u.index)));
   assert.equal(uses.length, 2, "one read, one write");
   for (const u of uses) {
     const before = store.slice(0, u.index);
     assert.ok(before.lastIndexOf("try {") > before.lastIndexOf("} catch"), "inside a try block");
   }
-  assert.match(store, /useSyncExternalStore\(subscribe, read, \(\) => "tao"\)/);
+  assert.match(store, /\(\) => "usd" as Unit,/);
   const css = read("app/(swarm)/swarm/hub/hub.css");
   assert.match(css, /html\[data-js\] \.scr-tools \{ display: flex;/);
   assert.match(css, /@media \(min-width: 1024px\) \{ \.scr-tools :is\(\.scr-sort, \.scr-dir\) \{ display: none; \} \}/);

@@ -10,7 +10,7 @@ import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { DCA_SOURCE, DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
-import { MOVER_FLOOR, SUBNET_MOVER_FLOOR } from "../lib/hub/charts/heatmap.ts";
+import { MOVER_FLOOR, subnetMoverFloor } from "../lib/hub/charts/heatmap.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -194,7 +194,7 @@ test("source lines (.c-src): a name and a count, at most 5 words, never a senten
   // the one words "floor}" and "dcaSource(r)}"; review fix, Dec 15, 2026)
   const EXPRESSIONS = new Map([
     ["dcaSource(r)", [DCA_SOURCE, DCA_SOURCE_EARLY]],
-    ["floor", [`${MOVER_FLOOR}+ vol`, `${SUBNET_MOVER_FLOOR}+ cap`]],
+    ["floor", [`${MOVER_FLOOR}+ vol`, `${subnetMoverFloor()}+ cap`, `${subnetMoverFloor(177)}+ cap`]],
   ]);
   const lines = [];
   for (const f of COMPONENTS) {
@@ -344,7 +344,7 @@ test("info and table: native details whose summaries are labelled icon buttons i
 test("page and sections: the h1 only, title and time only, no Sources and method (Jesus, Dec 28, 2026: \"just huge bloat\")", () => {
   const page = read(`${HUB}HubPage.tsx`);
   // the search phrase alone (Dec 22, 2026: "Swarm data hub:" left it), its Updated stamp beside it, one h1
-  assert.match(page, /<div className="intro" data-part="subnets">\s*<h1>Bittensor analytics<\/h1>\s*<Updated at=[^\n]* \/>\s*<\/div>/);
+  assert.match(page, /<div className="intro">\s*<h1>Bittensor analytics<\/h1>\s*<Updated at=[^\n]* \/>\s*<PartSwitch \/>\s*<\/div>\s*<PartPanels \/>/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1, "one h1");
   assert.ok(!/intro-(?:wide|phone)/.test(page + read(`${HUB}hub.css`)), "no intro line");
   const section = read(`${HUB}_components/Section.tsx`);
@@ -438,10 +438,7 @@ test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of tho
   assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
 });
 
-test("the sidebar in a short window: the open part's list scrolls under its name, so all three parts stay on screen", () => {
-  const css = read(`${HUB}hub.css`);
-  assert.match(css, /\.nav-list > li:has\(> \[open\]\) \{ flex: 0 1 auto; min-height: 0; \}/);
-  assert.match(css, /\.nav-g \{ flex: 0 1 auto; min-height: 0;[^}]*overflow-y: auto;/);
-  assert.match(css, /\.nav-g\[open\] > \.nav-it \{ position: sticky; top: 0;/);
-  assert.match(read(`${HUB}_components/HubClient.tsx`), /const box = a\.closest\("details"\);[\s\S]*box\.scrollTop \+= [\s\S]*setTimeout\(keep, 260\);/);
+test("the panels' list is the row under the switch alone: the sidebar no longer repeats it (Dec 29, 2026)", () => {
+  assert.doesNotMatch(read(`${HUB}_components/Sidebar.tsx`), /PARTS|<details/);
+  assert.doesNotMatch(read(`${HUB}hub.css`), /\.nav-(?:list|it|g|p|sub)\b|\.side-nav/);
 });

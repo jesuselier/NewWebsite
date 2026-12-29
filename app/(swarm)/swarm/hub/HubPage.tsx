@@ -15,7 +15,7 @@ import BittensorSection from "./_components/BittensorSection";
 import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
 import HubClient from "./_components/HubClient";
-import { PartPanels } from "./_components/Parts";
+import { PartPanels, PartSwitch } from "./_components/Parts";
 import { Updated } from "./_components/Section";
 import SentimentSection from "./_components/SentimentSection";
 import Sidebar from "./_components/Sidebar";
@@ -110,7 +110,7 @@ export default async function HubPage() {
     <>
       {/* before the panels: marks html[data-hv] with the heatmaps that open on Bubbles, so the taller desktop
           field's height is held from the first paint (lib/hub/charts/bubbleView.ts heatViewScript), and html[data-seg] with
-          the part a phone shows (lib/hub/hubParts.ts) */}
+          the part on screen (lib/hub/hubParts.ts) */}
       <script dangerouslySetInnerHTML={{ __html: heatViewScript() + partsScript() }} />
       <a className="skip" href="#main">
         Skip to content
@@ -120,12 +120,13 @@ export default async function HubPage() {
         <Sidebar links={links} />
         <main className="main" id="main" data-rendered-at={renderedAt}>
           {/* the title ("Bittensor analytics" for search, Dec 16, 2026) and when the first panel was read, on one line; the
-              disclaimer is in the footer and the sidebar */}
-          <PartPanels />
-          <div className="intro" data-part="subnets">
+              disclaimer is in the footer */}
+          <div className="intro">
             <h1>Bittensor analytics</h1>
             <Updated at={bittensor.ok ? bittensor.asOf : marks.ok ? marks.asOf : null} live={bittensor.ok ? "bittensor" : marks.ok ? "marks" : undefined} />
+            <PartSwitch />
           </div>
+          <PartPanels />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} burnsHref={links.burns} subnetsHref={links.subnets} />
           <AttentionSection />
           <SentimentSection marks={marks} renderedAt={renderedAt} />

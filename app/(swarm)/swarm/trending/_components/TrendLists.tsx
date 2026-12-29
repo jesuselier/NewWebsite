@@ -1,12 +1,15 @@
 "use client";
 
 import { useMemo } from "react";
+import { BUSY, lowVolume, timesText } from "@/lib/hub/marketDay";
 import { priceText } from "@/lib/hub/subnetView";
 import { moveAge, type TrendMove } from "@/lib/hub/trending";
 import { ageOf, byTime, justIn, type TrendPage, type TrendRow } from "@/lib/hub/trendPage";
 import { useNow } from "../../hub/_components/clock";
 import { useLiveChain } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
+import { Under } from "../../subnets/_components/Named";
+import { ScoreChip } from "../../subnets/_components/Score";
 import Shape from "../../subnets/_components/Shape";
 import { usePrices } from "../../whales/_components/bits";
 import { warmNet } from "../../whales/_components/SubnetCard";
@@ -26,7 +29,7 @@ function useLine({ page, base, onLook }: Props) {
     usd,
     line: (r: TrendRow, when: string, ch: number | null, key: string, isNew = false) => (
       <li key={key} data-new={isNew || undefined}>
-        <Line r={r} when={when} ch={ch} px={at(r.n)} cap={r.cap === null ? null : amount(r.px ? (r.cap * price(r.n)) / r.px : r.cap)} vol={r.vol === null ? null : amount(r.vol)} base={base} onLook={onLook} />
+        <Line r={r} when={when} ch={ch} px={at(r.n)} cap={r.cap === null ? null : amount(r.px ? (r.cap * price(r.n)) / r.px : r.cap)} vol={r.vol === null ? null : amount(r.vol)} low={lowVolume(r.vol, usd)} base={base} onLook={onLook} />
       </li>
     ),
   };
@@ -72,8 +75,8 @@ export function NewList(props: Props) {
   );
 }
 
-function Line({ r, when, ch, px, cap, vol, base, onLook }: { r: TrendRow; when: string; ch: number | null; px: string; cap: string | null; vol: string | null; base: string; onLook: (n: number) => void }) {
-  const who = <><Logo netuid={r.n} name={r.name} logo={r.logo} size={44} /><span className="tr-who"><b>{r.name}</b><i>{when}</i></span></>;
+function Line({ r, when, ch, px, cap, vol, low, base, onLook }: { r: TrendRow; when: string; ch: number | null; px: string; cap: string | null; vol: string | null; /** Hardly anybody traded it: the move is a few trades. */ low: boolean | null; base: string; onLook: (n: number) => void }) {
+  const who = <><Logo netuid={r.n} name={r.name} logo={r.logo} size={44} /><span className="tr-who"><b>{r.name}</b><Under tag={r.tag}>{when}</Under></span></>;
   // nobody can trade it yet: there is no price to look at, only its page
   if (r.px === null) return <a className="tr-row tr-shut" href={`${base}/${r.slug}`}>{who}<span className="tr-ch"><i>Not trading yet</i></span></a>;
   return (
@@ -83,8 +86,8 @@ function Line({ r, when, ch, px, cap, vol, base, onLook }: { r: TrendRow; when: 
       <span className="tr-ch">{ch === null ? <strong>New</strong> : <strong className={ch >= 0 ? "up" : "dn"}>{ch >= 0 ? "+" : "-"}{Math.abs(ch * 100).toFixed(1)}%</strong>}<i>{px}</i></span>
       <span className="tr-in">
         {cap === null ? null : <span><i className="pk-l">Market cap</i><i className="pk-s">Cap</i> <b>{cap}</b></span>}
-        {vol === null ? null : <span><i className="pk-l">Volume</i><i className="pk-s">Vol</i> <b>{vol}</b></span>}
-        {r.score !== null && r.verdict ? <span>Score <b className="so-chip" data-v={r.verdict}>{r.score}</b></span> : null}
+        {vol === null ? null : <span data-low={low || undefined}><i className="pk-l">{low ? "Low volume" : "Volume"}</i><i className="pk-s">{low ? "Low vol" : "Vol"}</i> <b>{vol}</b>{!low && r.busy !== null && r.busy >= BUSY ? <em>{timesText(r.busy)} normal</em> : null}</span>}
+        {r.score !== null && r.verdict ? <span><ScoreChip score={r.score} verdict={r.verdict} why={r.why} /></span> : null}
       </span>
     </button>
   );

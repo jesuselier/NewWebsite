@@ -39,7 +39,7 @@ export default async function Screener({
   /** The subnet pages' address on this host. */
   base: string;
 }) {
-  const { items, monthAnchors, recent, anchors, histAsOf, hide, flowOn } = await screenerData(rows, hist.asOf);
+  const { items, monthAnchors, recent, anchors, histAsOf, hide, flowOn, then } = await screenerData(rows, hist.asOf);
   const r = recent ? recent.data : null;
   const recentInfo: RecentInfo | null =
     r && recent
@@ -69,6 +69,7 @@ export default async function Screener({
       histAsOf={histAsOf}
       daily={daily}
       taoUsd={taoUsd}
+      then={then}
       hide={hide}
       base={base}
     />
@@ -92,7 +93,7 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
         { term: "1H 4H 1D", text: "the price against recent archive blocks" },
         { term: "1W 1M", text: "the price against the daily archive history" },
         { term: "MCap", text: "the price times the alpha supply of the chain snapshot" },
-        { term: "τ or $", text: "Price, MCap, Vol 24h, Liquidity and Flow at the TAO price, live; changes stay in τ" },
+        { term: "τ or $", text: "Price, MCap, Vol 24h, Liquidity and Flow at the TAO price, live; each change in the same money" },
         { term: "Order", text: "rows and Cap # as of the page's last refresh" },
         { term: "Vol 24h", text: flows && flows.from ? `archive blocks ${num(flows.from.block)} to ${num(flows.head)}` : "n/a" },
         ...(flows && flows.from && flowOn.d1 ? [{ term: "Flow 1D", text: `stake in minus stake out, archive blocks ${num(flows.from.block)} to ${num(flows.head)}` }] : []),
@@ -102,7 +103,7 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
         ...(flows && flowOn.d1 && leftOutOf(flows, "d1").length ? [{ term: "Flow 1D left out", text: leftOutOf(flows, "d1").map((n) => `SN${n}`).join(", ") }] : []),
         ...(flows && flowOn.w1 && leftOutOf(flows, "w1").length ? [{ term: "Flow 7D left out", text: leftOutOf(flows, "w1").map((n) => `SN${n}`).join(", ") }] : []),
         { term: "Root Prop", text: flows ? `archive block ${num(flows.head)}` : "n/a" },
-        { term: "Last 7 days", text: "a candle for every 12 hours, in τ" },
+        { term: "Last 7 days", text: "a candle for every 12 hours" },
         { term: "Logo", text: "the subnet's on-chain identity" },
         // B4 (Dec 15, 2026): the detail's Cost 100τ; the open row's 10, 100 and 1,000 τ follow (ScreenerHowLive). One
         // line from a 390 px phone, two at 320 px with the block number never alone on the second (Dec 15 review: "pool

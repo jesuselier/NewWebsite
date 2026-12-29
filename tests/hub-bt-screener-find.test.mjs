@@ -279,7 +279,7 @@ test("the field's CSS: hidden without JavaScript like the fold's button, 16 px t
 // ---------- the table, rendered on the server (as the prerendered page and hydration draw it)
 
 /** ScreenerTable.tsx compiled with TypeScript and rendered with react-dom/server, with the real lib modules, Seg, Num,
- * ScreenerLogo and unitStore; the live store, the detail and the cost store stubbed (no live data on the server). */
+ * ScreenerLogo and the unit's store; the live store, the detail and the cost store stubbed (no live data on the server). */
 function table() {
   const require = createRequire(import.meta.url);
   const React = require("react");
@@ -312,7 +312,7 @@ function table() {
     // the quick search's store (Dec 16, 2026): the real one, so the table's wiring to it renders as on the server (it
     // reads the live store's newest chain read for the quick search, Dec 20, 2026: the real one too, empty here)
     "./quickFindStore": load("quickFindStore.ts", { "./liveStore": load("liveStore.ts", {}) }),
-    "./unitStore": load("unitStore.ts", {}),
+    "../../subnets/_components/unit": load("../../subnets/_components/unit.ts", {}),
   }).default;
   const items = fx.items.map((it) => ({
     priceTao: null, poolTao: null, emissionShare: null, emissionOn: true, started: true, h4: null, m1: null, vol24h: null,
@@ -333,7 +333,7 @@ test("the server's table: 10 rows on screen, the rest behind Show all, the field
   assert.equal((html.match(/class="r-more"/g) || []).length, 132 - SCR_FIRST);
   assert.ok(!html.includes("r-out") && !html.includes("finding") && !html.includes("scr-none"), "no search on the server");
   // the default order: market cap, high to low (the fixture's own order)
-  const first = [...body.matchAll(/<span class="scr-sn">SN(\d+)<\/span>/g)].map((m) => Number(m[1]));
+  const first = [...body.matchAll(/<span class="scr-sn"><span>SN(\d+)<\/span><\/span>/g)].map((m) => Number(m[1]));
   assert.deepEqual(first, rows.map((r) => r.netuid));
   // the field: labelled, typed search, empty, no clear button, an empty live region; after the switch
   const tools = html.slice(html.indexOf('<div class="scr-tools">'), html.indexOf('<div class="scr-wrap"'));

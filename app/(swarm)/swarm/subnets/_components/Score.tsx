@@ -1,8 +1,8 @@
 import { VERDICTS, type Verdict, type ScoreCard } from "@/lib/hub/holdScore";
 
-/** The score as a number on a card or a row, in its verdict's colour. */
-export function ScoreChip({ score, verdict }: { score: number; verdict: Verdict }) {
-  return <b className="so-chip" data-v={verdict}><span className="sr-only">Score </span>{score}</b>;
+/** The score as a number on a card or a row, in its verdict's colour. `why`: what makes a red one red. */
+export function ScoreChip({ score, verdict, why }: { score: number; verdict: Verdict; why?: string }) {
+  return <><b className="so-chip" data-v={verdict}><span className="sr-only">Score </span>{score}</b>{why ? <em className="so-why">{why}</em> : null}</>;
 }
 
 /** The ring's lit part: from the top, clockwise, its rounded end where the score is. */

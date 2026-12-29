@@ -322,6 +322,36 @@ export function liveScreenerItems(
   return changed ? out : items;
 }
 
+/** The later hour price the live rows' 1H is measured from (hourAt), or -1 for its own: the server's rows, or no live
+ * price yet. */
+export const liveHour = (block: number, bt: LiveChain | null, anchorTs: AnchorTimes): number => (bt && bt.block > block ? hourAt(anchorTs, bt.t).i : -1);
+
+/** TAO's dollar price when each change began, null where it is not known; `hour`: at each later price of the 1H. */
+export type TaoThen = Record<(typeof LIVE_CHANGE_KEYS)[number], number | null> & { hour: (number | null)[] };
+
+/** The changes that can be measured in dollars: TAO's price is known where they began. */
+export function dollarCols(then: TaoThen | null): (typeof LIVE_CHANGE_KEYS)[number][] {
+  return then ? LIVE_CHANGE_KEYS.filter((k) => then[k] !== null && (k !== "h1" || then.hour.every((x) => x !== null))) : [];
+}
+
+/**
+ * The rows with their changes in dollars: a subnet's price in dollars is its price in TAO times TAO's, so its change is
+ * the two changes multiplied. `now`: TAO's dollar price; `hour`: liveHour. The amounts stay in TAO (moneyText multiplies
+ * them where they are printed). One factor for a whole column, so no row changes its place in it.
+ */
+export function inDollars(items: ScreenerItem[], now: number, then: TaoThen | null, hour = -1): ScreenerItem[] {
+  const by = dollarCols(then).map((k) => [k, now / ((k === "h1" && hour >= 0 ? (then!.hour[hour] ?? then!.h1) : then![k]) as number)] as const);
+  if (!by.length || !(now > 0)) return items;
+  return items.map((it) => {
+    const next = { ...it };
+    for (const [k, x] of by) {
+      const v = it[k];
+      if (typeof v === "number") next[k] = (1 + v) * x - 1;
+    }
+    return next;
+  });
+}
+
 /** Rows in the server's order (its sort, its Cap #), each at its live values: nothing moves between refreshes. */
 export function inServerOrder(serverSorted: ScreenerItem[], live: ScreenerItem[]): ScreenerItem[] {
   if (serverSorted === live) return serverSorted;

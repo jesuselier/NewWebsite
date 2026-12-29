@@ -22,7 +22,7 @@ import {
   moverLists,
   moverPool,
   moverRows,
-  SUBNET_MOVER_FLOOR,
+  subnetMoverFloor,
   subnetMoverLists,
   subnetMoverRows,
 } from "../lib/hub/charts/heatmap.ts";
@@ -203,7 +203,8 @@ const KEY = { "1h": "h1", "1d": "d1", "1w": "w1" };
 
 test("subnet lists: the screener sorted by the window with the Top mover's floor, its first five each way", () => {
   assert.equal(SN.length, 132);
-  assert.equal(SUBNET_MOVER_FLOOR, "10K τ");
+  assert.equal(subnetMoverFloor(), "10K τ");
+  assert.equal(subnetMoverFloor(177.2), "$1.77M");
   assert.equal(SN.filter((it) => it.marketCapTao >= TOP_MOVER_MIN_TAO).length, 88);
   for (const win of ["1h", "1d", "1w"]) {
     const key = KEY[win];
@@ -228,6 +229,7 @@ test("subnet lists: the screener sorted by the window with the Top mover's floor
   assert.deepEqual(rows("1d", "up"), ["SN92 +14.03% 14.2K", "SN58 +7.06% 11.4K", "SN74 +4.79% 27.0K", "SN25 +4.10% 26.8K", "SN114 +3.04% 55.4K"]);
   assert.deepEqual(rows("1d", "down"), ["SN28 -14.18% 144K", "SN117 -13.07% 16.9K", "SN21 -8.14% 15.2K", "SN41 -7.84% 43.4K", "SN80 -7.09% 37.7K"]);
   assert.deepEqual(subnetMoverRows([92], SN, "1d", "up")[0], { coin: "SN92", name: "REAX", change: "+14.03%", dir: "up", vol: "14.2K" });
+  assert.equal(subnetMoverRows([92], SN, "1d", "up", 200)[0].vol, "$2.84M");
   // 1H and 1W print their own window's change, never 1D's (Dec 15 review: a key fixed to d1 passed every test)
   assert.deepEqual(rows("1h", "up"), ["SN31 +1.53% 11.6K", "SN117 +1.18% 16.9K", "SN53 +0.54% 189K", "SN28 +0.51% 144K", "SN114 +0.37% 55.4K"]);
   assert.deepEqual(rows("1h", "down"), ["SN92 -0.92% 14.2K", "SN50 -0.71% 31.1K", "SN94 -0.63% 10.8K", "SN65 -0.50% 12.3K", "SN8 -0.43% 251K"]);
@@ -327,8 +329,8 @@ test("subnet lists in the panel: under the treemap, the crypto lists' component,
   // the subnet lists: the window's names, the floor on market cap, members from the served rows (the screener's order)
   assert.ok(src.includes("const lists = useMemo(() => subnetMoverLists(served, shown, gone), [served, shown, gone]);"));
   assert.ok(src.includes("title={`Gainers ${win.label}`}") && src.includes("title={`Losers ${win.label}`}"));
-  assert.ok(src.includes("floor={`${SUBNET_MOVER_FLOOR}+ cap`}"));
-  assert.ok(src.includes('heads={["Subnet", `${win.label} %`, "MCap τ"]}'));
+  assert.ok(src.includes("floor={`${subnetMoverFloor(usd)}+ cap`}"));
+  assert.ok(src.includes('heads={["Subnet", `${win.label} %`, usd === null ? "MCap τ" : "MCap $"]}'));
   const at = src.indexOf('<div className="mv mv-sn">');
   // under the treemap and after the open subnet's detail: a tapped tile's detail opens right under the treemap, not
   // under the lists (Dec 15 review: 478 px below it on a 390 px phone, the treemap scrolled off screen)

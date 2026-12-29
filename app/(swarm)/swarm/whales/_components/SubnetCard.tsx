@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { VERDICTS } from "@/lib/hub/holdScore";
+import { NOTES } from "@/lib/hub/labelNotes";
+import { usualWords } from "@/lib/hub/marketDay";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import type { TopTen } from "@/lib/hub/subnetWallets";
@@ -10,7 +12,9 @@ import type { WhaleView } from "@/lib/hub/whales";
 import TopTenList from "../../_member/TopTenList";
 import { useLiveChain } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
+import { RangeBar, Sides } from "../../subnets/_components/DayBars";
 import { ScoreChip } from "../../subnets/_components/Score";
+import Term from "../../subnets/_components/Term";
 import { useChart, warmChart } from "../../terminal/_components/live";
 import { Change, Net, NetStar, Owner, usePrices } from "./bits";
 
@@ -61,14 +65,15 @@ export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row
       {extra ? <div className="gl-ln">{extra.links}</div> : null}
       {row ? (
         <dl className="wh-nums">
-          <div><dt>Market cap</dt><dd>{cap === null ? <i className="wh-flat">Not known</i> : amount(cap)}</dd></div>
-          <div><dt>Volume, 24h</dt><dd>{row.vol === null ? <i className="wh-flat">Not known</i> : amount(row.vol)}</dd></div>
-          <div><dt>Inflows, 24h</dt><dd><Change tao={row.in1} amount={amount} none="None" /></dd></div>
-          <div><dt>Trade or hold</dt><dd className="wh-score">{row.score !== null && row.verdict ? <><ScoreChip score={row.score} verdict={row.verdict} />{VERDICTS[row.verdict]}</> : <i className="wh-flat">No score yet</i>}</dd></div>
+          <div><dt><Term label="Market cap">{NOTES.cap}</Term></dt><dd>{cap === null ? <i className="wh-flat">Not known</i> : amount(cap)}</dd></div>
+          <div><dt><Term label="Volume, 24h">{NOTES.vol}</Term></dt><dd>{row.vol === null ? <i className="wh-flat">Not known</i> : amount(row.vol)}{row.busy === null ? null : <small>{usualWords(row.busy)}</small>}</dd></div>
+          <div><dt><Term label="Inflows, 24h">{NOTES.in1}</Term></dt><dd><Change tao={row.in1} amount={amount} none="None" /></dd></div>
+          <div><dt><Term label="Trade or hold">{NOTES.score}</Term></dt><dd className="wh-score">{row.score !== null && row.verdict ? <><ScoreChip score={row.score} verdict={row.verdict} />{row.why ?? VERDICTS[row.verdict]}</> : <i className="wh-flat">No score yet</i>}</dd></div>
           {extra?.cells}
         </dl>
       ) : null}
       {extra?.under}
+      {row?.side ? <div className="dy"><Sides bought={row.side[0]} sold={row.side[1]} amount={amount} /></div> : null}
       <Candles n={n} name={view.nets[n]?.name ?? `Subnet ${n}`} now={now} unit={unit} from={view.at} />
       <Ten n={n} mark={[]} view={view} onWhale={onWhale} />
     </>
@@ -88,6 +93,8 @@ function Candles({ n, name, now, unit, from }: { n: number; name: string; now: n
   return (
     <div className="wh-cc">
       {typeof data !== "object" || !ranges.length ? <p className="wh-none">{data === "wait" ? "Reading the prices" : data === "failed" ? <>The prices didn&rsquo;t load. They are asked for again in a minute.</> : "Too new for a chart"}</p> : (
+        <>
+        <div className="dy"><RangeBar candles={set?.["90d"] ?? null} now={now} p={(v) => priceText(v, unit)} /></div>
         <CandleView
           key={unit}
           name={name}
@@ -100,6 +107,7 @@ function Candles({ n, name, now, unit, from }: { n: number; name: string; now: n
           full={(v) => priceText(v, unit)}
           amount={(v) => amountText(v, unit)}
         />
+        </>
       )}
     </div>
   );

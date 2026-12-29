@@ -147,6 +147,47 @@ export function movesOf(now: Stakes, then: Stakes, price: Prices, min: number): 
   return bySize(out, price);
 }
 
+/** From this part on it kept nothing worth the name: a sale leaves crumbs, and rewards come in after it. */
+const EVERYTHING = 0.99;
+/** One line of the moves: a wallet's sells of the span together, or one subnet it added. `part`: how much of what it had
+ * of them it sold (0.72); null: what it had is not known.
+ * `out`: it has no subnet token left at all. `fresh`: it had none of the token before. `tao`: all together. */
+export type MoveRow = { w: string; up: boolean; nets: number[]; tao: number; part: number | null; out: boolean; fresh: boolean };
+/** "Sold everything" (no subnet token left), "Sold all" (of this one), "Sold 72%"; "Sold" when the part is not known. */
+export const soldWords = ({ part, out }: Pick<MoveRow, "part" | "out">): string =>
+  out ? "Sold everything" : part === null ? "Sold" : part >= EVERYTHING ? "Sold all" : part < 0.01 ? "Sold under 1%" : `Sold ${Math.round(part * 100)}%`;
+/** Moves as lines, the biggest first: what one wallet sold is one line, however many subnets it left. `of`: the wallet
+ * itself; undefined: only its move is known. `price`: TAO a token. */
+export function moveRows(moves: readonly Move[], of: (w: string) => Whale | undefined, price: (n: number) => number): MoveRow[] {
+  const held = (w: string, n: number): number | null => {
+    const x = of(w);
+    return x ? (x.holds.find((h) => h[0] === n)?.[1] ?? 0) : null;
+  };
+  const sells = new Map<string, Move[]>();
+  const rows: MoveRow[] = [];
+  for (const m of moves) {
+    const [w, n, by] = m;
+    const now = held(w, n);
+    if (by >= 0) rows.push({ w, up: true, nets: [n], tao: by * price(n), part: null, out: false, fresh: now !== null && now > 0 && by / now >= EVERYTHING });
+    else if (sells.has(w)) sells.get(w)!.push(m);
+    else sells.set(w, [m]);
+  }
+  for (const [w, list] of sells) {
+    const by = [...list].sort((a, b) => a[2] * price(a[1]) - b[2] * price(b[1]));
+    let out = 0;
+    let had: number | null = 0;
+    for (const [, n, d] of by) {
+      const now = held(w, n);
+      out -= d * price(n);
+      had = had === null || now === null ? null : had + (Math.max(0, now) - d) * price(n);
+    }
+    const all = of(w);
+    const left = all ? all.holds.reduce((s, h) => s + h[1] * price(h[0]), 0) : null;
+    rows.push({ w, up: false, nets: by.map((m) => m[1]), tao: out, part: had ? out / had : null, out: left !== null && left < out * (1 - EVERYTHING), fresh: false });
+  }
+  return rows.sort((a, b) => b.tao - a.tao);
+}
+
 /** Moves in order, the biggest first. */
 export const bySize = (moves: readonly Move[], price: Prices): Move[] => [...moves].sort((x, y) => Math.abs(y[2]) * px(price, y[1]) - Math.abs(x[2]) * px(price, x[1]));
 
@@ -210,7 +251,7 @@ export function whaleRows(top: readonly string[], now: Stakes, then: readonly (S
 // ---------- what the pages show
 
 export type Who = { kind: WalletKind | "bridge" | "contract"; /** What to call it; null: nobody has put a name to it. */ name: string | null; /** Its team's subnet. */ of: number | null; /** The subnet its owner works with, without being its team. */ works?: number; /** That, in words (sources-whales.ts). */ note?: string };
-export type WhaleNet = { name: string; slug: string; logo: string | null };
+export type WhaleNet = { name: string; slug: string; logo: string | null; tag?: string };
 export type Group = [worth: number, change: number | null];
 export type WhaleView = {
   at: number;
@@ -239,8 +280,6 @@ export const shortWallet = (w: string): string => (w.length > 11 ? `${w.slice(0,
 export type Act = "added" | "sold";
 export const actOf = (m: Move): Act => (m[2] < 0 ? "sold" : "added");
 export const ACT_WORDS: Record<Act, string> = { added: "Added", sold: "Sold" };
-/** Green adds, red sells. */
-export const actTone = (a: Act): "up" | "dn" => (a === "added" ? "up" : "dn");
 
 /** The change of a whale's subnet tokens over a span, in TAO at `price`; null when that day was not read. */
 export function flowOf(w: Whale, span: SpanKey, price: (n: number) => number): number | null {

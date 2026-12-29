@@ -25,9 +25,8 @@ import {
   moverLists,
   moverPool,
   moverRows,
-  TOP_MOVER_MIN_TAO,
   weightedLabel,
-  SUBNET_MOVER_FLOOR,
+  subnetMoverFloor,
   subnetAnswer,
   subnetMoverLists,
   subnetMoverRows,
@@ -41,11 +40,12 @@ import {
   type MoverRow,
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
-import { compact, direction, num, signedPct, utcClock, utcTime } from "@/lib/hub/format";
-import { liveMarketCoins, liveScreenerItems } from "@/lib/hub/live";
+import { direction, num, signedPct, utcClock, utcTime } from "@/lib/hub/format";
+import { inDollars, liveHour, liveMarketCoins, liveScreenerItems, liveTaoUsd, type TaoThen } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import { useCoinGecko } from "../coinStore";
+import { useUnit } from "../../../subnets/_components/unit";
 import { useLiveChain, useLiveMids } from "../liveData";
 import { dropHeatView, setHeatView, useMarketView, useSubnetView } from "../viewStore";
 import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
@@ -600,8 +600,10 @@ export type SubnetHeatmapProps = {
   histAsOf: number | null;
   /** TAO paid to all subnets a day and the Emission share panel's TAO price, for the detail's TAO a day. */
   daily: Daily | null;
-  /** The page's TAO price for the detail's $ (null or absent: τ only). */
+  /** The page's TAO price for the dollars (null or absent: τ only). */
   taoUsd?: TaoUsd | null;
+  /** TAO's dollar price where each change began (null: the changes stay in TAO). */
+  then?: TaoThen | null;
   /** The subnet pages' address on this host, for the open subnet's links. */
   base: string;
   /** The screener's hidden columns (screenerData.ts): a hidden 1H hides the 1H window too. */
@@ -622,13 +624,14 @@ export type SubnetHeatmapProps = {
  * heatmap.ts subnetMoverLists).
  */
 export function SubnetHeatmapBody({
-  items: served,
+  items: taken,
   block,
   recentAsOf,
   recentAnchors,
   histAsOf,
   daily,
   taoUsd = null,
+  then = null,
   base,
   hide = [],
   flowOn,
@@ -637,8 +640,17 @@ export function SubnetHeatmapBody({
   // the rows at the chain's live prices (lib/hub/live.ts, the screener's own derivation); the tiles' areas and order
   // stay the server's market caps until the next refresh, so no tile moves
   const bt = useLiveChain();
-  const items = useMemo(() => liveScreenerItems(served, block, bt, recentAnchors), [served, block, bt, recentAnchors]);
-  const area = useMemo(() => new Map(served.map((it) => [it.netuid, it.marketCapTao])), [served]);
+  // in the screener's own money: every change and amount in dollars unless the reader chose TAO there
+  const mids = useLiveMids();
+  const px = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, mids);
+  const usd = useUnit(px !== null && px > 0) === "usd" ? px : null;
+  const servedPx = usd !== null && taoUsd ? taoUsd.px : null;
+  const served = useMemo(() => (servedPx === null ? taken : inDollars(taken, servedPx, then)), [taken, servedPx, then]);
+  const items = useMemo(() => {
+    const at = liveScreenerItems(taken, block, bt, recentAnchors);
+    return usd === null ? at : inDollars(at, usd, then, liveHour(block, bt, recentAnchors));
+  }, [taken, block, bt, recentAnchors, usd, then]);
+  const area = useMemo(() => new Map(taken.map((it) => [it.netuid, it.marketCapTao])), [taken]);
   // a window is disabled only when its read is missing altogether (an old read still colours the tiles)
   const recentGone = recentAsOf === null;
   const monthGone = histAsOf === null;
@@ -659,7 +671,7 @@ export function SubnetHeatmapBody({
   const wrap = useRef<HTMLDivElement>(null);
   const detail = useRef<HTMLDivElement>(null);
   const openItem = open === null ? undefined : items.find((it) => it.netuid === open);
-  const tiles = useMemo(() => subnetTiles(items, shown, gone, area, hidden), [items, shown, gone, area, hidden]);
+  const tiles = useMemo(() => subnetTiles(items, shown, gone, area, hidden, usd), [items, shown, gone, area, hidden, usd]);
   // the tiles' places, kept between the chain's live prices (the areas are the served market caps: heatmap.ts
   // heatGeometry); each layout fills and labels them again
   const [geometry] = useState(heatGeometryCache);
@@ -670,21 +682,21 @@ export function SubnetHeatmapBody({
         caption: `${win.label} change`,
         merge: w < PHONE_W,
         selected: openItem ? `sn${openItem.netuid}` : null,
-        otherWords: subnetOtherWords(shown),
+        otherWords: subnetOtherWords(shown, usd),
         geometry,
       }),
-    [tiles, shown, win.label, openItem, geometry],
+    [tiles, shown, win.label, openItem, geometry, usd],
   );
   const stats = useMemo(() => subnetStats(items, shown, gone), [items, shown, gone]);
   // the Gainers and Losers lists (B4, Dec 15, 2026): members and order from the server's rows, as the screener sorts
   // them by the window (the page's last refresh), the numbers live; a member whose live change leaves its side leaves
   // its row until the refresh
   const lists = useMemo(() => subnetMoverLists(served, shown, gone), [served, shown, gone]);
-  const gainers = useMemo(() => subnetMoverRows(lists.up, items, shown, "up"), [lists, items, shown]);
-  const losers = useMemo(() => subnetMoverRows(lists.down, items, shown, "down"), [lists, items, shown]);
+  const gainers = useMemo(() => subnetMoverRows(lists.up, items, shown, "up", usd), [lists, items, shown, usd]);
+  const losers = useMemo(() => subnetMoverRows(lists.down, items, shown, "down", usd), [lists, items, shown, usd]);
   // the Top mover's name ("SN120") keeps the width of the longest netuid's, digits as 0s (tabular figures)
   const snRoom = useMemo(() => [`SN${"0".repeat(String(Math.max(0, ...served.map((it) => it.netuid))).length)}`], [served]);
-  const answer = useMemo(() => subnetAnswer(items, shown, gone), [items, shown, gone]);
+  const answer = useMemo(() => subnetAnswer(items, shown, gone, usd), [items, shown, gone, usd]);
   // the Bubbles field always holds the subnets the panel names: the Top mover and the window's Gainers and Losers
   const topSn = stats.top ? `sn${stats.top.label.slice(2)}` : null;
   const must = useMemo(() => [...(topSn ? [topSn] : []), ...lists.up.map((n) => `sn${n}`), ...lists.down.map((n) => `sn${n}`)], [topSn, lists]);
@@ -727,15 +739,15 @@ export function SubnetHeatmapBody({
   const table = useMemo(
     () => (
       <TableView
-        caption={`Every subnet's market cap in TAO and ${win.label} change, largest first`}
-        columns={[{ label: "SN" }, { label: "Name" }, { label: "Market cap τ", numeric: true }, { label: win.label, numeric: true }]}
-        rows={subnetTable(items, shown, gone, area)}
+        caption={`Every subnet's market cap and ${win.label} change in ${usd === null ? "TAO" : "dollars"}, largest first`}
+        columns={[{ label: "SN" }, { label: "Name" }, { label: `Market cap ${usd === null ? "τ" : "$"}`, numeric: true }, { label: win.label, numeric: true }]}
+        rows={subnetTable(items, shown, gone, area, usd)}
       />
     ),
-    [items, shown, gone, area, win.label],
+    [items, shown, gone, area, win.label, usd],
   );
   const how: HowItem[] = [
-    { term: "Size", text: "Market cap in TAO, the screener's, as of the page's last refresh" },
+    { term: "Size", text: "Market cap, the screener's, as of the page's last refresh" },
     { term: "Colour", text: `${win.label} change as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(SUBNET_STEPS[shown])}` },
     {
       term: "Shades",
@@ -743,9 +755,9 @@ export function SubnetHeatmapBody({
     },
     { term: `Up ${win.label}`, text: `subnets whose ${win.label} change reads +0.01% or more` },
     { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
-    { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
+    { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${subnetMoverFloor(usd)} market cap or more` },
     // a label and number line (final review fixes, Dec 15, 2026); the footer's Subnet gainers, losers says the rest
-    { term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${compact(TOP_MOVER_MIN_TAO)} τ market cap or more` },
+    { term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${subnetMoverFloor(usd)} market cap or more` },
     { term: "Subnets", text: num(items.length) },
     { term: "Price", text: "every subnet's alpha price at the newest block, live" },
     { term: h1Off ? "1D" : "1H 1D", text: "against recent archive blocks" },
@@ -856,16 +868,16 @@ export function SubnetHeatmapBody({
             title={`Gainers ${win.label}`}
             rows={gainers}
             members={lists.up.length}
-            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
-            heads={["Subnet", `${win.label} %`, "MCap τ"]}
+            floor={`${subnetMoverFloor(usd)}+ cap`}
+            heads={["Subnet", `${win.label} %`, usd === null ? "MCap τ" : "MCap $"]}
           />
           <MoverList
             id="mv-sn-down-t"
             title={`Losers ${win.label}`}
             rows={losers}
             members={lists.down.length}
-            floor={`${SUBNET_MOVER_FLOOR}+ cap`}
-            heads={["Subnet", `${win.label} %`, "MCap τ"]}
+            floor={`${subnetMoverFloor(usd)}+ cap`}
+            heads={["Subnet", `${win.label} %`, usd === null ? "MCap τ" : "MCap $"]}
           />
         </div>
       ) : null}

@@ -5,7 +5,9 @@ import { SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
 import Logo from "./Logo";
 import { Ahead, Meter, ToneKey } from "./Mark";
 import { useSay } from "./say";
+import { Under } from "./Named";
 import { ScoreChip } from "./Score";
+import Term from "./Term";
 
 /** The page opens on this many, next to each other. */
 const FIRST = 5;
@@ -102,7 +104,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
                 <th scope="row">
                   <a href={`${base}/${r.slug}`}>
                     <Logo netuid={r.n} name={r.name} logo={r.logo} size={40} />
-                    <span><b>{r.name}</b><i>Subnet {r.n}</i></span>
+                    <span><b>{r.name}</b><Under tag={r.tag}>SN{r.n}</Under></span>
                   </a>
                 </th>
                 <td className="sb-s" data-won={r.score === high ? "yes" : undefined}>
@@ -116,7 +118,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
                   const top = !hot && tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
                   return (
                     <td key={c.key} className="sb-c" data-won={top ? "yes" : undefined}>
-                      <span className="sb-l">{c.head}</span>
+                      <span className="sb-l"><Term label={c.head}>{SCORE_PARTS[c.i].rule}</Term></span>
                       <b data-hot={hot || undefined}>{top ? <Ahead /> : null}{say(cell.w)}</b>
                       <Meter tone={cell.tone} level={cell.level} />
                     </td>

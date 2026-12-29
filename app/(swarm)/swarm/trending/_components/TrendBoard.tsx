@@ -30,7 +30,7 @@ export default function TrendBoard({ page, base }: { page: TrendDeskPage; base: 
   const narrow = useNarrow();
   const view = useMemo((): NetView => ({
     ...pagePrices(page),
-    nets: Object.fromEntries(page.rows.map((r) => [r.n, { name: r.name, slug: r.slug, logo: r.logo }])),
+    nets: Object.fromEntries(page.rows.map((r) => [r.n, { name: r.name, slug: r.slug, logo: r.logo, tag: r.tag }])),
     whales: [],
     movers: [],
     who: {},

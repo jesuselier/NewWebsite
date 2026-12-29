@@ -4,7 +4,8 @@ import { useMemo, useState, type MouseEvent } from "react";
 import { agoDays } from "@/lib/hub/codeFeed";
 import { signedPct } from "@/lib/hub/format";
 import { FILTERS, FLAGS, inPart, rankIn, type FilterKey } from "@/lib/hub/glance";
-import { amountText, changeNow, priceText, type OverviewItem, type Unit } from "@/lib/hub/subnetView";
+import { NOTES } from "@/lib/hub/labelNotes";
+import { amountText, changeNow, priceText, upDown, type OverviewItem, type Unit } from "@/lib/hub/subnetView";
 import type { NetRow } from "@/lib/hub/terminal";
 import { money } from "@/lib/hub/whales";
 import { postTone, postWords } from "@/lib/hub/xPosts";
@@ -13,9 +14,11 @@ import { warmNet, type NetView } from "../../whales/_components/SubnetCard";
 import { useSubnets } from "../../whales/_components/follow";
 import LinkIcons, { LinkSprite } from "./LinkIcons";
 import Logo from "./Logo";
+import Named, { Under } from "./Named";
 import Pick from "./Pick";
 import { ScoreChip } from "./Score";
 import Shape from "./Shape";
+import Term from "./Term";
 import { setUnit, useUnit } from "./unit";
 import { useNow } from "./useNow";
 
@@ -102,7 +105,7 @@ function Row({ x, href, unit, taoUsd, at, filter, member, onLook }: RowProps) {
     <li className="gl-r">
       <a className="gl-go" href={href} onClick={open} onPointerDown={member && x.open ? () => warmNet(x.n) : undefined}>
         <Logo netuid={x.n} name={x.name} logo={x.logo} size={40} />
-        <span className="gl-id"><b>{x.name}</b><i>SN{x.n}{cap ? <em> {cap}</em> : null}</i></span>
+        <span className="gl-id"><Named name={x.name} tag={x.tag} /><i>SN{x.n}{cap ? <em> {cap}</em> : null}</i><Under tag={x.tag}>SN{x.n}</Under></span>
       </a>
       <span className="gl-px"><b>{px === null ? "" : priceText(px, unit, true)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}</i>}</span>
       <span className="gl-sh"><Shape shape={x[unit].shape} label={`${x.name}, 30 days`} /></span>
@@ -167,7 +170,7 @@ export default function Glance({ items, base, hasUsd, taoUsd, at, member = false
     at,
     taoUsd,
     price: Object.fromEntries(items.map((x) => [x.n, x.px ?? 0])),
-    nets: Object.fromEntries(items.map((x) => [x.n, { name: x.name, slug: x.slug, logo: x.logo }])),
+    nets: Object.fromEntries(items.map((x) => [x.n, { name: x.name, slug: x.slug, logo: x.logo, tag: x.tag }])),
     whales: [],
     movers: [],
     who: {},
@@ -182,6 +185,7 @@ export default function Glance({ items, base, hasUsd, taoUsd, at, member = false
         <Pick label="Order" value={order ?? ("" as "cap")} options={orders} onPick={(k) => setSort(k === "-d1" ? { key: "d1", up: true } : { key: k, up: false })} wide />
         {member && hasUsd ? <div className="gl-unit"><Pick label="Currency" value={unit} options={[{ key: "usd", label: "USD" }, { key: "tao", label: "TAO" }]} onPick={setUnit} /></div> : null}
       </div>
+      {member ? <UpDown items={items} unit={unit} /> : null}
       {lists ? (
         <div className="gl-chips" role="group" aria-label="Show">
           {FILTERS.filter((f) => lists.has(f.key)).map((f) => (
@@ -223,11 +227,26 @@ export default function Glance({ items, base, hasUsd, taoUsd, at, member = false
   );
 }
 
+/** The day in one line: how many are up, how many are down. A visitor has the same count over the picture of every candle. */
+function UpDown({ items, unit }: { items: readonly OverviewItem[]; unit: Unit }) {
+  const { up, down } = upDown(items, unit);
+  if (!up && !down) return null;
+  return (
+    <p className="gl-ud">
+      <span>Past day</span><b className="up">{up} up</b>
+      <span className="dy-s" aria-hidden="true"><i style={{ width: `${((up / (up + down)) * 100).toFixed(1)}%` }} /></span>
+      <b className="dn">{down} down</b>
+    </p>
+  );
+}
+
 /** The window's numbers, from the list's own. */
 function rowsOf(items: readonly OverviewItem[], taoUsd: number | null): NetRow[] {
   const was = (px: number | null, change: number | undefined) => [px === null || change === undefined ? null : px / (1 + change)];
   return items.map((x) => ({
-    n: x.n, px: x.px, cap: x.cap, vol: x.sig?.vol ?? null, in1: x.sig?.in1 ?? null, score: x.score?.[0] ?? null, verdict: x.score?.[1] ?? null,
+    n: x.n, px: x.px, cap: x.cap, vol: x.sig?.vol ?? null, busy: x.sig?.busy ?? null, side: x.sig?.side ?? null, in1: x.sig?.in1 ?? null, score: x.score?.[0] ?? null, verdict: x.score?.[1] ?? null,
+    // its score is red: the first of its warnings is why
+    ...(x.score?.[1] === "high" && x.sig?.fl.length ? { why: FLAGS[x.sig.fl[0]].label } : {}),
     was: { tao: was(x.px, x.tao.sp[D1]?.[2]), usd: was(x.px === null || taoUsd === null ? null : x.px * taoUsd, x.usd.sp[D1]?.[2]) },
   }));
 }
@@ -238,11 +257,11 @@ function Cells({ x, unit, usd, at }: { x: OverviewItem; unit: Unit; usd: number 
   const none = <i className="wh-flat">Not known</i>;
   return (
     <>
-      <div><dt>Whales, 7 days</dt><dd>{!s?.wh ? none : s.wh[1] + s.wh[2] ? <Net tao={s.wh[0]} unit={unit} usd={usd} /> : <i className="wh-flat">No big moves</i>}</dd></div>
-      <div><dt>Inflows, 7 days</dt><dd>{s?.in7 == null ? none : <Net tao={s.in7} unit={unit} usd={usd} />}</dd></div>
-      <div><dt>Emissions</dt><dd>{s?.em == null ? none : <>{times(s.em)} <small>its size</small></>}</dd></div>
-      <div><dt>Last code</dt><dd>{x.code ? agoDays(x.code[0], at) : none}</dd></div>
-      {s?.post == null ? null : <div><dt>Last X post</dt><dd><b data-tone={postTone(s.post)}>{postWords(s.post)}</b></dd></div>}
+      <div><dt><Term label="Whales, 7 days">{NOTES.whales}</Term></dt><dd>{!s?.wh ? none : s.wh[1] + s.wh[2] ? <Net tao={s.wh[0]} unit={unit} usd={usd} /> : <i className="wh-flat">No big moves</i>}</dd></div>
+      <div><dt><Term label="Inflows, 7 days">{NOTES.in7}</Term></dt><dd>{s?.in7 == null ? none : <Net tao={s.in7} unit={unit} usd={usd} />}</dd></div>
+      <div><dt><Term label="Emissions">{NOTES.emissions}</Term></dt><dd>{s?.em == null ? none : <>{times(s.em)} <small>its size</small></>}</dd></div>
+      <div><dt><Term label="Last code">{NOTES.code}</Term></dt><dd>{x.code ? agoDays(x.code[0], at) : none}</dd></div>
+      {s?.post == null ? null : <div><dt><Term label="Last X post">{NOTES.posts}</Term></dt><dd><b data-tone={postTone(s.post)}>{postWords(s.post)}</b></dd></div>}
     </>
   );
 }

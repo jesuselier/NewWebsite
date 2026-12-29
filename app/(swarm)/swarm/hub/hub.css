@@ -67,43 +67,12 @@
 .side { position: sticky; top: 0; z-index: 20; }
 .side-logo { display: block; flex: none; border-radius: 10px; }
 .side-logo img { width: 160px; min-width: 120px; height: auto; }
-.nav-list { display: flex; flex-direction: column; }
-.nav-it { display: flex; align-items: center; gap: 12px; min-height: 44px; text-decoration: none; color: var(--swarm-text-muted); border-radius: 10px; }
-.nav-it::before { content: ""; width: 9px; height: 10px; flex: none; margin-left: -21px; opacity: 0; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 20'%3E%3Cpath d='M9 1.2 16.4 5.5v9L9 18.8 1.6 14.5v-9Z' fill='none' stroke='%2355555B' stroke-width='2'/%3E%3C/svg%3E") center / contain no-repeat; }
-.nav-t { font: 600 15px/1.2 var(--swarm-font-body); }
-.nav-it:hover, .nav-it[aria-current] { color: var(--swarm-text); }
-.nav-it[aria-current]::before { opacity: 1; }
-.nav-it:focus-visible { outline-offset: 2px; }
-/* a section's panels, a drop down under its name (Dec 26, 2026): the chevron turns, the panel being read is marked on the rail */
-summary.nav-it { cursor: pointer; list-style: none; user-select: none; -webkit-user-select: none; }
-summary.nav-it::-webkit-details-marker { display: none; }
-summary.nav-it::after {
-  content: ""; flex: none; width: 7px; height: 7px; margin: -4px 5px 0 auto; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; opacity: .7;
-  transition: rotate .2s ease, margin .2s ease;
-}
-.nav-g[open] > summary.nav-it::after { rotate: 225deg; margin-top: 4px; }
-.nav-g:has([aria-current]) > .nav-it { color: var(--swarm-text); }
-.nav-g:has([aria-current]) > .nav-it::before { opacity: 1; }
-.nav-sub { margin: 0 0 8px; padding: 0; list-style: none; border-left: 1px solid var(--swarm-line); }
-.nav-p { position: relative; display: flex; align-items: center; min-height: 32px; padding: 0 4px 0 14px; border-radius: 0 8px 8px 0; color: var(--swarm-text-muted); font: 500 14px/1.25 var(--swarm-font-body); text-decoration: none; }
-.nav-p:hover, .nav-p[aria-current] { color: var(--swarm-text); }
-.nav-p[aria-current]::before { content: ""; position: absolute; left: -1px; top: 6px; bottom: 6px; width: 2px; border-radius: 2px; background: var(--swarm-text); }
-.nav-p:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
-@media (pointer: coarse) { .nav-p { min-height: 40px; } }
-@supports (interpolate-size: allow-keywords) {
-  @media (prefers-reduced-motion: no-preference) {
-    .nav-g { interpolate-size: allow-keywords; }
-    .nav-g::details-content { height: 0; overflow: clip; transition: height .22s ease, content-visibility .22s allow-discrete; }
-    .nav-g[open]::details-content { height: auto; }
-  }
-}
 /* the social links: icon buttons, 40 px, the name in aria-label and title */
 .soc { display: flex; gap: 8px; }
 .soc a { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--swarm-line); border-radius: 12px; color: var(--swarm-text-muted); }
 .soc a:hover { color: var(--swarm-text); border-color: var(--swarm-hive); }
 .soc a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
 .soc .ic { display: block; }
-.side-note { font: 400 13px/1.45 var(--swarm-font-body); color: var(--swarm-text-muted); }
 
 /* Join Swarm in the sidebar or top bar. Outline by default (and always without JavaScript, when the CTA's button is the
    only gold one); gold with JavaScript while the bottom CTA's button is off screen; back to outline while it shows. */
@@ -129,34 +98,20 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .btn-out:hover { border-color: var(--swarm-hive); }
 
 @media (min-width: 1024px) {
-  /* the list of sections takes the height the rest leaves; in a short window the open part's own list scrolls under its
-     name, so all three parts are always there to choose (Dec 28, 2026) */
   .side { height: 100vh; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; padding: 28px 24px 24px 24px; border-right: 1px solid var(--swarm-line); }
   .side > * { flex: none; }
   .side-logo { align-self: flex-start; }
-  .side-nav { flex: 0 1 auto; min-height: 184px; margin: 20px -12px 0 0; }
-  .side-nav, .nav-list { display: flex; flex-direction: column; }
-  .nav-list { min-height: 0; }
-  .nav-list > li { display: flex; flex: none; flex-direction: column; }
-  .nav-list > li:has(> [open]) { flex: 0 1 auto; min-height: 0; }
-  .nav-g { flex: 0 1 auto; min-height: 0; padding: 0 12px 0 21px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
-  .nav-g::-webkit-scrollbar { display: none; }
-  .nav-g[open] > .nav-it { position: sticky; top: 0; z-index: 1; background: var(--swarm-ground); }
-  .side-nav .nav-it { min-height: 40px; }
   .join-side { height: 52px; width: 100%; margin-top: 20px; }
   .side-soc { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
-  .side-note { margin-top: auto; padding-top: 24px; }
 }
-@media (min-width: 1024px) and (max-height: 839px) { .side-note { display: none; } }
 @media (max-width: 1023px) {
   .side { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 var(--pad); border-bottom: 1px solid var(--swarm-line); }
   .side-logo img { width: 120px; }
-  .side-nav, .side-soc, .side-note { display: none; }
+  .side-soc { display: none; }
   .join-side { height: 44px; padding: 0 14px; font-size: 14px; }
 }
 @media (max-width: 640px) { .side { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); } }
 
-@media (prefers-reduced-motion: reduce) { summary.nav-it::after { transition: none; } }
 /* the pages' marks (Dec 17 to 26, 2026), in the sidebar, the bars' tabs (page-tabs.css), the bar at the foot of a phone's
    screen (_member/tabbar.css) and the price page: the flame ember to orange with a pale core, never gold; a blue gamma;
    a red V over water; three tiers; two candles; a line that rises */
@@ -174,7 +129,7 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 @media (max-width: 640px) { .main { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); } }
 
 /* the page's title and its one "Updated" stamp on a line, then the first panel (Dec 22, 2026): no intro line (the
-   disclaimer is in the footer and the sidebar); the first section's own heading would only say it again */
+   disclaimer is in the footer); the first section's own heading would only say it again */
 .intro + .sec > .sec-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .intro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 28px; }
 .intro h1 { font: 800 48px/1.05 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
@@ -669,9 +624,11 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
 .foot-links a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--swarm-text-muted); }
 
 /* a link to a section, a panel (or an old anchor at its top), the sale or a table opened from a heatmap's Other tile puts
-   it just under what sticks: nothing beside the sidebar, the top bar on phones, and in the hub its row of panels too */
+   it just under what sticks: the row of panels, and under 1,024 px the top bar over it. A panel is alone on the screen, so from
+   1,024 px a link to one opens it at the top of the page, title and all */
 .sec, .panel, .p-alias, #join, details.tv { scroll-margin-top: var(--land, 72px); }
-.hub { --land: 16px; }
+.hub { --land: 64px; }
+@media (min-width: 1024px) { html[data-panel] .hub :is(.sec, .sec:not(#attention) > .grid > .panel, .mac) { scroll-margin-top: 240px; } }
 @media (max-width: 1023px) { .hub { --land: 116px; } }
 @media (max-width: 1023px) { .hub .sec:not(.panel) { scroll-margin-top: 128px; } }
 @media (max-width: 640px) {

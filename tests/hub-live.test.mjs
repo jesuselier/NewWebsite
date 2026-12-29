@@ -578,14 +578,14 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
   const shell = read("app/(swarm)/swarm/hub/_components/PanelShell.tsx");
   assert.match(shell, /const live = props\.liveAge === false \? null : liveAt;/);
   const uses = {
-    "charts/Heatmap.tsx": /liveMarketCoins\(served, asOf, hl\)[\s\S]*liveScreenerItems\(served, block, bt, recentAnchors\)/,
+    "charts/Heatmap.tsx": /liveMarketCoins\(served, asOf, hl\)[\s\S]*liveScreenerItems\(taken, block, bt, recentAnchors\)/,
     "charts/TaoPrice.tsx": /liveTaoMark\(props\.mark, hl\)/,
     "charts/TaoBtc.tsx": /liveTaoBtc\(props\.now, hl\)/,
     "charts/SumLive.tsx": /liveSumSeries\(s, bt\)/,
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
     "charts/TaoDca.tsx": /livePrice\("TAO", served, hl\)/,
     "charts/TrendingView.tsx": /const bt = useLiveChain\(\);[\s\S]*liveScreenerItems\(items, block, bt, anchorTs\)[\s\S]*stepTrend\(/,
-    "ScreenerTable.tsx": /liveScreenerItems\(served, block, bt, anchorTs\)[\s\S]*inServerOrder\(order, items\)/,
+    "ScreenerTable.tsx": /liveScreenerItems\(served, block, now, anchorTs\)[\s\S]*inServerOrder\(order, items\)/,
     "SubnetDetail.tsx": /const mids = useLiveMids\(\);[\s\S]*liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, mids\)[\s\S]*liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, mids\)/,
   };
   for (const [f, re] of Object.entries(uses)) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), re, f);

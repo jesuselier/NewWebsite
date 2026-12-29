@@ -3,13 +3,16 @@
 import { useMemo, useState, type MouseEvent } from "react";
 import { moneyText, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import { hourAt, type AnchorTimes } from "@/lib/hub/bittensorRecent";
-import { utcTime } from "@/lib/hub/format";
-import { liveScreenerItems, type LiveChain } from "@/lib/hub/live";
+import { compactUsd, utcTime } from "@/lib/hub/format";
+import { liveScreenerItems, liveTaoUsd, type LiveChain } from "@/lib/hub/live";
+import { LOW_VOLUME_USD, lowVolume } from "@/lib/hub/marketDay";
 import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, stepTrend, trendFits, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
+import { useUnit } from "../../../subnets/_components/unit";
 import { useNow } from "../clock";
-import { useLiveChain } from "../liveData";
+import { useLiveChain, useLiveMids } from "../liveData";
 import { quickGo } from "../quickFindStore";
 import ScreenerLogo from "../ScreenerLogo";
+import type { TaoUsd } from "../SubnetDetail";
 import HowTo, { ChartMore } from "./HowTo";
 import Seg from "./Seg";
 import { SubnetChange } from "./SubnetText";
@@ -29,6 +32,8 @@ export type TrendingViewProps = {
   anchorTs: AnchorTimes;
   /** The oldest reading's time: the list looks back to here, at most a day. */
   since: number;
+  /** The page's TAO price, for the amounts in dollars and the mark on a hardly traded subnet (null: none). */
+  taoUsd: TaoUsd | null;
   renderedAt: number;
 };
 
@@ -60,12 +65,16 @@ function each(moves: TrendMoves, step: (moves: TrendMove[], key: TrendKey) => Tr
  * show (eight on a phone), the rest behind Show all (all of them without JavaScript). A
  * subnet's name opens its row in the screener.
  */
-export default function TrendingView({ moves, items, block, readAt, anchorTs, since, renderedAt }: TrendingViewProps) {
+export default function TrendingView({ moves, items, block, readAt, anchorTs, since, taoUsd, renderedAt }: TrendingViewProps) {
   // it opens on the time frame that has moves to show
   const [key, setKey] = useState<TrendKey>(moves.h1.length || !moves.h4.length ? "h1" : "h4");
   const [all, setAll] = useState(false);
   const bt = useLiveChain();
   const now = useNow() ?? renderedAt;
+  // the amounts in the screener's money; the move itself is always the TAO price's, as the rule is
+  const px = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, useLiveMids());
+  const usd = useUnit(px !== null && px > 0) === "usd" ? px : null;
+  const sign = usd === null ? "τ" : "$";
   const live = useMemo(() => liveScreenerItems(items, block, bt, anchorTs), [items, block, bt, anchorTs]);
 
   // the moves so far: the server's, then every newer live price's, kept across renders (each price counts once)
@@ -116,16 +125,16 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
               <tr>
                 <th scope="col">Subnet</th>
                 <th scope="col" className="n">
-                  Move
+                  {usd === null ? "Move" : "Move τ"}
                 </th>
                 <th scope="col" className="n trd-w">
-                  Price τ
+                  {`Price ${sign}`}
                 </th>
                 <th scope="col" className="n trd-x">
-                  MCap τ
+                  {`MCap ${sign}`}
                 </th>
                 <th scope="col" className="n trd-x">
-                  Vol 24h τ
+                  {`Vol 24h ${sign}`}
                 </th>
                 <th scope="col" className="n">
                   Moved
@@ -140,16 +149,22 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
                     <a className="trd-sub" href="#screener" onClick={(e) => go(e, m.netuid)}>
                       <ScreenerLogo netuid={m.netuid} name={it.name} logo={it.logo} />
                       <span className="trd-nm">
-                        <span className="scr-name">{it.name}</span> <span className="scr-sn">SN{m.netuid}</span>
+                        <span className="scr-name">{it.name}</span>{" "}
+                        <span className="scr-sn">
+                          <span>SN{m.netuid}</span>
+                          {/* hardly anybody traded it: the move is a few trades */}
+                          {lowVolume(it.vol24h, px) ? <b className="trd-low">Low volume</b> : null}
+                          {it.tag ? <small>{it.tag}</small> : null}
+                        </span>
                       </span>
                     </a>
                   </th>
                   <td className="n trd-ch">
                     <SubnetChange value={m.ch} />
                   </td>
-                  <td className="n trd-w num">{it.priceTao === null ? "" : moneyText("priceTao", it.priceTao, null)}</td>
-                  <td className="n trd-x num">{it.marketCapTao === null ? "" : moneyText("marketCapTao", it.marketCapTao, null)}</td>
-                  <td className="n trd-x num">{it.vol24h === null ? "" : moneyText("vol24h", it.vol24h, null)}</td>
+                  <td className="n trd-w num">{it.priceTao === null ? "" : moneyText("priceTao", it.priceTao, usd)}</td>
+                  <td className="n trd-x num">{it.marketCapTao === null ? "" : moneyText("marketCapTao", it.marketCapTao, usd)}</td>
+                  <td className="n trd-x num">{it.vol24h === null ? "" : moneyText("vol24h", it.vol24h, usd)}</td>
                   <td className="n">
                     <time dateTime={new Date(m.at).toISOString()} title={m.from === undefined ? utcTime(m.at) : `${utcTime(m.from)} to ${utcTime(m.at)}`}>
                       {moveAge(m.at, now, m.from)}
@@ -174,9 +189,10 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
             items={[
               { term: "Trending", text: "subnets whose price moved over 5% within the time frame, up or down, in the last day" },
               { term: "Order", text: "the newest move on top, one row a subnet" },
-              { term: "Move", text: "the largest change while the move lasts; it ends back under 3%" },
+              { term: "Move", text: "the TAO price's largest change while the move lasts; it ends back under 3%" },
               { term: "Moved", text: "the first reading past 5%; <12 min ago: some time since then" },
-              { term: "Price", text: "each subnet's alpha price in TAO; MCap and Vol 24h as in the Subnet screener" },
+              { term: "Price", text: "each subnet's alpha price; MCap and Vol 24h as in the Subnet screener" },
+              { term: "Low volume", text: `under ${compactUsd(LOW_VOLUME_USD)} traded in 24 hours: a few trades can move the price` },
               { term: "Readings since", text: utcTime(since) },
             ]}
           />

@@ -180,15 +180,11 @@ test("the gold hand-off is untouched: Join Swarm links and gold buttons stay whe
   assert.match(client, /html\.dataset\.cta = seen\.size \? "in" : "out";/);
 });
 
-test("scrollspy: at the page's end the last section on screen is current, so the nav can reach Exchanges I use", () => {
+test("the tab of the panel on screen is the current one, and its row moves so it can be seen (Dec 29, 2026: one panel at a time)", () => {
   const client = read(`${HUB}_components/HubClient.tsx`);
-  // a panel in a part the phone is not showing has no box, so it is never the current one (Dec 28, 2026)
-  assert.match(client, /return el && el\.getClientRects\(\)\.length \? \[\{ id, top: el\.getBoundingClientRect\(\)\.top \}\] : \[\];/);
-  assert.match(client, /for \(const p of at\) if \(p\.top <= 140\) current = p\.id;/);
-  assert.match(
-    client,
-    /if \(at\.length && Math\.ceil\(scrollY \+ innerHeight\) >= document\.documentElement\.scrollHeight - 2\) \{\s*for \(const p of at\) if \(p\.top < innerHeight\) current = p\.id;/,
-  );
+  assert.match(client, /if \(a\.dataset\.spy !== html\.dataset\.panel\) \{\s*a\.removeAttribute\("aria-current"\);/);
+  assert.match(client, /a\.setAttribute\("aria-current", "location"\);/);
+  assert.match(client, /parts\.observe\(html, \{ attributeFilter: \["data-seg", "data-panel"\] \}\);/);
 });
 
 test("the bubble's ad: the BTCC row's link and his words", () => {

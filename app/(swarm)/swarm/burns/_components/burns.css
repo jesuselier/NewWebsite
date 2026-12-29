@@ -401,6 +401,8 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
   .dc-x { margin-left: 38px; }
   .coal-b::before { left: -16px; right: -16px; }
   .dc [data-far] { display: none; }
+  /* ten numbers do not fit side by side: every other bar says its own, today's first */
+  .dc-col:nth-last-child(even) .coal-v { display: none; }
 }
 
 /* ---------- the ranked subnet lists (Ember's), with the subnets' logos ---------- */
