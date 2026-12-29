@@ -240,7 +240,7 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   teams: { name: "Team wallets", line: "Which teams moved tokens out", w: 4, h: 5, minW: 3, minH: 3 },
   wallet: { name: "Portfolio", line: "What you hold and what it made", w: 5, h: 8, minW: 3, minH: 3 },
   alerts: { name: "Alerts", line: "Big moves in what you hold", w: 4, h: 5, minW: 3, minH: 3 },
-  news: { name: "News", line: "What the teams post on X", w: 4, h: 6, minW: 3, minH: 3 },
+  news: { name: "News", line: "Announcements, posts and the big trades", w: 4, h: 6, minW: 3, minH: 3 },
   trend: { name: "TAO trend", line: "Above or below its 20-week band", w: 4, h: 4, minW: 3, minH: 3 },
   months: { name: "TAO by month", line: "What it gained or lost each month", w: 6, h: 4, minW: 5, minH: 3 },
   season: { name: "Subnet season", line: "How many subnets beat TAO", w: 4, h: 3, minW: 3, minH: 2 },
@@ -395,13 +395,16 @@ export const FIT = 10;
 export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
   // one subnet in the middle, with its numbers and its own trades under its chart (Jesus, Dec 29, 2026: "a recent trades tab
   // for the subnet that's loaded", its owners "a holders tab on the left side"); what to look at on both sides
+  // and the news where a tall watchlist was, that one small under it (Jesus, the same day: "for terminal I'd much rather a
+  // news flow than watchlist tbh or make watchlist much smaller")
   trader: make([
-    { kind: "list", w: 3, h: 10, cols: ["price", "d1", "vol"] },
+    { kind: "news", w: 3, h: 7 },
     { kind: "chart", w: 6, h: 6, n: 64 },
     { kind: "trending", w: 3, h: 5 },
     { kind: "tape", w: 3, h: 5 },
     { kind: "stats", w: 3, h: 4, n: 64 },
     { kind: "tape", w: 3, h: 4, n: 64, go: true },
+    { kind: "list", w: 3, h: 3, cols: ["price", "d1", "vol"] },
   ]),
   radar: make([
     { kind: "fresh", w: 4, h: 10 },
@@ -430,18 +433,9 @@ export const STARTS: Readonly<Record<ScreenKey, Layout>> = {
     { kind: "stats", w: 3, h: 4, n: 64 },
   ]),
 };
-/** The two screens that also start with the teams' posts (Jesus, Dec 29, 2026: "a consistent news feed of x news onto the
- * terminal"), where there are any (sources-news.ts newsOn): under the watchlist, and as the fourth thing on the radar. */
+/** The radar has what happens on the chain already: the teams' own posts are its fourth thing where there are any (Jesus,
+ * Dec 29, 2026: "a consistent news feed of x news onto the terminal"; sources-news.ts newsOn). */
 const NEWS: Partial<Record<ScreenKey, Layout>> = {
-  trader: make([
-    { kind: "list", w: 3, h: 5, cols: ["price", "d1", "vol"] },
-    { kind: "chart", w: 6, h: 6, n: 64 },
-    { kind: "trending", w: 3, h: 5 },
-    { kind: "news", w: 3, h: 5 },
-    { kind: "tape", w: 3, h: 5 },
-    { kind: "stats", w: 3, h: 4, n: 64 },
-    { kind: "tape", w: 3, h: 4, n: 64, go: true },
-  ]),
   radar: make([
     { kind: "fresh", w: 3, h: 10 },
     { kind: "trending", w: 3, h: 10 },
@@ -466,6 +460,13 @@ const BEFORE: Partial<Record<ScreenKey, Layout[]>> = {
     { kind: "tape", w: 3, h: 5 },
     { kind: "stats", w: 3, h: 4, n: 64 },
     { kind: "holders", w: 3, h: 4, n: 64 },
+  ]), make([
+    { kind: "list", w: 3, h: 10, cols: ["price", "d1", "vol"] },
+    { kind: "chart", w: 6, h: 6, n: 64 },
+    { kind: "trending", w: 3, h: 5 },
+    { kind: "tape", w: 3, h: 5 },
+    { kind: "stats", w: 3, h: 4, n: 64 },
+    { kind: "tape", w: 3, h: 4, n: 64, go: true },
   ])],
   radar: [make([
     { kind: "fresh", w: 4, h: 9 },
@@ -532,7 +533,7 @@ export function parseSaved(text: string | null): Saved {
   }
 }
 
-/** Once, when the news begins: a kept screen nobody arranged gets it, with everything that was chosen there. One that takes it off again is left alone. */
+/** Once, when the teams' posts begin: a kept screen nobody arranged gets it, with everything that was chosen there. One that takes it off again is left alone. */
 export function withNews(saved: Saved): Saved {
   if (saved.news) return saved;
   const screens = { ...saved.screens };
@@ -542,11 +543,8 @@ export function withNews(saved: Saved): Saved {
   }
   return { ...saved, screens, news: true };
 }
-/** A screen as it stands: the member's own, or its start. Without news there is no tile for it. */
-export function layoutOf(saved: Saved, key: ScreenKey, news: boolean): Layout {
-  const l = saved.screens[key] ?? startOf(key, news);
-  return news || !l.tiles.some((t) => t.kind === "news") ? l : { v: 1, tiles: l.tiles.filter((t) => t.kind !== "news") };
-}
+/** A screen as it stands: the member's own, or its start. */
+export const layoutOf = (saved: Saved, key: ScreenKey, news: boolean): Layout => saved.screens[key] ?? startOf(key, news);
 
 // ---------- changing a layout
 

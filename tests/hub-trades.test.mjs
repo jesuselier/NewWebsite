@@ -114,6 +114,18 @@ test("the member's own wallets are one: what one sent the other is no trade, and
   assert.deepEqual([s.deeds.length, s.flows], [1, []]);
 });
 
+test("the bar of the first visit starts empty, only fills, and is full when all is known", () => {
+  const c = chain([{ b: 700_123, tao: 100, x: 0 }, { b: 800_001, tao: -20.01, h: { 64: 200 } }, { b: 950_777, tao: -30, h: { 4: 290 } }, { b: 960_000, tao: 12, h: { 64: -100 } }], { x: 3, f: 10, h: {} });
+  let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);
+  const seen = [W.doneOf(k, 600_000, px)];
+  for (let next; (next = W.nextLooks(W.lineOf(k), 600_000, 96)).length; ) seen.push(W.doneOf((k = W.withRead(k, next.map(c.look), [])), 600_000, px));
+  for (let next; (next = W.nextFulls(k, 600_000, px)).length; ) seen.push(W.doneOf((k = W.withRead(k, [], next.slice(0, 4).map(c.full))), 600_000, px));
+  assert.equal(seen[0], 0);
+  assert.equal(seen.at(-1), 1);
+  assert.ok(seen.every((x, i) => i === 0 || x >= seen[i - 1]), seen.map((x) => x.toFixed(2)).join(" "));
+  assert.ok(seen.filter((x) => x > 0 && x < 1).length >= 4, "and there is something to see of it");
+});
+
 test("staking rewards are no trade, and one that trades all day is not read to its beginning", () => {
   const slow = chain([{ b: 700_000, tao: -10, h: { 64: 1000 } }], { x: 0, f: 20, h: {} }, 2e-7); // 2% in 100,000 blocks
   const { k } = find(slow, 600_000);

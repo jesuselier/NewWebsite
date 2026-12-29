@@ -2,7 +2,7 @@ import "server-only";
 import { BT_ARCHIVE, createRpc, type Rpc } from "./sources";
 import { codesNow, readBlocks } from "./sources-tape";
 import { storeOpen, storeRun } from "./store";
-import { BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBook, nextHole, slimOf, type Book, type Range, type Slim } from "./tradeBook";
+import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBig, mergeBook, nextHole, slimOf, type Big, type Book, type Range, type Slim } from "./tradeBook";
 
 // Every subnet's trades of the past day (Dec 29, 2026; tradeBook.ts says why). A block is read once, for all members: its
 // trades go to the site's store, one field a subnet, beside the ranges of blocks that were read. The newest blocks are read
@@ -13,11 +13,15 @@ import { BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBook, nextHole, slimOf, type Book
 
 /** The second: until Dec 29, 2026 a swap was kept twice (tape.ts), and the first list goes by itself after three days. */
 const BOOK = "trades-2";
+/** The big trades of every subnet, in a field beside theirs. */
+const BIG = "big";
 const LOCK = "trades:lock";
 /** The newest blocks may still be replaced by others. */
 const SETTLE = 3;
 /** Read before the answer goes out when the last read is older than this: the browser's own list starts 30 blocks back. */
 const BEHIND = 20;
+/** Blocks in some 35 minutes. */
+const LATE = 175;
 const PART = 100;
 const KEEP_S = 3 * 86_400;
 const BLOCK_MS = 12_000;
@@ -42,13 +46,20 @@ async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: A
     if (lost.length) console.warn(`[hub] trades: no events of ${lost.length} blocks`);
   }
   const by = new Map<number, Slim[]>();
-  for (const b of got.values()) for (const t of b.trades) if (t.tao >= BOOK_MIN_TAO) by.set(t.n, [...(by.get(t.n) ?? []), slimOf(t)]);
+  const big: Big[] = [];
+  for (const b of got.values()) {
+    for (const t of b.trades) {
+      if (t.tao >= BOOK_MIN_TAO) by.set(t.n, [...(by.get(t.n) ?? []), slimOf(t)]);
+      if (t.tao >= BIG_TAO) big.push([t.n, ...slimOf(t)]);
+    }
+  }
   const newest = Math.max(...got.keys());
   const at = newest > (was?.read[0][1] ?? 0) ? (got.get(newest)!.ts ?? Date.now() - (to - newest + SETTLE) * BLOCK_MS) : was!.at;
   const state: State = { read: cover(was?.read ?? [], [[from, to]]).slice(0, 40), at };
   const ns = [...by.keys()];
-  const [had] = ns.length ? await storeRun([["HMGET", BOOK, ...ns]]) : [[]];
-  const fields = ns.flatMap((n, i) => [n, JSON.stringify(mergeBook(parse<Slim[]>((had as unknown[])[i]) ?? [], by.get(n)!))]);
+  const [had] = (ns.length ? await storeRun([["HMGET", BOOK, ...ns, BIG]]) : [[]]) as [unknown[]];
+  const fields = ns.flatMap((n, i) => [n, JSON.stringify(mergeBook(parse<Slim[]>(had[i]) ?? [], by.get(n)!))]);
+  if (big.length) fields.push(BIG, JSON.stringify(mergeBig(parse<Big[]>(had[ns.length]) ?? [], big)));
   await storeRun([["HSET", BOOK, "state", JSON.stringify(state), ...fields], ["EXPIRE", BOOK, KEEP_S]]);
   return state;
 }
@@ -89,6 +100,14 @@ export async function bookOf(n: number): Promise<Book> {
   if (!state) throw new Error("trades: nothing read yet");
   const [from, block] = state.read[0];
   return { block, at: state.at, from, more: !whole(state), trades: list.filter((t) => t[0] >= from) };
+}
+
+/** The past day's big trades of every subnet, as they were read last; `late`: longer ago than the half-hour's work goes. */
+export async function bigTrades(): Promise<{ big: Big[]; late: boolean }> {
+  if (!storeOpen) return { big: [], late: false };
+  const [[state, list]] = (await storeRun([["HMGET", BOOK, "state", BIG]])) as [[unknown, unknown]];
+  const day = Date.now() / 1_000 - 86_400;
+  return { big: (parse<Big[]>(list) ?? []).filter((t) => t[4] >= day), late: behind(parse<State>(state)) > LATE };
 }
 
 /** The hours before, until `until`: after an answer, and with the half-hour's work. Never throws. */

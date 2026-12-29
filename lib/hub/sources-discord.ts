@@ -1,6 +1,8 @@
 import "server-only";
 import { cached } from "./cached";
 import { type Announcement, type RawPost, loadAnnouncements, readFeed, readUserName } from "./discord";
+import { blocksLines } from "./discordText";
+import type { Talk } from "./news";
 import { sized } from "./sources";
 
 // The Bittensor announcements panel's source (lib/hub/discord.ts), read on the server and cached like every other hub
@@ -52,4 +54,11 @@ export function getAnnouncements(): Promise<Announcement[]> {
     readUser: async (id) => (await userCached(id)).name,
     onError: (message) => console.error(`[hub] discord: ${message}`),
   });
+}
+
+const TALK_MS = 30 * 86_400_000;
+/** The same posts of the past month, as the Terminal's News tile lists them. */
+export async function getTalks(): Promise<Talk[]> {
+  const since = Date.now() - TALK_MS;
+  return (await getAnnouncements()).filter((a) => a.ts >= since).map((a) => ({ id: a.id, at: a.ts, text: `${a.headline}\n${blocksLines(a.body)}`.trim(), url: a.url }));
 }

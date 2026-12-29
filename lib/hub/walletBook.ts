@@ -90,10 +90,9 @@ export function nextFulls(k: Kept, from: number, px: (n: number) => number, also
   const miss = [...new Set(want)].filter((b) => !have.has(b));
   if (miss.length) return miss.sort((a, b) => b - a);
   const fulls = k.fulls.filter((r) => r.b >= since);
-  return fulls.slice(1).flatMap((b, i) => {
-    const a = fulls[i];
-    return b.b - a.b > 1 && shifted(a.h, b.h, px) > SENT ? [Math.floor((a.b + b.b) / 2)] : [];
-  }).reverse().slice(0, 12);
+  const open = fulls.slice(1).flatMap((b, i) => (b.b - fulls[i].b > 1 && shifted(fulls[i].h, b.h, px) > SENT ? [[fulls[i].b, b.b] as const] : [])).reverse().slice(0, CUTS);
+  // over some days it can be rewards: a few moments between tell. In less than one it came in a block, and that one is found
+  return open.flatMap(([a, b]) => cut(a, b, Math.min(b - a > 7_200 ? 3 : CUTS, Math.ceil(24 / open.length))));
 }
 
 /** With what was just read; what lies between two blocks that say the same is let go. */
@@ -119,19 +118,19 @@ export function wholeStory(k: Kept, from: number, px: (n: number) => number): bo
   const first = k.fulls.find((r) => r.b >= since);
   return first !== undefined && first.h.every(([n, x]) => n === 0 || x * px(n) <= LEAST_FLOW);
 }
-/** About how much is left to look for, for a bar that fills. */
-export function effort(k: Kept, from: number, px: (n: number) => number): number {
+/** How much of what is needed since `from` is done, 0 to 1, for a bar that fills: first every trade is closed in on, all of them at once, then what was held at each is read. */
+export function doneOf(k: Kept, from: number, px: (n: number) => number): number {
   const line = lineOf(k);
-  const first = Math.max(0, startOf(line, from));
-  let left = 0;
-  let deeds = 0;
-  for (let i = line.length - 2; i >= first && deeds < MOST_DEEDS; i--) {
-    if (!changed(line[i], line[i + 1])) continue;
-    deeds++;
-    left += Math.log2(line[i + 1][0] - line[i][0]);
-  }
-  return left + nextFulls(k, from, px).length * 0.5;
+  const first = startOf(line, from);
+  if (first < 0) return 0;
+  const all = line.slice(first);
+  const gaps = all.slice(1).flatMap((l, i) => (changed(all[i], l) ? [l[0] - all[i][0]] : [])).slice(-MOST_DEEDS);
+  const widest = Math.max(1, ...gaps);
+  if (widest > 1) return FIND * (1 - Math.log2(widest) / Math.log2(Math.max(4, all[all.length - 1][0] - all[0][0])));
+  return FIND + (1 - FIND) * (1 - Math.min(1, nextFulls(k, from, px).length / (2 * gaps.length + 1)));
 }
+/** The part of the way that is finding them. */
+const FIND = 0.65;
 
 const KEEP_ROUGH = 86_400_000;
 /** What is worth keeping in the browser: the two sides of every deed, and else one moment a day. */

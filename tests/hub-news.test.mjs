@@ -228,7 +228,7 @@ test("a new answer is never taken for the one before it: whether it is the same 
 
 // ---------- the screens
 
-test("with news the Trader's and the Radar's start have it, still one screen without a hole; without it nothing of it is there", () => {
+test("the Trader's start has the news whether X is asked or not, the Radar's once it is; still one screen without a hole", () => {
   const packed = ({ tiles }) => {
     const taken = new Set();
     let rows = 0;
@@ -249,32 +249,28 @@ test("with news the Trader's and the Radar's start have it, still one screen wit
     assert.equal(has(l), key === "trader" || key === "radar", key);
     for (const t of l.tiles) assert.ok(t.w >= T.TILES[t.kind].minW && t.h >= T.TILES[t.kind].minH, `${key} ${t.kind}`);
     assert.equal(T.startOf(key, false), T.STARTS[key]);
-    assert.ok(!has(T.STARTS[key]), key);
+    assert.equal(has(T.STARTS[key]), key === "trader", key);
   }
   assert.equal(T.layoutOf(T.FRESH, "trader", true), T.startOf("trader", true));
-  const own = T.addTile(T.STARTS.trader, "news");
-  const saved = { v: 1, on: "trader", screens: { trader: own } };
-  assert.equal(T.layoutOf(saved, "trader", true), own);
-  assert.ok(!has(T.layoutOf(saved, "trader", false)), "the key is gone: no empty tile");
+  const own = T.addTile(T.STARTS.holder, "news");
+  const saved = { v: 1, on: "holder", screens: { holder: own } };
+  for (const x of [true, false]) assert.equal(T.layoutOf(saved, "holder", x), own, "it has something to say without X too");
 });
 
 test("a kept screen nobody arranged gets the news once, with what was chosen in it; an arranged one, and one it was taken off, never", () => {
-  const trader = T.lookAt(T.STARTS.trader, 51);
-  const mine = { ...trader, tiles: trader.tiles.map((t) => (t.kind === "chart" ? { ...t, range: "1d" } : t.kind === "list" ? { ...t, sort: "vol" } : t)) };
-  const saved = T.parseSaved(JSON.stringify({ v: 1, on: "trader", screens: { trader: mine } }));
+  const radar = T.STARTS.radar;
+  const mine = { ...radar, tiles: radar.tiles.map((t) => (t.kind === "feed" ? { ...t, min: "1000" } : t)) };
+  const saved = T.parseSaved(JSON.stringify({ v: 1, on: "radar", screens: { radar: mine } }));
   const next = T.withNews(saved);
-  const l = next.screens.trader;
-  assert.deepEqual(l.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.startOf("trader", true).tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
+  const l = next.screens.radar;
+  assert.deepEqual(l.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.startOf("radar", true).tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
   const of = (k) => l.tiles.filter((t) => t.kind === k);
-  assert.deepEqual([of("chart")[0].n, of("chart")[0].range, of("list")[0].sort, of("stats")[0].n], [51, "1d", "vol", 51]);
-  // both lists of trades stay what they were: everyone's, and the loaded subnet's
-  assert.deepEqual(of("tape").map((t) => [t.n, t.go]), [[undefined, undefined], [51, true]]);
   assert.equal(new Set(l.tiles.map((t) => t.id)).size, l.tiles.length);
   assert.deepEqual(T.parseSaved(JSON.stringify(next)), next, "kept, and read back the same");
-  const off = { ...next, screens: { trader: T.dropTile(l, of("news")[0].id) } };
+  const off = { ...next, screens: { radar: T.dropTile(l, of("news")[0].id) } };
   assert.equal(T.withNews(off), off);
-  const own = { v: 1, on: "trader", screens: { trader: { ...trader, tiles: trader.tiles.map((t) => (t.kind === "chart" ? { ...t, w: 7 } : t)) } } };
-  assert.deepEqual(T.withNews(own).screens, own.screens);
+  const own = { v: 1, on: "radar", screens: { radar: { ...radar, tiles: radar.tiles.map((t) => (t.kind === "feed" ? { ...t, w: 5 } : t)) }, trader: T.dropTile(T.STARTS.trader, T.STARTS.trader.tiles[0].id) } };
+  assert.deepEqual(T.withNews(own).screens, own.screens, "nor a Trader it was taken off");
 });
 
 test("whose posts a tile shows is kept with it, and it follows the subnet on the chart when told to", () => {
@@ -282,4 +278,34 @@ test("whose posts a tile shows is kept with it, and it follows the subnet on the
   const back = T.parseLayout(l);
   assert.deepEqual(back.tiles.map((t) => [t.stars, t.go, t.n]), [[true, undefined, undefined], [undefined, true, 51], [undefined, undefined, undefined]]);
   assert.deepEqual(T.lookAt(back, 64).tiles.slice(0, 2).map((t) => t.n), [undefined, 64]);
+});
+
+// ---------- what is news without X (Jesus, Dec 29, 2026: "I'd much rather a news flow than watchlist")
+
+test("the day's big trades are kept once each, the newest first, and only so many", async () => {
+  const B = await import("../lib/hub/tradeBook.ts");
+  const t = (n, block, at, tao) => [n, block, at, at * 12, 1_798_000_000 + block * 12, "w", 1, tao];
+  const a = [t(4, 10, 1, 60), t(64, 9, 3, 900)];
+  const b = [t(4, 10, 1, 60), t(8, 11, 0, 55), t(4, 10, 2, 70)];
+  assert.deepEqual(B.mergeBig(a, b).map((x) => [x[0], x[1], x[2]]), [[8, 11, 0], [4, 10, 2], [4, 10, 1], [64, 9, 3]]);
+  const many = Array.from({ length: B.BIG_MOST + 40 }, (_, i) => t(4, i, 0, 60));
+  const kept = B.mergeBig(many.slice(0, 200), many.slice(150));
+  assert.deepEqual([kept.length, kept[0][1]], [B.BIG_MOST, B.BIG_MOST + 39]);
+  assert.ok(B.BIG_TAO >= B.BOOK_MIN_TAO);
+  // written with the subnets' own lists, in the same trip to the store
+  const src = read("lib/hub/sources-trades.ts");
+  assert.match(src, /if \(t\.tao >= BIG_TAO\) big\.push\(\[t\.n, \.\.\.slimOf\(t\)\]\);/);
+  assert.match(src, /\["HMGET", BOOK, \.\.\.ns, BIG\]/);
+});
+
+test("the news has announcements and trades whether there is a key for X or not, and one that fails leaves the rest", () => {
+  const route = read(`${W}api/hub/news/route.ts`);
+  assert.match(route, /getTalks\(\)\.catch\(\(\) => \[\]\)/);
+  assert.match(route, /bigTrades\(\)\.catch\(/);
+  assert.match(route, /if \(newsOn\(\) && began - view\.at >= NEWS_MS\) after\(/, "without a key X is never asked");
+  // nothing from X to wait for: no hurried second look
+  assert.match(read(`${W}terminal/_components/news.ts`), /data\.off \? \{ wait: SLOW_MS, tries: 0 \} : nextNews\(/);
+  const tile = read(`${W}terminal/_components/News.tsx`);
+  assert.match(tile, /View on Discord/);
+  assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && known\.has\(o\.w\)\)/);
 });

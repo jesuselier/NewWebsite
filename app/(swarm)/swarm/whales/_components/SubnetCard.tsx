@@ -91,12 +91,13 @@ export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row
   );
 }
 
-function Candles({ n, name, now, unit, from, prices }: { n: number; name: string; now: number; unit: "usd" | "tao"; from: number; prices: NetView["price"] }) {
+/** `bare`: the candles alone, on the range `first`, in a tile that has said the rest. */
+export function Candles({ n, name, now, unit, from, prices, first = "7d", bare }: { n: number; name: string; now: number; unit: "usd" | "tao"; from: number; prices: NetView["price"]; first?: string; bare?: boolean }) {
   const data = useChart(n);
   // the member's own trades of it, when this browser knows their wallet
   const marks = useMarks(n, useCallback((k: number) => (k === 0 ? 1 : (prices[k] ?? 0)), [prices]));
   const chain = useLiveChain();
-  const [pick, setPick] = useState("7d");
+  const [pick, setPick] = useState(first);
   const at = Math.max(chain?.t ?? 0, from);
   const ranges = typeof data === "object" ? data.ranges : [];
   const range = ranges.some((r) => r.key === pick) ? pick : (ranges[0]?.key ?? pick);
@@ -107,7 +108,7 @@ function Candles({ n, name, now, unit, from, prices }: { n: number; name: string
     <div className="wh-cc">
       {typeof data !== "object" || !ranges.length ? <p className="wh-none">{data === "wait" ? "Reading the prices" : data === "failed" ? <>The prices didn&rsquo;t load. They are asked for again in a minute.</> : "Too new for a chart"}</p> : (
         <>
-        <div className="dy"><RangeBar candles={set?.["90d"] ?? null} now={now} p={(v) => priceText(v, unit)} /></div>
+        {bare ? null : <div className="dy"><RangeBar candles={set?.["90d"] ?? null} now={now} p={(v) => priceText(v, unit)} /></div>}
         <CandleView
           key={unit}
           name={name}

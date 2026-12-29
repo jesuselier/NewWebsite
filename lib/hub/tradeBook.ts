@@ -30,6 +30,16 @@ export function mergeBook(have: readonly Slim[], more: readonly Slim[]): Slim[] 
   return [...by.values()].sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2]).slice(0, BOOK_MOST);
 }
 
+/** A trade of any subnet that is news by its size (the Terminal's News tile): kept in a list of its own from this much, TAO. */
+export const BIG_TAO = 50;
+export const BIG_MOST = 300;
+export type Big = [n: number, ...Slim];
+/** The newest first, each once. */
+export function mergeBig(have: readonly Big[], more: readonly Big[]): Big[] {
+  const by = new Map([...have, ...more].map((t) => [`${t[1]}-${t[2]}-${t[3]}`, t]));
+  return [...by.values()].sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, BIG_MOST);
+}
+
 /** The blocks that were read, as ranges with both ends in them, the newest first. */
 export type Range = readonly [from: number, to: number];
 export function cover(read: readonly Range[], more: readonly Range[]): Range[] {

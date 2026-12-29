@@ -27,6 +27,20 @@ type Show = (typeof SHOW)[number]["key"];
 /** A trade is news from this much, in dollars; one by a wallet the member follows always is. */
 const NEWS_USD = 1_000;
 
+/** One thing that happened, as a row: the subnet, who did it, how much and when. */
+export function ActRow({ a, view, name, amount, what, now, fresh, onNet }: { a: Act; view: Pick<WhaleView, "nets">; /** What to call a trade's wallet. */ name: (raw: string) => string; amount: (tao: number) => string; /** Its words, when they are not a trade's own. */ what?: string; now: number; fresh: boolean; onNet: (n: number) => void }) {
+  const net = view.nets[a.n];
+  return (
+    <li className="tm-act" data-new={fresh || undefined}>
+      <button type="button" onPointerDown={() => warmNet(a.n)} onClick={() => onNet(a.n)}>
+        <Logo netuid={a.n} name={net?.name ?? `Subnet ${a.n}`} logo={net?.logo ?? null} size={32} />
+        <span className="tm-what"><b>{net?.name ?? `Subnet ${a.n}`}</b><i>{what ?? (a.is === "trade" ? `${a.buy ? "Bought" : "Sold"} by ${name(a.w)}` : a.is === "move" ? "Trending" : "New subnet")}</i></span>
+        <span className="tm-by">{a.is === "trade" || a.is === "whale" ? <b className={a.buy ? "up" : "dn"}>{amount(a.tao)}</b> : a.is === "move" ? <Pct by={a.ch} /> : <b>New</b>}<i>{a.is === "whale" ? "Past 24h" : since(now - a.at)}</i></span>
+      </button>
+    </li>
+  );
+}
+
 /** Everything that happens in one list, the newest on top: trades, moves over 5% in an hour, the day's whale moves, new subnets. */
 function Feed({ view, page, rows, onNet }: { view: WhaleView; page: TrendPage | null; rows: number; onNet: (n: number) => void }) {
   const tape = useTape(view.codes);
@@ -50,24 +64,12 @@ function List({ view, page, waiting, rows, onNet, tape }: { view: WhaleView; pag
   const all = activity({ trades: tape.trades, moves, whales, fresh: page.fresh, min: NEWS_USD / (usd ?? 200), mine, now });
   const ours = (a: Act) => (nets?.includes(a.n) ?? false) || (a.is === "trade" ? mine.has(a.w) : a.is === "whale" && wallets.includes(a.w));
   const shown = all.filter((a) => (show === "all" ? true : show === "mine" ? ours(a) : show === "trade" ? a.is === "trade" || a.is === "whale" : a.is === "move" || a.is === "new")).slice(0, rows);
-  const what = (a: Act) => (a.is === "trade" || a.is === "whale" ? `${a.buy ? "Bought" : "Sold"} by ${a.is === "trade" ? name(a.w) : calledAs(a.w, view.who[a.w], labels[a.w]).name}` : a.is === "move" ? "Trending" : "New subnet");
   return (
     <>
       <div className="wh-bar"><Pick label="What to show" value={show} options={SHOW} onPick={setShow} /></div>
       {shown.length ? (
         <ul className="tm-rows tm-feed">
-          {shown.map((a) => {
-            const net = view.nets[a.n];
-            return (
-              <li key={a.key} data-new={a.at > opened || undefined}>
-                <button type="button" onPointerDown={() => warmNet(a.n)} onClick={() => onNet(a.n)}>
-                  <Logo netuid={a.n} name={net?.name ?? `Subnet ${a.n}`} logo={net?.logo ?? null} size={32} />
-                  <span className="tm-what"><b>{net?.name ?? `Subnet ${a.n}`}</b><i>{what(a)}</i></span>
-                  <span className="tm-by">{a.is === "trade" || a.is === "whale" ? <b className={a.buy ? "up" : "dn"}>{amount(a.tao)}</b> : a.is === "move" ? <Pct by={a.ch} /> : <b>New</b>}<i>{a.is === "whale" ? "Past 24h" : since(now - a.at)}</i></span>
-                </button>
-              </li>
-            );
-          })}
+          {shown.map((a) => <ActRow key={a.key} a={a} view={view} name={name} amount={amount} what={a.is === "whale" ? `${a.buy ? "Bought" : "Sold"} by ${calledAs(a.w, view.who[a.w], labels[a.w]).name}` : undefined} now={now} fresh={a.at > opened} onNet={onNet} />)}
         </ul>
       ) : (
         <p className="tm-note">{waiting && !tape.block ? "Reading the chain" : show === "mine" ? "Star a subnet or a wallet, and what happens there shows up here." : "Nothing yet. New ones show up here on their own."}</p>

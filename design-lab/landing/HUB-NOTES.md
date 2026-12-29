@@ -9093,3 +9093,20 @@ Jesus: "i don't think the port is updating correctly with p/l it should also hav
 - Recent trades beside Holdings, on the page and in the Terminal's tile. A green triangle pointing up is an entry, a red one pointing down a sell, on the worth chart, in a subnet's window and on the Terminal's chart. Marks of a kind closer than 2.5% of the width are one.
 - Prices for trades older than 90 days come from the Terminal's own older files (`prices.ts`).
 - A wallet can hold a hundred crumbs: only what ever came to a hundredth of a TAO or a thousandth of the whole gets its own chart (`bags.ts` crumbsOf). Before, a wallet of more than 60 coins never got past "Reading the prices".
+- A first visit is quicker: a block's hash is asked for once, the longest range is read first (it has the others in it), and a change between two far moments is closed in on at a few places at once. Measured on two busy public wallets from the same place: 30 days 58 s before, 37 to 41 s after; a week 31 s before, 21 to 23 s after. The bar only ever fills (`walletBook.ts` doneOf). What was read stays in the browser, so a later visit draws at once.
+
+## Dec 29, 2026: Terminal: news first, the watchlist small
+
+Jesus: "for terminal I'd much rather a news flow than watchlist tbh or make watchlist much smaller". The Trader screen starts with News where the watchlist was, and the watchlist is a small tile under it (three numbers).
+
+- News works without the X key: Bittensor's own announcements (its #announce channel, the past 30 days), trades from $20,000, or from 50 TAO by a team or a wallet the member starred, and subnets registered in the past 7 days. All, Posts and Trades at the top; the list can follow the whole market or the watchlist. The teams' X posts join it as soon as the key is in.
+- The big trades are one more field of the kept trades (`tradeBook.ts` mergeBig, `sources-trades.ts` bigTrades): 300 at most, no read of the chain of their own.
+- A Trader screen the member arranged stays as it is; one that was never touched gets the new start.
+
+## Dec 29, 2026: Terminal: the subnet's name is a menu
+
+Jesus: "when I click on a subnet like its "yanez" on thje top left I should see a dropdown to quickly type the next subnet". `NetMenu.tsx`: the name on the chart and on the rating tile opens a list under it with the field ready to type in. Name, number or what it does; arrows, Enter and Escape; TAO is in it. The rating and the trades beside the chart follow.
+
+## Dec 29, 2026: Terminal: Long term without empty boxes
+
+Jesus, with a picture of a big window: "the design on long term is just lacking a ton of space". Four numbers a row and bigger ones where the tile is wide, the subnet's 90 days of candles under them where the tile is tall and no chart stands beside it, a list of the subnets ahead of TAO under Subnet season, a taller line in the Portfolio, what a subnet does beside its name in wide lists, and the All subnets columns spread over the whole tile.

@@ -5,7 +5,7 @@ import { holdingsOf, type Holding, type Reading } from "@/lib/hub/bags";
 import { ARCHIVE_HTTP, KEY, rpcBody, uintLE } from "@/lib/hub/burnsLive";
 import { accountKey, bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 import { EVENTS_KEY, bytesOfHex, rawOfAddress, tradesOf, type TapeCodes } from "@/lib/hub/tape";
-import { NO_BOOK, effort, lineOf, nextEvents, nextFulls, nextLooks, storyOf, thin, upToDate, wholeStory, withRead, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
+import { NO_BOOK, doneOf, lineOf, nextEvents, nextFulls, nextLooks, storyOf, thin, upToDate, wholeStory, withRead, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
 import { readAccounts, readWallet } from "../../terminal/_components/wallet";
 
 // What the member's wallets hold now, held before and traded (Dec 28 and 29, 2026), read by their own browser from
@@ -124,10 +124,17 @@ async function head(): Promise<{ block: number; t: number }> {
   return { block: parseInt((h as { number: string }).number, 16), t: timeOf(t) };
 }
 const parts = <T,>(l: readonly T[], n: number): T[][] => Array.from({ length: Math.ceil(l.length / n) }, (_, i) => l.slice(i * n, (i + 1) * n));
+/** The blocks asked about on this visit: a trade is read where it was found, and that trip to the node was half the wait. */
+const hashes = new Map<number, string>();
 const hashesOf = async (blocks: readonly number[]): Promise<string[]> => {
-  const [all] = await ask([["chain_getBlockHash", [blocks]]]);
-  if (!Array.isArray(all) || all.length !== blocks.length || all.some((h) => typeof h !== "string")) throw new Error("past: no blocks");
-  return all as string[];
+  const miss = [...new Set(blocks)].filter((b) => !hashes.has(b));
+  if (miss.length) {
+    const [all] = await ask([["chain_getBlockHash", [miss]]]);
+    if (!Array.isArray(all) || all.length !== miss.length || all.some((h) => typeof h !== "string")) throw new Error("past: no blocks");
+    if (hashes.size > 20_000) hashes.clear();
+    miss.forEach((b, i) => hashes.set(b, (all as string[])[i]));
+  }
+  return blocks.map((b) => hashes.get(b)!);
 };
 /** So many questions for the node in one POST, and so many of those at a time. What it would not answer is left out; nothing at all is a failure. */
 async function each<T, R>(jobs: readonly T[], per: number, read: (part: T[]) => Promise<R[]>): Promise<R[]> {
@@ -139,16 +146,16 @@ async function each<T, R>(jobs: readonly T[], per: number, read: (part: T[]) => 
 /** How often the wallet had signed and its free TAO at some blocks. */
 async function readLooks(w: string, blocks: readonly number[]): Promise<Look[]> {
   const key = accountKey(bytesOf(w)!);
-  const hashes = await hashesOf(blocks);
-  return each(blocks.map((b, i) => [b, hashes[i]] as const), 8, async (part) => (await ask(part.map(([, h]) => ["state_getStorage", [key, h]] as const))).map((a, i): Look => [part[i][0], signedOf(a), freeTao(a)]));
+  const ids = await hashesOf(blocks);
+  return each(blocks.map((b, i) => [b, ids[i]] as const), 8, async (part) => (await ask(part.map(([, h]) => ["state_getStorage", [key, h]] as const))).map((a, i): Look => [part[i][0], signedOf(a), freeTao(a)]));
 }
 /** Everything the wallets held at some blocks. */
 async function readFulls(jobs: readonly { w: string; b: number }[]): Promise<{ w: string; r: Full }[]> {
   const blocks = [...new Set(jobs.map((j) => j.b))];
-  const hashes = await hashesOf(blocks);
+  const ids = await hashesOf(blocks);
   return each(jobs, 4, async (part) => {
     const got = await ask(part.flatMap(({ w, b }) => {
-      const h = hashes[blocks.indexOf(b)];
+      const h = ids[blocks.indexOf(b)];
       return [["state_getStorage", [KEY.now, h]] as const, ...walletAsks(bytesOf(w)!).map(([m, p]) => [m, [...p, h]] as const)];
     }));
     return part.map(({ w, b }, i) => {
@@ -196,7 +203,7 @@ const LAG_MS = 12_000;
 
 type Book = Kept & { /** How far back all of it was read, days. */ reach: number };
 const isBook = (x: unknown): x is Book => typeof x === "object" && x !== null && Number.isFinite((x as Book).reach) && Array.isArray((x as Book).looks) && (x as Book).looks.every(isLook) && Array.isArray((x as Book).fulls) && (x as Book).fulls.every(isFull);
-type Told = { books: ReadonlyMap<string, Book>; /** The part that is done of what is being read for the screen, by wallet. */ part: ReadonlyMap<string, number>; /** Older trades are still being looked for. */ deeper: boolean; failed: boolean };
+type Told = { books: ReadonlyMap<string, Book>; /** The part that is done of what is being read for the screen, by wallet and range. */ part: ReadonlyMap<string, number>; /** Older trades are still being looked for. */ deeper: boolean; failed: boolean };
 const UNTOLD: Told = { books: new Map(), part: new Map(), deeper: false, failed: false };
 let told: Told | null = null;
 /** What has been read so far, shown once a range is whole: half of it would be a wrong number. */
@@ -226,7 +233,6 @@ const wants = new Map<string, Want>();
 let at: { block: number; t: number; got: number } | null = null;
 /** When a wallet was last read at the archive's newest block. */
 const fresh = new Map<string, number>();
-const efforts = new Map<string, number>();
 const blockOf = (days: number): number => Math.max(1, Math.round(at!.block - Math.min(days * DAY_MS, at!.t - FIRST_MS) / BLOCK_MS));
 
 /** Older trades the node would not give: not asked for again on this visit. */
@@ -234,8 +240,10 @@ const stuck = new Set<string>();
 type Job = { run: () => Promise<void>; /** For entries older than the screen's range: what to give up when the node won't. */ deep?: string };
 /** The next thing to read, the screen's range first; null: nothing is missing. */
 function next(): Job | null {
+  // the longest range first: it has the others in it
+  const all = [...wants.values()].sort((a, b) => b.days - a.days);
   for (const deep of [false, true])
-    for (const want of wants.values())
+    for (const want of all)
       for (const w of want.wallets) {
         const now = heldNow().now.get(w);
         if (!now) continue;
@@ -271,10 +279,10 @@ function next(): Job | null {
           if (looks.length || fulls.length || said.length)
             return { deep: deep ? `${w} ${days}` : undefined, run: async () => {
               if (!deep) {
-                const key = `${w} ${days} ${newest}`;
-                const left = effort(k, from, want.px);
-                efforts.set(key, Math.max(left, efforts.get(key) ?? 0));
-                tell({ part: new Map(toldNow().part).set(w, 1 - left / (efforts.get(key) || 1)) });
+                // a bar only ever fills
+                const { part } = toldNow();
+                const key = `${w} ${days}`;
+                tell({ part: new Map(part).set(key, Math.max(part.get(key) ?? 0, doneOf(k, from, want.px))) });
               } else if (!toldNow().deeper) tell({ deeper: true });
               if (looks.length) put(withRead(k, await readLooks(w, looks.filter((b) => b <= newest)), []));
               else if (fulls.length) put(withRead(k, [], (await readFulls(fulls.map((b) => ({ w, b })))).map((x) => x.r)));
@@ -355,6 +363,6 @@ export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Rea
     return () => clearTimeout(t);
   }, [now]);
   const left = failed ? [] : wallets.filter((w) => (books.get(w)?.reach ?? 0) < days);
-  return { books, deeper, failed, busy: left.length ? (wallets.length - left.length + left.reduce((s, w) => s + (part.get(w) ?? 0), 0)) / wallets.length : null };
+  return { books, deeper, failed, busy: left.length ? (wallets.length - left.length + left.reduce((s, w) => s + (part.get(`${w} ${days}`) ?? 0), 0)) / wallets.length : null };
 }
 

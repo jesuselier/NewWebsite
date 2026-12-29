@@ -1,19 +1,44 @@
 "use client";
 
 import Image from "next/image";
-import { memo, useEffect, useRef, useState } from "react";
-import { since } from "@/lib/hub/activity";
-import { accountUrl, faceUrl, partsOf, postUrl, type NewsView } from "@/lib/hub/news";
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { orders, since, type Act } from "@/lib/hub/activity";
+import { accountUrl, faceUrl, partsOf, postUrl, type NewsView, type Talk } from "@/lib/hub/news";
+import { rawOfAddress } from "@/lib/hub/tape";
 import { changeOf, noChange, type TermRow, type TermView } from "@/lib/hub/terminal";
+import { BIG_TAO, tradeOf } from "@/lib/hub/tradeBook";
+import type { NewNet } from "@/lib/hub/trendPage";
+import type { WhaleView } from "@/lib/hub/whales";
 import { useNow } from "../../hub/_components/clock";
+import { DISCORD_MARK } from "../../subnets/_components/LinkIcons";
 import Logo from "../../subnets/_components/Logo";
-import { useSubnets } from "../../whales/_components/follow";
+import Pick from "../../subnets/_components/Pick";
+import { TaoMark, usePrices } from "../../whales/_components/bits";
+import { useFollowed, useSubnets } from "../../whales/_components/follow";
+import { useNames } from "../../whales/_components/names";
 import { warmNet } from "../../whales/_components/SubnetCard";
+import { useTape } from "../../whales/_components/tapeStore";
 import { Pct } from "./bits";
+import { ActRow } from "./Feed";
 import Icon from "./Icon";
 import { useNows } from "./live";
 
 type Post = NewsView["posts"][number];
+
+/** Whether its tile cuts a text short: how much fits is the tile's width. */
+function useCut(open: boolean): [RefObject<HTMLParagraphElement | null>, boolean] {
+  const [cut, setCut] = useState(false);
+  const text = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const el = text.current;
+    if (!el || open) return;
+    const seen = new ResizeObserver(() => setCut(el.scrollHeight > el.clientHeight + 2));
+    seen.observe(el);
+    return () => seen.disconnect();
+  }, [open]);
+  return [text, cut];
+}
+const More = ({ open, onTap }: { open: boolean; onTap: () => void }) => <button type="button" className="tn-more" onClick={onTap}>{open ? "Show less" : "Show more"}</button>;
 
 /** An account's picture on X, through our own image route, so X hears nothing from a member; its subnet's logo when it has changed since. */
 function Face({ pic, row, name }: { pic: string; row: TermRow | null; name: string }) {
@@ -25,16 +50,7 @@ function Face({ pic, row, name }: { pic: string; row: TermRow | null; name: stri
 /** One post as X wants it shown: who, when, its words as they are, and the way to it on X. Under it its subnet and that one's day. */
 const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: Post; who: NewsView["who"][string]; row: TermRow | null; /** The subnet's change over the day. */ by: number | null; age: string; fresh: boolean; one: boolean; onNet: (n: number) => void }) {
   const [open, setOpen] = useState(false);
-  /** Whether its tile cuts it short: how much fits is the tile's width. */
-  const [cut, setCut] = useState(false);
-  const text = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    const el = text.current;
-    if (!el || open) return;
-    const seen = new ResizeObserver(() => setCut(el.scrollHeight > el.clientHeight + 2));
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [open]);
+  const [text, cut] = useCut(open);
   const [name, handle, pic] = who;
   // cut short, its empty lines are left out too
   const words = open ? p.text : p.text.replace(/\n\s*\n/g, "\n");
@@ -52,42 +68,104 @@ const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: 
       {(row && !one) || cut || open ? (
         <div className="tn-do">
           {row && !one ? <button type="button" className="tn-net" onPointerDown={() => warmNet(row.n)} onClick={() => onNet(row.n)}><Logo netuid={row.n} name={row.name} logo={row.logo} size={20} /><b>{row.name}</b><Pct by={by} none={noChange(row, "d1")} /></button> : <span />}
-          {cut || open ? <button type="button" className="tn-more" onClick={() => setOpen(!open)}>{open ? "Show less" : "Show more"}</button> : null}
+          {cut || open ? <More open={open} onTap={() => setOpen(!open)} /> : null}
         </div>
       ) : null}
     </li>
   );
 });
 
-/** What the teams post on X (Jesus, Dec 29, 2026), the newest on top: of every subnet, of the starred ones, or of the one on the chart. */
-export default function News({ view, data, failed, n, stars, rows, onNet, onStars }: { view: TermView; data: NewsView | null; failed: boolean; n?: number; stars?: true; rows: number; onNet: (n: number) => void; onStars: () => void }) {
+/** What Bittensor announced on its Discord: its first line, then the rest. */
+const TalkRow = memo(function TalkRow({ t, age, fresh }: { t: Talk; age: string; fresh: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [text, cut] = useCut(open);
+  const [head, ...rest] = t.text.split("\n");
+  return (
+    <li data-new={fresh || undefined}>
+      <div className="tn-by">
+        <span><TaoMark size={24} /><span><b>Bittensor</b><i>Announcement</i></span></span>
+        <a className="tn-at" href={t.url} target="_blank" rel="noopener noreferrer">
+          <time dateTime={new Date(t.at).toISOString()}>{age}</time>
+          <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={DISCORD_MARK} fill="currentColor" /></svg>
+          <span className="sr-only">View on Discord</span>
+        </a>
+      </div>
+      <p ref={text} className="tn-text" data-shut={!open || undefined}><b>{head}</b>{rest.length ? `\n${rest.join("\n")}` : ""}</p>
+      {cut || open ? <div className="tn-do"><span /><More open={open} onTap={() => setOpen(!open)} /></div> : null}
+    </li>
+  );
+});
+
+const SHOW = [
+  { key: "all", label: "All" },
+  { key: "posts", label: "Posts" },
+  { key: "trades", label: "Trades" },
+] as const;
+type Show = (typeof SHOW)[number]["key"];
+/** A trade is news from this much, in dollars; a team's own, or a starred wallet's, from the least our server keeps. */
+const BIG_USD = 20_000;
+/** A subnet is new for this long. */
+const NEW_MS = 7 * 86_400_000;
+const NONE: readonly NewNet[] = [];
+
+type Item = { key: string; at: number } & ({ p: Post; net: number } | { t: Talk } | { a: Act });
+
+/**
+ * The news in one list, the newest on top (Jesus, Dec 29, 2026: "a consistent news feed of x news onto the terminal", then
+ * "I'd much rather a news flow than watchlist"): what the teams post on X, what Bittensor announces, the big trades and
+ * the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
+ */
+export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
   const starred = useSubnets();
+  const wallets = useFollowed();
   const { live } = useNows(view);
+  const { usd, amount } = usePrices(whales);
+  const name = useNames(whales);
+  const tape = useTape(whales.codes);
   const [opened] = useState(() => Date.now());
+  const [show, setShow] = useState<Show>(posts ? "posts" : "all");
   const [more, setMore] = useState(1);
-  const now = useNow() ?? view.at;
+  const now = Math.max(tape.at ?? 0, useNow() ?? view.at);
+  // whose trades are news whatever their size
+  const known = useMemo(() => new Set([...Object.entries(whales.who).flatMap(([w, x]) => (x.kind === "team" ? [w] : [])), ...wallets].map(rawOfAddress)), [whales.who, wallets]);
+  const big = data?.big;
+  const acts = useMemo(() => {
+    const heard = new Set(tape.trades.map((t) => t.id));
+    const all = [...tape.trades, ...(big ?? []).map(([net, ...t]) => tradeOf(t, net)).filter((t) => !heard.has(t.id))].sort((a, b) => b.ts - a.ts);
+    const min = BIG_USD / (usd ?? 200);
+    return orders(all).filter((o) => o.tao >= min || (o.tao >= BIG_TAO && known.has(o.w)));
+  }, [tape.trades, big, usd, known]);
   if (stars && !starred?.length) return <div className="tm-none-yet"><Icon of="star" size={32} /><p>Star a subnet to see its news here</p><button type="button" className="btn-out sg-all" onClick={onStars}>Add subnets</button></div>;
-  if (!data?.at) return <p className="tm-note">{failed ? "The posts didn\u2019t load. Trying again." : "Reading the posts"}</p>;
-  const netOf = (p: Post): number | undefined => {
-    const nets = data.who[p.by]?.[3] ?? [];
-    return n ? nets.find((x) => x === n) : stars ? nets.find((x) => starred!.includes(x)) : nets[0];
-  };
-  const all = data.posts.flatMap((p) => {
-    const net = netOf(p);
-    return net === undefined ? [] : [{ p, net }];
-  });
-  if (!all.length) return <p className="tm-note">No posts lately.</p>;
-  const shown = all.slice(0, rows * more);
+
+  const mine = (net: number) => (n ? net === n : stars ? starred!.includes(net) : true);
+  const items: Item[] = [];
+  if (show !== "trades") {
+    for (const p of data?.posts ?? []) {
+      const net = data!.who[p.by]?.[3].find(mine);
+      if (net !== undefined) items.push({ key: p.id, at: p.at, p, net });
+    }
+    // Bittensor's own are about no one subnet
+    if (!n && !stars) for (const t of data?.talks ?? []) items.push({ key: `d${t.id}`, at: t.at, t });
+  }
+  if (show !== "posts") for (const a of acts) if (mine(a.n)) items.push({ key: a.key, at: a.at, a });
+  if (show === "all") for (const f of fresh) if (now - f.at < NEW_MS && mine(f.n)) items.push({ key: `n${f.n}`, at: f.at, a: { is: "new", key: `n${f.n}`, at: f.at, n: f.n } });
+  items.sort((a, b) => b.at - a.at);
+  const shown = items.slice(0, rows * more);
   return (
     <>
-      <ul className="tn">
-        {shown.map(({ p, net }) => {
-          const row = view.rows.find((r) => r.n === net) ?? null;
-          const at = row ? live(row) : null;
-          return <Row key={p.id} p={p} who={data.who[p.by]} row={row} by={row && at ? changeOf(row, "d1", at, view) : null} age={since(now - p.at)} fresh={p.at > opened} one={n !== undefined} onNet={onNet} />;
-        })}
-      </ul>
-      {shown.length < all.length ? <button type="button" className="btn-out sg-all" onClick={() => setMore(more + 1)}>Show older</button> : null}
+      <div className="wh-bar"><Pick label="What to show" value={show} options={SHOW} onPick={setShow} /></div>
+      {shown.length ? (
+        <ul className="tm-feed tn">
+          {shown.map((x) => {
+            if ("a" in x) return <ActRow key={x.key} a={x.a} view={whales} name={name} amount={amount} now={now} fresh={x.at > opened} onNet={onNet} />;
+            if ("t" in x) return <TalkRow key={x.key} t={x.t} age={since(now - x.at)} fresh={x.at > opened} />;
+            const row = view.rows.find((r) => r.n === x.net) ?? null;
+            const at = row ? live(row) : null;
+            return <Row key={x.key} p={x.p} who={data!.who[x.p.by]} row={row} by={row && at ? changeOf(row, "d1", at, view) : null} age={since(now - x.at)} fresh={x.at > opened} one={n !== undefined} onNet={onNet} />;
+          })}
+        </ul>
+      ) : <p className="tm-note">{data ? (show === "posts" ? "No posts yet." : "Nothing in the past day.") : failed ? "The news didn\u2019t load. Trying again." : "Reading the news"}</p>}
+      {shown.length < items.length ? <button type="button" className="btn-out sg-all" onClick={() => setMore(more + 1)}>Show older</button> : null}
     </>
   );
 }

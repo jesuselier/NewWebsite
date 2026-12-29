@@ -15,7 +15,7 @@ export const NEWS_URL = "/swarm/api/hub/news";
 /** Where the Terminal writes what its open screen reads besides its own numbers, for the next visit's first request. */
 export const NEXT_KEY = "swarm-terminal-next";
 /** Before it has: what the first screen shows. */
-const START = [deskUrl("trending"), chartUrl(64), tradesUrl(64)];
+const START = [NEWS_URL, chartUrl(64), deskUrl("trending"), tradesUrl(64)];
 
 declare global {
   interface Window {
