@@ -1,11 +1,13 @@
 "use client";
 
-import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { signedPct } from "@/lib/hub/format";
 import { DAY, HOUR, type SubCandle } from "@/lib/hub/subnetCandles";
 import type { Geo } from "@/lib/hub/chartTools";
+import { dateMarks } from "@/lib/hub/pastChart";
 import { axisTicks, monthYear } from "@/lib/hub/subnetView";
 import Pick from "./Pick";
+import { useRoam, type Roam } from "./useRoam";
 
 const ET = "America/New_York";
 const day = (t: number, zone: string) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: zone });
@@ -18,6 +20,14 @@ function when(t: number, step: number): string {
   const end = t + step;
   const over = day(t, ET) === day(end, ET) ? "" : `${day(end, ET)}, `;
   return `${day(t, ET)}, ${hour(t)} to ${over}${hour(end)} ET`;
+}
+
+/** What a window over the candles shows: "Aug 3 to Aug 10, 2026". */
+function stretch(t0: number, t1: number, step: number): string {
+  const zone = step >= DAY ? "UTC" : ET;
+  const [a, b] = [day(t0, zone), day(t1 - 1, zone)];
+  const [y0, y1] = [t0, t1 - 1].map((t) => new Date(t).toLocaleDateString("en-US", { year: "numeric", timeZone: zone }));
+  return a === b && y0 === y1 ? `${b}, ${y1}` : `${a}${y0 === y1 ? "" : `, ${y0}`} to ${b}, ${y1}`;
 }
 
 /** The candles' share of the plot when the bars of what was traded take the rest. */
@@ -43,14 +53,17 @@ type Props<K extends string> = {
   /** The Terminal's tools (terminal/_components/ChartTools.tsx): over the candles, under them on the same dates, how many
    * of those panels there are, and what stands in the read-out's place while a member draws. */
   tools?: { over: (g: Geo) => ReactNode; under: (g: Geo, sel: number | null) => ReactNode; panes: number; bar: ReactNode; key: (sel: number | null) => ReactNode };
+  /** The part of a longer chart in sight, for one that is dragged and zoomed (the Terminal's, useRoam.ts): `candles` are the ones in it. */
+  roam?: Roam;
 };
 
 const NONE: readonly SubCandle[] = [];
 
 /** Where everything on the chart goes, in percent: the same until the candles change. */
-function measure(c: readonly SubCandle[], step: number, every: number) {
-  const n = c.length ? Math.round((c[c.length - 1][0] - c[0][0]) / step) + 1 : 0;
-  const slot = (t: number) => Math.round((t - c[0][0]) / step);
+function measure(c: readonly SubCandle[], step: number, every: number, win: { t0: number; n: number } | null) {
+  const from = win ? win.t0 : (c[0]?.[0] ?? 0);
+  const n = win ? win.n : c.length ? Math.round((c[c.length - 1][0] - from) / step) + 1 : 0;
+  const slot = (t: number) => (win ? (t - from) / step : Math.round((t - from) / step));
   const x = (i: number) => ((i + 0.5) / n) * 100;
   let hi = -Infinity;
   let lo = Infinity;
@@ -65,14 +78,14 @@ function measure(c: readonly SubCandle[], step: number, every: number) {
   const y = (v: number) => TOP - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * TOP;
   const w = (n < 32 ? 46 : 64) / n;
   const ticks = c.length ? axisTicks(lo - pad * 0.3, hi + pad * 0.3, 4) : [];
-  const xs: { i: number; text: string }[] = [];
-  for (let i = n - 1 - Math.ceil(n / 24); i >= n / 30; i -= every) {
-    const t = c[0][0] + i * step;
+  const xs: { i: number; text: string }[] = win ? dateMarks(from, n, step, 5) : [];
+  if (!win) for (let i = n - 1 - Math.ceil(n / 24); i >= n / 30; i -= every) {
+    const t = from + i * step;
     xs.push({ i, text: step <= HOUR ? hour(t) : step > DAY ? monthYear(t) : day(t, step >= DAY ? "UTC" : ET) });
   }
   // a time and a price to their place and back, for what a member draws
-  const at = (t: number) => ((t - c[0][0]) / (n * step)) * 100;
-  const time = (v: number) => c[0][0] + (v / 100) * n * step;
+  const at = (t: number) => ((t - from) / (n * step)) * 100;
+  const time = (v: number) => from + (v / 100) * n * step;
   const price = (v: number) => lo - pad + ((TOP - v) / TOP) * (hi - lo + 2 * pad);
   return { n, hi, lo, vmax, slot, x, y, w, ticks, xs, at, time, price };
 }
@@ -102,7 +115,7 @@ const Candles = memo(function Candles({ c, m }: { c: readonly SubCandle[]; m: Pl
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools }: Props<K>) {
+export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   const plot = useRef<HTMLDivElement>(null);
   const spec = ranges.find((r) => r.key === range)!;
@@ -111,42 +124,52 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
     setAt(null);
   };
   const c = candles ?? NONE;
-  const m = useMemo(() => measure(c, spec.step, spec.every), [c, spec.step, spec.every]);
+  const [t0, wide] = [roam?.t0, roam?.n];
+  const m = useMemo(() => measure(c, spec.step, spec.every, t0 === undefined || wide === undefined ? null : { t0, n: wide }), [c, spec.step, spec.every, t0, wide]);
   const { n, hi, lo, vmax, x, y, slot, ticks, xs } = m;
   const sel = at !== null && c[at] ? c[at] : null;
   const last = c.at(-1);
   const first = c[0];
   const change = first && last ? last[4] / (open ?? first[1]) - 1 : null;
   const dir = (v: number) => (v >= 0 ? "up" : "dn");
+  /** The newest candle is in sight: its price is the one now. */
+  const now = !roam || roam.live ? last : undefined;
+  const words = roam && !roam.plain && first && last ? stretch(first[0], last[0] + spec.step, spec.step) : null;
 
   // the scale leaves out a price the one now would stand on: on the Terminal the same room is more of the height
   const near = tools ? (tools.panes ? 10 : 7) : 5;
-  const geo = useMemo((): Geo | null => (c.length ? { n: m.n, t0: c[0][0], step: spec.step, x: m.at, y: m.y, time: m.time, price: m.price } : null), [c, m, spec.step]);
+  const geo = useMemo((): Geo | null => (c.length ? { n: m.n, step: spec.step, x: m.at, y: m.y, time: m.time, price: m.price } : null), [c, m, spec.step]);
   // what lies over the candles does not change while one is pointed at
   const over = useMemo(() => (geo && tools ? tools.over(geo) : null), [geo, tools]);
 
-  const find = (e: PointerEvent) => {
+  const find = (e: { clientX: number }) => {
     const box = plot.current?.getBoundingClientRect();
     if (!box || !n) return;
-    const i = Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - box.left) / box.width) * n)));
+    const i = Math.min(n - 1, Math.max(0, roam ? ((e.clientX - box.left) / box.width) * n - 0.5 : Math.floor(((e.clientX - box.left) / box.width) * n)));
     let best = 0;
     c.forEach((k, j) => {
       if (Math.abs(slot(k[0]) - i) < Math.abs(slot(c[best][0]) - i)) best = j;
     });
     setAt(best);
   };
+  const clear = () => setAt(null);
+  // while a member draws, a tap is the drawing's
+  const hand = useRoam(plot, roam, { find: tools?.bar ? clear : find, clear, on: at !== null });
   const key = (e: KeyboardEvent) => {
     const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
     if (e.key === "Escape") setAt(null);
     if (!d || !c.length) return;
     e.preventDefault();
+    // past either side the window goes along
+    if (roam && at === 0 && d < 0) return roam.move(1);
+    if (roam && !roam.live && at === c.length - 1 && d > 0) return roam.move(-1);
     setAt((v) => Math.min(c.length - 1, Math.max(0, (v ?? c.length - 1) + (v === null ? 0 : d))));
   };
 
   return (
     <div className="cc">
       <div className="cc-top">
-        <Pick label="How far back" value={range} options={ranges} onPick={pick} wide />
+        <Pick label="How far back" value={roam && !roam.sized ? ("" as K) : range} options={ranges} onPick={pick} wide />
         {aside}
       </div>
       {c.length ? (
@@ -161,13 +184,13 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                 <div><dt>Opened</dt><dd>{p(sel[1])}</dd></div>
                 <div><dt>Highest</dt><dd>{p(sel[2])}</dd></div>
                 <div><dt>Lowest</dt><dd>{p(sel[3])}</dd></div>
-                <div><dt>{sel === last ? "Now" : "Closed"}</dt><dd>{p(sel[4])}</dd></div>
+                <div><dt>{sel === now ? "Now" : "Closed"}</dt><dd>{p(sel[4])}</dd></div>
                 {vmax ? <div className="cc-tr"><dt>Traded</dt><dd>{sel[5] === null ? "Not known" : amount(sel[5])}</dd></div> : null}
               </>
             ) : (
               <>
                 <div className="cc-when">
-                  <dt>{spec.words.replace("the last", "Last")}</dt>
+                  <dt>{words ?? spec.words.replace("the last", "Last").replace("since", "Since")}</dt>
                   <dd className={dir(change ?? 0)}>{signedPct(change)}</dd>
                 </div>
                 <div><dt>Highest</dt><dd>{p(hi)}</dd></div>
@@ -183,10 +206,12 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
               className="cc-plot"
               tabIndex={0}
               role="img"
-              aria-label={`${name} price, ${spec.words}, one candle for every ${spec.each}: ${signedPct(change)}, highest ${full(hi)}, lowest ${full(lo)}, now ${last ? full(last[4]) : ""}. Use the arrow keys to read a candle.`}
+              aria-label={`${name} price, ${words ?? spec.words}, one candle for every ${spec.each}: ${signedPct(change)}, highest ${full(hi)}, lowest ${full(lo)}, ${now ? `now ${full(now[4])}` : `${full(last![4])} at its end`}. Use the arrow keys to read a candle${roam ? ", and to go further back" : ""}.`}
+              data-roam={roam ? "" : undefined}
               onPointerDown={find}
               onPointerMove={find}
               onPointerLeave={(e) => e.pointerType === "mouse" && setAt(null)}
+              {...hand}
               onBlur={() => setAt(null)}
               onKeyDown={key}
             >
@@ -194,8 +219,8 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                 {ticks.map((t) => (
                   <line key={t} className="cc-grid" x1="0" x2="100%" y1={`${y(t)}%`} y2={`${y(t)}%`} />
                 ))}
-                <g className="cc-all" data-dim={sel ? "" : undefined}><Candles key={`${range}${first[1]}`} c={c} m={m} /></g>
-                {last ? <line className={`cc-line ${dir(last[4] - last[1])}`} x1="0" x2="100%" y1={`${y(last[4])}%`} y2={`${y(last[4])}%`} /> : null}
+                <g className="cc-all" data-dim={sel ? "" : undefined}><Candles key={roam ? roam.turn : `${range}${first[1]}`} c={c} m={m} /></g>
+                {now ? <line className={`cc-line ${dir(now[4] - now[1])}`} x1="0" x2="100%" y1={`${y(now[4])}%`} y2={`${y(now[4])}%`} /> : null}
               </svg>
               {sel ? (
                 // a drawing of its own: the browser places all of one again when anything in it moves
@@ -204,12 +229,17 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                   <line className="cc-cross" x1={`${x(slot(sel[0]))}%`} x2={`${x(slot(sel[0]))}%`} y1="0" y2="100%" />
                 </svg>
               ) : null}
-              {last ? <span className={`cc-glow ${dir(last[4] - last[1])}`} style={{ left: `${x(slot(last[0]))}%`, top: `${y(last[4])}%` }} /> : null}
+              {now ? <span className={`cc-glow ${dir(now[4] - now[1])}`} style={{ left: `${x(slot(now[0]))}%`, top: `${y(now[4])}%` }} /> : null}
               {over}
+              {roam && !roam.live ? (
+                <button type="button" className="cc-back" aria-label="Back to now" onPointerDown={(e) => e.stopPropagation()} onClick={roam.back}>
+                  Now<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3.5 7.5 8 3 12.5M8 3.5 12.5 8 8 12.5" /></svg>
+                </button>
+              ) : null}
             </div>
             <div className="cc-y" aria-hidden="true">
-              {ticks.map((t) => (last && Math.abs(y(t) - y(last[4])) < near ? null : <span key={t} style={{ top: `${y(t)}%` }}>{p(t)}</span>))}
-              {last ? <b className={dir(last[4] - last[1])} style={{ top: `${y(last[4])}%` }}>{p(last[4])}</b> : null}
+              {ticks.map((t) => (now && Math.abs(y(t) - y(now[4])) < near ? null : <span key={t} style={{ top: `${y(t)}%` }}>{p(t)}</span>))}
+              {now ? <b className={dir(now[4] - now[1])} style={{ top: `${y(now[4])}%` }}>{p(now[4])}</b> : null}
             </div>
             {geo && tools ? tools.under(geo, sel ? at : null) : null}
             <div className="cc-x" aria-hidden="true">

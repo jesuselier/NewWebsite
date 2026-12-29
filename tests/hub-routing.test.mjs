@@ -104,7 +104,7 @@ test("previews: the pitch stays at /swarm (and the hub is its own page at /swarm
   assert.deepEqual(rewrites.fallback, []);
 });
 
-test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/burns, /swarm/gamma, /swarm/venice, /swarm/smart, tier list, subnets, /swarm/api and /swarm/coins redirects", () => {
+test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swarm/burns, /swarm/gamma, /swarm/venice, /swarm/smart, tier list, subnets, /swarm/api, /swarm/coins and /swarm/past redirects", () => {
   assert.deepEqual(redirects.filter(isSite), [
     { source: "/swarm", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm-site/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
@@ -129,6 +129,8 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    // and the older prices the Terminal's charts go back to (Dec 29, 2026)
+    { source: "/swarm/past/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
   ]);
   // no redirect or rewrite without a host condition other than the two afterFiles rules above
   assert.deepEqual(redirects.filter((r) => !r.has), []);
@@ -141,17 +143,15 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
   assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "outputFileTracingIncludes", "redirects", "rewrites"]);
 });
 
-test("headers: one rule, the perps' logo files a year in every cache, never on martinezaccess.com", async () => {
+test("headers: the perps' logo files and the charts' older prices a year in every cache, never on martinezaccess.com", async () => {
   // a file's name carries its version folder (scripts/refresh-coin-logos.mjs never rewrites a file under the same
   // version), so it may be cached for good; on martinezaccess.com the path is a redirect (above), and a headers rule
   // would apply to the redirect too, hence the host condition
-  assert.deepEqual(await config.headers(), [
-    {
-      source: "/swarm/coins/:v/:file",
-      missing: SITE,
-      headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
-    },
-  ]);
+  assert.deepEqual(await config.headers(), ["/swarm/coins/:v/:file", "/swarm/past/:v/:file"].map((source) => ({
+    source,
+    missing: SITE,
+    headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+  })));
 });
 
 test("joinswarm.ai/burns (Dec 17, 2026): the burns page, one public URL, on joinswarm.ai only", () => {

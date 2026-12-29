@@ -8957,3 +8957,23 @@ onto the watchlist on terminal". There was a star before, in the list of the big
   (Dec 29) can't have their changes told from it: those, and wallets in no list, are read from the chain by the member's own
   browser, one after the other, again every ten minutes. The wallet window does the same now; it showed some small holdings as
   new that had been there all along. Nobody else learns which wallets are watched.
+
+## Dec 29, 2026: the chart goes back to a subnet's first day
+
+Jesus: "I should be able to move around the chart to different timelines, we should have up to the yearly or when hte subnet was
+created in data" and "fib is useless".
+
+- **Dragging** (`useRoam.ts`, the Terminal's charts only): a mouse or a finger moves the chart through time, the wheel or two
+  fingers zoom, a tap or a held finger reads a candle, up and down still scrolls the page. Zooming far enough goes on with longer
+  candles and comes back to shorter ones (`pastChart.ts` `zoomed`). "Now" brings it back, a range's button too. The averages are
+  worked out over the whole row, and what somebody drew keeps its times, so both move with the candles.
+- **1Y and All** for subnets: 3 day candles, and weekly ones since the first day once a subnet is older than 380 days. TAO had
+  both already.
+- **Where the past comes from**: files that never change (`public/swarm/past/<version>/`, about 10 KB a subnet), made by
+  `scripts/build-past-seed.mjs` from the archive node, and asked for by the browser a moment after a chart is on the screen. The
+  chart's own answer brings the readings since (`since`), so the two join without a gap. Subnet tokens began trading on Feb 13,
+  2025, and a subnet's file starts at its own first day: what stood in its slot before is another project's.
+- **How far each length of candle goes** depends on how close the readings are: every hour lately, further apart before.
+  `solid` ends the short candles where they stop being whole. The script can be run again at any time to add readings: it goes
+  on where it stopped, at the archive's own pace (about 6 blocks a minute), and `--write` makes new files.
+- **Fib is out** of the drawing tools. Levels somebody drew are dropped quietly.

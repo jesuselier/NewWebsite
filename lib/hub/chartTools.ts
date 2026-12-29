@@ -87,24 +87,21 @@ export function overCandles<T>(lead: readonly number[], candles: readonly SubCan
 // ---------- the lines a member draws
 
 /** Times are the middle of a candle (ms), prices in the unit they were drawn in. */
-export type Drawn = ["line" | "fib", t1: number, p1: number, t2: number, p2: number] | ["level", p: number];
+export type Drawn = ["line", t1: number, p1: number, t2: number, p2: number] | ["level", p: number];
 export type Tool = Drawn[0];
 export const TOOLS: readonly { key: Tool; label: string; name: string; how: string }[] = [
   { key: "line", label: "Line", name: "Trend line", how: "Drag from one point to another" },
   { key: "level", label: "Level", name: "Price level", how: "Tap a price" },
-  { key: "fib", label: "Fib", name: "Fibonacci levels", how: "Drag from one end to the other" },
 ];
-export const FIBS = [0, 0.236, 0.382, 0.5, 0.618, 0.786, 1] as const;
-/** A level's price: 0 is where the move ended, 1 where it began. */
-export const fibPrice = (p1: number, p2: number, r: number): number => p2 - (p2 - p1) * r;
 
 /** The most lines on one chart: the oldest goes first. */
 export const MOST = 30;
 const good = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x > 0;
+/** What this version doesn't draw is left out: the Fibonacci levels went on Dec 29, 2026 (Jesus: "fib is useless"). */
 function parseOne(x: unknown): Drawn | null {
   if (!Array.isArray(x)) return null;
   if (x[0] === "level") return good(x[1]) ? ["level", x[1]] : null;
-  return (x[0] === "line" || x[0] === "fib") && x.slice(1, 5).length === 4 && x.slice(1, 5).every(good) ? [x[0], x[1], x[2], x[3], x[4]] : null;
+  return x[0] === "line" && x.slice(1, 5).length === 4 && x.slice(1, 5).every(good) ? [x[0], x[1], x[2], x[3], x[4]] : null;
 }
 export type Book = Readonly<Record<string, readonly Drawn[]>>;
 /** One chart's lines are kept under its subnet and unit: "64usd". */
@@ -131,9 +128,8 @@ export function putLines(book: Book, key: string, lines: readonly Drawn[]): Book
 
 /** A chart's own measures: percent of its width and height for a time and a price, and back. */
 export type Geo = {
-  /** Candles across, the first one's start (ms), and how long each is. */
+  /** Candles across, and how long each is (ms). */
   n: number;
-  t0: number;
   step: number;
   x: (t: number) => number;
   y: (p: number) => number;
@@ -166,7 +162,6 @@ export function farFrom(d: Drawn, at: Spot, g: Geo, s: Size): number {
   const across = (p: number) => Math.abs(at.y - (g.y(p) * s.h) / 100);
   if (d[0] === "level") return across(d[1]);
   const [a, b] = endsOf(d, g, s);
-  if (d[0] === "fib") return at.x < Math.min(a.x, b.x) - 8 ? Infinity : Math.min(...FIBS.map((r) => across(fibPrice(d[2], d[4], r))));
   const on = onward(d, g);
   const far = a.x <= b.x ? b : a;
   return Math.min(toLine(at, a, b), on ? toLine(at, far, { x: s.w, y: (on.y * s.h) / 100 }) : Infinity);
@@ -174,8 +169,8 @@ export function farFrom(d: Drawn, at: Spot, g: Geo, s: Size): number {
 
 /** A spot on the chart as a time and a price: the nearest candle, and its open, high, low or close when that close. */
 export function pinTo(at: Spot, g: Geo, s: Size, candles: readonly SubCandle[], reach = 12): [t: number, p: number] {
-  const slot = Math.min(g.n - 1, Math.max(0, Math.floor((at.x / s.w) * g.n)));
-  const t = g.t0 + slot * g.step;
+  // every candle starts on a whole step of the clock, wherever the chart's own side is
+  const t = Math.floor(g.time(Math.min(99.99, Math.max(0, (at.x / s.w) * 100))) / g.step) * g.step;
   const p = Math.max(Number.MIN_VALUE, g.price((at.y / s.h) * 100));
   const c = candles.find((k) => k[0] === t);
   let best = p;

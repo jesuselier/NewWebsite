@@ -5,10 +5,8 @@ import { BAG_RANGES, type BagRange } from "@/lib/hub/bags";
 import type { IndKey } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
 import { VERDICTS } from "@/lib/hub/holdScore";
-import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import { SIZES } from "@/lib/hub/tape";
-import { withBars } from "@/lib/hub/taoPrice";
 import { BACKS, COLS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange, seasonOf, seasonWord, sortRows, type Back, type ColKey, type Live, type TermRow, type TermView, type TileState } from "@/lib/hub/terminal";
 import type { NewsView } from "@/lib/hub/news";
 import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
@@ -33,6 +31,7 @@ import Feed from "./Feed";
 import Icon from "./Icon";
 import News from "./News";
 import { useChart, useNows } from "./live";
+import { useTravel } from "./useTravel";
 import WatchWallets from "./WatchWallets";
 import { MonthsTile, TrendTile } from "./TaoTiles";
 
@@ -195,34 +194,34 @@ function ChartTile({ t, desk }: Props) {
   const row = rowOf(desk, n);
   const { live, usd, unit: chosen, at } = useNows(desk.view);
   const unit = n === 0 ? "usd" : chosen;
-  const ranges = typeof data === "object" ? data.ranges.map((r) => ({ ...r, short: r.key.toUpperCase().replace("1D", "24H") })) : [];
-  const range = ranges.some((r) => r.key === t.range) ? t.range! : ranges.some((r) => r.key === "7d") ? "7d" : (ranges[0]?.key ?? "7d");
-  const spec = ranges.find((r) => r.key === range);
   const now = row ? live(row).px : null;
   const price = n === 0 ? usd : now === null ? null : unit === "usd" ? (usd === null ? null : now * usd) : now;
   const bars = useLiveBars(n === 0);
-  const set = typeof data === "object" ? (unit === "usd" ? data.usd : data.tao) : null;
-  const candles = useMemo(() => (set && spec ? withLive(withBars(set[range] ?? null, spec.step, bars), spec.step, at, price) : null), [set, spec, range, bars, at, price]);
+  const got = typeof data === "object" ? data : null;
+  const trip = useTravel({ n, unit, data: got, chosen: t.range, at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
   const p = (v: number) => priceText(v, unit, true);
-  const { aside, tools } = useChartTools({ n, unit, candles, lead: (typeof data === "object" && data.lead?.[unit][range]) || NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
+  const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: (!trip.whole && got?.lead?.[unit][trip.key]) || NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
-  if (!ranges.length) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;
+  if (!trip.ranges.length) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;
   return (
     <CandleView
       key={`${n}${unit}`}
       name={titleOf(t, desk)}
-      ranges={ranges}
-      range={range}
-      onRange={(key) => desk.set(t.id, { range: key })}
-      candles={candles}
-      open={(unit === "usd" ? data.opens.usd : data.opens.tao)[range] ?? null}
+      ranges={trip.ranges}
+      range={trip.key}
+      onRange={trip.pick}
+      candles={trip.candles}
+      open={trip.open}
       p={p}
       full={(v) => priceText(v, unit)}
       amount={(v) => amountText(v, unit)}
       aside={aside}
       tools={tools}
-    />
+      roam={trip.roam}
+    >
+      {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The older prices didn\u2019t load. Trying again." : "Reading the prices"}</p>}
+    </CandleView>
   );
 }
 

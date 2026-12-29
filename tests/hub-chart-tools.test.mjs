@@ -83,7 +83,7 @@ const size = { w: 200, h: 100 };
 test("what is kept in the browser is made safe: only lines this version draws, with real times and prices", () => {
   const line = ["line", 1, 2, 3, 4];
   const text = JSON.stringify({ v: 1, by: { "64usd": [line, ["level", 5], ["fib", 1, 2, 3, 4], ["level", -1], ["level", "9"], ["line", 1, 2], ["oval", 1], null, ["line", 1, 2, 3, null]], "0tao": [], "x": [line], "<b>": [line], "99999usd": [line] } });
-  assert.deepEqual(C.parseBook(text), { "64usd": [line, ["level", 5], ["fib", 1, 2, 3, 4]] });
+  assert.deepEqual(C.parseBook(text), { "64usd": [line, ["level", 5]] });
   for (const bad of [null, "", "{", "[]", "7", '{"v":2,"by":{}}', '{"v":1,"by":3}']) assert.deepEqual(C.parseBook(bad), {});
   assert.equal(C.parseBook(JSON.stringify({ v: 1, by: { "1usd": Array.from({ length: 99 }, (_, i) => ["level", i + 1]) } }))["1usd"].length, C.MOST);
   const book = C.putLines({ "1usd": [line] }, "2tao", [["level", 3]]);
@@ -114,12 +114,10 @@ test("a line goes on to the right side, is found by a finger near it, and moves 
   assert.deepEqual(C.shift(["level", 5], HOUR, -9), ["level", 5]);
 });
 
-test("Fibonacci levels run from where the move ended back to where it began", () => {
-  assert.equal(C.fibPrice(100, 200, 0), 200);
-  assert.equal(C.fibPrice(100, 200, 1), 100);
-  near(C.fibPrice(100, 200, 0.618), 138.2);
-  assert.equal(C.farFrom(["fib", 4 * HOUR, 20, 6 * HOUR, 40], { x: 10, y: 60 }, geo, size), Infinity);
-  assert.equal(C.farFrom(["fib", 4 * HOUR, 20, 6 * HOUR, 40], { x: 150, y: 70 }, geo, size), 0);
+test("the Fibonacci levels are gone, and the ones somebody drew go quietly (Dec 29, 2026)", () => {
+  assert.deepEqual(C.TOOLS.map((t) => t.key), ["line", "level"]);
+  assert.deepEqual(C.parseBook(JSON.stringify({ v: 1, by: { "64usd": [["fib", 1, 2, 3, 4]] } })), {});
+  for (const f of ["terminal.css", "ChartTools.tsx"]) assert.ok(!/fib/i.test(read(`app/(swarm)/swarm/terminal/_components/${f}`)), f);
 });
 
 // ---------- the tile

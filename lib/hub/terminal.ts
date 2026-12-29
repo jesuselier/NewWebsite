@@ -4,6 +4,7 @@
 // sums behind the TAO tiles. Pure; the screen is app/(swarm)/swarm/terminal, the readings sources-terminal.ts.
 import { parseInds, type IndKey } from "./chartTools.ts";
 import type { Verdict } from "./holdScore.ts";
+import type { Since, SinceTao } from "./pastChart.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import type { Tone } from "./subnetFacts.ts";
 import { SIZES, type SizeKey } from "./tape.ts";
@@ -79,7 +80,7 @@ export type TermView = {
 
 /** One chart's candles, from the terminal's own route: TAO (n 0) in dollars only, a subnet in both. */
 export type ChartRange = { key: string; label: string; step: number; each: string; words: string; every: number };
-export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; /** The closes before each range (subnetCandles.ts closesBefore). */ lead?: { usd: Record<string, number[]>; tao: Record<string, number[]> }; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> } };
+export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; /** The closes before each range (subnetCandles.ts closesBefore). */ lead?: { usd: Record<string, number[]>; tao: Record<string, number[]> }; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> }; /** What joins these candles to the older ones a browser fetches when it goes back (pastChart.ts). */ since?: Since; sinceTao?: SinceTao };
 
 // ---------- the numbers a watchlist can show
 

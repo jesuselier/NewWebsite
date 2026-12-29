@@ -297,6 +297,10 @@
 .cc-when dt { font-weight: 600; color: var(--swarm-text); }
 .cc-box { display: grid; grid-template: "plot y" clamp(340px, 50vh, 520px) "x ." 34px / minmax(0, 1fr) 78px; margin-top: 16px; }
 .cc-plot { position: relative; grid-area: plot; touch-action: pan-y; cursor: crosshair; border-radius: 8px; }
+/* a chart that is dragged through time (useRoam.ts): half a candle at either side ends at its edge */
+.cc-plot[data-roam] { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; } .cc-plot[data-grab] { cursor: grabbing; } .cc-plot[data-roam] .cc-svg { overflow: hidden; }
+.cc-back { position: absolute; right: 8px; bottom: 8px; z-index: 2; display: flex; align-items: center; gap: 4px; height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
+.cc-back svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .cc-plot:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
 .cc-svg { display: block; overflow: visible; }
 .cc-on { position: absolute; inset: 0; pointer-events: none; will-change: transform; }

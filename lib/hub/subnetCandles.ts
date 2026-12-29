@@ -70,9 +70,10 @@ export function inUsd(points: readonly Point[], rate: TaoRate): Point[] {
 
 /**
  * Candles of `step` ms (aligned to UTC) from the points, oldest first, for the time after `from`. `volUnit` gives the
- * value of one TAO traded at a time (1 for TAO, the dollar price for dollars). A candle still running needs one reading.
+ * value of one TAO traded at a time (1 for TAO, the dollar price for dollars). A candle still running needs one reading,
+ * a finished one `least`.
  */
-export function foldCandles(points: readonly Point[], step: number, from: number, now: number, volUnit: (t: number) => number | null = () => 1): SubCandle[] {
+export function foldCandles(points: readonly Point[], step: number, from: number, now: number, volUnit: (t: number) => number | null = () => 1, least: number = MIN_READS): SubCandle[] {
   const out: SubCandle[] = [];
   const first = Math.floor(from / step) * step;
   const reach = candleReach(step);
@@ -83,7 +84,7 @@ export function foldCandles(points: readonly Point[], step: number, from: number
     while (i < points.length && points[i][0] < t + step) i++;
     const own = points.slice(start, i);
     const running = t + step > now;
-    if (own.length < (running || step <= HOUR ? 1 : MIN_READS)) continue;
+    if (own.length < (running || step <= HOUR ? 1 : least)) continue;
     const before = start > 0 && t - points[start - 1][0] <= reach ? points[start - 1] : null;
     const open = before ? before[1] : own[0][1];
     let h = open;

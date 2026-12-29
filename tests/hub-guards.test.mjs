@@ -227,6 +227,8 @@ const PURE = [
   "glance", "codeFeed", "subnetX", "xPosts", "news",
   // the clarity round (Dec 29, 2026): what each subnet does in two words, its day next to its usual one, what a label means
   "subnetTags", "marketDay", "labelNotes",
+  // the Terminal's charts back to the first day (Dec 29, 2026): the packed readings and the window over them
+  "pastChart",
   // the Terminal's indicators and drawn lines (Dec 28, 2026)
   "chartTools",
   // chain track, B1 (Dec 14, 2026)
