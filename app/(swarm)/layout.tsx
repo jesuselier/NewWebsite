@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { preload } from "react-dom";
 import { SWARM_ORIGIN } from "@/lib/swarm";
-import { ANALYTICS_QUEUE_JS, ANALYTICS_SRC, WHOP_PIXEL_JS } from "@/lib/hub/pixel";
+import { ANALYTICS_QUEUE_JS, ANALYTICS_SRC, JOIN_COUNT_JS, WHOP_PIXEL_JS } from "@/lib/hub/pixel";
 import { clockScript, saleState } from "@/lib/hub/sale";
 import { SHOWN_COOKIE } from "@/lib/member/session";
 import Opening from "./swarm/subnets/_components/Opening";
@@ -63,6 +63,7 @@ export default function SwarmLayout({ children }: Readonly<{ children: React.Rea
         {/* Vercel Analytics the way the pitch page loads it: the queue (no hash or query in page views), then the loader. */}
         <script dangerouslySetInnerHTML={{ __html: ANALYTICS_QUEUE_JS }} />
         <script defer src={ANALYTICS_SRC} />
+        <script dangerouslySetInnerHTML={{ __html: JOIN_COUNT_JS }} />
       </body>
     </html>
   );

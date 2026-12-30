@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
 import Finder from "../../subnets/_components/Finder";
-import Still from "../../_member/Still";
+import StillRoom from "../../_member/StillRoom";
 import TabBar, { MoreButton } from "../../_member/TabBar";
 import "../../_member/member.css";
 
@@ -18,7 +18,7 @@ import "../../_member/member.css";
  * just switch subnets by clicking on the subnet"). A server component.
  */
 const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale Watch", crypto: "Crypto", affiliate: "Affiliate" } as const;
-export default function GammaBarTop({ links, name, title, tabs, tools, here = "gamma" }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" }) {
+export default function GammaBarTop({ links, name, title, tabs, tools, here = "gamma", live = false }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate"; /** The page has the live prices (SubnetLife). */ live?: boolean }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>
@@ -43,7 +43,7 @@ export default function GammaBarTop({ links, name, title, tabs, tools, here = "g
         </nav>
       </header>
       {name ? null : <TabBar links={links} here={here} />}
-      {name || here === "home" ? null : <Still />}
+      {live ? <StillRoom /> : null}
     </>
   );
 }

@@ -31,9 +31,43 @@ test("the pages say it, and where", () => {
   const src = read("app/(swarm)/swarm/_member/Still.tsx");
   assert.match(src, /if \(since === null\) return null;/);
   assert.match(src, /timeZone: "America\/New_York"/);
-  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \|\| here === "home" \? null : <Still \/>\}/);
-  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /<main className="main"[^>]*>[\s\S]{0,300}<Still \/>/);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{live \? <StillRoom \/> : null\}/);
+  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /<main className="main"[^>]*>[\s\S]{0,300}<StillRoom \/>/);
   assert.match(read("app/(swarm)/swarm/terminal/_components/live.ts"), /const now = useStillNow\(\) \?\? at;/);
   // a trade of hours ago is not "12s" old because no block came after it
   for (const f of ["Tape", "NetTrades"]) assert.match(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`), /still \?\? /, f);
+});
+
+test("its room is there before it is, so the page does not jump", async () => {
+  const { STILL_KEY, liveScript } = await import("../lib/hub/deskAsk.ts");
+  // the page's own script, run as a browser runs it
+  const run = async (kept, wire) => {
+    const dataset = {};
+    const asked = [];
+    const window = {};
+    const answer = { clone: () => ({ json: async () => wire }) };
+    const fetch = (u) => (asked.push(u), wire ? Promise.resolve(answer) : Promise.reject(new Error("no answer")));
+    new Function("window", "document", "localStorage", "fetch", "AbortSignal", liveScript())(window, { documentElement: { dataset } }, { getItem: (k) => (k === STILL_KEY ? kept : null) }, fetch, AbortSignal);
+    const atOnce = "still" in dataset;
+    await new Promise((r) => setTimeout(r, 5));
+    assert.deepEqual(asked, ["/swarm/api/hub/live"], "one request, taken by the poller");
+    assert.ok(window.swarmFirst["/swarm/api/hub/live"]);
+    return [atOnce, "still" in dataset];
+  };
+  const wire = (late) => ({ hl: { t: T + late }, bt: { t: T } });
+  assert.deepEqual(await run(null, wire(0)), [false, false], "a chain that runs");
+  assert.deepEqual(await run(null, wire(16 * MIN)), [false, true], "as soon as the answer says so");
+  assert.deepEqual(await run(String(Date.now() - 60 * MIN), wire(16 * MIN)), [true, true], "seen an hour ago: from the first paint");
+  assert.deepEqual(await run(String(Date.now() - 25 * 60 * MIN), wire(0)), [false, false], "a day is too long ago");
+  assert.deepEqual(await run(null, { hl: null, bt: { t: T } }), [false, false]);
+  await run(null, null);
+  // every page with the live prices keeps the room, and only those ask at once
+  const SW = "app/(swarm)/swarm/";
+  for (const f of ["terminal/_views/TerminalView", "trending/_views/Trending", "crypto/_views/Crypto", "portfolio/_views/PortfolioView", "subnets/_views/SubnetPair", "subnets/_views/SubnetList", "subnets/_views/SubnetOne", "whales/_views/Whales", "price/page"]) {
+    const src = read(`${SW}${f}.tsx`);
+    assert.match(src, /<GammaBarTop links=\{links\} live /, f);
+    assert.match(src, /<SubnetLife live \/>/, f);
+  }
+  // and gives it back when the blocks do
+  assert.match(read(`${SW}_member/Still.tsx`), /if \(still\) html\.dataset\.still = "";\s*else clear\(\);/);
 });

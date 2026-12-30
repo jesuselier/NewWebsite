@@ -15,7 +15,7 @@ import SiteFoot from "../../_member/SiteFoot";
 export default function SubnetPair({ view, links, soon }: { view: SubnetPairView; links: HubLinks; soon: boolean }) {
   return (
     <div className="gam sn">
-      <GammaBarTop links={links} here="subnets" />
+      <GammaBarTop links={links} live here="subnets" />
       <main className="sn-in vs">
         <div className="sp-nav">
           <a className="sp-back" href={links.subnets}>All subnets</a>

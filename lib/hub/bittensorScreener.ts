@@ -290,6 +290,21 @@ export function rowOnScreen<T extends { netuid: number }>(rows: readonly T[], fo
   return i >= 0 && (fold[i] === "" || (fold[i] === "r-more" && open));
 }
 
+/** How many rows of the table come into the page at a time. */
+export const SCR_STEP = 20;
+/**
+ * The rows that are in the page (their places in `rows`) and how many that show are not yet: the first `most` of those a
+ * search or the fold leaves, all of them down to the row whose details are open, and that row when it is set aside itself.
+ */
+export function rowsDrawn<T extends { netuid: number }>(rows: readonly T[], fold: readonly RowFold[], all: boolean, most: number, open: number | null): { at: number[]; left: number } {
+  const seen = rows.flatMap((_, i) => (fold[i] === "" || (all && fold[i] === "r-more") ? [i] : []));
+  const held = open === null ? -1 : rows.findIndex((r) => r.netuid === open);
+  const at = seen.slice(0, Math.max(most, seen.indexOf(held) + 1));
+  const left = seen.length - at.length;
+  if (held >= 0 && !seen.includes(held)) at.push(held);
+  return { at, left };
+}
+
 /** The search's count for screen readers (a polite live region) and its one visible line when nothing matches. */
 export function findWords(count: number): string {
   return count === 0 ? "No subnet matches" : count === 1 ? "1 subnet matches" : `${count} subnets match`;

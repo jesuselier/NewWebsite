@@ -1,6 +1,8 @@
 "use client";
 
-import { useStill } from "../hub/_components/liveData";
+import { useEffect } from "react";
+import { STILL_KEY } from "@/lib/hub/deskAsk";
+import { useLiveKnown, useStill } from "../hub/_components/liveData";
 import "./still.css";
 
 /**
@@ -10,6 +12,25 @@ import "./still.css";
  */
 export default function Still() {
   const since = useStill();
+  const known = useLiveKnown();
+  const still = since !== null;
+  // its room (StillRoom.tsx) is there before it is, and goes with it; without an answer, after a while
+  useEffect(() => {
+    const html = document.documentElement;
+    const clear = () => delete html.dataset.still;
+    if (!known) {
+      const t = setTimeout(clear, 10_000);
+      return () => clearTimeout(t);
+    }
+    if (still) html.dataset.still = "";
+    else clear();
+    try {
+      if (still) localStorage.setItem(STILL_KEY, String(Date.now()));
+      else localStorage.removeItem(STILL_KEY);
+    } catch {
+      // private mode: the next page finds out by itself
+    }
+  }, [known, still]);
   if (since === null) return null;
   const at = new Date(since).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" }).replaceAll(" ", "\u00a0");
   return <p className="still" role="status"><b>Subnet prices are from {at}{"\u00a0"}ET.</b> No newer Bittensor block has come in.</p>;

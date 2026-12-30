@@ -44,8 +44,10 @@ export function snowflakeTime(id: unknown): number | null {
 
 /** The original post in #announce, on Discord. */
 export function postUrl(id: string): string {
-  return `https://discord.com/channels/${BT_GUILD}/${ANNOUNCE_CHANNEL}/${id}`;
+  return talkUrl(ANNOUNCE_CHANNEL, id);
 }
+/** A message in any channel of Bittensor's server. */
+export const talkUrl = (channel: string, id: string): string => `https://discord.com/channels/${BT_GUILD}/${channel}/${id}`;
 
 /**
  * What the 10 minute cache entry keeps of a post: the original's id and time (from its id), its text as written, and the

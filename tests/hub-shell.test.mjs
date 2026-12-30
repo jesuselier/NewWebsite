@@ -431,7 +431,7 @@ test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of tho
   assert.match(win, /pointerType !== "mouse" && matchMedia\("\(max-width: 767px\)"\)/, "a finger pulls a window down to close it, on a phone only");
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{name \? <span className="ga-tag">\{name\}<\/span> : \(tabs \?\? <PageTabs links=\{links\} here=\{here\} \/>\)\}/);
   // only the Terminal has something else there: the members' pages, so that its tiles start higher (Dec 29, 2026)
-  assert.match(read(`${SW}terminal/_views/TerminalView.tsx`), /<GammaBarTop links=\{links\} here="terminal" tabs=\{<MemberTabs links=\{links\} here="terminal" \/>\} tools=\{<EditBar \/>\} \/>/);
+  assert.match(read(`${SW}terminal/_views/TerminalView.tsx`), /<GammaBarTop links=\{links\} live here="terminal" tabs=\{<MemberTabs links=\{links\} here="terminal" \/>\} tools=\{<EditBar \/>\} \/>/);
   assert.match(read(`${SW}tierlist/page.tsx`), /<GammaBarTop links=\{links\} here="tierlist" \/>/);
   assert.match(read(`${SW}smart/page.tsx`), /<GammaBarTop links=\{links\} name="Quiz" \/>/);
   // the Terminal is what a subscription is for: filled in, first on every page, and never twice on one (Dec 30, 2026)

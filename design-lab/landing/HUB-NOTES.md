@@ -9391,3 +9391,29 @@ TAO's dollar price of the moment, and "1H" was the hour before the stop with sev
   the time it is, not from the last block's. The changes over a day and longer stand, up to TAO's price now.
 - **Live trades' ages** went by the newest block, so the last trades stayed "12s" old for hours. While the chain stands still
   they go by the clock.
+
+## Dec 30, 2026: What the teams write on Discord, in the news
+
+Jesus: "ditto just sent me this to add bittensor discord webhook to your site", after "We need news flow". Ditto (subnet 118)
+reads the subnets' channels on Bittensor's Discord and passes on what their owners write.
+
+- **In the news it stands like a post from X**: the subnet's logo, name and day, the words, how long ago, and Discord's sign
+  as the way to it. In the Terminal's News, and on each subnet's page (the four newest of X and Discord together).
+- **What is left out**: replies and threads, chat (fewer than 60 letters, or 15 with a link that goes somewhere), who was
+  called, anybody's name, and what the team said on X in the same words. The numbers are a guess until real messages come.
+- **How it comes** (`lib/hub/sources-talk.ts`): the live site asks Ditto once to call `api/hub/news/discord`, keeps the
+  secret in our store and checks each call's signature with it. A few channels at a time are read too, each once a day, so
+  what was deleted on Discord goes here as well. Members' browsers never contact Ditto, and its package is not installed.
+- **As of today Ditto answers "bittensor_discord_unconfigured"**: its own reading is not switched on. The site asks again by
+  itself and starts when it is. `api/hub/news/tick` says how it stands (`talk`).
+
+## Dec 30, 2026: the price at the top of the front page, Join counted by page, a lighter Hub, no jump under the outage line
+
+Jesus: "optimizations for site recommend", then "ok go for it" to the first four, "and also check if we can get the site running more smooth", "bugs etc."
+
+- **Front page.** The sale's price and its last day stand right under Join Swarm (they stood at the foot of the page alone), in the words of `lib/hub/sale.ts` and by the same switch as the closing box (`data-bf-show`), so it reads $99/mo by itself from Jan 1, 12:00 AM ET. White, no countdown.
+- **Join counted.** One event, "Join Swarm", for every press of `a[data-join]`, with the page and which button (`lib/hub/pixel.ts` JOIN_COUNT_JS, a script of its own beside the queue, which stays the pitch page's to the character). Nothing of who pressed. It shows under Events in Vercel's Analytics.
+- **Subnet screener.** Only the rows to be seen are in the page (`bittensorScreener.ts` rowsDrawn); an empty row as tall as the rest stands for the others, so the page's height never changes, and more come 1,200 px before they are reached. A phone's Hub went from about 20,800 elements to 11,000; on a processor four times slower Show all took 320 ms and takes 150, a sort 424 and 140, opening a row 536 and 340. The empty row is `scr-rest`: `scr-wait` is the open row's own note and 484 px tall.
+- **Outage line.** The live prices are asked for by the page's own first script (`deskAsk.ts` liveScript, taken by `livePoll.ts`), not after all the code has run, and html[data-still] keeps the line's room (`_member/StillRoom.tsx`): from the first paint when this browser saw the chain stand still in the past day, else as soon as the answer says so. Every page with live prices passes `live` to `GammaBarTop`.
+- **Found on the way.** A subnet too new for a chart left an empty box 484 px tall under its open row; the note is 96 px now.
+- Checked: every page on a phone and a computer, each kind of button pressed, no page error and nothing wider than the screen; scrolling holds 60 pictures a second on all of them.

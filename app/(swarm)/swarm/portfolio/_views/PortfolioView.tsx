@@ -20,7 +20,7 @@ export default function PortfolioView({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh pfv">
       <DeskFirst page="terminal" />
-      <GammaBarTop links={links} here="portfolio" />
+      <GammaBarTop links={links} live here="portfolio" />
       <main>
         <div className="sn-in">
           <header className="tm-title"><h1>Portfolio</h1><MemberTabs links={links} here="portfolio" /></header>

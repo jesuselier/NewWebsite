@@ -14,3 +14,13 @@ export const ANALYTICS_QUEUE_JS = "\n  window.va = window.va || function () { (w
 
 /** The analytics loader route (app/(swarm)/swarm-analytics.js), loaded with defer after the queue. */
 export const ANALYTICS_SRC = "/swarm-analytics.js";
+
+/**
+ * One event for every press of Join Swarm (Jesus, Dec 30, 2026: which page brings members in): the page it was on and which of
+ * its buttons, into the same count as the visits, and nothing of who pressed it. The buttons go straight to Whop, so nothing
+ * else of ours sees the press. The count's own script sends it on while the page leaves (keepalive).
+ */
+export const JOIN_COUNT_JS =
+  '(function(){document.addEventListener("click",function(e){var a=e.target&&e.target.closest&&e.target.closest("a[data-join]");if(!a||!window.va)return;' +
+  'var on=a.closest(".fp-door")?"Front page":a.closest(".cta-panel")?"Price box":a.closest("footer,.ftr")?"Foot of the page":a.classList.contains("tb-join")?"Menu":a.closest("main")?"Page":"Top bar";' +
+  'window.va("event",{name:"Join Swarm",data:{page:location.pathname,button:on}})},true)})()';

@@ -19,7 +19,7 @@ export default function Whales({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh">
       <DeskFirst page="whales" />
-      <GammaBarTop links={links} here="whales" />
+      <GammaBarTop links={links} live here="whales" />
       <main>
         <header className="sn-top wh-hero">
           <h1>Whale Watch</h1>

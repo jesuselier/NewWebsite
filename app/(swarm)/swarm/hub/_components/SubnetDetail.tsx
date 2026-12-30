@@ -180,7 +180,7 @@ function Candles({ n, name, initial, usd }: { n: number; name: string; initial: 
   const candles = useMemo(() => (set && step ? withLive(set[range] ?? null, step, at, price) : null), [set, step, range, at, price]);
   if (typeof data !== "object" || !ranges.length)
     return (
-      <p className="scr-wait" role="status">
+      <p className="scr-wait" role="status" data-end={data === "wait" ? undefined : ""}>
         {data === "wait" ? "Reading the prices" : data === "failed" ? "The prices didn\u2019t load" : "Too new for a chart"}
       </p>
     );

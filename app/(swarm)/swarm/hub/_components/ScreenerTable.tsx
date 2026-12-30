@@ -18,8 +18,10 @@ import {
   moneyText,
   moreWords,
   nextSort,
+  SCR_STEP,
   phoneColumn,
   rowOnScreen,
+  rowsDrawn,
   screenerFold,
   sortItems,
   sortWords,
@@ -44,7 +46,6 @@ import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
 import { setOpenCost } from "./costStore";
 import { goFind, landRow, markRow, onQuickGo, publishQuickRows, type QuickGo } from "./quickFindStore";
-import { whenIdle } from "./whenIdle";
 
 /**
  * The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time; and the
@@ -91,10 +92,12 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * row, after the τ or $ switch in the markup and on screen alike (its own full-width line under 1,024 px, right of the
  * switch in the panel's header from 1,024 px). While it has text, every subnet that matches (its number, or part of its
  * name: bittensorScreener.ts screenerFold) shows in the current order, the fold and its button set aside; one line says
- * when none does, and a polite live region gives the count. Every row stays mounted once made: a search hides the others with a
- * class, as the fold does, so an open detail keeps its range and a logo its state, and each row is memoized, so a key
- * press redraws only the rows whose class changes (the filter runs on a deferred copy of the text). An open detail shows
- * only with its row. Clearing it (its clear button, Escape or deleting the text) brings back the fold as it was. Hidden
+ * when none does, and a polite live region gives the count. Only the rows to be seen are in the page (Dec 30, 2026, Jesus:
+ * "check if we can get the site running more smooth"; all 146 of them were, seven thousand elements that every tap went
+ * through): the first ones, and more as the reader comes near their end (bittensorScreener.ts rowsDrawn), with an empty row
+ * as tall as those to come under them. The row whose details are open stays, hidden by its class when a search or the fold
+ * sets it aside, so the detail keeps its range. The filter runs on a deferred copy of the text. An open detail shows only
+ * with its row. Clearing it (its clear button, Escape or deleting the text) brings back the fold as it was. Hidden
  * without JavaScript, like the fold's button; the server and hydration render it empty, and text typed before
  * hydration is taken up once it ends.
  * Dec 16, 2026 (Jesus: "a tab on the top so i can just search subnets really fast"): the quick search in the sidebar
@@ -178,13 +181,8 @@ export default function ScreenerTable({
   // a sort on a column that is now hidden falls back to the default order (the choice returns with the column)
   const sort = hidden.includes(picked.key) ? SCR_DEFAULT_SORT : picked;
   const [all, setAll] = useState(false);
-  // the rows behind "Show all" get their week's candles right after they come in, in a render a tap can interrupt, and
-  // keep them from then on (Dec 30, 2026: on a phone the button took half a second to answer)
-  const [more, setMore] = useState(false);
-  const weeks = useDeferredValue(more);
-  // the rows behind "Show all" are not in the page: they are made in the browser's spare time, or when they are asked for
-  const [rest, setRest] = useState(false);
-  useEffect(() => whenIdle(() => startTransition(() => setRest(true))), []);
+  // how many of the rows to be seen are in the page
+  const [most, setMost] = useState(SCR_STEP);
   // the search field's text (empty on the server and at hydration); while it has any, the matches replace the fold
   const [find, setFind] = useState("");
   const findRef = useRef<HTMLInputElement>(null);
@@ -197,11 +195,17 @@ export default function ScreenerTable({
   }, []);
   // the filter follows a deferred copy of the text, so typing stays quick on a phone while the rows catch up
   const query = useDeferredValue(find);
+  const tableRef = useRef<HTMLTableElement>(null);
+  // another order: as many rows as the screen stands on, and the others once it comes to them
+  const sortBy = (next: ScreenerSort) => {
+    setMost(inView(tableRef.current));
+    setSort(next);
+  };
   // "Show top 10" at the foot of all the rows: once they fold away the button would sit far above the window (in the
   // Attention Cycle at 1,440), so it is brought back into view with the rows above it, keeping its focus on screen
   const toggleAll = (btn: HTMLButtonElement) => {
     setAll(!all);
-    setMore(true);
+    setMost(inView(tableRef.current));
     if (!all) return;
     requestAnimationFrame(() => {
       const r = btn.getBoundingClientRect();
@@ -212,7 +216,6 @@ export default function ScreenerTable({
   const toggleRow = useCallback((netuid: number) => setOpenId((o) => (o === netuid ? null : netuid)), []);
   // the open detail row spans the columns on screen: spanning the phone's hidden ones too would add empty columns that
   // squeeze the Subnet column (it takes what is left); counted again when the sort or the panel's width changes them
-  const tableRef = useRef<HTMLTableElement>(null);
   const [span, setSpan] = useState(SCR_COLUMNS.length + 1);
   useLayoutEffect(() => {
     const table = tableRef.current;
@@ -232,6 +235,29 @@ export default function ScreenerTable({
   const sorted = useMemo(() => (place && place.at >= 0 ? withHeld(live, place.netuid, place.at) : live), [live, place]);
   // each row's place: on screen, behind "Show all", or set aside by a search (every match, from all rows, in order)
   const { searching, count, fold } = useMemo(() => screenerFold(sorted, query), [sorted, query]);
+  const { at: drawnAt, left } = useMemo(() => rowsDrawn(sorted, fold, all, most, openId), [sorted, fold, all, most, openId]);
+  // the empty row under them is as tall as the rows to come, so the page keeps its length; near the screen it asks for more
+  const waitRef = useRef<HTMLTableCellElement>(null);
+  useLayoutEffect(() => {
+    const wait = waitRef.current;
+    if (wait) wait.style.height = `${left * rowHeight(tableRef.current)}px`;
+  }, [left]);
+  useEffect(() => {
+    const wait = waitRef.current;
+    if (!wait || !left) return;
+    const io = new IntersectionObserver(
+      (e) => {
+        const seen = e.find((x) => x.isIntersecting);
+        if (!seen) return;
+        // as many as the screen and the stretch under it need: a jump to the end fills in at once, not a step at a time
+        const need = Math.ceil((innerHeight + 1200 - seen.boundingClientRect.top) / (rowHeight(tableRef.current) || Infinity));
+        startTransition(() => setMost((m) => m + Math.max(SCR_STEP, need)));
+      },
+      { rootMargin: "1200px 0px" },
+    );
+    io.observe(wait);
+    return () => io.disconnect();
+  }, [left]);
   // the open row's trade costs for How to read this (costStore.ts; B4, Dec 15, 2026): the snapshot's, never live, and
   // only while its detail is on screen (a search or the fold can hide it)
   const openSeen = rowOnScreen(sorted, fold, openId, all);
@@ -314,7 +340,7 @@ export default function ScreenerTable({
       <div className="scr-tools">
         <label className="scr-sort">
           <span>Sort by</span>
-          <select value={sort.key} onChange={(e) => setSort(firstSort(e.target.value as ColKey))}>
+          <select value={sort.key} onChange={(e) => sortBy(firstSort(e.target.value as ColKey))}>
             {cols.map((c) => (
               <option key={c.key} value={c.key}>
                 {c.option}
@@ -322,7 +348,7 @@ export default function ScreenerTable({
             ))}
           </select>
         </label>
-        <button type="button" className="btn-out scr-dir" onClick={() => setSort({ ...sort, dir: sort.dir === "asc" ? "desc" : "asc" })}>
+        <button type="button" className="btn-out scr-dir" onClick={() => sortBy({ ...sort, dir: sort.dir === "asc" ? "desc" : "asc" })}>
           <span className="sr-only">Sort direction: </span>
           {sortWords(sort.dir)}
         </button>
@@ -393,7 +419,7 @@ export default function ScreenerTable({
                   className={`scr-${c.key}`}
                   aria-sort={sort.key === c.key ? (sort.dir === "asc" ? "ascending" : "descending") : undefined}
                 >
-                  <button type="button" onClick={() => setSort(nextSort(sort, c.key))} title={anchorTitle(c.key)}>
+                  <button type="button" onClick={() => sortBy(nextSort(sort, c.key))} title={anchorTitle(c.key)}>
                     <span>{colLabel(c, unit, inUsd)}</span>
                     <span className={`caret ${sort.key === c.key ? `on ${sort.dir}` : c.first}`} aria-hidden="true" />
                   </button>
@@ -406,8 +432,8 @@ export default function ScreenerTable({
             </tr>
           </thead>
           <tbody>
-            {sorted.map((r, i) => {
-              if (!rest && !all && fold[i]) return null;
+            {drawnAt.map((i) => {
+              const r = sorted[i];
               const open = openId === r.netuid;
               return (
                 <Row
@@ -416,8 +442,6 @@ export default function ScreenerTable({
                   cols={cols}
                   gone={gone}
                   rate={rate}
-                  seen={fold[i] === "" || (all && fold[i] === "r-more")}
-                  week={weeks || fold[i] === ""}
                   fold={fold[i]}
                   open={open}
                   span={open ? span : 0}
@@ -426,6 +450,11 @@ export default function ScreenerTable({
                 />
               );
             })}
+            {left ? (
+              <tr className="scr-rest" aria-hidden="true">
+                <td ref={waitRef} colSpan={span} />
+              </tr>
+            ) : null}
           </tbody>
         </table>
       </div>
@@ -452,10 +481,6 @@ type RowProps = {
   cols: readonly (typeof SCR_COLUMNS)[number][];
   gone: ColKey[];
   rate: number | null;
-  /** On screen: neither behind "Show all" nor set aside by a search. */
-  seen: boolean;
-  /** Its Last 7 days is drawn. */
-  week: boolean;
   fold: RowFold;
   open: boolean;
   /** The detail row's column span (0 while closed). */
@@ -465,25 +490,25 @@ type RowProps = {
   onToggle: (netuid: number) => void;
 };
 
-/** Whether a row keeps what it last drew: out of sight and closed, whatever its numbers are now (it is drawn with the
- * newest ones when it comes in), or nothing it draws has changed. */
-function unseen(was: RowProps, now: RowProps): boolean {
-  if (!now.seen && !now.open && !was.open && was.fold === now.fold) return true;
-  return (Object.keys(now) as (keyof RowProps)[]).every((k) => k === "seen" || Object.is(was[k], now[k]));
+/** How tall one row is, as the table is drawn now. */
+const rowHeight = (table: HTMLTableElement | null): number => table?.tBodies[0]?.rows[0]?.offsetHeight ?? 0;
+
+/** How many rows the screen stands on, counted from the first one, with half a screen to spare: that many at once. */
+function inView(table: HTMLTableElement | null): number {
+  const h = rowHeight(table);
+  return table && h ? Math.max(SCR_STEP, Math.ceil((innerHeight * 1.5 - table.getBoundingClientRect().top) / h)) : SCR_STEP;
 }
 
 /**
  * One subnet's row, and its detail row under it while open. Memoized: its props keep their identity while the search's
- * text changes (the live row, the columns, the detail's props), so a key press redraws only the rows whose
- * `fold` changes. `fold` hides the row (and its detail) behind "Show all" or out of a search, with a class. A row out of
- * sight is not redrawn at all (`unseen`): a live answer redraws the ten on screen, not all 146 of them.
+ * text changes (the live row, the columns, the detail's props), so a key press redraws only the rows that come or
+ * whose `fold` changes. `fold` hides the open row (and its detail) behind "Show all" or out of a search, with a class.
  */
 const Row = memo(function Row({
   r,
   cols,
   gone,
   rate,
-  week,
   fold,
   open,
   span,
@@ -519,7 +544,7 @@ const Row = memo(function Row({
           ),
         )}
         <td className="scr-spark">
-          {week ? <Week k={rate === null ? r.k : (r.ku ?? r.k)} w1={gone.includes("w1") ? null : r.w1} /> : null}
+          <Week k={rate === null ? r.k : (r.ku ?? r.k)} w1={gone.includes("w1") ? null : r.w1} />
         </td>
       </tr>
       {open && detail ? (
@@ -538,7 +563,7 @@ const Row = memo(function Row({
       ) : null}
     </Fragment>
   );
-}, unseen);
+});
 
 /** One number cell of a row, by column (the Subnet cell is the row's header, drawn above). `rate`: the TAO price in $
  * mode (the amount columns read dollars), null in τ mode. The exact value stays in TAO in <data value>. */

@@ -234,6 +234,8 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .scr-x tbody tr:not(.scr-dr):hover > *, .scr-x tbody tr.scr-on > * { background: var(--swarm-surface-raised); }
 
 /* the detail row: pinned to the panel's width, so it stays in view while the table scrolls */
+/* as tall as the rows that are not in the page yet (ScreenerTable.tsx) */
+.scr-x tr.scr-rest > td { padding: 0; border: 0; pointer-events: none; }
 .scr-x tr.scr-dr > td { height: auto; padding: 0; border-top: 0; overflow: visible; white-space: normal; text-align: left; }
 .scr-d { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; padding: 14px 20px 20px; }
 /* at most five tiles, the hub's cap (Dec 14, 2026: there were ten), the related readings paired in split tiles (market cap and liquidity, emission share and Root Prop, Vol 24H and Vol/Cap, Flow 1D and 7D;
@@ -252,6 +254,8 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .scr-cc .cc-read { margin-top: 16px; }
 .scr-cc .cc-box { grid-template-rows: clamp(280px, 38vh, 380px) 34px; }
 .scr-wait { display: flex; align-items: center; justify-content: center; min-height: 484px; margin: 0; padding: 0 24px; text-align: center; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* no chart is coming: no empty box where it would have stood */
+.scr-wait[data-end] { min-height: 96px; }
 @container scr (min-width: 1040px) {
   .scr-d .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .scr-d .tiles[data-n="5"] > .tile { grid-column: auto; }

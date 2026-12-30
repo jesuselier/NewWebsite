@@ -20,7 +20,7 @@ export default function Trending({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh trp">
       <DeskFirst page="trending" />
-      <GammaBarTop links={links} here="trending" />
+      <GammaBarTop links={links} live here="trending" />
       <main>
         <header className="sn-top wh-hero">
           <h1>Trending</h1>

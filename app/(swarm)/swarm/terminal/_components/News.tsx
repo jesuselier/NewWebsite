@@ -63,22 +63,26 @@ const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: 
   );
 });
 
-/** What Bittensor announced on its Discord: its first line, then the rest. */
-export const TalkRow = memo(function TalkRow({ t, age, fresh }: { t: Talk; age: string; fresh: boolean }) {
+/** Longer than this a first line is no title. */
+const TITLE = 90;
+/** What Bittensor announced on its Discord, or a subnet's team wrote there (`row`): its first line, then the rest. */
+export const TalkRow = memo(function TalkRow({ t, age, fresh, row, by = null, onNet }: { t: Talk; age: string; fresh: boolean; row?: TermRow; /** The subnet's change over the day. */ by?: number | null; /** Left out where the subnet is open already. */ onNet?: (n: number) => void }) {
   const [open, setOpen] = useState(false);
   const [text, cut] = useCut(open);
   const [head, ...rest] = t.text.split("\n");
+  const title = !row || (rest.length > 0 && head.length <= TITLE);
+  const who = row ? <><Logo netuid={row.n} name={row.name} logo={row.logo} size={24} /><span><b>{row.name}</b><Pct by={by} none={noChange(row, "d1")} /></span></> : null;
   return (
     <li data-new={fresh || undefined}>
       <div className="tn-by">
-        <span><TaoMark size={24} /><span><b>Bittensor</b><i>Announcement</i></span></span>
+        {!row ? <span><TaoMark size={24} /><span><b>Bittensor</b><i>Announcement</i></span></span> : onNet ? <button type="button" data-peek={row.n} onPointerDown={() => warmNet(row.n)} onClick={() => onNet(row.n)}>{who}</button> : <span>{who}</span>}
         <a className="tn-at" href={t.url} target="_blank" rel="noopener noreferrer">
           <time dateTime={new Date(t.at).toISOString()}>{age}</time>
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={DISCORD_MARK} fill="currentColor" /></svg>
           <span className="sr-only">View on Discord</span>
         </a>
       </div>
-      <p ref={text} className="tn-text" data-shut={!open || undefined}><b>{head}</b>{rest.length ? `\n${rest.join("\n")}` : ""}</p>
+      <p ref={text} className="tn-text" data-shut={!open || undefined}>{title ? <b>{head}</b> : head}{rest.length ? `\n${rest.join("\n")}` : ""}</p>
       {cut || open ? <div className="tn-do"><span /><More open={open} onTap={() => setOpen(!open)} /></div> : null}
     </li>
   );
@@ -100,8 +104,8 @@ type Item = { key: string; at: number } & ({ p: Post; net: number } | { t: Talk 
 
 /**
  * The news in one list, the newest on top (Jesus, Dec 29, 2026: "a consistent news feed of x news onto the terminal", then
- * "I'd much rather a news flow than watchlist"): what the teams post on X, what Bittensor announces, the big trades and
- * the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
+ * "I'd much rather a news flow than watchlist"): what the teams post on X, what Bittensor announces, what the
+ * teams write on its Discord, the big trades and the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
  */
 export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, quiet, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; /** Bittensor's announcements stand in a tile of their own (Signals). */ quiet: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
   const starred = useSubnets();
@@ -133,7 +137,7 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
       if (net !== undefined) items.push({ key: p.id, at: p.at, p, net });
     }
     // Bittensor's own are about no one subnet
-    if (!n && !stars && !quiet) for (const t of data?.talks ?? []) items.push({ key: `d${t.id}`, at: t.at, t });
+    for (const t of data?.talks ?? []) if (t.n ? mine(t.n) && view.rows.some((r) => r.n === t.n) : !n && !stars && !quiet) items.push({ key: `d${t.id}`, at: t.at, t });
   }
   if (show !== "posts") for (const a of acts) if (mine(a.n)) items.push({ key: a.key, at: a.at, a });
   if (show === "all") for (const f of fresh) if (now - f.at < NEW_MS && mine(f.n)) items.push({ key: `n${f.n}`, at: f.at, a: { is: "new", key: `n${f.n}`, at: f.at, n: f.n } });
@@ -146,9 +150,10 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
         <ul className="tm-feed tn">
           {shown.map((x) => {
             if ("a" in x) return <ActRow key={x.key} a={x.a} view={whales} name={name} amount={amount} now={now} fresh={x.at > opened} onNet={onNet} />;
-            if ("t" in x) return <TalkRow key={x.key} t={x.t} age={since(now - x.at)} fresh={x.at > opened} />;
-            const row = view.rows.find((r) => r.n === x.net) ?? null;
+            const net = "t" in x ? x.t.n : x.net;
+            const row = view.rows.find((r) => r.n === net) ?? null;
             const at = row ? live(row) : null;
+            if ("t" in x) return <TalkRow key={x.key} t={x.t} age={since(now - x.at)} fresh={x.at > opened} row={row ?? undefined} by={row && at ? changeOf(row, "d1", at, view) : null} onNet={n === undefined ? onNet : undefined} />;
             return <Row key={x.key} p={x.p} who={data!.who[x.p.by]} row={row} by={row && at ? changeOf(row, "d1", at, view) : null} age={since(now - x.at)} fresh={x.at > opened} one={n !== undefined} onNet={onNet} />;
           })}
         </ul>

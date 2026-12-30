@@ -1,8 +1,10 @@
 import "server-only";
-import { asksOf, checksOf, goneOf, keepNews, netNews, newsView, queryOf, readLikes, readNews, NEWS_MS, NO_NEWS, type Ask, type Faces, type NetNews, type NewsBook, type NewsPost, type NewsView } from "./news";
+import { asksOf, checksOf, goneOf, keepNews, netNews, newsView, queryOf, readLikes, readNews, NEWS_MS, NO_NEWS, type Ask, type Faces, type NetNews, type NewsBook, type NewsPost, type NewsView, type Talk } from "./news";
 import { putReady, takeReady } from "./ready";
 import { dayTick, feedGone, feedTick } from "./sources-feed";
+import { NEWS_STATE as STATE, teamPosts } from "./sources-talk";
 import { storeOpen, storeRun } from "./store";
+import { netTalks, talksOf } from "./teamTalk";
 
 // The teams' own posts on X (Jesus, Dec 29, 2026; news.ts), from X's search, for every member at once. X charges for each
 // post it hands out and nothing for an answer without one, so the same few questions can be asked every NEWS_MS while
@@ -27,8 +29,7 @@ const TURN = "news:turn";
 const TURN_MS = NEWS_MS - 2_000;
 /** After X said no to all of it, no key, credit or right, or too many questions: it is left alone for a while. */
 const NO_S = 15 * 60;
-/** `made`: when the kept news was last written; by month, how many posts were paid for. */
-const STATE = "news:state";
+// STATE has `made`: when the kept news was last written; `talk`: how often the teams' Discord was; by month, how many posts were paid for
 const LOOKS_TURN = "news:looks";
 const LOOKS_S = 590;
 /** The question moves on at least this often, and what is in memory is read again: the accounts can have changed. */
@@ -227,19 +228,29 @@ export async function newsLooks(): Promise<number> {
 
 /** What is in memory is taken at its word for this long. */
 const HOLD_MS = 10_000;
-/** The news as it is kept. `at` 0: X has not been asked yet. */
-export const getNews = async (): Promise<NewsView> => (await latest())?.view ?? NOTHING;
-/** The last posts of one subnet's own account; null when the store did not say, which is not the same as none. */
+/** The news as it is kept, with what the teams wrote on Discord. `at` 0: X has not been asked yet. */
+export async function getNews(): Promise<NewsView> {
+  const now = await latest();
+  return { ...(now?.view ?? NOTHING), talks: await talksNow(now) };
+}
+/** The last posts of one subnet's own account, and its team's on Discord; null when the store did not say, which is not the same as none. */
 export async function getNetNews(n: number): Promise<NetNews | null> {
   const now = await latest();
-  return now?.faces ? netNews(now.book, now.faces, n) : null;
+  return now?.faces ? { ...netNews(now.book, now.faces, n), talks: netTalks(await talksNow(now), n) } : null;
 }
+/** That count, as the store said it last. */
+let talk = "";
+const talksNow = async (now: Kept | null): Promise<Talk[]> => talksOf(await teamPosts(talk), now?.book.posts ?? [], Date.now());
 /** Who comes while the store is being asked waits for the same answer. */
 let asking: Promise<void> | null = null;
 async function latest(): Promise<Kept | null> {
   if (storeOpen && Date.now() - sure >= HOLD_MS)
-    asking ??= storeRun([["HGET", STATE, "made"]])
-      .then(async ([made]) => void (await current(String(made ?? ""))))
+    asking ??= storeRun([["HMGET", STATE, "made", "talk"]])
+      .then(async ([got]) => {
+        const [made, wrote] = got as [string | null, string | null];
+        talk = String(wrote ?? "");
+        await current(String(made ?? ""));
+      })
       .catch(() => {})
       .finally(() => (asking = null));
   await asking;
