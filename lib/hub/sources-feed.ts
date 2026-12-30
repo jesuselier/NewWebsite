@@ -34,7 +34,8 @@ const state = new Map<string, FeedState>();
 const isOff = (): boolean => process.env.VERCEL_ENV !== "production" || !token() || !storeOpen;
 /** For whoever looks after the site: how it goes in either channel, as far as this server knows. */
 export const feedState = (): FeedState => (isOff() ? "off" : (state.get(SUBNET_FEED) ?? "waiting"));
-export const dayState = (): FeedState => (isOff() ? "off" : (state.get(FEED_CHANNEL) ?? "waiting"));
+/** "on" too once this server has found the day's message told by another. */
+export const dayState = (): FeedState => (isOff() ? "off" : (state.get(FEED_CHANNEL) ?? (dayTold ? "on" : "waiting")));
 
 const claimOf = (id: string): string => `news:fed:${id}`;
 /** What stands at a claim until the message is up; after that it is the message's number. */
