@@ -22,7 +22,7 @@ function compactCoin(c: MarketCoin): MarketCoin {
  * with 24H volume (lib/hub/market.ts), from the hub's one marks read (hub-marks-v5, the page's getMarks(), read every
  * 10 minutes since Dec 15, 2026); between the page's refreshes the browser moves each tile's price, 24H change and
  * colour with Hyperliquid's live mids (lib/hub/live.ts liveMarketCoins), while its area and place wait for the next refresh. Primary and only source: Hyperliquid, named in the header
- * (the name only, never its logo). The tiles, the size toggle, the figure, How to read this and the table are the
+ * (the name only, never its logo). The tiles, the size toggle, the figure and the table are the
  * client body's (charts/Heatmap.tsx). The Bubbles view alone shows CoinGecko's largest coins by market cap instead
  * (Dec 17, 2026), read by the browser when it is shown (coinStore.ts); the field's legend names CoinGecko and its time,
  * while this source line, the stat tiles, the lists and the page's Updated stamp stay Hyperliquid's perps.
@@ -48,7 +48,7 @@ export default function MarketHeatmap({ marks, renderedAt }: { marks: SourceResu
         <>
           {/* the source next to the data; its time is the page title's Updated stamp, right above the panel */}
           <p className="p-meta hm-src">Hyperliquid perps</p>
-          <MarketHeatmapBody coins={coins.map(compactCoin)} listed={m.data.listed} asOf={m.asOf} title="Crypto heatmap" macro={<MacroTable renderedAt={renderedAt} />} />
+          <MarketHeatmapBody coins={coins.map(compactCoin)} asOf={m.asOf} title="Crypto heatmap" macro={<MacroTable renderedAt={renderedAt} />} />
         </>
       ) : (
         <div className="hm-empty" aria-hidden="true" />

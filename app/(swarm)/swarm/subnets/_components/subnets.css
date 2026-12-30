@@ -515,6 +515,7 @@
 /* ---------- two side by side: a card each, then a line a question; the answer that is ahead is lit up ---------- */
 .sp-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 24px; }
 .sp-nav .btn-out { text-decoration: none; }
+.sp-nav > span { display: flex; gap: 8px; }
 .vs-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 24px; margin-top: 12px; }
 .vs-top h1 { margin: 0; font: 800 var(--h1)/1.08 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); overflow-wrap: anywhere; }
 .vs-top h1 i { font: 400 var(--val)/1 var(--swarm-font-body); font-style: normal; letter-spacing: 0; color: var(--swarm-text-muted); }

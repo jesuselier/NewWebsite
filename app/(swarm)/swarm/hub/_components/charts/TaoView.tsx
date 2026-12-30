@@ -10,16 +10,15 @@ import Seg from "./Seg";
 import TaoBtc, { type TaoBtcProps } from "./TaoBtc";
 import TaoPrice, { type TaoPriceProps } from "./TaoPrice";
 
-/** A view's own props: the range is the panel's, kept here (and the USD view's note on a BTC view that cannot show). */
-type Own<P> = Omit<P, "range" | "onRange" | "btcDown">;
+/** A view's own props: the range is the panel's, kept here. */
+type Own<P> = Omit<P, "range" | "onRange">;
 
 /**
  * The TAO price panel's USD or BTC switch (Jesus, Dec 16, 2026: "Tao vs btc on mobile and desktop should be a toggle in
  * Tao price section instead of having its own section"), in the panel's header right after its title, at every width
  * (charts-bittensor.css .tao-sw). The hub's segmented control, as Supply's τ or $ and the heatmaps' Tiles or Bubbles:
  * USD by default. Without JavaScript it shows USD alone as a state label, as every switch in the section does. BTC is
- * disabled when the BTC closes are missing (its ratio needs them), with the reason as the switch's title for a pointer
- * and as a line of the USD view's How to read this for everyone else (TaoView).
+ * disabled when the BTC closes are missing (its ratio needs them), with the reason as the switch's title.
  */
 export function TaoSwitch({ btc }: { btc: boolean }) {
   const chosen = useTaoView();
@@ -57,11 +56,10 @@ export function TaoShell({ btcAge, ...props }: ChartPanelProps & { btcAge: { sou
 /**
  * The TAO price panel's body: the USD view (TaoPrice.tsx: TAO in US dollars, its candles, the 50D and 200D averages) or
  * the BTC view (TaoBtc.tsx: TAO/BTC, the panel TAO vs BTC was until Dec 16, 2026), each with its own five tiles, key,
- * chart, table and How to read this, and both following Hyperliquid's live mids. One range for both (30D, 90D, 1Y, ALL,
+ * chart and table, and both following Hyperliquid's live mids. One range for both (30D, 90D, 1Y, ALL,
  * opening on 1Y; both views have the same four, lib/hub/charts/taoBtc.ts TAO_BTC_RANGES): the one picked in a view is
- * the other's when it switches. Without the BTC view (`btc` null: BTC's closes missing) the USD view's How to read this
- * says why (`btcDown`, the switch's disabled BTC option's reason). Only the view shown is rendered, so the server HTML
- * holds the USD view alone and the page keeps one figure, one table and one How to read this. Each view sits in a box
+ * the other's when it switches. Only the view shown is rendered, so the server HTML
+ * holds the USD view alone and the page keeps one figure and one table. Each view sits in a box
  * of its own (display: contents, so the figure's layout is the panel's) whose class scopes its CSS: tao-p for USD, tb-p
  * for BTC (each its panel's class before the merge). The BTC view's TAO closes come from the USD view's own days
  * (Dec 20, 2026: taoBtcFromDays, the server's rows, never the live ones), so the page sends them once.
@@ -80,7 +78,7 @@ export default function TaoView({ usd, btc }: { usd: Own<TaoPriceProps>; btc: (O
   }
   return (
     <div className="tao-v tao-p" data-v="usd">
-      <TaoPrice {...usd} range={range} onRange={setRange} btcDown={btc ? undefined : taoBtcDown(true, false)} />
+      <TaoPrice {...usd} range={range} onRange={setRange} />
     </div>
   );
 }

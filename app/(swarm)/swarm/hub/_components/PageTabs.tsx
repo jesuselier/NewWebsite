@@ -12,7 +12,7 @@ export type SwarmTab = "home" | "price" | "burns" | "gamma" | "venice" | "tierli
  * "Terminal should have a special tab on the top side of the page so people know the terminal is the main feature for the
  * subscription"). A server component.
  */
-export default function PageTabs({ links, here }: { links: HubLinks; here: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome" }) {
+export default function PageTabs({ links, here }: { links: HubLinks; here: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome" | "none" }) {
   return (
     <nav className="pt" aria-label="Swarm pages">
       <a className="pt-term" href={links.terminal} aria-current={here === "terminal" ? "page" : undefined}>

@@ -102,11 +102,6 @@ export function stepLabel(x: number): string {
   return `${x < 0 ? "-" : "+"}${Number.isInteger(v) ? v.toFixed(0) : v.toFixed(1)}%`;
 }
 
-/** The edges in words, for How to read this: "3% and 8%", "0.4% and 1%". */
-export function edgeWords(steps: HeatSteps): string {
-  return `${stepLabel(steps[0]).slice(1)} and ${stepLabel(steps[1]).slice(1)}`;
-}
-
 /**
  * The legend's labels, each at a place counted in swatch widths from the first swatch's left edge (swatch i spans i to
  * i + 1): an edge at the join of the two shades it separates (-8% between hm-s0 and hm-s1), and "0%" under the grey

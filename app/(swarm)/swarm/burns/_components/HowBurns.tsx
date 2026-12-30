@@ -39,7 +39,7 @@ export const HOW: HowItem[] = [
   },
   {
     term: "How much TAO has been burned?",
-    text: "The total at the top counts burns since Bittensor's v508 upgrade on Dec 16, 2026, 20:41 UTC, when the chain began counting them. Most are the pool tax; the rest are transaction fees, lending charges and a few rarer actions.",
+    text: "The total at the top counts burns since Bittensor's v508 upgrade on Dec 16, 2026, 3:41 PM ET, when the chain began counting them. Most are the pool tax; the rest are transaction fees, lending charges and a few rarer actions.",
   },
   {
     term: "Is TAO deflationary now?",
@@ -63,7 +63,7 @@ export const HOW: HowItem[] = [
   },
   {
     term: "Where do the numbers come from?",
-    text: "From Bittensor's chain: your browser reads the newest numbers from its public nodes, and past UTC days come through this site. Without JavaScript, each number is as of the block and UTC time shown at the top.",
+    text: "From Bittensor's chain: your browser reads the newest numbers from its public nodes, and past UTC days come through this site. Without JavaScript, each number is as of the block and time shown at the top.",
   },
 ];
 
@@ -71,7 +71,7 @@ export const HOW: HowItem[] = [
 export const CHAIN: HowItem[] = [
   {
     term: "TAO burned",
-    text: "`SubtensorModule.TotalTaoBurned`, counted from runtime 508's first block, 9,737,441 (Dec 16, 20:41 UTC). Burns before that block are not in it, so the page shows no all time total.",
+    text: "`SubtensorModule.TotalTaoBurned`, counted from runtime 508's first block, 9,737,441 (Dec 16, 3:41 PM ET). Burns before that block are not in it, so the page shows no all time total.",
   },
   {
     term: "Burn or recycle",

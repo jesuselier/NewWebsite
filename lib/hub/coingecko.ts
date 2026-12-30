@@ -272,7 +272,7 @@ export function cgAsOf(pool: Pick<CgCoin, "at">[], arrived: number): number {
 /**
  * What the field gets from one answer: its tiles, the gainers and losers that always get a bubble (`up` of them rose,
  * `down` fell: a short side on a day when fewer than CG_MOVERS moved that way), the pool's size `n` (below CG_POOL when
- * too few rows can be used) and the time. How to read this states these counts, never fixed ones.
+ * too few rows can be used) and the time.
  */
 export type CgField = { tiles: HeatTile[]; must: string[]; up: number; down: number; asOf: number; n: number };
 

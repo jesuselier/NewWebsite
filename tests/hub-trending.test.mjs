@@ -386,7 +386,7 @@ test("the view: the frame switch, one table, the live prices through the server'
   assert.match(src, /stepTrend\(/);
   assert.match(src, /<a className="trd-sub" href="#screener" onClick=\{\(e\) => go\(e, m\.netuid\)\}>/);
   assert.match(src, /<th scope="row">/);
-  assert.match(src, /<time dateTime=\{new Date\(m\.at\)\.toISOString\(\)\} title=\{m\.from === undefined \? utcTime\(m\.at\) : /);
+  assert.match(src, /<time dateTime=\{new Date\(m\.at\)\.toISOString\(\)\} title=\{m\.from === undefined \? etTime\(m\.at\) : /);
   // every row is in the HTML: only a class says which wait behind Show all
   assert.ok(!/\.slice\(/.test(src), "no row is left out of the HTML");
   assert.ok(!/dangerouslySetInnerHTML|localStorage/.test(src));

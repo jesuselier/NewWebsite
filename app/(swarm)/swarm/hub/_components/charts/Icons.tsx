@@ -1,7 +1,7 @@
 // The panel header's two icon buttons (HowTo, TableView) and the sidebar's social links: inline SVG in currentColor,
 // decorative (the summary or link that holds each icon carries the accessible name). No hooks: server and client.
 
-/** An "i" in a circle: How to read this. */
+/** An "i" in a circle: How to read this (HowTo), and the Subnet limits footnote (ShortsPanel.tsx). */
 export function InfoIcon() {
   return (
     <svg className="ic" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">

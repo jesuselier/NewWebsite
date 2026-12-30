@@ -47,10 +47,10 @@ test("dereg: EMA vs the next out (the Dec 2 values)", () => {
   assert.equal(vsNext(by(45), dr.next), "+22.4%");
 });
 
-test("dereg tiles: Open slots 28, Next out SN40, #2 margin +4.5%; 132 of 160 used, SN86 and SN16 protected below (info)", () => {
+test("dereg tiles: Open slots 28, Next out SN40, #2 margin +4.5%; 132 of 160 used, SN86 and SN16 protected below", () => {
   assert.equal(freeSlots(data.network), 28);
   const t = deregTiles(data.network, dr.rows, dr.next);
-  assert.equal(`${num(t.used)} of ${num(t.limit)}`, "132 of 160");
+  assert.equal(`${num(data.network.subnetsUsed)} of ${num(data.network.subnetLimit)}`, "132 of 160");
   assert.deepEqual(t.next, { netuid: 40, name: "Ralph" });
   assert.equal(num(t.free), "28");
   assert.equal(t.full, false);
@@ -62,7 +62,7 @@ test("dereg tiles: Open slots 28, Next out SN40, #2 margin +4.5%; 132 of 160 use
   assert.equal(signedPct(t.margin, 1), vsNext(second, dr.next));
   // every slot taken: none open, the next registration removes SN40
   const full = deregTiles({ ...data.network, subnetsUsed: 160, pruneRequiredNow: true }, dr.rows.filter((r) => r.rank !== null), dr.next);
-  assert.deepEqual([full.used, full.free, full.full, full.below], [160, 0, true, []]);
+  assert.deepEqual([full.free, full.full, full.below], [0, true, []]);
   // nobody second: the margin is n/a (null), never a dash
   assert.equal(deregTiles(data.network, [dr.next], dr.next).margin, null);
 });
@@ -195,7 +195,7 @@ test("dereg table: the protected subnets the chart draws come first, so the tabl
 import { readFileSync } from "node:fs";
 import { BT_RPC as V3_RPC, createRpc as v3Rpc, readSnapshot as v3Read, resetBuilders as v3Reset } from "../lib/hub/chain.ts";
 import { buildBittensor as v3Build } from "../lib/hub/bittensor.ts";
-import { lockCost, newSubnets, windowBlocks } from "../lib/hub/staking.ts";
+import { lockCost, newSubnets } from "../lib/hub/staking.ts";
 import { blockHours, registrationText } from "../lib/hub/charts/staking.ts";
 import { SNAP_V3, replayV3 } from "./hub-bt-fixtures.mjs";
 
@@ -233,10 +233,9 @@ test("registration cost: the floor in 21,440 blocks (71.5 hours), the next windo
   assert.equal(((reg.floorBlocks * 12) / 3600).toFixed(2), "71.47");
   assert.equal(reg.nextWindowBlock, SNAP_V3.expected.nextWindowBlock);
   assert.equal(reg.lastRegBlock + reg.rateLimitBlocks, 9_725_595);
-  const wait = windowBlocks(reg, v3raw.block);
+  const wait = reg.nextWindowBlock - v3raw.block;
   assert.equal(wait, 3_519);
   assert.equal(((wait * 12) / 3600).toFixed(1), "11.7");
-  assert.equal(windowBlocks(reg, 9_800_000), 0, "open once the window has passed");
 });
 
 test("open slots: 16 subnets registered in 30 days (216,000 blocks)", () => {
@@ -269,41 +268,30 @@ test("registration cost formula: the branches the live chain does not show", () 
   const text = registrationText(off, v3raw.block, v3.data.subnets);
   assert.equal(text.cost, "271.44 τ");
   assert.equal(text.floorSub, undefined);
-  assert.deepEqual(text.how.map((i) => i.term), ["Next window", "Last registered"]);
 });
 
-test("registration text at block 9,722,076: the tile, its floor sub, 16 new in 30D and the How lines", () => {
+test("registration text at block 9,722,076: the tile, its floor sub and 16 new in 30D", () => {
   const t = registrationText(reg, v3raw.block, v3.data.subnets);
   assert.equal(t.cost, "271.44 τ");
   assert.equal(t.floorSub, "1 τ floor in 71 h");
   assert.equal(t.freshSub, "16 new in 30D");
-  assert.deepEqual(t.how, [
-    { term: "Next window", text: "11.7 h, block 9,725,595" },
-    { term: "Cost decay", text: "0.0126 τ a block" },
-    { term: "Decay interval", text: "14,400 blocks" },
-    { term: "Floor", text: "1 τ at block 9,743,516, 71.5 h" },
-    { term: "Last registered", text: "block 9,714,795" },
-  ]);
   assert.equal(blockHours(300), "1 h");
   assert.equal(blockHours(3_519, 1), "11.7 h");
-  // the window passed and the floor reached
+  // the floor reached
   const later = registrationText({ ...reg, floorBlocks: 0 }, 9_800_000, v3.data.subnets);
   assert.equal(later.floorSub, "at the 1 τ floor");
-  assert.equal(later.how.find((i) => i.term === "Next window").text, "open since block 9,725,595");
-  assert.equal(later.how.find((i) => i.term === "Floor").text, "1 τ, reached");
-  // no cost read: n/a on the tile, no registration lines
+  // no cost read: n/a on the tile
   const none = registrationText(null, v3raw.block, v3.data.subnets);
-  assert.deepEqual([none.cost, none.floorSub, none.how], [null, undefined, []]);
+  assert.deepEqual([none.cost, none.floorSub], [null, undefined]);
   assert.equal(none.freshSub, "16 new in 30D");
-  for (const x of [t.floorSub, t.freshSub, ...t.how.map((i) => i.text)]) assert.ok(!/[–—]/.test(x));
+  for (const x of [t.floorSub, t.freshSub]) assert.ok(!/[–—]/.test(x));
 });
 
-test("Deregistration watch wiring: four tiles, the cost and its floor, 16 new in 30D, the window and decay in How", () => {
+test("Deregistration watch wiring: four tiles, the cost and its floor, 16 new in 30D", () => {
   const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
   assert.match(src, /const reg = d && n \? registrationText\(d\.staking \? d\.staking\.registration : null, n\.block, d\.subnets\) : null;/);
   assert.match(src, /\{ label: "Open slots", value: num\(tiles\.free\), sub: reg \? reg\.freshSub : undefined \}/);
   assert.match(src, /\{ label: "Registration cost", short: "Reg\. cost", value: reg \? reg\.cost : null, sub: reg \? reg\.floorSub : undefined \}/);
-  assert.match(src, /\.\.\.\(reg \? reg\.how : \[\]\),/);
   assert.ok(!/function blockHours/.test(src), "the numbers are worked out in the pure module, where they are tested");
   assert.match(src, /className="bt-dereg"/);
   const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");

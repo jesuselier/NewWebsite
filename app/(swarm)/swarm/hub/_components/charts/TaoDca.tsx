@@ -3,13 +3,13 @@
 import { useCallback, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { DAY_MS } from "@/lib/hub/candles";
 import { DCA_EVERY, dcaFromDays, dcaRangeOptions, parseAmount, pickRange, runDca, utcDayOf, type DcaChoice, type DcaNow, type DcaResult, type DcaWire } from "@/lib/hub/dca";
-import { EVERY_LABEL, amountInput, amountText, dcaAnswer, dcaHow, dcaSource, dcaTable, dcaTiles, layoutDca, roomOf, widest } from "@/lib/hub/charts/dca";
+import { EVERY_LABEL, amountInput, amountText, dcaAnswer, dcaSource, dcaTable, dcaTiles, layoutDca, roomOf, widest } from "@/lib/hub/charts/dca";
 import { livePrice } from "@/lib/hub/live";
 import { emptyModel } from "@/lib/hub/viz/model";
 import { setDca, useDca } from "../dcaStore";
 import { useLiveMids } from "../liveData";
 import ChartFigure from "./ChartFigure";
-import HowTo, { ChartMore } from "./HowTo";
+import { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
 import StatTiles, { TileUnit, type StatTile } from "./StatTiles";
@@ -185,10 +185,7 @@ export default function TaoDca({ series: wire, t0, days, now: served, title }: T
         <p className="c-src">{dcaSource(r)}</p>
       </div>
       <ChartFigure id="dca-f" question={title} answer={r ? dcaAnswer(r) : "No buys in this range."} layout={layout} design="full" className="bt-ts" focusStart="last" />
-      <ChartMore
-        how={r ? <HowTo items={dcaHow(r)} /> : undefined}
-        table={table ? <TableView caption={table.caption} columns={table.columns} rows={table.rows} /> : undefined}
-      />
+      <ChartMore table={table ? <TableView caption={table.caption} columns={table.columns} rows={table.rows} /> : undefined} />
     </>
   );
 }

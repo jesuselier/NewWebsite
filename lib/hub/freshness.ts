@@ -10,7 +10,7 @@
 // minutes while the tab is visible, at once on return, and within a couple of seconds when the CDN handed out an old
 // copy; every minute until Dec 15, 2026, and every half hour from Dec 28 to 30: each new copy of a page is a write that
 // Vercel's plan counts, and Pro has room for this many. Prices, and the changes measured from them, are live between two copies: live.ts).
-import { ageText, utcClock } from "./format.ts";
+import { ageText, etClock } from "./format.ts";
 import type { SourceId } from "./types";
 
 const MIN = 60_000;
@@ -50,11 +50,11 @@ export function freshnessState(source: SourceId, asOf: number, now: number): Fre
 }
 
 /**
- * The header's age note: "updated 22:52 UTC" in the server HTML and at hydration (`now` null: the same text on both,
+ * The header's age note: "as of 5:52 PM ET" in the server HTML and at hydration (`now` null: the same text on both,
  * and no shorter than the relative words that replace it), "updated 12 min ago" afterwards.
  */
 export function ageNote(asOf: number, now: number | null): string {
-  return `updated ${now === null ? utcClock(asOf) : ageText(asOf, now)}`;
+  return now === null ? `as of ${etClock(asOf)}` : `updated ${ageText(asOf, now)}`;
 }
 
 /**

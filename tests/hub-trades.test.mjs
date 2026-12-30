@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import * as W from "../lib/hub/walletBook.ts";
 import { heldAt, worthOver, addUp } from "../lib/hub/bags.ts";
 import { spots } from "../lib/hub/chartTools.ts";
+import { owedAsk, owedTao } from "../lib/hub/myWallet.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const near = (a, b, by = 1e-9) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
@@ -396,4 +397,71 @@ test("marks: a buy is a B in a green circle under its candle, a sell an S in a r
   // only where a member is: the free pages' charts get none
   for (const f of ["subnets/_components/CandleChart.tsx", "price/_components/TaoChart.tsx"]) assert.ok(!/marks=|walletBook|useMarks/.test(read(`app/(swarm)/swarm/${f}`)), f);
   assert.ok(!/from "@\/lib\/hub\/walletBook"/.test(view));
+});
+
+// ---------- staking rewards (Dec 30, 2026; Jesus: "a tracker next to your holdings that tracks how much extra you've earned from staking rewards") ----------
+const RATE = 2e-7; // tokens a block: 0.14% a day
+const earned = (ks, n) => {
+  const { grown, lots } = W.lotsOf(W.storyOf(ks, px), W.beganWith(ks), (m, b) => ks.reduce((s, k) => s + (W.heldAt(k, b - 1).get(m) ?? 0), 0), () => 1, px);
+  const x = ks.reduce((s, k) => s + (new Map(k.fulls.at(-1).h).get(n) ?? 0), 0);
+  return { lot: lots.has(n), by: W.earnedOf(grown.get(n), x, HEAD * 12_000), x };
+};
+const book = (acts, rewards = RATE, start) => find(chain(acts, start, rewards), 1).k;
+
+test("staking rewards: every token held that was not bought, through a second buy and a sale of a part", () => {
+  const start = { x: 0, f: 1000, h: {} };
+  const one = earned([book([{ b: 500_000, tao: -100, h: { 64: 1000 } }], RATE, start)], 64);
+  near(one.by, 1000 * ((1 + RATE * 500_000) - 1), 1e-3);
+  const k = book([{ b: 500_000, tao: -100, h: { 64: 1000 } }, { b: 600_000, tao: -50, h: { 64: 500 } }, { b: 800_000, tao: 70, h: { 64: -700 } }], RATE, start);
+  const three = earned([k], 64);
+  near(three.by, three.x - (1000 + 500 - 700), 1e-3);
+  assert.ok(three.by > 0);
+  // a validator that pays nothing: none, and known
+  near(earned([book([{ b: 500_000, tao: -100, h: { 64: 1000 } }], 0, start)], 64).by, 0, 1e-9);
+});
+
+test("staking rewards start again when all was sold, and two wallets are one", () => {
+  const start = { x: 0, f: 1000, h: {} };
+  const c = chain([{ b: 300_000, tao: -100, h: { 64: 1000 } }], start, RATE);
+  const all = new Map(c.full(500_000 - 1).h).get(64) * (1 + RATE / (1 + RATE * 199_999));
+  const again = earned([book([{ b: 300_000, tao: -100, h: { 64: 1000 } }, { b: 500_000, tao: 100, h: { 64: -all } }, { b: 900_000, tao: -10, h: { 64: 100 } }], RATE, start)], 64);
+  near(again.by, 100 * RATE * 100_000, 1e-3);
+  const a = book([{ b: 500_000, tao: -100, h: { 64: 1000 } }], RATE, start);
+  const b = book([{ b: 700_000, tao: -100, h: { 64: 1000 } }], RATE, start);
+  near(earned([a, b], 64).by, 1000 * RATE * 500_000 + 1000 * RATE * 300_000, 2e-3);
+});
+
+test("staking rewards: tokens nobody can explain are never called rewards", () => {
+  const k = { looks: [], acts: [], fulls: [] };
+  const at = (b, x) => ({ b, t: b * 12_000, x: 1, f: 0, h: x ? [[64, x]] : [] });
+  const known = W.withRead(k, [], [at(999_000, 0), at(999_001, 100), at(HEAD, 160)], [{ b: 999_001, m: [[64, 100, 10]] }]);
+  const { grown } = W.lotsOf(W.storyOf([known], px), W.beganWith([known]), (m, b) => W.heldAt(known, b - 1).get(m) ?? 0, () => 1, px);
+  assert.ok(!W.earnedOf(grown.get(64), 160, HEAD * 12_000), "sent in, or not known: no reward either way");
+  // since the last trade more came than any validator pays
+  assert.equal(W.earnedOf({ b: 1, t: 0, x: 100, grown: 5 }, 160, 86_400_000), null);
+  assert.equal(W.earnedOf({ b: 1, t: 0, x: 100, grown: 5 }, 80, 86_400_000), null);
+  near(W.earnedOf({ b: 1, t: 0, x: 100, grown: 5 }, 100.4, 86_400_000), 5.4);
+  assert.equal(W.earnedOf(undefined, 160, HEAD * 12_000), null);
+});
+
+test("a claim of Root's rewards is a gain, not TAO put in, and is counted as claimed", () => {
+  const at = (b, free, root) => ({ b, t: b * 12_000, x: 1, f: free, h: [[0, free + root]] });
+  const fulls = [at(400_000, 500, 0), at(400_001, 300, 200), at(799_999, 300, 200), at(800_000, 299.9985, 201.5), at(HEAD, 299.9985, 201.5)];
+  const root = { b: 400_001, m: [[0, 200, 200]] };
+  const claimed = W.withRead({ looks: [], fulls: [], acts: [] }, [], fulls, [root, { b: 800_000, m: [] }]);
+  assert.deepEqual(W.storyOf([claimed], px).flows, []);
+  near(W.claimedOf([claimed]), 1.5);
+  // the same TAO sent to the wallet is no claim
+  const sent = W.withRead({ looks: [], fulls: [], acts: [] }, [], [...fulls.slice(0, 3), at(800_000, 301.5, 200), at(HEAD, 301.5, 200)], [root, { b: 800_000, m: [] }]);
+  assert.deepEqual(W.storyOf([sent], px).flows.map((f) => [f.b, f.n, f.tokens]), [[800_000, 0, 1.5]]);
+  near(W.claimedOf([sent]), 0);
+  // it had TAO on Root before what is known begins: what was claimed then is not known
+  assert.equal(W.claimedOf([W.withRead({ looks: [], fulls: [], acts: [] }, [], fulls.slice(1), [])]), null);
+});
+
+test("what waits to be claimed on Root is asked for one wallet and read in TAO", () => {
+  const [method, [name, arg]] = owedAsk(new Uint8Array(32).fill(1));
+  assert.deepEqual([method, name, arg], ["state_call", "BetaBasketRuntimeApi_get_root_basket_owed", `0x${"01".repeat(32)}`]);
+  near(owedTao("0x002f685900000000"), 1.5);
+  assert.match(read("app/(swarm)/swarm/portfolio/_components/past.ts"), /if \(mine\) readOwed\(w\)/, "only for the member's own wallets, and nothing waits for it");
 });

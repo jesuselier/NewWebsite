@@ -16,8 +16,8 @@ const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so
  * hub-bt-recent-v9: 1D and 7D, each subnet's stake in minus stake out checked against its pool, plus the window's
  * chain flow and root change; 0 new requests), secondary the archive's day blocks (`btnet`, hub-bt-net-day-v1 and v2: 30D
  * and 90D, Root TAO 30D and root's share 30 days back). The read gets at most WAIT_MS more than the page's own sources
- * (capped.ts), else this instance's last good answer, as the screener. Tiles, the window toggle, the chart, the table
- * and How to read this are the client part (charts/StakeFlow.tsx); only the Net flow's dollars move live. The views go
+ * (capped.ts), else this instance's last good answer, as the screener. Tiles, the window toggle, the chart and the table
+ * are the client part (charts/StakeFlow.tsx); only the Net flow's dollars move live. The views go
  * to the browser as stakeFlowWire has them (Dec 20, 2026: the daily windows' days as columns, 30D as 90D's last days).
  */
 export default async function StakeFlowPanel({
@@ -38,15 +38,12 @@ export default async function StakeFlowPanel({
   // the day blocks give a window only once some are in (a cold cache has the plan and none)
   const netIn = net && net.days.length ? net : null;
   const st = d && d.staking ? d.staking : null;
-  const root = st ? { rootTao: st.rootTao, stakeTao: st.stakeTao } : null;
   const rootShare = st && st.stakeTao !== null && st.stakeTao > 0 ? st.rootTao / st.stakeTao : null;
   const views =
     ok || netIn
       ? stakeFlowViews({
           flows: ok ? (ok.data.flows ?? null) : null,
-          headTs: ok ? ok.data.headTs : null,
           subnets: d ? d.subnets.map((s) => ({ netuid: s.netuid, name: s.name, poolTao: s.poolTao, registeredAt: s.registeredAt })) : null,
-          root,
           net,
         })
       : null;

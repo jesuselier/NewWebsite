@@ -244,7 +244,6 @@ test("the page is for members, in its own place, and promises nothing", () => {
   const words = ["_views/Crypto.tsx", "_components/Market.tsx", "_components/CoinList.tsx", "_components/CoinCard.tsx", "page.tsx"].map((f) => read(D + f).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")).join("\n")
     + SIGNS.map((s) => s.rule).join() + COIN_PARTS.map((p) => p.rule).join();
   assert.ok(!/fear|greed|guarantee|undervalued|will (rise|grow|go up)|[\u2013\u2014]/i.test(words));
-  assert.match(words, /It says what the market is doing now, not what it does next\./);
   // tried on past prices, the signs said nothing about the next month: written down where the next change would be made
   assert.match(read("design-lab/landing/HUB-NOTES.md"), /## Dec 29, 2026: Crypto\n/);
 });

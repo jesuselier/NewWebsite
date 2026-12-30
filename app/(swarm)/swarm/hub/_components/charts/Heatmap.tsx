@@ -4,17 +4,15 @@ import { Component, Suspense, lazy, useCallback, useDeferredValue, useEffect, us
 import type { AnchorTimes } from "@/lib/hub/bittensorRecent";
 import { hiddenCols, logoSrc, monogram, monogramSlot, type ColKey, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import type { FlowWindow } from "@/lib/hub/subnetFlows";
-import { BUBBLE_AD_HOW, COIN_AD_HOW, COIN_DOWN_HOW, COIN_MOVER_WORDS, HEAT_VIEWS, bubbleHow, coinBubbleHow, coinHow, type HeatView } from "@/lib/hub/charts/bubbleView";
+import { COIN_MOVER_WORDS, HEAT_VIEWS, type HeatView } from "@/lib/hub/charts/bubbleView";
 import {
   MARKET_SIZES,
   MARKET_STEPS,
   MOVER_FLOOR,
-  MOVER_ROWS,
   OTHER_KEY,
   SUBNET_DEFAULT_WINDOW,
   SUBNET_STEPS,
   SUBNET_WINDOWS,
-  edgeWords,
   heatGeometryCache,
   layoutHeatmap,
   marketAnswer,
@@ -40,9 +38,9 @@ import {
   type MoverRow,
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
-import { direction, num, signedPct, utcClock, utcTime } from "@/lib/hub/format";
+import { direction, num, signedPct, etClock } from "@/lib/hub/format";
 import { inDollars, liveHour, liveMarketCoins, liveScreenerItems, liveTaoUsd, type TaoThen } from "@/lib/hub/live";
-import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
+import type { MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import { useCoinGecko } from "../coinStore";
 import { useUnit } from "../../../subnets/_components/unit";
@@ -50,7 +48,7 @@ import { useLiveChain, useLiveMids, useStill } from "../liveData";
 import { dropHeatView, setHeatView, useMarketView, useSubnetView } from "../viewStore";
 import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
-import HowTo, { ChartMore, type HowItem } from "./HowTo";
+import { ChartMore } from "./HowTo";
 import Seg from "./Seg";
 import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
@@ -331,8 +329,6 @@ function chipOf(x: number) {
 export type MarketHeatmapProps = {
   /** The perps in the heatmap (lib/hub/market.ts marketCoins), largest volume first. */
   coins: MarketCoin[];
-  /** How many perps the marks read listed, delisted ones left out (the heatmap shows those with a mark and 24H volume). */
-  listed: number;
   /** When the marks were read (ms): live mids read after it move the prices, changes and colours. */
   asOf: number;
   title: string;
@@ -419,30 +415,29 @@ function MoverList({
  * Hyperliquid's own names, no logos. Three tiles (perps up in 24h of all shown, the 24h change weighted by the tiles'
  * size, the largest move of a perp with MOVER_MIN_VOL_USD or more of 24h volume) with the size toggle on their row (it
  * names the size, so no unit line), the figure, then the Gainers and Losers 24H lists (the same floor) with the macro
- * calendar beside them, under them in a narrower body (`macro`, Dec 21, 2026); How to read this and the table under it,
- * from the icons in the header. Tile area: 24h volume by default, or open interest (the
+ * calendar beside them, under them in a narrower body (`macro`, Dec 21, 2026); the table under it,
+ * from the icon in the header. Tile area: 24h volume by default, or open interest (the
  * server's, until the next refresh); colour: the 24h change on the 7-step scale, of the live mid once one is newer than
  * the marks (lib/hub/live.ts liveMarketCoins: the same formula and steps as the server's marks). The lists' members
  * and order are fixed when the coins arrive (the first render, then each page refresh) from the prices shown then;
  * between refreshes only their numbers move.
  */
-export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }: MarketHeatmapProps) {
+export function MarketHeatmapBody({ coins: served, asOf, title, macro }: MarketHeatmapProps) {
   const hl = useLiveMids();
   const coins = useMemo(() => liveMarketCoins(served, asOf, hl), [served, asOf, hl]);
-  const readAt = hl && hl.t > asOf ? hl.t : asOf;
   const view = useMarketView();
   // the Bubbles view's coins (Jesus, Dec 17, 2026: "put top 100 coins by market cap only on crypto bubblemaps"):
   // CoinGecko's largest real coins, asked only while Bubbles is shown (coinStore.ts, lib/hub/coingecko.ts); until the
   // first answer the tiles stay, and while none can be used the field shows the perps as before. The field's data never
   // follows the switch's urgent `view`, only the answer: on a tap of Tiles the figure still shows the field until its
   // deferred render (HeatFigure figView), and a field handed the perps in that render placed 100 new bodies before the
-  // tap could paint (Dec 17, 2026 review: a 370 ms click on desktop). How to read this and the size switch follow `view`
+  // tap could paint (Dec 17, 2026 review: a 370 ms click on desktop). The size switch follows `view`
   const cg = useCoinGecko(view === "bubbles");
   const coinField = cg.status === "ok" ? cg.field : null;
   const coinsOn = view === "bubbles" && cg.status !== "down";
   // the field's source under it, on the legend's line, while it shows the coins (the panel's source line and stamp stay
   // Hyperliquid's perps, as the tiles, Up 24H, the weighted change, Top mover and the lists are)
-  const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${utcClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);
+  const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${etClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
@@ -470,7 +465,6 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
   // the Bubbles field always holds the perps the panel names: the Top mover and the Gainers and Losers lists' members
   const topCoin = stats.top ? stats.top.coin : null;
   const must = useMemo(() => [...(topCoin ? [topCoin] : []), ...lists.order.up, ...lists.order.down], [topCoin, lists]);
-  const thousands = thousandPerps(coins);
   // the table: the same element until the coins change, so a switch of the view or the size never renders it again
   const table = useMemo(
     () => (
@@ -482,36 +476,6 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
     ),
     [coins],
   );
-  const how: HowItem[] = [
-    { term: "Size", text: by === "vol" ? "24H trading volume, USD" : "Open interest times the mark price, USD" },
-    { term: "Colour", text: `24H change of the price as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(MARKET_STEPS)}` },
-    { term: "Price", text: "Hyperliquid's mid, live; the 24H change is measured from the mark 24 hours ago" },
-    { term: "Up 24H", text: "perps whose 24H change reads +0.01% or more" },
-    { term: "Weighted", text: `the 24H change weighted by ${by === "vol" ? "24H volume" : "open interest"}, the tiles' size` },
-    {
-      term: "Top mover",
-      text: `the largest 24H move, up or down, of the ${num(stats.pool)} perps with ${MOVER_FLOOR} or more of 24H volume, in either size view`,
-    },
-    {
-      term: "Gainers",
-      text: `the ${MOVER_ROWS} largest 24H rises of those perps, Losers the ${MOVER_ROWS} largest falls; ordered at each page refresh, prices live, a row whose change crosses zero leaves until the next one`,
-    },
-    { term: "Perps", text: `${num(coins.length)} of the ${num(listed)} listed on Hyperliquid's main market: each one with a mark and 24H volume, largest volume first` },
-    {
-      term: "Names",
-      text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
-    },
-    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices live, last at ${utcTime(readAt)}` },
-    { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
-    { term: "US macro", text: "Fed and BLS schedules, in US Eastern time" },
-    // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was): CoinGecko's coins, or the
-    // perps until CoinGecko's list arrives or while it cannot be read
-    ...(view === "bubbles"
-      ? coinField
-        ? [{ term: "Bubbles", text: coinBubbleHow(coinField.up, coinField.down, coinField.n) }, ...coinHow(coinField.asOf, coinField.n), { term: "Ad", text: COIN_AD_HOW }]
-        : [{ term: "Bubbles", text: bubbleHow("mkt") }, ...(cg.status === "down" ? [{ term: "CoinGecko", text: COIN_DOWN_HOW }] : []), { term: "Ad", text: BUBBLE_AD_HOW }]
-      : []),
-  ];
   return (
     <div className="hm-body" ref={wrap}>
       <div className="c-top">
@@ -583,7 +547,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
         ) : null}
         {macro ? <div className="hm-mac">{macro}</div> : null}
       </div>
-      <ChartMore how={<HowTo items={how} />} table={table} />
+      <ChartMore table={table} />
     </div>
   );
 }
@@ -749,26 +713,6 @@ export function SubnetHeatmapBody({
     ),
     [items, shown, gone, area, win.label, usd],
   );
-  const how: HowItem[] = [
-    { term: "Size", text: "Market cap, the screener's, as of the page's last refresh" },
-    { term: "Colour", text: `${win.label} change as the tile shows it: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(SUBNET_STEPS[shown])}` },
-    {
-      term: "Shades",
-      text: `${windows.map((w) => `${w.label} ${edgeWords(SUBNET_STEPS[w.value])}`).join(", ")}: each window's own, set from the moves of Dec 4, 2026`,
-    },
-    { term: `Up ${win.label}`, text: `subnets whose ${win.label} change reads +0.01% or more` },
-    { term: "Weighted", text: `the ${win.label} change weighted by market cap` },
-    { term: "Top mover", text: `the largest ${win.label} move of a subnet with ${subnetMoverFloor(usd)} market cap or more` },
-    // a label and number line (final review fixes, Dec 15, 2026); the footer's Subnet gainers, losers says the rest
-    { term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${subnetMoverFloor(usd)} market cap or more` },
-    { term: "Subnets", text: num(items.length) },
-    { term: "Price", text: "every subnet's alpha price at the newest block, live" },
-    { term: h1Off ? "1D" : "1H 1D", text: "against recent archive blocks" },
-    { term: "1W", text: "against the daily archive history" },
-    { term: "Open", text: "a tile opens its detail below, on the same window; Escape closes it" },
-    { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
-    ...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("sn", win.label) }] : []),
-  ];
   return (
     // Escape (when the plot's tooltip is already closed) closes the detail and returns focus to the plot
     <div
@@ -884,7 +828,7 @@ export function SubnetHeatmapBody({
           />
         </div>
       ) : null}
-      <ChartMore how={<HowTo items={how} />} table={table} />
+      <ChartMore table={table} />
     </div>
   );
 }

@@ -121,7 +121,6 @@ const open = (block, n) => {
   return BigInt(r[7]) > 0n || BigInt(r[8]) > 0n;
 };
 const abs = (x) => (x < 0n ? -x : x);
-const howOf = (v) => Object.fromEntries(v.how.map((h) => [h.term, h.text]));
 
 test("pool tax: the runtime's per-block fraction, ported, and the rate's schedule as read on the chain", () => {
   // pool_liquidity_tax_fraction_q64(1800), the runtime's own Q64 maths: 7.5514e-8 a block
@@ -248,20 +247,12 @@ test("runtime 508: the live 1D's start to the fixture's head (9,734,452 to 9,741
     assert.equal(f.sums[win].poolTao, Number(pools) / 1e9, `${win} pools`);
     assert.ok(Number(net) !== 0);
   }
-  // the panel: Pool check after the pool tax, its Pool tax line, every tile with a number
+  // the panel: every tile with a number
   const subnets = at(HEAD).rows.filter((r) => r[0] > 0 && r[1] !== null).map((r) => ({ netuid: r[0], name: `n${r[0]}`, poolTao: Number(BigInt(r[4])) / 1e9, registeredAt: r[1] }));
-  const v = recentView("1D", f, at(HEAD).ts, subnets, null, null);
+  const v = recentView("1D", f, subnets);
   assert.equal(v.ok, true);
-  const how = howOf(v);
-  assert.equal(how["Pool check"], "66 of 139 within 0.05 τ after the pool tax");
-  assert.equal(how["Pool tax"], "-596 τ on the subnets compared, 18% a year from block 9,737,501");
-  assert.equal(how["Left out"], "SN137: pool off by over 1 τ and 1% of the flow, no position open");
   assert.equal(stakeFlowTiles(v, null, null).length, 4);
   assert.ok(!JSON.stringify(v).includes("n/a"));
-  assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(v.how)));
-  const w = howOf(recentView("7D", f, at(HEAD).ts, subnets, null, null));
-  assert.equal(w["Pool check"], "64 of 136 within 0.05 τ after the pool tax");
-  assert.equal(w["Pool tax"], "-594 τ on the subnets compared, 18% a year from block 9,737,501");
 });
 
 test("runtime 508: a window wholly after the switch, and one before it, read as before", () => {
@@ -271,20 +262,18 @@ test("runtime 508: a window wholly after the switch, and one before it, read as 
   assert.deepEqual(a.check.d1, { compared: 139, within: 133 });
   assert.deepEqual(a.leftOut.d1, []);
   assert.ok(a.off.d1.every((n) => open(9_737_442, n) || open(9_737_741, n)));
-  // 9,737,741 to the head, every block taxed: the Pool tax line has no first block (the window's own first)
+  // 9,737,741 to the head, every block taxed: the first taxed block is the window's own first
   const b = flowsAt(HEAD, 9_737_741, null);
   assert.equal(flowsOn(b, "d1"), true);
   assert.deepEqual(b.check.d1, { compared: 139, within: 90 });
   assert.equal(b.sums.d1.tax.from, 9_737_742);
-  assert.equal(howOf(recentView("1D", b, at(HEAD).ts, null, null, null))["Pool tax"], "-560 τ on the subnets compared, 18% a year");
-  // all on 507, before the tax: unchanged (79 of 139, SN104 left out), no Pool tax line
+  assert.equal(b.sums.d1.tax.bps, 1800);
+  assert.equal(Math.round(b.sums.d1.tax.tao), 560);
+  // all on 507, before the tax: unchanged (79 of 139, SN104 left out), no pool tax
   const c = flowsAt(9_737_440, D1, null);
   assert.deepEqual(c.check.d1, { compared: 139, within: 79 });
   assert.deepEqual(c.leftOut.d1, [104]);
   assert.equal(c.sums.d1.tax, undefined);
-  const how = howOf(recentView("1D", c, at(9_737_440).ts, null, null, null));
-  assert.equal(how["Pool check"], "79 of 139 within 0.05 τ");
-  assert.equal(how["Pool tax"], undefined);
 });
 
 test("runtime 508: the guard still hides a window whose counters are really off, and one whose tax rate is not known", () => {
@@ -316,16 +305,14 @@ test("runtime 508: the guard still hides a window whose counters are really off,
   const all = flowsAt(HEAD, D1, null, { edit: nudge(new Set(balanced)) });
   assert.equal(flowsOn(all, "d1"), false);
   assert.deepEqual(all.check.d1, { compared: 139, within: 0 });
-  // a rate the schedule does not explain (0 at the start, 2,000 at the head): not shown, said in the log and in How
+  // a rate the schedule does not explain (0 at the start, 2,000 at the head): not shown, said in the log
   const warned = [];
   const unknown = flowsAt(HEAD, D1, null, { rates: [0, 2000], warned });
   assert.equal(flowsOn(unknown, "d1"), false);
   assert.equal(unknown.sums.d1.tax, null);
   assert.ok(warned.some((w) => /the pool tax rate reads 0 bps at block 9734452 and 2000 at 9741752, which POOL_TAX_RATES does not explain; no flows shown/.test(w)));
-  const v = recentView("1D", unknown, at(HEAD).ts, null, null, null);
+  const v = recentView("1D", unknown, null);
   assert.equal(v.ok, false);
-  assert.equal(howOf(v)["Pool check"], "pool tax rate not known for the window, no flows shown");
-  assert.equal(howOf(v)["Pool tax"], undefined);
   assert.deepEqual(stakeFlowTiles(v, null, null).map((t) => t.label), ["Root TAO 1D"], "no flow tile, never n/a");
   // a runtime without the item (no rate read): the schedule
   const none = flowsAt(HEAD, D1, null, { rates: [null, null] });
@@ -425,7 +412,7 @@ test("pool tax: the seed script refuses a head rate the rows do not have, and no
   assert.deepEqual(newer.fail, []);
   assert.match(newer.notes[0], /runtime 509, newer than 508.*POOL_TAX_SPEC/);
   assert.ok(![...changed.fail, ...newer.notes].some((t) => /[\u2013\u2014]/.test(t)));
-  // the pool tax burn (Dec 17, 2026): RemovalMode at the head, read Burn, must stay what Supply's How says
+  // the pool tax burn (Dec 17, 2026): RemovalMode at the head, read Burn, must stay what the burn's numbers assume
   assert.deepEqual(poolTaxCanary(1800, head, "Burn"), { fail: [], notes: [] });
   const recycle = poolTaxCanary(1800, head, "Recycle");
   assert.equal(recycle.fail.length, 1);
@@ -485,18 +472,16 @@ test("runtime 508: the 30D and 90D day pair across the switch (9,734,400 to 9,74
   let net = 0n;
   for (const f of p.flows) net += BigInt(rowOf(9_741_600, f.netuid)[2]) - BigInt(rowOf(9_734_400, f.netuid)[2]);
   assert.equal(p.net, net);
-  // as a window: whole, with the Pool tax in How
+  // as a window: whole, with its pool tax
   const w = flowWindow([9_734_400, 9_741_600], [a, b]);
   assert.equal(w.complete, true);
   assert.deepEqual(w.tax, { tao: 568.368920733, bps: 1800, from: 9_737_501 });
   const net2 = { head: 9_741_855, d30: [], f30: [9_734_400, 9_741_600], f90: [9_734_400, 9_741_600], monthly: [], days: [a, b] };
-  const v = windowView("30D", net2, null, null);
+  const v = windowView("30D", net2, null);
   assert.equal(v.ok, true);
-  const how = howOf(v);
-  assert.equal(how["Pool check"], `${p.off.length + 1} subnet days over 0.05 τ after the pool tax`);
-  assert.equal(how["Pool tax"], "-568 τ on the subnets compared, 18% a year from block 9,737,501");
-  assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(v.how)));
-  // a pair before the switch: no tax, no Pool tax line
+  assert.equal(w.offBy.reduce((s, x) => s + x.days, 0), p.off.length);
+  assert.equal(w.leftOut, 1);
+  // a pair before the switch: no tax
   const before = dayPair(netDayAt(9_734_400), netDayAt(9_737_440));
   assert.deepEqual([before.tax, before.taxFrom], [0n, null]);
 });

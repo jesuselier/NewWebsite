@@ -3,9 +3,9 @@
 import { useMemo, useState, type MouseEvent } from "react";
 import { moneyText, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import { hourAt, type AnchorTimes } from "@/lib/hub/bittensorRecent";
-import { compactUsd, utcTime } from "@/lib/hub/format";
+import { etTime } from "@/lib/hub/format";
 import { liveScreenerItems, liveTaoUsd, type LiveChain } from "@/lib/hub/live";
-import { LOW_VOLUME_USD, lowVolume } from "@/lib/hub/marketDay";
+import { lowVolume } from "@/lib/hub/marketDay";
 import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, movedAt, stepTrend, trendFits, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
 import { useUnit } from "../../../subnets/_components/unit";
 import { useNow } from "../clock";
@@ -13,7 +13,6 @@ import { useLiveChain, useLiveMids } from "../liveData";
 import { quickGo } from "../quickFindStore";
 import ScreenerLogo from "../ScreenerLogo";
 import type { TaoUsd } from "../SubnetDetail";
-import HowTo, { ChartMore } from "./HowTo";
 import Seg from "./Seg";
 import { SubnetChange } from "./SubnetText";
 
@@ -30,8 +29,6 @@ export type TrendingViewProps = {
   readAt: number;
   /** When the 1H and 4H prices were read (bittensorRecent.ts anchorTimes). */
   anchorTs: AnchorTimes;
-  /** The oldest reading's time: the list looks back to here, at most a day. */
-  since: number;
   /** The page's TAO price, for the amounts in dollars and the mark on a hardly traded subnet (null: none). */
   taoUsd: TaoUsd | null;
   renderedAt: number;
@@ -72,7 +69,7 @@ function each(moves: TrendMoves, step: (moves: TrendMove[], key: TrendKey) => Tr
  * show (eight on a phone), the rest behind Show all (all of them without JavaScript). A
  * subnet's name opens its row in the screener.
  */
-export default function TrendingView({ moves, items, block, readAt, anchorTs, since, taoUsd, renderedAt }: TrendingViewProps) {
+export default function TrendingView({ moves, items, block, readAt, anchorTs, taoUsd, renderedAt }: TrendingViewProps) {
   // it opens on the time frame that has moves to show
   const [key, setKey] = useState<TrendKey>(moves.h1.length || !moves.h4.length ? "h1" : "h4");
   const [all, setAll] = useState(false);
@@ -174,7 +171,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
                   <td className="n trd-x num">{it.marketCapTao === null ? "" : moneyText("marketCapTao", it.marketCapTao, usd)}</td>
                   <td className="n trd-x num">{it.vol24h === null ? "" : moneyText("vol24h", it.vol24h, usd)}</td>
                   <td className="n">
-                    <time dateTime={new Date(m.at).toISOString()} title={m.from === undefined ? utcTime(m.at) : `${utcTime(m.from)} to ${utcTime(m.at)}`}>
+                    <time dateTime={new Date(m.at).toISOString()} title={m.from === undefined ? etTime(m.at) : `${etTime(m.from)} to ${etTime(m.at)}`}>
                       {moveAge(m.at, now, m.from)}
                     </time>
                   </td>
@@ -191,21 +188,6 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
       ) : (
         <div className="snt-down">{`No move over 5% in ${span.label}`}</div>
       )}
-      <ChartMore
-        how={
-          <HowTo
-            items={[
-              { term: "Trending", text: "subnets whose price moved over 5% within the time frame, up or down, in the last day" },
-              { term: "Order", text: "the newest move on top, one row a subnet" },
-              { term: "Move", text: "the TAO price's largest change while the move lasts; it ends back under 3%" },
-              { term: "Moved", text: "the first reading past 5%; <12 min ago: some time since then" },
-              { term: "Price", text: "each subnet's alpha price; MCap and Vol 24H as in the Subnet screener" },
-              { term: "Low volume", text: `under ${compactUsd(LOW_VOLUME_USD)} traded in 24 hours: a few trades can move the price` },
-              { term: "Readings since", text: utcTime(since) },
-            ]}
-          />
-        }
-      />
     </>
   );
 }

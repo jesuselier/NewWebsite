@@ -4,7 +4,8 @@ import { InfoIcon } from "./Icons";
 export type HowItem = { term: string; text: ReactNode };
 
 /**
- * "How to read this": the panel's data lines (totals, read times, counts), one short line each. A native
+ * "How to read this" on the burns, gamma and Venice pages (no panel of the hub has one: Jesus, Dec 30, 2026, took off the
+ * explanations nobody reads): the panel's data lines (totals, read times, counts), one short line each. A native
  * details element, closed by default, that works without JavaScript and for screen readers. Its summary is an icon
  * button (aria-label "How to read this") that CSS places at the right end of the panel's header (hub.css "panel
  * tools"); the list opens full width where the details sits, under the chart. No hooks: usable from the server

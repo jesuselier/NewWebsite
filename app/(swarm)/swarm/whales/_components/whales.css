@@ -9,7 +9,6 @@
 .tm-none { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 .tm-flat { font-weight: 600; color: var(--swarm-text-muted); }
 .tm-tick { border-radius: 4px; }
-.wh .hr { margin-top: 32px; }
 .wh-picks { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 32px; } .wh-picks > :nth-child(3) { margin-left: auto; }
 /* everybody's in one line, and the time and the unit of every number beside it */
 .wh-over { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: 24px; } .wh-over .wh-picks { margin: 0 0 0 auto; }
@@ -86,6 +85,8 @@
 .wh-star { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .wh-star path { fill: none; stroke: var(--swarm-text-muted); stroke-width: 1.5; stroke-linejoin: round; }
 .wh-star[aria-pressed="true"] path { fill: var(--on); stroke: var(--on); }
+.wh-star .al-i { color: var(--swarm-text-muted); } .wh-star .al-i path { stroke: currentColor; stroke-width: 1.8; } .wh-star:is([data-has], [data-on]) .al-i { color: var(--on); } .wh-star:is([data-has], [data-on]) .al-i path { fill: currentColor; }
+.wh-acts { display: flex; flex: none; gap: 4px; }
 @media (hover: hover) { .wh-star:hover { background: var(--ctl); } }
 
 /* ---------- the live tape ---------- */
@@ -118,6 +119,7 @@
 .wh-nums dd .wh-flat { font-size: 15px; }
 .wh-nums dd [data-tone] { color: var(--t); }
 .wh-px { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 16px 0 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.wh-ways { display: flex; gap: 8px; margin: 16px 0 0; } .wh-ways a { flex: 1; justify-content: center; height: 44px; padding: 0 16px; border-color: transparent; border-radius: 999px; background: var(--ctl); font-size: 15px; text-decoration: none; }
 .wh-px strong { font: 800 34px/1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); font-variant-numeric: tabular-nums; }
 .wh-px b { font: 600 17px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
 .wh-nums .wh-score { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 17px; }
@@ -174,7 +176,9 @@
 }
 /* a narrow card, on a phone or in a small tile of the terminal: a row is two lines */
 .wh-card, .tm-body { container: wh / inline-size; }
-@container wh (max-width: 239px) { .wh-t, .wh-flow p > i { display: none; } .wh-trades button { grid-template-columns: 56px minmax(0, 1fr) auto; } }
+/* on a laptop the tile beside the chart: when it was stays, whose it was goes first (Dec 30, 2026; it was the other way round) */
+@container wh (max-width: 239px) { .wh-flow p > i { display: none; } .wh-trades button { grid-template-columns: 28px 48px minmax(0, 1fr) auto; } }
+@container wh (max-width: 211px) { .wh-own .wh-trades button > i { display: none; } }
 @container wh (max-width: 620px) {
   .wh-bar .sn-pick { width: 100%; } .wh-bar .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
   .wh-bar .sg-find, .wh-bar .sg-find input { width: 100%; }

@@ -145,13 +145,33 @@ export function direction(x: number | null | undefined, decimals = 2): "up" | "d
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-/** "Dec 2, 14:32 UTC" (always UTC, so the server's HTML and the browser agree). */
-export function utcTime(ms: number): string {
+// Every time of day on the site is New York's (Dec 30, 2026; the Portfolio's trades said UTC and the card on its chart ET).
+// A day of candles or burns stays Bittensor's own, which turns at 00:00 UTC: utcDay.
+/** New York's clock at `ms`, to be read with the getUTC functions: summer time is from the second Sunday of March to the first of November, at 2 in the morning. */
+function newYork(ms: number): Date {
+  const y = new Date(ms).getUTCFullYear();
+  const sunday = (month: number, nth: number) => Date.UTC(y, month, 7 * nth - ((new Date(Date.UTC(y, month, 1)).getUTCDay() + 6) % 7));
+  const summer = ms >= sunday(2, 2) + 7 * 3_600_000 && ms < sunday(10, 1) + 6 * 3_600_000;
+  return new Date(ms - (summer ? 4 : 5) * 3_600_000);
+}
+
+/** "2:32 PM ET", with `seconds` "2:32:05 PM ET". */
+export function etClock(ms: number, seconds = false): string {
   if (!ok(ms)) return NA;
-  const d = new Date(ms);
-  const hh = String(d.getUTCHours()).padStart(2, "0");
-  const mm = String(d.getUTCMinutes()).padStart(2, "0");
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${hh}:${mm} UTC`;
+  const d = newYork(ms);
+  const h = d.getUTCHours();
+  const two = (x: number) => String(x).padStart(2, "0");
+  return `${h % 12 || 12}:${two(d.getUTCMinutes())}${seconds ? `:${two(d.getUTCSeconds())}` : ""} ${h < 12 ? "AM" : "PM"} ET`;
+}
+
+/** "Dec 2" (New York's day). */
+export function etDay(ms: number): string {
+  return ok(ms) ? utcDay(newYork(ms).getTime()) : NA;
+}
+
+/** "Dec 2, 2:32 PM ET". */
+export function etTime(ms: number): string {
+  return ok(ms) ? `${etDay(ms)}, ${etClock(ms)}` : NA;
 }
 
 /** "Dec 2" (UTC day). */
@@ -186,13 +206,6 @@ export function sharePct(x: number | null | undefined): string {
 export function protectionDays(x: number | null | undefined): string {
   if (!ok(x)) return NA;
   return num(Math.max(0.1, x), 1);
-}
-
-/** "14:32 UTC" (the time of day only, UTC). */
-export function utcClock(ms: number): string {
-  if (!ok(ms)) return NA;
-  const d = new Date(ms);
-  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} UTC`;
 }
 
 // ---------- shorter numbers for the page's data (Dec 20, 2026)

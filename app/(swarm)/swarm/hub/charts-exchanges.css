@@ -8,7 +8,7 @@
    Phones (the panel body under 600 px): each row is a card in the same table (name and chip on its first line, the use,
    then the offer); the header row is visually hidden, never removed, so nothing scrolls sideways at 320 px. */
 
-/* no info or table icon here, so the title keeps no icon-height row on phones and touch screens */
+/* no table icon here, so the title keeps no icon-height row on phones and touch screens */
 .xch > .p-head > .p-title { min-height: 0; }
 .xch > .p-body { padding-bottom: 6px; }
 

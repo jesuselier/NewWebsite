@@ -23,7 +23,7 @@ import {
   marketTiles,
   subnetTiles,
 } from "../lib/hub/charts/heatmap.ts";
-import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_AD_HOW, BUBBLE_DESK_H, HEAT_VIEW_DEFAULTS, bubbleHeight, bubbleHow, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
+import { HEAT_VIEWS, HEAT_VIEW_KEYS, BUBBLE_DESK_H, HEAT_VIEW_DEFAULTS, bubbleHeight, bubbleTier, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
 import {
   CAP_LEAD,
   H_STEP,
@@ -763,22 +763,8 @@ test("the View switch: Tiles first; the crypto heatmap opens on Bubbles, the sub
 test("no JavaScript: no switch, the tiles as they were", () => {
   const css = read(`${HUB}charts-heatmap.css`);
   assert.ok(css.includes("html:not([data-js]) .hm .hm-view { display: none; }"));
-  // the How to read this lines and the c-unit for Bubbles only while it is shown; the server renders Tiles
+  // the c-unit for Bubbles only while it is shown; the server renders Tiles
   const hm = read(`${C}Heatmap.tsx`);
-  // the crypto heatmap's: CoinGecko's coins (Dec 17, 2026), or the perps until CoinGecko's list arrives or while it
-  // cannot be read
-  assert.ok(
-    hm.includes(
-      '? [{ term: "Bubbles", text: coinBubbleHow(coinField.up, coinField.down, coinField.n) }, ...coinHow(coinField.asOf, coinField.n), { term: "Ad", text: COIN_AD_HOW }]',
-    ),
-  );
-  assert.ok(
-    hm.includes(
-      ': [{ term: "Bubbles", text: bubbleHow("mkt") }, ...(cg.status === "down" ? [{ term: "CoinGecko", text: COIN_DOWN_HOW }] : []), { term: "Ad", text: BUBBLE_AD_HOW }]',
-    ),
-  );
-  assert.ok(/\.\.\.\(view === "bubbles"\s*\? coinField\s*\?/.test(hm));
-  assert.ok(hm.includes('...(view === "bubbles" ? [{ term: "Bubbles", text: bubbleHow("sn", win.label) }] : []),'));
   assert.ok(hm.includes('<p className="c-unit">Area: market cap</p>'));
 });
 
@@ -837,16 +823,7 @@ test("no request-time API and no data read in the new files", () => {
   }
 });
 
-test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
-  assert.equal(
-    bubbleHow("mkt"),
-    "the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, 100 in all (45 on tablets, 30 on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; perps without a 24H reading are left out; drag or fling them, they float back",
-  );
-  assert.equal(
-    bubbleHow("sn", "1D"),
-    "the Top mover, the Gainers and Losers, then the largest subnets by market cap, 100 in all (45 on tablets, 30 on phones); size by the 1D move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; subnets without a 1D reading are left out; drag or fling them, they float back; a tap opens one",
-  );
-  assert.equal(BUBBLE_AD_HOW, "the BTCC bubble is an ad, not a perp: no number, tile or table counts it");
+test("the ad's lines and the panel's labels: no dashes, no cadence", () => {
   const CADENCE = [
     /\b(?:10|ten)[\s-]*min(?:ute)?s?\b/i,
     /\bevery\s+(?:\d+\s+|few\s+|couple\s+(?:of\s+)?|other\s+|several\s+)?min(?:ute)?s?\b/i,
@@ -854,7 +831,7 @@ test("How to read this: the Bubbles lines, no dashes, no cadence", () => {
     /\b\d+[\s-]*min(?:ute)?s?\s+(?:[a-z]+\s+)?(?:snapshot|read|refresh|update|re-save)s?\b/i,
     /\b600\s*s(?:ec(?:ond)?s?)?\b/i,
   ];
-  for (const s of [bubbleHow("mkt"), bubbleHow("sn", "1H"), bubbleHow("sn", "1W"), BUBBLE_AD_HOW, BTCC_AD.label, ...BTCC_AD.lines]) {
+  for (const s of [BTCC_AD.label, ...BTCC_AD.lines]) {
     assert.ok(!/[–—]/.test(s), s);
     assert.ok(!CADENCE.some((re) => re.test(s)), s);
     assert.ok(!/locked in|forever|for life|lifetime|coming soon|\bn\/a\b/i.test(s), s);

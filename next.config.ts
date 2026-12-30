@@ -8,8 +8,6 @@ const SWARM_HOST = [{ type: "host" as const, value: "(?:www\\.)?joinswarm\\.ai" 
 const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.com" }];
 
 const nextConfig: NextConfig = {
-  // The Swarm 404 route reads the built page; keep it in that route's server bundle.
-  outputFileTracingIncludes: { "/swarm/page-not-found": ["./public/swarm-site/404.html"] },
   async headers() {
     return [
       // The hub's coin logos (public/swarm/coins/<version>/<NAME>.webp) and the BTCC ad's (public/swarm/coins/btcc-v1): a
@@ -52,8 +50,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm/gamma", has: SITE_HOST, destination: "https://www.joinswarm.ai/gamma", permanent: false },
       // nor the Venice page's (Dec 28, 2026)
       { source: "/swarm/venice", has: SITE_HOST, destination: "https://www.joinswarm.ai/venice", permanent: false },
-      // nor the quiz's (Dec 21, 2026)
-      { source: "/swarm/smart", has: SITE_HOST, destination: "https://www.joinswarm.ai/smart", permanent: false },
+      // The quiz is off the site (Jesus, Dec 30, 2026: "Quiz is bloat imo. We should probably just take it off"). Its
+      // address was shared on X, so it still leads to the front page, here and on joinswarm.ai below.
+      { source: "/swarm/smart", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // nor the tier list's (Dec 24, 2026), page and files
       { source: "/swarm/tierlist", has: SITE_HOST, destination: "https://www.joinswarm.ai/tierlist", permanent: false },
       { source: "/swarm/tier-list/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/tierlist", permanent: false },
@@ -80,7 +79,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm/burns", has: SWARM_HOST, destination: "/burns", permanent: true },
       { source: "/swarm/gamma", has: SWARM_HOST, destination: "/gamma", permanent: true },
       { source: "/swarm/venice", has: SWARM_HOST, destination: "/venice", permanent: true },
-      { source: "/swarm/smart", has: SWARM_HOST, destination: "/smart", permanent: true },
+      // the quiz's old address; temporary, so that no browser remembers it for good
+      { source: "/smart", has: SWARM_HOST, destination: "/", permanent: false },
+      { source: "/swarm/smart", has: SWARM_HOST, destination: "/", permanent: false },
       { source: "/swarm/tierlist", has: SWARM_HOST, destination: "/tierlist", permanent: true },
       { source: "/swarm/subnets/:path*", has: SWARM_HOST, destination: "/subnets/:path*", permanent: true },
       { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate|welcome)", has: SWARM_HOST, destination: "/:page", permanent: true },
@@ -105,8 +106,6 @@ const nextConfig: NextConfig = {
         { source: "/gamma", has: SWARM_HOST, destination: "/swarm/gamma" },
         // Venice AI's burns (Dec 28, 2026), the same way
         { source: "/venice", has: SWARM_HOST, destination: "/swarm/venice" },
-        // the quiz (Dec 21, 2026), the same way
-        { source: "/smart", has: SWARM_HOST, destination: "/swarm/smart" },
         // the tier list (Dec 24, 2026), the same way
         { source: "/tierlist", has: SWARM_HOST, destination: "/swarm/tierlist" },
         // the subnet pages (Dec 26, 2026): the list, and one page for each subnet ("/subnets/64-chutes"),
@@ -127,14 +126,12 @@ const nextConfig: NextConfig = {
           has: SWARM_HOST,
           destination: "/swarm-site/apple-developer-merchantid-domain-association",
         },
-        // The built 404 page is a public file too: answer its own URL with a real 404, not a 200 copy of the page.
-        { source: "/swarm-site/404.html", has: SWARM_HOST, destination: "/swarm/page-not-found" },
         // Keep last. Every other joinswarm.ai path gets the Swarm 404 page with a real 404 status (not a redirect
         // home, which Google treats as a soft 404), so martinezaccess.com pages and files never render under the
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|bittensor$|hub$|whales$|terminal$|trending$|portfolio$|crypto$|affiliate$|burns$|gamma$|venice$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|bittensor$|hub$|whales$|terminal$|trending$|portfolio$|crypto$|affiliate$|burns$|gamma$|venice$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },

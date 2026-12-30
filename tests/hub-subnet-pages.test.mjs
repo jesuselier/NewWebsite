@@ -382,7 +382,7 @@ test("two side by side: the address names both, each row is the two pages' own r
   assert.ok(!/[\u2013\u2014]|better|winner|\bbuy\b/i.test(text), text);
 });
 
-test("the finder: a number's own subnet first, then names that start with the words; on every Swarm page's bar but the quiz's", () => {
+test("the finder: a number's own subnet first, then names that start with the words; on every Swarm page's bar", () => {
   const rows = [[51, "Lium"], [64, "Chutes"], [6, "Numinous"], [16, "BitAds"], [124, "Swarm"], [90, "64bit"]].map(([n, name]) => ({ n, name, slug: subnetSlug(n, name), logo: null }));
   const at = (q) => findNames(rows, q).map((r) => r.n);
   assert.deepEqual(at("64"), [64, 90]);
@@ -391,7 +391,7 @@ test("the finder: a number's own subnet first, then names that start with the wo
   assert.deepEqual(at("m"), [51, 6, 124]);
   assert.deepEqual(at("zzz"), []);
   assert.equal(at("").length, rows.length);
-  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : \(tools \?\? <Finder base=\{links\.subnets\} bar \/>\)\}/);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{tools \?\? <Finder base=\{links\.subnets\} bar \/>\}/);
   assert.match(read("app/(swarm)/swarm/burns/_components/BurnsBar.tsx"), /<Finder base=\{links\.subnets\} bar \/>/);
   // and what a subnet says it does, last, from three letters on
   const said = [{ ...rows[0], line: "Rents out GPUs" }, { ...rows[1], line: "Inference for open models" }];
@@ -427,7 +427,7 @@ test("his videos: the long one opens at the subnet's own chapter, the Short as a
   assert.equal(STORIES[8].videos, undefined);
 });
 
-const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "portfolio/_components/worth.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "welcome/_components/welcome.css", "_member/peek.css", "_member/window.css"];
+const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "portfolio/_components/worth.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "welcome/_components/welcome.css", "_member/lost.css", "_member/peek.css", "_member/window.css"];
 test("one design rulebook: every size, weight, gap and corner on the subnet and member pages is on its scale, and nothing to tap is under 44 px", () => {
   for (const file of KIT) {
     const css = read(`app/(swarm)/swarm/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");

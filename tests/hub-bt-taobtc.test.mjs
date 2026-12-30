@@ -10,7 +10,7 @@ import { btcDays } from "../lib/hub/btcDaily.ts";
 import { signedPct, usdPrice } from "../lib/hub/format.ts";
 import {
   AVG_DAYS, TAO_BTC_DAYS, TAO_BTC_DEFAULT, TAO_BTC_KEYS, TAO_BTC_RANGES, coef, dailyReturns, layoutTaoBtc, rangePoints, ratioDays, ratioText,
-  returnStats, satsText, taoBtcAnswer, taoBtcHow, taoBtcSeries, taoBtcStats, taoBtcTable, volText,
+  returnStats, satsText, taoBtcAnswer, taoBtcSeries, taoBtcStats, taoBtcTable, volText,
 } from "../lib/hub/charts/taoBtc.ts";
 import * as taoBtcMod from "../lib/hub/charts/taoBtc.ts";
 import { AGE_NOTE_AFTER } from "../lib/hub/freshness.ts";
@@ -145,7 +145,7 @@ function byHand(n) {
 
 test("correlation, beta and volatility: daily log returns over the last 30, 90 and 365 completed days, by hand", () => {
   for (const n of [30, 90, 365]) {
-    const w = stats.windows[n];
+    const w = returnStats(days, n);
     const h = byHand(n);
     assert.equal(w.n, n);
     for (const k of ["corr", "beta", "volTao", "volBtc"]) assert.ok(Math.abs(w[k] - h[k]) < 1e-12, `${n}D ${k}: ${w[k]} vs ${h[k]}`);
@@ -153,11 +153,13 @@ test("correlation, beta and volatility: daily log returns over the last 30, 90 a
     assert.equal(iso(w.to), "2026-12-01");
     assert.ok(w.corr >= -1 && w.corr <= 1);
   }
-  const w = stats.windows[30];
+  // the panel prints the last 30
+  const w = stats.returns;
+  assert.deepEqual(w, returnStats(days, 30));
   assert.deepEqual([coef(w.corr), coef(w.beta), volText(w.volTao), volText(w.volBtc)], ["0.80", "1.43", "81%", "46%"]);
   assert.equal(iso(w.from), "2026-11-02");
-  // the live price never moves them: the same windows with or without a price now
-  assert.deepEqual(taoBtcStats(days, null).windows, stats.windows);
+  // the live price never moves them: the same window with or without a price now
+  assert.deepEqual(taoBtcStats(days, null).returns, stats.returns);
   // a return never spans a missing day: drop Nov 20 and the window reaches one day further back
   const holed = ratioDays(taoBtcSeries(candles, taoAsOf, btc.filter(([d]) => d !== day("2026-11-20")), btcAsOf));
   const r = dailyReturns(holed, 30);
@@ -165,16 +167,6 @@ test("correlation, beta and volatility: daily log returns over the last 30, 90 a
   assert.equal(iso(r.from), "2026-10-31");
   // too short a series: n/a
   assert.equal(returnStats(days.slice(0, 20), 30), null);
-});
-
-test("high and low: the highest and lowest daily ratio since TAO listed on Hyperliquid", () => {
-  const rs = shared.map((d) => [d, taoBy.get(d) / btcBy.get(d)]);
-  const hi = rs.reduce((a, b) => (b[1] > a[1] ? b : a));
-  const lo = rs.reduce((a, b) => (b[1] < a[1] ? b : a));
-  assert.deepEqual([iso(stats.high.day), ratioText(stats.high.r)], [iso(hi[0]), "0.012372"]);
-  assert.deepEqual([iso(stats.low.day), ratioText(stats.low.r)], [iso(lo[0]), "0.0021736"]);
-  assert.equal(iso(stats.high.day), "2024-02-19");
-  assert.equal(iso(stats.low.day), "2026-02-11");
 });
 
 test("chart: the daily ratio and its 200D average, today's point at the mids; 30D, 90D, 1Y (default) and ALL", () => {
@@ -219,7 +211,7 @@ test("chart: the daily ratio and its 200D average, today's point at the mids; 30
   assert.equal(layoutTaoBtc([], 1000).nodes[0].s, "No days");
 });
 
-test("words: the svg summary, the table and How to read this, from the panel's own numbers, no dashes", () => {
+test("words: the svg summary and the table, from the panel's own numbers, no dashes", () => {
   const pts = rangePoints(days, stats, "1Y");
   assert.equal(taoBtcAnswer(pts, stats, "1Y"), "TAO/BTC the past year: 0.0031290 on Dec 2, 2026, down 0.9% from 0.0031586 on Dec 3, 2025; 200D average 0.0032408.");
   // the 200D average only on the ranges that draw it: 30D draws no 200D line, key, crosshair row or column, so its
@@ -238,16 +230,8 @@ test("words: the svg summary, the table and How to read this, from the panel's o
   assert.deepEqual(t.rows[0], ["Dec 2, 2026, live", "$184.31", "$58,903", "0.0031290", "0.0032408"]);
   assert.deepEqual(t.rows[1], ["Dec 1, 2026", "$181.74", "$59,670", "0.0030458", "0.0032408"]);
   assert.equal(t.rows.at(-1)[0], "Dec 3, 2025");
-  const how = Object.fromEntries(taoBtcHow(days, stats).map((x) => [x.term, x.text]));
-  assert.equal(how["7D vs"], "Nov 25, 2026 close, 0.0030059");
-  assert.equal(how["YTD vs"], "Dec 31, 2025 close, 0.0025008");
-  assert.equal(how.Correlation, "30D 0.80, 90D 0.76, 1Y 0.66");
-  assert.equal(how.Beta, "30D 1.43, 90D 1.70, 1Y 1.31");
-  assert.equal(how.High, "0.012372, Feb 19, 2024");
-  assert.equal(how.Low, "0.0021736, Feb 11, 2026");
-  const words = [taoBtcAnswer(pts, stats, "1Y"), t.caption, ...t.rows.flat(), ...Object.entries(how).flat()];
+  const words = [taoBtcAnswer(pts, stats, "1Y"), t.caption, ...t.rows.flat()];
   for (const s of words) assert.ok(!/[–—]/.test(s) && !/locked in|forever|for life|lifetime|coming soon/i.test(s), s);
-  for (const x of taoBtcHow(days, stats)) assert.ok(x.term.split(" ").length <= 3, x.term);
 });
 
 test("panel: TAO price's BTC view since Dec 16, 2026, the page's own reads (no new request), its own component and CSS block", () => {
@@ -305,15 +289,7 @@ test("B2 review: a price read on the last completed day keeps that day's close a
   assert.equal(rangePoints(days, stats, "90D").at(-2), days.at(-1));
 });
 
-test("B2 review: How's 30D returns and Days lines, and the tooltip's day change never across a missing day", () => {
-  const how = Object.fromEntries(taoBtcHow(days, stats).map((x) => [x.term, x.text]));
-  assert.equal(how["30D returns"], "Nov 2, 2026 to Dec 1, 2026, completed UTC days");
-  assert.equal(how.Days, "1,017 since Feb 19, 2024");
-  // too few days for a 30D window: no 30D returns line, never n/a; no days: no Days line
-  const short = days.slice(0, 20);
-  const shortHow = taoBtcHow(short, taoBtcStats(short, null)).map((x) => x.term);
-  assert.ok(!shortHow.includes("30D returns") && shortHow.includes("Days"));
-  assert.ok(!taoBtcHow([], taoBtcStats([], null)).some((x) => x.term === "Days"));
+test("B2 review: the tooltip's day change never across a missing day", () => {
   // BTC without Nov 20: the Nov 21 point has no "vs previous day" (its day before has no ratio), Nov 22 has Nov 21's
   const holed = ratioDays(taoBtcSeries(candles, taoAsOf, btc.filter(([d]) => d !== day("2026-11-20")), btcAsOf));
   const pts = rangePoints(holed, taoBtcStats(holed, pair), "90D");

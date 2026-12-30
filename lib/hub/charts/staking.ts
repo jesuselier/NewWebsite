@@ -1,9 +1,9 @@
-// Staking (Dec 14, 2026, PLAN 3.5): the stat tiles' values, the table, the info lines and "Daily emission by role", a
+// Staking (Dec 14, 2026, PLAN 3.5): the stat tiles' values, the table and "Daily emission by role", a
 // horizontal bar per role in TAO a day (root's bar in the first categorical token, every other role neutral).
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts). No React, no DOM;
 // run-time imports only from the hub's pure modules by .ts path.
-import { num, share, signedPct, utcTime } from "../format.ts";
-import { BLOCKS_PER_DAY, newSubnets, rootYield, windowBlocks, type RootYield } from "../staking.ts";
+import { num, share, signedPct } from "../format.ts";
+import { newSubnets, rootYield, type RootYield } from "../staking.ts";
 import { barPath, fitText, r1, textWidth } from "../viz/marks.ts";
 import type { BtRegistration, BtRoles, BtRoot, BtStaking } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
@@ -79,7 +79,7 @@ const NNBSP = "\u202f";
 /**
  * The root gate's sub: the EMA sum against the 1 it must pass ("EMA 1.15 > 1", "EMA 0.98 < 1"). Two decimals, more
  * only while two would print 1.00, so the number always reads on the side of 1 the sign says. The sign is the sum's
- * own (open is above 1, gateOf); the How line has the sum at three decimals.
+ * own (open is above 1, gateOf).
  */
 export function gateSub(sum: number): string {
   let d = 2;
@@ -125,39 +125,6 @@ export function stakingTiles(st: BtStaking, blockEmissionTao: number, root: BtRo
 /** The table view: every role with its TAO a day and share, then the total. */
 export function stakingTable(r: BtRoles): string[][] {
   return [...roleRows(r).map((x) => [x.label, num(x.tao, 1), share(x.share, 1)]), ["Total", num(r.total, 1), "100.0%"]];
-}
-
-/**
- * "How to read this": the snapshot's block and time, root's TAO and weight, the take range, the root metagraph's counts
- * and concentration (with its own block), what is minted against what the subnets emit a day at spot, and (Dec 14,
- * 2026, B3) the basket index's change over 30 days from the archive's day blocks.
- */
-export function stakingHow(
-  st: BtStaking,
-  block: number,
-  asOf: number,
-  blockEmissionTao: number,
-  root: BtRoot | null,
-  /** The basket index's change since the first 30D day block (lib/hub/supply.ts basketChange), that block, and whether
-   * its entry is in yet; null, or an entry with no basket index, leaves the line out. */
-  basket30: { change: number | null; from: number; read: boolean } | null = null,
-): { term: string; text: string }[] {
-  const items: { term: string; text: string }[] = [{ term: "Block", text: `${num(block)}, ${utcTime(asOf)}` }, { term: "Root τ", text: num(st.rootTao) }];
-  if (st.taoWeight !== null) items.push({ term: "TaoWeight", text: String(Number(st.taoWeight.toFixed(4))) });
-  if (st.minTake !== null && st.maxTake !== null) items.push({ term: "Take range", text: `${share(st.minTake)} to ${share(st.maxTake)}` });
-  if (st.gate) items.push({ term: "Gate subnets", text: `${num(st.gate.subnets)} the chain emits to, EMA sum ${st.gate.sum.toFixed(3)}` });
-  if (st.roles) items.push({ term: "Minted vs alpha", text: `${num(blockEmissionTao * BLOCKS_PER_DAY)} τ vs ${num(st.roles.total)} τ a day` });
-  // never n/a (fix round): the block not read yet is said so; a block read without a basket index leaves the line out
-  if (basket30 && (basket30.change !== null || !basket30.read)) {
-    const text = basket30.change !== null ? `${signedPct(basket30.change, 4)} since block ${num(basket30.from)}` : `block ${num(basket30.from)} not read yet`;
-    items.push({ term: "Basket index 30D", text });
-  }
-  if (root) {
-    items.push({ term: "Root UIDs", text: root.permits === null ? num(root.uids) : `${num(root.uids)}, ${num(root.permits)} with a validator permit` });
-    items.push({ term: "Top 1, 5, 10", text: `${share(root.top1, 1)}, ${share(root.top5, 1)}, ${share(root.top10, 1)} of the ${num(root.uids)} UIDs' root stake` });
-    items.push({ term: "Root read", text: `block ${num(root.block)}, hourly` });
-  }
-  return items;
 }
 
 /** The svg's hidden summary (its <desc>, never shown): who is paid most, and root's part. */
@@ -232,36 +199,19 @@ export function blockHours(blocks: number, decimals = 0): string {
 
 /**
  * The Deregistration watch's registration text (Dec 14, 2026): the Registration cost tile's value and its floor sub,
- * the "16 new in 30D" under Open slots, and the How lines (the next registration window, the cost's decay and its
- * interval, the floor, the last registration). `block` is the snapshot's block, `subnets` its subnets (their
- * registration blocks). The tile reads n/a without the chain's cost; a line whose numbers are unknown is left out.
+ * and the "16 new in 30D" under Open slots. `block` is the snapshot's block, `subnets` its subnets (their
+ * registration blocks). The tile reads n/a without the chain's cost.
  */
 export function registrationText(
   reg: BtRegistration | null,
   block: number,
   subnets: { registeredAt: number }[],
-): { cost: string | null; floorSub: string | undefined; freshSub: string; how: { term: string; text: string }[] } {
-  const how: { term: string; text: string }[] = [];
-  if (reg) {
-    const wait = windowBlocks(reg, block);
-    if (reg.nextWindowBlock !== null && wait !== null) {
-      how.push({ term: "Next window", text: wait > 0 ? `${blockHours(wait, 1)}, block ${num(reg.nextWindowBlock)}` : `open since block ${num(reg.nextWindowBlock)}` });
-    }
-    if (reg.decayPerBlockTao !== null) how.push({ term: "Cost decay", text: `${num(reg.decayPerBlockTao, 4)} τ a block` });
-    if (reg.decayIntervalBlocks !== null) how.push({ term: "Decay interval", text: `${num(reg.decayIntervalBlocks)} blocks` });
-    if (reg.floorBlocks !== null && reg.minTao !== null) {
-      how.push({
-        term: "Floor",
-        text: reg.floorBlocks === 0 ? `${num(reg.minTao)} τ, reached` : `${num(reg.minTao)} τ at block ${num(block + reg.floorBlocks)}, ${blockHours(reg.floorBlocks, 1)}`,
-      });
-    }
-    if (reg.lastRegBlock !== null) how.push({ term: "Last registered", text: `block ${num(reg.lastRegBlock)}` });
-  }
+): { cost: string | null; floorSub: string | undefined; freshSub: string } {
   const floorSub =
     reg && reg.minTao !== null && reg.floorBlocks !== null
       ? reg.floorBlocks === 0
         ? `at the ${num(reg.minTao)} τ floor`
         : `${num(reg.minTao)} τ floor in ${blockHours(reg.floorBlocks)}`
       : undefined;
-  return { cost: reg ? `${num(reg.costTao, 2)} τ` : null, floorSub, freshSub: `${num(newSubnets(subnets, block))} new in 30D`, how };
+  return { cost: reg ? `${num(reg.costTao, 2)} τ` : null, floorSub, freshSub: `${num(newSubnets(subnets, block))} new in 30D` };
 }

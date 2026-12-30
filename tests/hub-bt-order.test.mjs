@@ -77,9 +77,9 @@ test("the switch's place: in TAO price's header, only with the chart, BTC disabl
   const css = read(`${HUB}charts-bittensor.css`);
   assert.match(css, /\.tao-v \{ display: contents; \}/);
   assert.match(css, /\.hub \.bt-tao > \.p-head/);
-  // on phones the header keeps the info and table icons' room (two 44 px icons and their gaps), so the switch never
-  // runs under them; the title's own margin, which kept it before, goes
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.hub \.bt-tao > \.p-head \{ padding-right: 112px; \}\s*\.hub \.bt-tao > \.p-head > \.p-title \{ margin-right: 0; \}\s*\}/);
+  // on phones the header keeps the table icon's room (one 44 px icon and its gap; the info icon went Dec 30, 2026), so
+  // the switch never runs under it; the title's own margin, which kept it before, goes
+  assert.match(css, /@media \(max-width: 640px\) \{\s*\.hub \.bt-tao > \.p-head \{ padding-right: 58px; \}\s*\.hub \.bt-tao > \.p-head > \.p-title \{ margin-right: 0; \}\s*\}/);
   // under 380 px the switch's buttons narrow (44 px still, the touch size) and the gap after the title too, so it keeps
   // the title's row at 360 px
   assert.match(css, /@media \(max-width: 379px\) \{\s*\.hub \.bt-tao > \.p-head \{ column-gap: 10px; \}\s*\.hub \.bt-tao \.tao-sw \.seg button \{ min-width: 44px; padding: 0 9px; \}\s*\}/);
@@ -163,13 +163,9 @@ test("the views: USD by default with TAO's candles; BTC with the TAO/BTC series 
   const wire = { d0: 5, btc: [100000, null, 90000] };
   const derived = propsOf(renderToStaticMarkup(React.createElement(views({ view: "btc" }).default, { usd: usd2, btc: { ...BTC, series: wire } })), "TaoBtc");
   assert.deepEqual(derived.series, { d0: 5, tao: [1.5, null, 1.9], btc: [100000, null, 90000] });
-  assert.equal(p.btcDown, undefined, "no note while the BTC view can show");
-  // without BTC's closes the BTC view cannot show: USD stays, and its How to read this says why (the disabled BTC
-  // option's reason, which is otherwise only the switch's title, a pointer's)
+  // without BTC's closes the BTC view cannot show: USD stays (the disabled BTC option's reason is the switch's title)
   const none = renderToStaticMarkup(React.createElement(views({ view: "btc" }).default, { usd: USD, btc: null }));
   assert.ok(propsOf(none, "TaoPrice") && !propsOf(none, "TaoBtc"));
-  assert.equal(propsOf(none, "TaoPrice").btcDown, taoBtc.taoBtcDown(true, false));
-  assert.match(read(`${C}charts/TaoPrice.tsx`), /\.\.\.\(props\.btcDown \? \[\{ term: "BTC view", text: props\.btcDown \}\] : \[\]\),\n {2}\];/);
 });
 
 test("the range carries across the switch: one range, the same setter, for both views", () => {

@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { accountKey, bytesOf, freeTao, stakesOf, walletAsks } from "../lib/hub/myWallet.ts";
 import { activity, orders, since } from "../lib/hub/activity.ts";
+import { hubLinks, terminalBeside } from "../lib/hub/links.ts";
 import * as T from "../lib/hub/terminal.ts";
 
 const root = new URL("../", import.meta.url);
@@ -412,4 +413,26 @@ test("a tile's name is a list to type the next subnet in (Jesus, Dec 29, 2026: \
   assert.match(read(`${at}Terminal.tsx`), /\?\.pin \? setTile\(layout, id, \{ n \}\) : lookAt\(layout, n\)/);
   // one way to do it: the tile's own window has no second search for the same thing
   assert.match(read(`${at}EditTile.tsx`), /\{t\.kind === "holders" \|\| \(goes && !t\.go\) \? <Nets/);
+});
+
+test("every subnet opens on the Terminal from every page, and the keyboard and the browser's tab know the chart", () => {
+  const src = (f) => readFileSync(new URL(`../app/(swarm)/swarm/${f}`, import.meta.url), "utf8");
+  for (const env of ["production", "preview", undefined]) assert.equal(terminalBeside(hubLinks(env).subnets), hubLinks(env).terminal);
+  // the window of Whale Watch, Portfolio, All subnets and Scores; the Hub's table; a subnet's own page
+  assert.match(src("whales/_components/SubnetCard.tsx"), /<OpenOn n=\{n\} name=\{net\.name\} base=\{base\} onOpen=\{onOpen\} \/>/);
+  assert.match(src("subnets/_components/ScoreBoard.tsx"), /<WalletLook n=\{look\} base=\{base\}/);
+  assert.match(src("hub/_components/SubnetDetail.tsx"), /<OpenOn n=\{netuid\}/);
+  assert.match(src("subnets/_views/SubnetOne.tsx"), /\{member \? <span><OpenOn n=\{view\.n\}/);
+  // a plain link: a new tab opens on it too
+  const open = src("terminal/_components/OpenOn.tsx");
+  assert.match(open, /href=\{terminalBeside\(base\)\}/);
+  assert.match(open, /onAuxClick=/);
+  const keys = src("terminal/_components/keys.ts");
+  // what is typed, dragged or already answered is left alone, and a held key asks for few charts
+  for (const must of ["e.defaultPrevented", "input, textarea, select, [contenteditable]", "dialog[open], :popover-open", "e.repeat && e.timeStamp - last < STEP_MS"]) assert.ok(keys.includes(must), must);
+  // behind another tab the price is asked for once a minute, and an old one is never shown
+  const title = src("terminal/_components/TabTitle.tsx");
+  assert.match(title, /const BEHIND_MS = 60_000;/);
+  assert.match(title, /if \(document\.visibilityState === "visible"\) return;/);
+  assert.match(title, /px === null \|\| lost \? null/);
 });

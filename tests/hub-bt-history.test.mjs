@@ -127,7 +127,7 @@ test("one panel: shared days as hits (synced crosshair), clipped up and down lin
   }
   const m = layoutMultiple({ series: series[3], t: frame.t, scale: sc, first: true }, 182);
   assert.equal(m.hits.at(-1).tip.value, "+17.8% vs Nov 2");
-  assert.equal(m.hits.at(-1).tip.name, "Dec 2, 20:10 UTC");
+  assert.equal(m.hits.at(-1).tip.name, "Dec 2, 3:10 PM ET");
   assert.equal(m.hits.at(-1).tip.rows[0].a, "0.03787 TAO");
   assert.equal(m.hits.at(-1).dots[0].c, "dot-up");
   // a day with no reading has no dot

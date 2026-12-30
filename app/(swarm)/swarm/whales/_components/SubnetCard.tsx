@@ -10,6 +10,7 @@ import { amountText, priceText } from "@/lib/hub/subnetView";
 import type { TopTen } from "@/lib/hub/subnetWallets";
 import type { NetRow } from "@/lib/hub/terminal";
 import type { WhaleView } from "@/lib/hub/whales";
+import { LevelButton, LevelForm } from "../../_member/Alerts";
 import TopTenList from "../../_member/TopTenList";
 import { whileSeen } from "../../_member/whileSeen";
 import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
@@ -20,6 +21,7 @@ import Term from "../../subnets/_components/Term";
 import MarkCard from "../../portfolio/_components/MarkCard";
 import { useMarks } from "../../portfolio/_components/useBags";
 import { useChart, warmChart } from "../../terminal/_components/live";
+import OpenOn from "../../terminal/_components/OpenOn";
 import { Change, Net, NetStar, Owner, usePrices } from "./bits";
 
 const KEEP_MS = 30 * 60_000;
@@ -49,22 +51,33 @@ export function warmNet(n: number): void {
 
 /** What the window reads of a page: Trending has no wallets to show. */
 export type NetView = Pick<WhaleView, "at" | "taoUsd" | "price" | "nets" | "whales" | "movers" | "who">;
-type Props = { n: number; view: NetView; base: string; onWhale: (w: string) => void };
+type Props = { n: number; view: NetView; base: string; onWhale: (w: string) => void; /** The page is the Terminal: it brings the subnet to the chart itself. */ onOpen?: (n: number) => void };
 /** What a page that knows more adds: the subnet's own links, more numbers, and what goes under them. */
 export type Extra = { links: ReactNode; cells: ReactNode; under: ReactNode };
 
-function Head({ n, view, base }: Omit<Props, "onWhale">) {
+function Head({ n, view }: Pick<Props, "n" | "view">) {
   const net = view.nets[n];
+  const px = usePrices(view).price(n);
+  const [open, setOpen] = useState(false);
   return (
-    <header className="mw-top">
-      <Net n={n} nets={view.nets} size={48} />
-      {net ? <span className="lb-do"><a className="btn-out" href={`${base}/${net.slug}`}>Open page</a><NetStar n={n} name={net.name} /></span> : null}
-    </header>
+    <>
+      <header className="mw-top">
+        <Net n={n} nets={view.nets} size={48} />
+        {net ? <span className="wh-acts"><LevelButton n={n} name={net.name} className="wh-star" open={open} onTap={() => setOpen(!open)} /><NetStar n={n} name={net.name} /></span> : null}
+      </header>
+      {net && open ? <LevelForm n={n} name={net.name} now={px && view.taoUsd !== null ? px * view.taoUsd : null} /> : null}
+    </>
   );
 }
 
+/** Where to go on from here: its chart on the Terminal, or its own page. */
+function Ways({ n, view, base, onOpen }: Omit<Props, "onWhale">) {
+  const net = view.nets[n];
+  return net ? <p className="wh-ways"><OpenOn n={n} name={net.name} base={base} onOpen={onOpen} /><a className="btn-out" href={`${base}/${net.slug}`}>Open page</a></p> : null;
+}
+
 /** A subnet at a glance: its price and numbers at once, then its candles and its ten biggest wallets. */
-export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row: NetRow | undefined; extra?: Extra }) {
+export function SubnetCard({ n, row, view, base, onWhale, onOpen, extra }: Props & { row: NetRow | undefined; extra?: Extra }) {
   const { price, usd, unit, amount } = usePrices(view);
   const px = price(n);
   const now = unit === "usd" ? px * usd! : px;
@@ -73,8 +86,9 @@ export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row
   const cap = row?.cap ? (row.px ? (row.cap * px) / row.px : row.cap) : null;
   return (
     <>
-      <Head n={n} view={view} base={base} />
+      <Head n={n} view={view} />
       <p className="wh-px"><strong>{priceText(now, unit)}</strong>{day === null ? null : <span><b className={day >= 0 ? "up" : "dn"}>{day >= 0 ? "+" : "-"}{Math.abs(day * 100).toFixed(1)}%</b> 24 hours</span>}</p>
+      <Ways n={n} view={view} base={base} onOpen={onOpen} />
       {extra ? <div className="gl-ln">{extra.links}</div> : null}
       {row ? (
         <dl className="wh-nums">
@@ -136,13 +150,14 @@ export function TopView({ mark, ...at }: Props & { mark: string[] }) {
   return (
     <>
       <Head {...at} />
+      <Ways {...at} />
       <Ten {...at} mark={mark} />
     </>
   );
 }
 
 /** `bare`: under a title of its own (the Terminal's tile). */
-export const Ten = memo(function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base"> & { mark: string[]; bare?: boolean }) {
+export const Ten = memo(function Ten({ n, mark, view, bare, onWhale }: Omit<Props, "base" | "onOpen"> & { mark: string[]; bare?: boolean }) {
   const [top, setTop] = useState<TopTen | "wait" | "failed">("wait");
   const { price, amount } = usePrices(view);
   useEffect(() => {

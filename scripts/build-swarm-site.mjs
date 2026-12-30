@@ -33,10 +33,6 @@ const FILES_ONLY = new Set(["Unbounded", "Hanken Grotesk"]);
 // Google serves woff2 only to browsers it recognises.
 const UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36";
 const PAGES = { "index.html": "/join", "terms.html": "/terms", "privacy.html": "/privacy", "refunds.html": "/refunds" };
-// Served with a 404 status by app/(swarm)/swarm/page-not-found/route.ts for unknown joinswarm.ai paths:
-// built like the legal pages, but with no canonical and never in the sitemap.
-const NOT_FOUND = "404.html";
-const UNLISTED = [NOT_FOUND];
 // Sitemap dates for app/(swarm)/swarm/sitemap.xml/route.ts, kept true by this script (see writeSitemapDates).
 const SITEMAP_DATES = `${root}lib/swarm-pages.json`;
 const refetch = process.argv.includes("--refetch");
@@ -116,7 +112,7 @@ const ANALYTICS = `<!-- This standalone page bypasses the Next.js layout and nee
 
 // The Whop Pixel (Jesus, November 20, 2026), pasted exactly as Whop's dashboard gives it for account biz_qENtbnvHPGkjkS.
 // Whop's guide (docs.whop.com/developer/ads/pixel) puts it inside the <head> of every page, so every built page gets
-// it, the 404 page included. It goes on the production build only: the lab copy is a design preview and must not
+// it. It goes on the production build only: the lab copy is a design preview and must not
 // send page views to Whop. Don't reformat it; the check at the end of this script compares it character for character.
 const WHOP_PIXEL = "<script>!function(w,d,s,u,n,a,b){if(w[n])return;a=w[n]={q:[],t:+new Date,s:[],o:u,track:function(){a.q.push([+new Date].concat([].slice.call(arguments)))},setScope:function(){a.s=[].slice.call(arguments).filter(function(x){return typeof x===\"string\"});a.q.push([+new Date,\"setScope\"].concat(a.s))},scope:function(){var c=[].slice.call(arguments);return{track:function(){a.q.push([+new Date].concat([].slice.call(arguments)).concat([{__scope:c}]))}}}};b=d.createElement(s);b.async=1;b.src=u+\"/s.js\";d.getElementsByTagName(s)[0].parentNode.insertBefore(b,d.getElementsByTagName(s)[0])}(window,document,\"script\",\"https://t.whop.tw\",\"whop\");whop.setScope(\"biz_qENtbnvHPGkjkS\");whop.track(\"page\");</script>";
 
@@ -141,7 +137,7 @@ function transformPage(name, html) {
     `href="${page === "index" ? "/" : `/${page}`}${hash}"`,
   );
   html = html.replaceAll(THREE_URL, `${BASE}/vendor/three.module.min.js`);
-  if (!UNLISTED.includes(name) && !html.includes('rel="canonical"')) {
+  if (!html.includes('rel="canonical"')) {
     html = replaceOnce(html, "</title>\n", `</title>\n<link rel="canonical" href="${ORIGIN}${path}">\n`, `${name} title`);
   }
   if (name === "index.html") {
@@ -272,7 +268,7 @@ for (const entry of readdirSync(out)) {
 await fetchFonts();
 await fetchThree();
 
-for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
+for (const name of Object.keys(PAGES)) {
   writeFileSync(`${out}${name}`, transformPage(name, readFileSync(`${src}${name}`, "utf8")));
 }
 for (const entry of readdirSync(src)) {
@@ -357,7 +353,7 @@ const NO_PRICE = [
 // The scripts and styles count too, since page.js once wrote the prices into the card. Their comments may still
 // mention the dropped sale, so they are stripped first.
 const stripComments = (code) => code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
-const noPriceFiles = [...Object.keys(PAGES), ...UNLISTED, ...readdirSync(out).filter((f) => /\.(js|css)$/.test(f))];
+const noPriceFiles = [...Object.keys(PAGES), ...readdirSync(out).filter((f) => /\.(js|css)$/.test(f))];
 const near = (text, index) => text.slice(Math.max(0, index - 40), index + 40).replace(/\s+/g, " ");
 for (const name of noPriceFiles) {
   const raw = readFileSync(`${out}${name}`, "utf8");
@@ -826,8 +822,8 @@ for (const [, cls] of prodSelectors.matchAll(/\.([a-z][\w-]*)/gi)) {
   if (new RegExp(`(class="[^"]*\\b|['"\\s.])${cls}(\\b|['"\\s])`).test(labText)) problems.push(`swarm-site.css: class .${cls} is also used by the lab page`);
 }
 // Structured data: only the home page carries it, the built block still parses, it has no rating, review or product
-// type at any depth, and every image it names on this site exists. The 404 page stays out of the index.
-for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
+// type at any depth, and every image it names on this site exists.
+for (const name of Object.keys(PAGES)) {
   const blocks = [...readFileSync(`${out}${name}`, "utf8").matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
   if (blocks.length !== (name === "index.html" ? 1 : 0)) problems.push(`${name}: ${blocks.length} JSON-LD blocks`);
   for (const [, json] of blocks) {
@@ -853,14 +849,8 @@ for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
     }
   }
 }
-for (const name of UNLISTED) {
-  const page = readFileSync(`${out}${name}`, "utf8");
-  if (!page.includes('<meta name="robots" content="noindex">') || page.includes('rel="canonical"')) {
-    problems.push(`${name}: must be noindex with no canonical`);
-  }
-}
 // Every built page carries the Whop Pixel exactly once, unaltered, inside its <head>.
-for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
+for (const name of Object.keys(PAGES)) {
   const html = readFileSync(`${out}${name}`, "utf8");
   const count = html.split(WHOP_PIXEL).length - 1;
   if (count !== 1) problems.push(`${name}: has the Whop Pixel ${count} times; it needs it exactly once`);

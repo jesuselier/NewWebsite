@@ -9,16 +9,16 @@
 //   $: the TAO minted by block emission (1 τ a block to the first halving, 0.5 after) valued at each day's close
 //      (MEXC TAO/USDT before Feb 19, 2024, lib/hub/taoEarly.ts; Hyperliquid's TAO daily closes from then), summed from
 //      genesis, then the schedule at the live TAO price. The steps are not minting and are not in it.
-// The stat tiles' text, the chart, How to read this, the table and the svg's summary for each unit. The browser picks
+// The stat tiles' text, the chart, the table and the svg's summary for each unit. The browser picks
 // the unit (the Bittensor section's one τ or $ choice, _components/unitStore.ts) and follows the live TAO mid for the
 // dollar projection, the inflation tile and Market cap (_components/charts/SupplyLive.tsx).
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts). No React, no DOM;
 // run-time imports only from the hub's pure modules by .ts path.
 import { FIRST_HALVING, SUPPLY_CAP } from "../bittensor.ts";
 import { BLOCKS_PER_DAY } from "../btHistory.ts";
-import { compactUsd, num, share, signedCompactUsd, usdPrice, utcTime } from "../format.ts";
-import { GENESIS_BLOCK, SUPPLY_STEPS, fullDate, mintedBetween, netIssued, netPlan, nextHalving, supplyLine, supplySchedule, supplySteps, supplyStepsAt, type BtNet, type Halving, type NetIssued, type SchedulePoint, type SupplyNow, type SupplyPoint, type SupplyStepAt } from "../supply.ts";
-import { POOL_TAX_REMOVAL_MODE, type PoolBurnView } from "../poolBurn.ts";
+import { compactUsd, num, share, signedCompactUsd, usdPrice } from "../format.ts";
+import { GENESIS_BLOCK, SUPPLY_STEPS, fullDate, mintedBetween, netIssued, netPlan, nextHalving, supplyLine, supplySchedule, supplyStepsAt, type BtNet, type Halving, type NetIssued, type SchedulePoint, type SupplyNow, type SupplyPoint, type SupplyStepAt } from "../supply.ts";
+import type { PoolBurnView } from "../poolBurn.ts";
 import type { Candle } from "../types";
 import { axisUsd, linear, linTicks, timeTicks } from "../viz/scale.ts";
 import { areaPath, linePath, r1, textWidth } from "../viz/marks.ts";
@@ -85,26 +85,14 @@ export type SupplyView = {
   emissionTao: number;
   /** The line: genesis, the monthly blocks, the steps' blocks, then the snapshot (lib/hub/supply.ts supplyLine). */
   line: SupplyPoint[];
-  /** Genesis and monthly points on the line, of those it wants (every one with the seed until a new month is read). */
-  pointsIn: number;
-  pointsWant: number;
   /** The three steps that are not emission, from their two blocks. */
   steps: SupplyStepAt[];
   halving: Halving | null;
-  /** The first 30D day block (the window Net issued 30D counts from), null without the plan. */
-  anchor30: number | null;
+  /** Net issued since the first 30D day block; null until that block is in. */
   net30: NetIssued | null;
-  /** The next halving's date at the 30D net pace (null without Net issued 30D, or when that is not positive). */
-  paceAt: number | null;
-  /**
-   * TAO minted over the same window at 1 τ a block before the first halving and 0.5 after, the window's own (final
-   * review fixes, Dec 15, 2026: it was normalised to 30 days beside the window's measured net issued, so the two lines'
-   * difference overstated what was not issued by about a quarter).
-   */
-  minted30: number | null;
   /**
    * Runtime 508's pool tax burn (Dec 17, 2026, lib/hub/poolBurn.ts poolBurnView, the server's): the key's Pool tax
-   * burned line and its How lines; null without it (no rate at the head, or no snapshot after the start).
+   * burned line; null without it (no rate at the head, or no snapshot after the start).
    */
   burn: PoolBurnView | null;
 };
@@ -118,19 +106,17 @@ export function supplyView(net: BtNet | null, now: SupplyNow, emissionTao: numbe
   const days = net ? net.days : [];
   const plan = net ?? netPlan(now.block);
   const by = new Map(days.map((d) => [d.block, d]));
-  const { points, have, want } = supplyLine(days, now);
+  const { points } = supplyLine(days, now);
   const halving = nextHalving(now.issuedTao, emissionTao, now.ts);
   const anchor30 = plan.d30.length ? plan.d30[0] : null;
   const net30 = anchor30 !== null ? netIssued(by.get(anchor30), now) : null;
-  const paceAt = halving && net30 && net30.perDay > 0 ? now.ts + (halving.toGoTao / net30.perDay) * DAY_MS : null;
-  const minted30 = net30 ? mintedBetween(net30.from.block, net30.to.block) : null;
-  return { now, emissionTao, line: points, pointsIn: have, pointsWant: want, steps: supplyStepsAt(points), halving, anchor30, net30, paceAt, minted30, burn };
+  return { now, emissionTao, line: points, steps: supplyStepsAt(points), halving, net30, burn };
 }
 
 // ---------- dollars: TAO minted, valued at each day's close
 
-/** TAO's daily closes, one per UTC day from `d0` (ms / DAY_MS), null for a day without one; `hlFrom` is Hyperliquid's first. */
-export type DailyCloses = { d0: number; c: (number | null)[]; hlFrom: number | null };
+/** TAO's daily closes, one per UTC day from `d0` (ms / DAY_MS), null for a day without one. */
+export type DailyCloses = { d0: number; c: (number | null)[] };
 
 /**
  * The closes the dollar view values the minted TAO at: the early seed's (MEXC TAO/USDT, lib/hub/taoEarly.ts, from its
@@ -140,20 +126,14 @@ export type DailyCloses = { d0: number; c: (number | null)[]; hlFrom: number | n
 export function taoCloses(early: { d0: number; closes: readonly number[] } | null, candles: readonly Candle[] | null): DailyCloses | null {
   const map = new Map<number, number>();
   if (early) early.closes.forEach((c, i) => c > 0 && map.set(early.d0 + i, c));
-  let hlFrom: number | null = null;
-  for (const k of candles ?? []) {
-    if (!(k[4] > 0)) continue;
-    const d = Math.floor(k[0] / DAY_MS);
-    if (hlFrom === null || d < hlFrom) hlFrom = d;
-    map.set(d, k[4]);
-  }
+  for (const k of candles ?? []) if (k[4] > 0) map.set(Math.floor(k[0] / DAY_MS), k[4]);
   if (!map.size) return null;
   const days = [...map.keys()];
   const d0 = Math.min(...days);
   const d1 = Math.max(...days);
   const c: (number | null)[] = [];
   for (let d = d0; d <= d1; d++) c.push(map.get(d) ?? null);
-  return { d0, c, hlFrom };
+  return { d0, c };
 }
 
 /** A point of the dollar line: the period that ends at it (from the point before) and the running total. */
@@ -172,13 +152,8 @@ export type UsdPoint = {
 export type SupplyUsd = {
   /** Genesis at $0, every monthly point, then the snapshot. */
   points: UsdPoint[];
-  /** Days inside the line without a close of their own, valued at the close before (0 with both sources whole). */
-  filledDays: number;
-  hlFrom: number | null;
   /** Net issued 30D's TAO at its window's closes (null without Net issued 30D). */
   net30: { usd: number; avgClose: number } | null;
-  /** The whole period with the most dollars minted. */
-  peak: UsdPoint | null;
 };
 
 /**
@@ -189,14 +164,11 @@ export type SupplyUsd = {
  */
 export function supplyUsd(v: SupplyView, closes: DailyCloses | null): SupplyUsd | null {
   if (!closes || !v.line.length) return null;
-  const filled = new Set<number>();
+  // a day without a close of its own is valued at the close before
   const closeOn = (d: number): number | null => {
     for (let i = Math.min(d - closes.d0, closes.c.length - 1); i >= 0; i--) {
       const c = closes.c[i];
-      if (c !== null) {
-        if (i !== d - closes.d0) filled.add(d);
-        return c;
-      }
+      if (c !== null) return c;
     }
     return null;
   };
@@ -245,9 +217,7 @@ export function supplyUsd(v: SupplyView, closes: DailyCloses | null): SupplyUsd 
     const one = valued(1, v.net30.from.ts, v.net30.to.ts);
     if (one !== null) net30 = { usd: v.net30.deltaTao * one, avgClose: one };
   }
-  const whole = points.filter((p) => p.from && !p.now);
-  const peak = whole.length ? whole.reduce((m, p) => (p.mintedUsd > m.mintedUsd ? p : m)) : null;
-  return { points, filledDays: filled.size, hlFrom: closes.hlFrom, net30, peak };
+  return { points, net30 };
 }
 
 /** The schedule in dollars at `px`: the dollars so far plus the TAO still to be issued on the schedule at that price. */
@@ -302,8 +272,7 @@ function halvingTile(v: SupplyView): SupplyTile {
 /**
  * The τ tiles that are the snapshot's and the archive's (Market cap, the last, follows the live price: supplyCap). Net
  * issued 30D only once its 30D day block is in (until then four tiles, never n/a). Its value is the window's measured
- * TAO, the same number as How to read this's window line, and its sub the window's pace a day (final review fixes, Dec
- * 15, 2026: the tile was the window scaled to 30 days, +103,089 beside a window line of +101,915 τ).
+ * TAO, never scaled to 30 days, and its sub the window's pace a day (final review fixes, Dec 15, 2026).
  */
 export function supplyTiles(v: SupplyView): SupplyTile[] {
   const perDay = v.emissionTao * BLOCKS_PER_DAY;
@@ -366,86 +335,12 @@ export function supplyCap(issuedTao: number, taoUsd: number | null): { cap: stri
   return { cap: compactUsd(issuedTao * taoUsd), fdv: compactUsd(SUPPLY_CAP * taoUsd) };
 }
 
-// ---------- How to read this, the table, the summary
-
 /** "0.25", "0.125": a block emission. */
 function rate(x: number): string {
   return String(Number(x.toPrecision(6)));
 }
 
-/** The lines both units start with: the block, the emission, the next halving and the 30D window. */
-function howBase(v: SupplyView): { term: string; text: string }[] {
-  const items: { term: string; text: string }[] = [
-    { term: "Block", text: `${num(v.now.block)}, ${utcTime(v.now.ts)}` },
-    { term: "Block emission", text: `${rate(v.emissionTao)} τ a block` },
-  ];
-  if (v.halving) {
-    items.push({ term: "To go", text: `${num(v.halving.toGoTao)} τ to ${num(v.halving.threshold)}` });
-    items.push({ term: "Date at 12 s a block", text: `${fullDate(v.halving.at)}, ${num(v.halving.blocks)} blocks` });
-  }
-  return items;
-}
-
-/** How to read this, τ: label and number lines (the steps in TotalIssuance that are not emission last). */
-export function supplyHow(v: SupplyView): { term: string; text: string }[] {
-  const items = howBase(v);
-  if (v.paceAt !== null) items.push({ term: "At the 30D net pace", text: fullDate(v.paceAt) });
-  if (v.net30) {
-    items.push({
-      term: "Net issued window",
-      text: `block ${num(v.net30.from.block)} to ${num(v.net30.to.block)}, ${num(v.net30.spanDays, 2)} days, ${signedTao(v.net30.deltaTao)} τ`,
-    });
-  } else if (v.anchor30 !== null) {
-    items.push({ term: "Net issued window", text: `from block ${num(v.anchor30)}, not read yet` });
-  }
-  if (v.minted30 !== null) items.push({ term: "Minted in window", text: `${num(v.minted30)} τ` });
-  const first = v.line[0];
-  if (first && first.block === GENESIS_BLOCK) items.push({ term: "Line from", text: `Finney genesis, ${fullDate(first.ts)}, ${num(first.issuedTao)} τ` });
-  items.push({ term: "Points", text: `every 216,000 blocks, ${num(v.pointsIn)} of ${num(v.pointsWant)}` });
-  items.push({ term: "Schedule", text: "halves at 10.5M, 15.75M, 18.375M, toward 21M" });
-  for (const s of supplySteps(v.line)) items.push(s);
-  // review, Dec 15, 2026: the marked steps are not the only recounts (lib/hub/supply.ts SUPPLY_STEPS)
-  if (v.steps.length) items.push({ term: "Other recounts", text: "each runtime upgrade, mid 2024 into 2026, not marked" });
-  if (v.steps.some((s) => s.after.block === SUPPLY_STEPS[0].after)) items.push({ term: `Before ${fullDate(v.steps[0].after.ts)}`, text: "staking and unstaking moved the count" });
-  items.push(...burnHow(v));
-  return items;
-}
-
-/** "Feb 16 to Mar 19, 2024": a period's two dates, the first year only when it differs. */
-function span(a: number, b: number): string {
-  const ya = new Date(a).getUTCFullYear();
-  const yb = new Date(b).getUTCFullYear();
-  const first = fullDate(a);
-  return `${ya === yb ? first.replace(/, \d{4}$/, "") : first} to ${fullDate(b)}`;
-}
-
-/** How to read this, $: the price sources and method, the totals, the peak period, the schedule at `px`. */
-export function supplyUsdHow(v: SupplyView, usd: SupplyUsd, px: number): { term: string; text: string }[] {
-  const items = howBase(v).slice(0, 1);
-  items.push({ term: "TAO price", text: `Hyperliquid daily closes${usd.hlFrom !== null ? ` from ${fullDate(usd.hlFrom * DAY_MS)}` : ""}, MEXC TAO/USDT before` });
-  items.push({ term: "Valued at", text: "each day's close" });
-  items.push({ term: "Minted", text: `1 τ a block to block ${num(FIRST_HALVING.block)}, 0.5 τ after` });
-  const now = usd.points[usd.points.length - 1];
-  const tao = usd.points.reduce((s, p) => s + p.mintedTao, 0);
-  items.push({ term: "Since genesis", text: `${num(tao)} τ, ${compactUsd(now.totalUsd)}` });
-  // a period is 216,000 blocks, 30 days only at 12 s a block (review, Dec 15, 2026: the peak, Feb 16 to Mar 19, 2024,
-  // is 31.6 days, its tooltip "in 32 days", so "Peak 30 days" was wrong)
-  if (usd.peak && usd.peak.from) items.push({ term: "Peak period", text: `${compactUsd(usd.peak.mintedUsd)}, ${span(usd.peak.from.ts, usd.peak.ts)}` });
-  const last = [...usd.points].reverse().find((p) => p.from && !p.now);
-  if (last && last.from) items.push({ term: "Latest period", text: `${compactUsd(last.mintedUsd)}, ${num(last.mintedTao)} τ at ${usdPrice(last.avgClose)}` });
-  if (usd.net30) items.push({ term: "Net issued 30D", text: `${signedTao(v.net30 ? v.net30.deltaTao : 0)} τ at ${usdPrice(usd.net30.avgClose)}` });
-  items.push({ term: "Schedule", text: `at ${usdPrice(px)}, live` });
-  if (v.halving) {
-    const n = Math.round(Math.log2(SUPPLY_CAP / (SUPPLY_CAP - v.halving.threshold)));
-    items.push({ term: `To Halving ${n}`, text: `+${compactUsd(v.halving.toGoTao * px)}, ${fullDate(v.halving.at)}` });
-  }
-  items.push({ term: "Steps", text: "recounts and root mint not in $" });
-  if (usd.filledDays > 0) items.push({ term: "Days without a close", text: `${num(usd.filledDays)}, at the close before` });
-  items.push(...burnHow(v, px));
-  return items;
-}
-
-// ---------- the pool tax burn (Dec 17, 2026): the key's line and How's lines
+// ---------- the pool tax burn (Dec 17, 2026): the key's line
 
 /** A yearly rate in bps: "18%", "18.5%". */
 function bpsRate(bps: number): string {
@@ -484,43 +379,7 @@ export function burnKey(v: SupplyView, px: number | null = null): BurnKey | null
   return { lead: "Pool tax burned", items };
 }
 
-/**
- * How to read this, the pool tax burn's lines (both units; `px` adds the dollars at the live price): the rate and its
- * first block, the 1D window's burn and its share of the TAO minted in it, the burn since the start, the model, and
- * which supply number it lowers (subtensor v508: the TAO goes through recycle_or_burn_tao, and RemovalMode, Burn on
- * chain since runtime 508, leaves TotalIssuance as it is; lib/hub/poolBurn.ts, HUB-NOTES "Pool tax burn").
- */
-export function burnHow(v: SupplyView, px: number | null = null): { term: string; text: string }[] {
-  const b = v.burn;
-  if (!b) return [];
-  const usd = (t: number) => (px !== null ? `${compactUsd(t * px)}, ` : "");
-  // the rate now and the block it burns from (the tax's first block when it is the first rate), else as read on chain
-  const began = `${num(b.first)}, ${fullDate(b.startTs)}`;
-  const rate =
-    b.bps === null
-      ? `rate not known: the stake flow's 1D window read two rates at its ends; first burned in block ${began}`
-      : `${bpsRate(b.bps)} a year of each subnet pool's TAO, root's excluded, ${
-          b.rateFrom === null
-            ? `as read at block ${num(b.readAt ?? 0)}; first burned in block ${began}`
-            : b.rateFrom === b.first
-              ? `burned every block from block ${began}`
-              : `every block from block ${num(b.rateFrom)}; first burned in block ${began}`
-        }`;
-  const items: { term: string; text: string }[] = [{ term: "Pool tax", text: rate }];
-  if (b.d1) {
-    const of = b.d1.minted !== null && b.d1.minted > 0 ? `, ${share(b.d1.tao / b.d1.minted, 1)} of the ${num(b.d1.minted)} τ minted in its taxed blocks` : "";
-    items.push({ term: "Burned 1D", text: `${usd(b.d1.tao)}${burnTao(b.d1.tao)} τ from ${num(b.d1.pools)} pools, block ${num(b.d1.from)} to ${num(b.d1.to)}${of}` });
-    // Stake flow's Pool tax: the same window and model over the pools its check counted (lib/hub/subnetFlows.ts)
-    if (b.d1.flowTax !== null) items.push({ term: "In Stake flow 1D", text: `${usd(b.d1.flowTax)}${burnTao(b.d1.flowTax)} τ of it, on the subnets it compared` });
-  }
-  if (b.since) {
-    const days = b.since.dayBlocks === 0 ? "" : `, through ${b.since.dayBlocks === 1 ? "1 day block" : `${num(b.since.dayBlocks)} day blocks`}`;
-    items.push({ term: "Burned since the start", text: `${usd(b.since.tao)}${burnTao(b.since.tao)} τ, block ${num(b.start)} to ${num(b.since.to)}${days}` });
-  } else items.push({ term: "Burned since the start", text: "not shown while the rate read on chain is not one this burn follows yet" });
-  items.push({ term: "Burn figures", text: "modelled, not read: each pool's TAO at both ends of a span times the chain's rate a block, summed; the chain keeps no total of the tax" });
-  items.push({ term: "Burn and TAO issued", text: `TAO issued still counts burned TAO (the chain's removal mode is ${POOL_TAX_REMOVAL_MODE}); balances and TotalStake fall by it` });
-  return items;
-}
+// ---------- the table, the summary
 
 /** The schedule's halvings inside the wide axis, for the tables. */
 function scheduleRows(v: SupplyView): SchedulePoint[] {

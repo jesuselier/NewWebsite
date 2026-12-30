@@ -137,3 +137,14 @@ test("a row is one link, its own links lie over it, and every finger has 44 px",
   assert.match(g, /e\.metaKey \|\| e\.ctrlKey \|\| e\.shiftKey/);
   assert.match(read(`${A}subnets/_components/LinkIcons.tsx`), /target="_blank" rel="noopener nofollow" aria-label=/);
 });
+
+test("a list is found the way it was left: the order, the choice and every row, in this tab only", () => {
+  const back = read(`${A}_member/back.ts`);
+  assert.match(back, /sessionStorage\.setItem/);
+  assert.doesNotMatch(back, /localStorage|fetch\(/);
+  // the server's page and the first paint are the same for everyone
+  assert.match(back, /useSyncExternalStore\(listen, read, \(\) => start\)/);
+  for (const [f, key] of [["subnets/_components/Glance.tsx", "subnets"], ["subnets/_components/ScoreBoard.tsx", "scores"], ["hub/_components/ScreenerTable.tsx", "screener"]]) {
+    assert.ok(read(`${A}${f}`).includes(`useBack("${key}", START, isSet)`), f);
+  }
+});

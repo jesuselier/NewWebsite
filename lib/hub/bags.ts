@@ -24,8 +24,8 @@ export const MOST_OWN = 30;
 
 /** Tokens of a subnet; 0: TAO, staked or not. */
 export type Holding = readonly [n: number, tokens: number];
-/** One wallet at one moment. `x`: how many times it has signed something so far. `f`: its TAO that is not staked. */
-export type Reading = { t: number; x: number; f?: number; h: readonly Holding[] };
+/** One wallet at one moment. `x`: how many times it has signed something so far. `f`: its TAO that is not staked. `o`: what its TAO on Root has earned and nobody has claimed yet, in TAO; it is not in `h`. */
+export type Reading = { t: number; x: number; f?: number; o?: number; h: readonly Holding[] };
 
 /** What the chain says a wallet has, as holdings: TAO first, then its subnets, the most tokens first. */
 export const holdingsOf = (free: number, stakes: readonly Holding[]): Holding[] => {
@@ -236,8 +236,9 @@ export function freshNews(news: readonly News[], told: BagsTold, now: number): {
 }
 
 export type Note = { title: string; body: string; tag: string; url: string };
-/** One notification about all of it, in few words; null: nothing. `name`: a subnet's; `money`: dollars, short. */
-export function noteOf(news: readonly News[], name: (n: number) => string, money: (usd: number) => string): Note | null {
+/** One notification about all of it, in few words; null: nothing. `name`: a subnet's; `money`: dollars, short; `page`: the
+    address of one that is only starred, null for one that is held. */
+export function noteOf(news: readonly News[], name: (n: number) => string, money: (usd: number) => string, page: (n: number) => string | null = () => null): Note | null {
   // an hour's jump says more than the day it is part of
   const jumps = new Set(news.flatMap((x) => (x.is === "hour" ? [x.n] : [])));
   const list = news.filter((x) => !(x.is === "day" && jumps.has(x.n)));
@@ -249,8 +250,10 @@ export function noteOf(news: readonly News[], name: (n: number) => string, money
     : x.is === "whale" ? (x.team ? `${name(x.n)} team ${x.usd > 0 ? "added" : "moved out"} ${money(Math.abs(x.usd))}` : `A whale ${x.usd > 0 ? "bought" : "sold"} ${money(Math.abs(x.usd))} of ${name(x.n)}`)
     : `${name(x.n)} could be removed from Bittensor`;
   const tag = eventOf(list[0]);
-  if (list.length === 1) return { title: say(list[0]), body: "You hold it. Tap to see your Portfolio.", tag, url: "/portfolio" };
-  return { title: `${list.length} alerts on what you hold`, body: [...list.slice(0, 4).map(say), ...(list.length > 4 ? [`and ${list.length - 4} more`] : [])].join("\n"), tag, url: "/portfolio" };
+  const star = page(list[0].n);
+  if (list.length === 1) return { title: say(list[0]), body: star ? "It is on your watchlist." : "You hold it. Tap to see your Portfolio.", tag, url: star ?? "/portfolio" };
+  const stars = list.some((x) => page(x.n) !== null);
+  return { title: `${list.length} alerts on ${stars ? "your coins" : "what you hold"}`, body: [...list.slice(0, 4).map(say), ...(list.length > 4 ? [`and ${list.length - 4} more`] : [])].join("\n"), tag, url: stars ? "/terminal" : "/portfolio" };
 }
 
 /** What a trade is in the chart's unit. `gain`: what a sale made. `up`: what a buy is up or down by now, and what it cost. */

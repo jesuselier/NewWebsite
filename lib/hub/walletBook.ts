@@ -157,8 +157,8 @@ export const readSince = once((k: Kept): number => {
   return at.find((b) => !have.has(b)) ?? since;
 });
 
-/** Tokens this much more than what was bought, for every day they were held, are rewards. */
-const GROWS = 0.004;
+/** Tokens this much more than what was bought, for every day they were held, are rewards: on no subnet is it more than 0.52% a day (all 132 of them measured, Dec 30, 2026). */
+const GROWS = 0.006;
 const DAY_BLOCKS = 7_200;
 /** More than rewards, and none of the wallet's own doing: tokens somebody sent, or a subnet that went. As a share of the wallet. */
 const SENT = 0.03;
@@ -368,14 +368,13 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
     const came = hole || c.b - a.b <= 1 ? new Map<number, number>() : cameOf(a, c, k.acts, k.fulls[k.fulls.length - 1].b);
     if (!mine.length && !came.size && !(hole && since < c.b)) return void out.push(last ? { ...c, s: said(last.m, taoOf(c.h) - taoOf(a?.h ?? [])) } : c);
     const timeAt = (b: number) => (a ? a.t + ((c.t - a.t) * (b - a.b)) / (c.b - a.b) : c.t - (c.b - b) * 12_000);
-    const root = (r: Full) => taoOf(r.h) - r.f;
     const ns = new Set([...c.h, ...(a?.h ?? []), ...mine.flatMap((x) => x.m)].map((x) => x[0]));
-    const end = new Map(c.h).set(0, root(c));
+    const end = new Map(c.h).set(0, rootOf(c));
     const sums = new Map<number, number>();
     for (const x of mine) for (const [n, by] of x.m) sums.set(n, (sums.get(n) ?? 0) + by);
     const from = hole ? since : a.b;
     const begin = new Map([...ns].map((n): [number, number] => {
-      if (!hole) return [n, n === 0 ? root(a) : (new Map(a.h).get(n) ?? 0)];
+      if (!hole) return [n, n === 0 ? rootOf(a) : (new Map(a.h).get(n) ?? 0)];
       const left = (end.get(n) ?? 0) - (sums.get(n) ?? 0);
       const most = Math.max(end.get(n) ?? 0, ...mine.map((x) => Math.abs(x.m.find((l) => l[0] === n)?.[1] ?? 0)));
       return [n, left < most * (0.01 + (GROWS * (c.b - from)) / DAY_BLOCKS) ? 0 : left];
@@ -448,6 +447,10 @@ export type Deed = { b: number; t: number; n: number; buy: boolean; tokens: numb
 export type Flow = { b: number; t: number; n: number; tokens: number };
 export type Story = { deeds: Deed[]; flows: Flow[]; /** Everything all of them did since then is known, ms; of some of them it can be more. */ since: number; sinceBlock: number };
 
+/** The TAO staked on Root, and what it grew by from one block to the next apart from what was staked or taken back: rewards that were claimed. */
+const rootOf = (r: Full): number => taoOf(r.h) - r.f;
+const rootBy = (a: Full, c: Full, act: Act): number => rootOf(c) - rootOf(a) - act.m.reduce((s, l) => s + (l[0] === 0 ? l[1] : 0), 0);
+
 /** Next to a trade, a change this small is a reward that came in the same block. */
 const BESIDE = 0.02;
 
@@ -463,7 +466,7 @@ function changes(a: readonly Holding[], b: readonly Holding[], px: (n: number) =
   return all.filter((x) => Math.abs(x.by) > 1e-6 && x.worth >= Math.max(LEAST, most * BESIDE));
 }
 
-function deedOf(b: number, t: number, was: readonly Holding[], is: readonly Holding[], said: ReadonlyMap<number, number>, px: (n: number) => number): { deeds: Deed[]; flows: Flow[] } {
+function deedOf(b: number, t: number, was: readonly Holding[], is: readonly Holding[], said: ReadonlyMap<number, number>, got: number, px: (n: number) => number): { deeds: Deed[]; flows: Flow[] } {
   const tao = taoOf(is) - taoOf(was);
   const all = changes(was, is, px);
   const deeds: Deed[] = [];
@@ -480,6 +483,8 @@ function deedOf(b: number, t: number, was: readonly Holding[], is: readonly Hold
     for (const x of rest) put(x.n, x.by, (left * x.worth) / (worth || 1));
     left = 0;
   } else for (const x of rest) flows.push({ b, t, n: x.n, tokens: x.by });
+  // claimed from Root's rewards: earned, not put in
+  if (left > 0) left = Math.max(0, left - got);
   const traded = deeds.reduce((s, d) => s + d.tao, 0);
   if (Math.abs(left) > Math.max(LEAST_FLOW, traded * BESIDE)) flows.push({ b, t, n: 0, tokens: left });
   return { deeds, flows };
@@ -494,13 +499,14 @@ export function beganWith(books: readonly Kept[]): Map<number, number> {
 
 /** Everything the wallets did, each since all of it is known, the newest first: what one of them sent another is nothing at all. `px`: each token's price in TAO, about. */
 export function storyOf(books: readonly Kept[], px: (n: number) => number): Story {
-  const by = new Map<number, { t: number; was: Map<number, number>; is: Map<number, number>; said: Map<number, number> }>();
+  const by = new Map<number, { t: number; was: Map<number, number>; is: Map<number, number>; said: Map<number, number>; got: number }>();
   let since = 0;
   let sinceT = 0;
   const add = (m: Map<number, number>, l: readonly Holding[]) => l.forEach(([n, x]) => m.set(n, (m.get(n) ?? 0) + x));
   for (const k of books) {
     const known = readSince(k);
     const all = pointsOf(k);
+    const acts = new Map(k.acts.map((x) => [x.b, x]));
     if (known > since) {
       since = known;
       sinceT = all.find((r) => r.b >= known)?.t ?? Infinity;
@@ -508,18 +514,57 @@ export function storyOf(books: readonly Kept[], px: (n: number) => number): Stor
     all.forEach((r, i) => {
       const a = all[i - 1];
       if (!a || r.b - a.b !== 1 || r.b <= known) return;
-      const e = by.get(r.b) ?? { t: r.t, was: new Map(), is: new Map(), said: new Map() };
+      const e = by.get(r.b) ?? { t: r.t, was: new Map(), is: new Map(), said: new Map(), got: 0 };
       add(e.was, a.h);
       add(e.is, r.h);
       if (r.s) add(e.said, r.s);
+      if (acts.has(r.b)) e.got += Math.max(0, rootBy(a, r, acts.get(r.b)!));
       by.set(r.b, e);
     });
   }
-  const all = [...by].sort((a, b) => b[0] - a[0]).map(([b, e]) => deedOf(b, e.t, [...e.was], [...e.is], e.said, px));
+  const all = [...by].sort((a, b) => b[0] - a[0]).map(([b, e]) => deedOf(b, e.t, [...e.was], [...e.is], e.said, e.got, px));
   return { deeds: all.flatMap((x) => x.deeds), flows: all.flatMap((x) => x.flows), since: sinceT, sinceBlock: since };
 }
 
 // ---------- profit and loss
+
+/**
+ * What staking added (Jesus, Dec 30, 2026: "a tracker next to your holdings that tracks how much extra you've earned from
+ * staking rewards"): `grown` tokens since the wallets last had none of it, up to right after their last trade, when there
+ * were `x`. NaN: something else came or went that nobody can explain, and it would be a wrong number.
+ */
+export type Grown = { b: number; t: number; x: number; grown: number };
+/** What came by itself since: rewards, when it is no more than they can be, and no less than nothing. */
+const addedTo = (s: Grown, x: number, t: number): number => {
+  const by = x - s.x;
+  return by > s.x * (FEW + (GROWS * Math.max(0, t - s.t)) / 86_400_000) || by < -FEW * s.x ? NaN : by;
+};
+/** All of it up to `t`, when `x` tokens are held; null: not known. */
+export function earnedOf(s: Grown | undefined, x: number, t: number): number | null {
+  const all = s ? s.grown + addedTo(s, x, t) : NaN;
+  return Number.isFinite(all) ? Math.max(0, all) : null;
+}
+/** TAO on Root earns too, but it waits at the validator until it is claimed: what was claimed so far, since the wallets last had nothing there. Null: they had before what is known begins, or something else came. */
+export function claimedOf(books: readonly Kept[]): number | null {
+  let sum = 0;
+  for (const k of books) {
+    const since = readSince(k);
+    const all = pointsOf(k).filter((r) => r.b >= since);
+    if (!all.length || rootOf(all[0]) > LEAST_FLOW) return null;
+    const acts = new Map(k.acts.map((x) => [x.b, x]));
+    let mine = 0;
+    for (let i = 1; i < all.length; i++) {
+      const [a, c] = [all[i - 1], all[i]];
+      const act = c.b - a.b === 1 ? acts.get(c.b) : undefined;
+      const by = act ? rootBy(a, c, act) : addedTo({ b: a.b, t: a.t, x: rootOf(a), grown: 0 }, rootOf(c), c.t);
+      if (Number.isNaN(by) && Math.abs(rootOf(c) - rootOf(a)) > LEAST_FLOW) mine = NaN;
+      else mine += by || 0;
+      if (rootOf(c) < LEAST_FLOW) mine = 0;
+    }
+    sum += mine;
+  }
+  return Number.isFinite(sum) ? Math.max(0, sum) : null;
+}
 
 /** What was paid for the tokens of a subnet still held: `paid` of them, for so much TAO, worth so many dollars then. */
 export type Lot = { paid: number; tao: number; usd: number };
@@ -537,13 +582,14 @@ export type Fate = { b: number; n: number; tao: number; usd: number; backTao: nu
  * entry until all of it was sold, and neither has one of which more is there than was bought and earned: no profit is
  * said of either, for it would be a wrong one. `held`: tokens held right before a block. `rate`: TAO in dollars. `px`: a token in TAO.
  */
-export function lotsOf(story: Story, start: ReadonlyMap<number, number>, held: (n: number, b: number) => number, rate: (t: number) => number | null, px: (n: number, t: number) => number | null): { lots: Map<number, Lot>; closed: Closed[]; /** Sales of what has no known entry. */ blind: Deed[]; buys: Fate[] } {
+export function lotsOf(story: Story, start: ReadonlyMap<number, number>, held: (n: number, b: number) => number, rate: (t: number) => number | null, px: (n: number, t: number) => number | null): { lots: Map<number, Lot>; closed: Closed[]; /** Sales of what has no known entry. */ blind: Deed[]; buys: Fate[]; /** What staking added to each, for earnedOf(). */ grown: Map<number, Grown> } {
   const lots = new Map<number, Lot>();
   const buys: Fate[] = [];
   /** The buys of which something is still held, by subnet: how many of its tokens at this step, which part of all it bought, and what those cost. */
   const going = new Map<number, { f: Fate; x: number; part: number; tao: number; usd: number }[]>();
   /** What was held of a subnet right after its last step. */
   const stood = new Map<number, { b: number; t: number; x: number }>();
+  const grown = new Map<number, Grown>();
   /** `x` of them are held right before a step: a buy's tokens grew with their rewards, and no more than rewards do. */
   const grow = (n: number, b: number, t: number, x: number): number => {
     const s = stood.get(n);
@@ -556,13 +602,13 @@ export function lotsOf(story: Story, start: ReadonlyMap<number, number>, held: (
   const closed: Closed[] = [];
   const blind: Deed[] = [];
   const cover = new Map<number, Cover>();
-  const grown = (n: number, t: number) => {
+  const most = (n: number, t: number) => {
     const c = cover.get(n);
     return c ? c.most * (1 + (GROWS * Math.max(0, t - c.t)) / 86_400_000) : 0;
   };
   /** So many tokens are there: a few more than are known to have come cost what they are worth then, as any that were sent; and where it is a good part of them, the entry is not known. */
   const meet = (n: number, t: number, x: number) => {
-    const extra = x - grown(n, t);
+    const extra = x - most(n, t);
     const p = px(n, t);
     const usd = rate(t);
     if (none.has(n) || !(extra >= x * 0.02) || extra * (p ?? 1) < LEAST_FLOW) return;
@@ -580,8 +626,10 @@ export function lotsOf(story: Story, start: ReadonlyMap<number, number>, held: (
     const cost = s.cost ?? Math.abs(s.by) * (px(s.n, s.t) ?? NaN);
     const there = grow(s.n, s.b, s.t, s.by < 0 ? before : held(s.n, s.b));
     stood.set(s.n, { b: s.b, t: s.t, x: Math.max(0, there + s.by) });
+    const g = grown.get(s.n);
+    grown.set(s.n, { b: s.b, t: s.t, x: Math.max(0, there + s.by), grown: g ? g.grown + (g.b === s.b ? 0 : addedTo(g, there, s.t)) : 0 });
     if (s.by > 0) {
-      cover.set(s.n, { most: grown(s.n, s.t) + s.by, t: s.t });
+      cover.set(s.n, { most: most(s.n, s.t) + s.by, t: s.t });
       if (Number.isNaN(cost) || usd === null) none.add(s.n);
       else lots.set(s.n, { paid: lot.paid + s.by, tao: lot.tao + cost, usd: lot.usd + cost * usd });
       if (s.deed && usd !== null) {
@@ -605,12 +653,13 @@ export function lotsOf(story: Story, start: ReadonlyMap<number, number>, held: (
       k.part *= 1 - part;
     }
     if (gone) going.delete(s.n);
-    cover.set(s.n, { most: gone ? 0 : grown(s.n, s.t) * (1 - part), t: s.t });
+    cover.set(s.n, { most: gone ? 0 : most(s.n, s.t) * (1 - part), t: s.t });
     if (s.deed) {
       if (none.has(s.n) || usd === null) blind.push(s.deed);
       else closed.push({ b: s.b, t: s.t, n: s.n, tao: cost - lot.tao * part, usd: cost * usd - lot.usd * part, byTao: lot.tao > 0 ? cost / (lot.tao * part) - 1 : null, byUsd: lot.usd > 0 ? (cost * usd) / (lot.usd * part) - 1 : null });
     }
     if (gone) {
+      grown.delete(s.n);
       lots.delete(s.n);
       none.delete(s.n);
     } else lots.set(s.n, { paid: lot.paid * (1 - part), tao: lot.tao * (1 - part), usd: lot.usd * (1 - part) });
@@ -622,7 +671,7 @@ export function lotsOf(story: Story, start: ReadonlyMap<number, number>, held: (
     const is = grow(n, end.b + 1, end.t, held(n, end.b + 1));
     for (const k of all) k.f.left = is > 0 ? Math.min(1, k.x / is) : 0;
   }
-  return { lots, closed: closed.reverse(), blind, buys };
+  return { lots, closed: closed.reverse(), blind, buys, grown };
 }
 
 /**

@@ -8,7 +8,7 @@ import { BT_RPC, ChainError, PER_SUBNET_MAPS, SOFT_ITEMS, createRpc, readMetadat
 import { RAO, buildBittensor } from "../lib/hub/bittensor.ts";
 import { emitsTo } from "../lib/hub/subnetFlows.ts";
 import { V0, gateOf, rolesOf, rootConcentration, rootShare, rootYield, splitOf } from "../lib/hub/staking.ts";
-import { NAME_INSET, STAKING_INLINE_W, gateSub, layoutStaking, roleRows, stakingAnswer, stakingHow, stakingTable, stakingTiles } from "../lib/hub/charts/staking.ts";
+import { NAME_INSET, STAKING_INLINE_W, gateSub, layoutStaking, roleRows, stakingAnswer, stakingTable, stakingTiles } from "../lib/hub/charts/staking.ts";
 import { textWidth } from "../lib/hub/viz/marks.ts";
 import { SNAP_V3, replayV3 } from "./hub-bt-fixtures.mjs";
 
@@ -151,7 +151,7 @@ test("yield: gross, net of the largest take, inflation and after inflation, as t
   assert.ok(Math.abs(toy.afterInflation - (1.1 / 1.05 - 1)) < 1e-15);
 });
 
-test("tiles, table and How lines: the panel's text at block 9,722,076", () => {
+test("tiles and table: the panel's text at block 9,722,076", () => {
   const root = { block: 9_722_080, uids: 64, withStake: 64, permits: 48, sumTao: 5_668_690.57, top1: 0.17954, top5: 0.63356, top10: 0.78438, half: 3 };
   const t = stakingTiles(st, built.data.network.blockEmissionTao, root);
   assert.deepEqual(
@@ -187,18 +187,8 @@ test("tiles, table and How lines: the panel's text at block 9,722,076", () => {
     ["Burned alpha", "64.5", "0.8%"],
     ["Total", "8,349.2", "100.0%"],
   ]);
-  const how = Object.fromEntries(stakingHow(st, built.data.network.block, built.asOf, built.data.network.blockEmissionTao, root).map((i) => [i.term, i.text]));
-  assert.equal(how.Block, "9,722,076, Dec 14, 17:27 UTC");
-  assert.equal(how["Root τ"], "5,677,385");
-  assert.equal(how.TaoWeight, "0.18");
-  assert.equal(how["Take range"], "0% to 18%");
-  assert.equal(how["Minted vs alpha"], "3,600 τ vs 8,349 τ a day");
-  assert.equal(how["Root UIDs"], "64, 48 with a validator permit");
-  assert.equal(how["Top 1, 5, 10"], "18.0%, 63.4%, 78.4% of the 64 UIDs' root stake");
-  assert.equal(how["Gate subnets"], "135 the chain emits to, EMA sum 1.149");
-  assert.equal(how["Root read"], "block 9,722,080, hourly");
   assert.match(stakingAnswer(st.roles), /^Miners are paid the most: 3,490\.3 τ of 8,349\.2 τ a day; root stakers get 1,045\.6 τ \(12\.5%\)\.$/);
-  for (const s of [...Object.values(how), stakingAnswer(st.roles)]) assert.ok(!/[–—]/.test(s));
+  assert.ok(!/[–—]/.test(stakingAnswer(st.roles)));
 });
 
 test("chart: one bar per role, largest first, root's in the categorical token and every other neutral, never gold", () => {

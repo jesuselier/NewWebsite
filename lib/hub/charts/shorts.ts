@@ -1,10 +1,10 @@
-// Subnet shorts (Dec 16, 2026): the panel's tiles, the table of open shorts, the Subnet limits footnote, the per subnet
-// table view and How to read this, from the cached read (lib/hub/shorts.ts BtShorts) and the snapshot's subnet names.
+// Subnet shorts (Dec 16, 2026): the panel's tiles, the table of open shorts, the Subnet limits footnote and the per subnet
+// table view, from the cached read (lib/hub/shorts.ts BtShorts) and the snapshot's subnet names.
 // Strings and tones only: the panel (app/(swarm)/swarm/hub/_components/ShortsPanel.tsx) and its table
 // (charts/ShortsTable.tsx) render them. Every limit in the footnote is the read's own (ShortParamsStore,
 // LendingParamsStore at the read's block); no figure from the launch announcement is written here.
 // Pure: run-time imports from pure hub modules only, by .ts path.
-import { compact, compactAmount, compactUsd, num, share, sig, signedAmount, signedPct, usdAmount, usdPrice, utcClock, utcDay, utcTime } from "../format.ts";
+import { compact, compactAmount, compactUsd, num, share, sig, signedAmount, signedPct, usdAmount, etTime, utcDay } from "../format.ts";
 import { BLOCK_MS, SHORTERS_TOP, SHORTS_ROWS, estUtc, shortOwner, topShorters, type BtShort, type BtShorts } from "../shorts.ts";
 import type { WalletView } from "../shorters.ts";
 
@@ -101,9 +101,9 @@ export function shortsTiles(data: BtShorts, names: SubnetNames): ShortsTile[] {
   return tiles;
 }
 
-/** "Dec 15 19:22", UTC (the table's Opened). */
+/** "Dec 15, 2:22 PM", ET (the table's Opened). */
 function dayClock(ms: number): string {
-  return `${utcDay(ms)} ${utcClock(ms).replace(" UTC", "")}`;
+  return etTime(ms).replace(" ET", "");
 }
 
 export type ShortRow = {
@@ -211,8 +211,6 @@ function plainTao(x: number): string {
   return num(x, 9).replace(/\.?0+$/, "");
 }
 
-export type ShortsHowItem = { term: string; text: string };
-
 /** A span of blocks in whole days at BLOCK_MS a block, rounded, at least 1: 50,400 -> 7. */
 function dayCount(blocks: number): number {
   return Math.max(1, Math.round((blocks * BLOCK_MS) / 86_400_000));
@@ -276,7 +274,7 @@ export function limitText(it: ShortsLimitItem): string {
  * duration` for at most END_WINDOW_BLOCKS, a random block in it (schedule.rs, expiry.rs), an overdue short retried at
  * each charge; the rate is `min(cap, base x max(1, q x slow / (C + P)))` with `base = min(max(apr, y_short), cap)` and
  * `y_short` from the subnet's root proportion (math.rs, types.rs, staking/lending.rs). Zero shorts: every rule, no
- * worked example. How to read this keeps only what each figure means.
+ * worked example.
  */
 export function shortsLimits(data: BtShorts, names: SubnetNames): ShortsLimits {
   const p = data.params;
@@ -345,50 +343,6 @@ export function shortsLimits(data: BtShorts, names: SubnetNames): ShortsLimits {
       : { term: "Shorting", lead: "Off.", text: "No new short can open; open shorts can still be closed, and end as above." },
   );
   return { label: "Subnet limits", facts: [`${share} of pool TAO`, `${min} minimum`, length], items };
-}
-
-/** Who opens a wallet's breakdown: "The 10 holders with the most open short value open" (fewer while fewer hold shorts). */
-function ownerOpens(n: number): string {
-  if (n === 1) return "The holder opens";
-  return `The ${num(n || SHORTERS_TOP)} holders with the most open short value open`;
-}
-
-/** How to read this: what each figure is (the rules are under Subnet limits), then the read's block and time. */
-export function shortsHow(data: BtShorts): ShortsHowItem[] {
-  const funding =
-    data.funding === "Lift"
-      ? "Lift, the alpha and matching TAO taken out of the pool and put back at the close; nothing is minted"
-      : "Mint, the alpha minted at the open and burned at the close";
-  const items: ShortsHowItem[] = [
-    {
-      term: "Short",
-      text: `Sells a subnet's alpha into its pool for TAO and buys the same alpha back to close, so it gains when the alpha's price falls. Funding now: ${funding}.`,
-    },
-    { term: "Value", text: "The alpha shorted at the pool's price now: the chain's own figure for the short's size." },
-    {
-      term: "P&L",
-      text: "The chain's quote for closing now: proceeds, less the TAO to buy the alpha back (slippage and fee included), less interest owed. Interest charged earlier and the transaction fee are not in it.",
-    },
-    { term: "Collateral", text: "TAO the holder posted, less the interest charged from it so far." },
-    { term: "Rate", text: "The yearly rate the chain charges the short now; in the table view, the subnet's base rate." },
-    { term: "Cap used and Room", text: "Cap used is what a subnet's shorts count, over its cap. Room is how much new short, in TAO, still fits." },
-    { term: "Ends", text: "The UTC day the short's end window opens; Ending inside the window; Overdue once the chain's close has failed." },
-    { term: "Limits", text: "See Subnet limits, just above this list." },
-    {
-      term: "Entry and Price",
-      text: "Entry is TAO received per alpha at open, after slippage (proceeds over alpha, our division). Price is the pool's alpha price now.",
-    },
-    {
-      term: "Owner",
-      text: `The coldkey that holds the short, its first and last 5 characters. ${ownerOpens(topShorters(data, SHORTERS_TOP).length)} a breakdown of their wallet: what it holds now and how its value changed over 30 days.`,
-    },
-    {
-      term: "Times",
-      text: `Read at block ${num(data.block)} (${utcTime(data.ts)}). Opened and Ends are UTC, estimated from block numbers at ${BLOCK_MS / 1000} s a block.`,
-    },
-  ];
-  if (data.total > SHORTS_ROWS) items.push({ term: "Rows", text: `The ${num(SHORTS_ROWS)} largest of ${num(data.total)} shorts by value; the tiles count all ${num(data.total)}.` });
-  return items;
 }
 
 // ---------- A shorter's wallet (Dec 16, 2026): the breakdown the 10 largest shorters' owners open
@@ -597,54 +551,4 @@ export function walletShortRows(v: WalletView, names: SubnetNames): WalletShorts
     rows,
     total: { value: num(v.shorts.reduce((a, s) => a + s.value, 0), 2), pnl: { text: signedTao(pnl), tone: toneOf(pnl) }, collateral: num(v.shorts.reduce((a, s) => a + s.collateral, 0), 2) },
   };
-}
-
-/** The wallet's How to read this (closed under the detail): what each figure is, the two blocks and their TAO prices. */
-export function walletHow(v: WalletView): ShortsHowItem[] {
-  const nowAt = `block ${num(v.now.block)} (${utcTime(v.now.ts)})`;
-  const usdLine =
-    v.then && v.then.usd !== null && v.now.usd !== null
-      ? ` Dollars at the chain's own TAO price at each block: ${usdPrice(v.then.usd)} then, ${usdPrice(v.now.usd)} now.`
-      : v.now.usd !== null
-        ? ` Dollars at the chain's own TAO price: ${usdPrice(v.now.usd)}.`
-        : "";
-  const items: ShortsHowItem[] = [
-    {
-      term: "Wallet",
-      text: v.then
-        ? `The coldkey in full. Read at ${nowAt} and at block ${num(v.then.block)} (${utcTime(v.then.ts)}), the day block 29 to 30 days back.`
-        : `The coldkey in full. Read at ${nowAt}.`,
-    },
-    {
-      term: "Value",
-      text: `Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed. Beta basket and long positions are not counted.${usdLine}`,
-    },
-  ];
-  if (v.then) {
-    items.push(
-      { term: "Change 30D", text: "Value now less value then. It is Price move plus Amount change plus Shorts P&L." },
-      {
-        term: "Price move",
-        text: "What the change in each pool's price did to the alpha the wallet already held then: alpha then times the price change. Stake moved between hotkeys on one subnet is not a trade.",
-      },
-      {
-        term: "Amount change",
-        text: "Everything else: alpha bought, sold or moved, rewards earned, TAO sent or received, and TAO posted as collateral. Two snapshots cannot tell these apart, and alpha that changed is valued at today's price.",
-      },
-    );
-  }
-  items.push({
-    term: "Shorts P&L",
-    text: v.pnlSince
-      ? "The P&L column of its open shorts added up, the chain's quote for closing them now, less the same quote at the day block for the shorts open then. Interest charged in between is not in it."
-      : "The P&L column of its open shorts added up: the chain's quote for closing them now. Interest charged earlier is not in it.",
-  });
-  if (v.then) {
-    items.push(
-      { term: "Deregistered", text: "A subnet number that now belongs to a newer subnet: what the wallet held in the old one counts under Amount change." },
-      { term: "New", text: "A wallet that held nothing then, or under 0.01 τ, shows New in place of a change." },
-    );
-  }
-  items.push({ term: "Under 0.01 τ", text: "Holdings under 0.01 τ are one row, counted in the totals." });
-  return items;
 }

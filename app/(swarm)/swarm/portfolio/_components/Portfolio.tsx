@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { bestWorst } from "@/lib/hub/bags";
-import { num, utcClock, utcDay } from "@/lib/hub/format";
+import { etClock, etDay, num } from "@/lib/hub/format";
 import type { TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
+import { AlertsBell } from "../../_member/Alerts";
 import Peek from "../../_member/Peek";
 import { useDesk } from "../../_member/useDesk";
 import Waiting from "../../_member/Waiting";
@@ -21,7 +22,6 @@ import Safe from "../../terminal/_components/Safe";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import Alerts from "./Alerts";
-import Bell from "./Bell";
 import First from "./First";
 import { useAny } from "./Tiles";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
@@ -57,10 +57,10 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const [look, setLook] = useState<Look | null>(null);
   const [face, setFace] = useState<Face>("holds");
   const b = useBags(view, whales.codes);
-  const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, money, signed } = b;
+  const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, extra, money, signed } = b;
   if (b.waiting) return b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />;
   const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
-  const dayOf = (t: number) => (range === "1d" ? utcClock(t) : utcDay(t));
+  const dayOf = (t: number) => (range === "1d" ? etClock(t) : etDay(t));
   return (
     <div className="pf">
       <div className="pf-tools">
@@ -77,6 +77,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
             <dl className="wh-nums">
               {open.of && wallets.length ? <div><dt><Term label="Open P/L">What the subnets you still hold have made or lost since you bought them, staking rewards included.</Term></dt><dd><Made m={open} of="coin" seeking={seeking} signed={signed}><Pct by={open.by} none="" /></Made></dd></div> : null}
               {wallets.length ? <div><dt><Term label="Closed P/L">What your sales in this range made or lost, against what those tokens had cost you.</Term></dt><dd>{sure ? <Made m={closed} of="sale" seeking={seeking} signed={signed}>{closed.known ? `${closed.known} sale${closed.known > 1 ? "s" : ""}, ${spec.label}` : spec.label}</Made> : <i className="wh-flat">Reading</i>}</dd></div> : null}
+              {extra.any && wallets.length ? <div><dt><Term label="Staking rewards">Tokens that staking added to each coin since you bought it, at today&rsquo;s prices. What TAO on Root earns waits until you claim it.</Term></dt><dd><Made m={extra} of="coin" seeking={seeking} signed={signed}>{""}</Made></dd></div> : null}
               {ends ? <><div><dt>Best {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.best.by >= 0 ? "up" : "dn"}>{signed(ends.best.by)}</b><small>{dayOf(ends.best.t)}</small></dd></div>
               <div><dt>Worst {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.worst.by >= 0 ? "up" : "dn"}>{signed(ends.worst.by)}</b><small>{dayOf(ends.worst.t)}</small></dd></div></> : null}
             </dl>
@@ -88,7 +89,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
         <Faces on={face} onPick={setFace} />
         {face === "trades" ? <Trades b={b} first={10} onCoin={(n) => () => setLook({ n })} /> : rows.length ? (
           <>
-            <div className="pf-cols" aria-hidden="true"><span>Coin</span><span>Price</span><span>Share</span><span>Score</span><span>P/L</span><span>Worth</span></div>
+            <div className="pf-cols" aria-hidden="true"><span>Coin</span><span>Price</span><span>Share</span><span>Score</span><span>P/L</span><span>Staking</span><span>Worth</span></div>
             <ul>{rows.map((r) => <Row key={r.n} r={r} price={(px(r.n) ?? 0) * rate} unit={unit} total={total} span={spec.label} money={money} signed={signed} hide={hide} seeking={seeking} onLook={setLook} />)}</ul>
           </>
         ) : <p className="wh-none">Nothing in this wallet yet.</p>}
@@ -110,10 +111,18 @@ function Row({ r, price, unit, total, span, money, signed, hide, seeking, onLook
       <span className="pf-part"><i><u style={{ width: `${Math.max(1, part * 100)}%` }} /></i>{part > 0 && part < 0.01 ? "Under 1%" : `${Math.round(part * 100)}%`}</span>
       <span className="pf-score">{r.row?.score != null && r.row.verdict ? <ScoreChip score={r.row.score} verdict={r.row.verdict} /> : null}</span>
       <span className="pf-gain">{r.gain === null ? <i>{seeking ? "Reading" : "Entry not known"}</i> : <><b className={toneOf(signed(r.gain))}>{signed(r.gain)}</b><Pct by={r.by} none="" />{r.entry === null ? <small>{span}</small> : null}</>}</span>
+      {r.more ? <Staked more={r.more} n={r.n} unit={unit} signed={signed} hide={hide} /> : <span className="pf-more" />}
       <strong>{money(r.worth)}</strong>
     </>
   );
   return <li>{r.n ? <button type="button" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook({ n: r.n })}>{inside}</button> : <div>{inside}</div>}</li>;
+}
+
+/** What staking added to it (Jesus, Dec 30, 2026: "a tracker next to your holdings that tracks how much extra you've earned from staking rewards"). TAO on Root: what waits to be claimed. */
+function Staked({ more: { tokens, worth, owed }, n, unit, signed, hide }: { more: NonNullable<Bag["more"]>; n: number; unit: "usd" | "tao"; signed: (x: number) => string; hide: boolean }) {
+  const words = signed(worth);
+  const some = (x: number) => (hide ? "\u2022\u2022\u2022\u2022\u2022" : num(x, x < 1 ? 3 : x < 100 ? 2 : 0));
+  return <span className="pf-more"><u>Staking</u>{words.startsWith("+") ? <><b className="up">{words}</b><small>{n ? `${some(tokens)} tokens` : owed >= 0.0005 ? `${some(owed)} TAO to claim` : unit === "usd" ? `${some(tokens)} TAO` : null}</small></> : <i>None yet</i>}</span>;
 }
 
 /** What happened to them lately, and the bell, which is beside the list: that one starts over when the moves come, and the bell's window stays open. */
@@ -121,7 +130,7 @@ function Side({ view, whales, ns, part, now, onLook }: Desk & { ns: readonly num
   const { data } = useDesk<TrendPage>("trending");
   return (
     <div className="pf-side">
-      <Bell ns={part ? null : ns} />
+      <AlertsBell className="pf-bell" coins={part ? null : ns} name={(n) => (n ? (view.rows.find((r) => r.n === n)?.name ?? `Subnet ${n}`) : "TAO")} />
       <Alerts page={data} view={view} whales={whales} ns={ns} now={now} onLook={onLook} />
     </div>
   );

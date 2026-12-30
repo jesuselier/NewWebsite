@@ -1,11 +1,11 @@
 import "server-only";
 
 // The site's small Redis (Upstash, free plan: 500,000 commands a month), which Vercel's Storage page added to the project
-// for the quiz (Dec 21, 2026). It sets KV_REST_API_URL and KV_REST_API_TOKEN. What is kept in it: the quiz's matches
-// (smartStore.ts), what Discord was told (whaleAlerts.ts), and answers ready to hand out (ready.ts).
+// for the quiz (Dec 21 to 30, 2026). It sets KV_REST_API_URL and KV_REST_API_TOKEN. What is kept in it: what Discord was
+// told (whaleAlerts.ts), and answers ready to hand out (ready.ts).
 const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
-/** Previews and the live site may share one store: what they keep does not meet. */
+/** Previews and the live site may share one store: what they keep does not meet. "smart" is the quiz's name; the quiz is gone, but everything kept since is under it, so it stays. */
 const PREFIX = `smart:${process.env.VERCEL_ENV || "local"}:`;
 
 export const storeOpen = !!url && !!token;

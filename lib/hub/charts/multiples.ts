@@ -2,7 +2,7 @@
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
-import { num, sig, signedPct, utcDay, utcTime } from "../format.ts";
+import { num, sig, signedPct, utcDay, etTime } from "../format.ts";
 import { linear } from "../viz/scale.ts";
 import { areaPath, linePath, r1 } from "../viz/marks.ts";
 import type { HistoryChange, SubnetSeries } from "../btHistory";
@@ -167,10 +167,10 @@ export function layoutMultiple(input: MultipleInput, width: number): ChartModel 
       // short lines: the card must fit beside a 150 px panel (the panel itself and the headers name the subnet)
       tip:
         v === null || p === null
-          ? { value: "No reading", name: utcTime(ti) }
+          ? { value: "No reading", name: etTime(ti) }
           : {
               value: `${changeText(v)} vs ${since}`,
-              name: utcTime(ti),
+              name: etTime(ti),
               rows: [{ key: v >= 0 ? "up" : "down", a: `${sig(p, 4)} TAO`, b: "price" }],
             },
     };
@@ -235,7 +235,7 @@ export function multiplesAnswer(series: MultipleSeries[]): string {
 /** The table view: one row per reading (time, block), one column per subnet (alpha price in TAO). */
 export function multiplesTable(series: MultipleSeries[], t: number[], blocks: number[], live: boolean): string[][] {
   return t.map((ti, i) => [
-    `${utcTime(ti)}${live && i === t.length - 1 ? ", live" : ""}`,
+    `${etTime(ti)}${live && i === t.length - 1 ? ", live" : ""}`,
     num(blocks[i]),
     ...series.map((s) => (s.prices[i] === null ? "n/a" : sig(s.prices[i], 4))),
   ]);

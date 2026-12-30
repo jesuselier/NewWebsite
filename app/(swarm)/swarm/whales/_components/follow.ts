@@ -15,3 +15,4 @@ export const toggleSubnet = subnets.toggle;
 export const addSubnets = subnets.add;
 /** The watchlist; null: this member never starred one. */
 export const useSubnets = subnets.use;
+export const starredNow = subnets.get;

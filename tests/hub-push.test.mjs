@@ -6,6 +6,7 @@ import { createDecipheriv, createECDH, createPublicKey, hkdfSync, verify } from 
 import { readFileSync } from "node:fs";
 import * as P from "../lib/hub/webPush.ts";
 import * as B from "../lib/hub/bags.ts";
+import * as A from "../lib/hub/alerts.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const b = (s) => Buffer.from(s, "base64url");
@@ -116,17 +117,61 @@ test("one notification about all of it, in plain words", () => {
   const many = B.noteOf([hour, day(0, 0.06), day(4, 0.2), whale(51, 2e5), whale(4, 3e5), { is: "risk", key: "r4", n: 4 }], name, money);
   assert.equal(many.title, "6 alerts on what you hold");
   assert.deepEqual(many.body.split("\n"), ["Chutes up 7.2% in an hour", "TAO up 6.0% in 24 hours", "Targon up 20% in 24 hours", "A whale bought $200K of Lium", "and 2 more"]);
+  // starred, not held (Dec 30, 2026): it says so, and opens that subnet
+  const page = (n) => (n === 64 ? null : `/subnets/${n}`);
+  assert.deepEqual(B.noteOf([day(4, 0.2)], name, money, page), { title: "Targon up 20% in 24 hours", body: "It is on your watchlist.", tag: "d4u", url: "/subnets/4" });
+  assert.equal(B.noteOf([hour], name, money, page).url, "/portfolio");
+  const both = B.noteOf([hour, day(4, 0.2)], name, money, page);
+  assert.deepEqual([both.title, both.url], ["2 alerts on your coins", "/terminal"]);
+});
+
+test("a price a member set: told when it is reached, from the side it was set on, in their own number", () => {
+  const price = (n) => ({ 0: 231.4, 64: 8.61 })[n] ?? null;
+  const money = (x) => `$${x.toFixed(2)}`;
+  const name = (n) => (n ? "Chutes" : "TAO");
+  const page = (n) => (n ? "/subnets/64-chutes" : "/bittensor");
+  assert.deepEqual([[64, 8.61, 1, 1], [64, 8.7, 1, 2], [64, 8.5, 0, 3], [64, 9, 0, 4], [51, 1, 1, 5]].map((l) => A.reached(l, price)), [true, false, false, true, false], "one with no price is not reached");
+  assert.equal(A.levelWords([64, 9999.5, 1, 1]), "above $9,999.50");
+  assert.equal(A.levelWords([64, 0.001234, 0, 1]), "below $0.001234");
+  assert.deepEqual(A.levelNote([[64, 8.5, 1, 7]], name, money, price, page), { title: "Chutes is above $8.50", body: "$8.61 now. You set this alert.", tag: "l7", url: "/subnets/64-chutes" });
+  const two = A.levelNote([[64, 8.5, 1, 7], [0, 240, 0, 8]], name, money, price, page);
+  assert.deepEqual([two.title, two.body, two.url], ["2 price alerts", "Chutes is above $8.50\nTAO is below $240.00", "/terminal"]);
+  assert.equal(A.levelNote([], name, money, price, page), null);
+});
+
+test("a new signal: his words, cut short; a picture alone says so", () => {
+  assert.deepEqual(A.signalNote([{ id: "9", text: "Watching\n Chutes " }]), { title: "New signal", body: "Watching Chutes", tag: "s9", url: "/terminal" });
+  assert.equal(A.signalNote([{ id: "9", text: "" }]).body, "Tap to see the picture.");
+  const long = A.signalNote([{ id: "9", text: "a".repeat(900) }, { id: "8", text: "b" }]);
+  assert.equal(long.title, "2 new signals");
+  assert.equal(long.body.length, 240);
+  assert.equal(A.signalNote([]), null);
+});
+
+test("of what a browser sends, only coins, prices and yes or no are kept", () => {
+  assert.deepEqual(A.wantsIn(null), { ns: [], st: [], sg: 0, lv: [] });
+  assert.deepEqual(A.wantsIn({ ns: [64, 64, "5abc", -1, 1.5, 0], st: "x", sg: "yes", lv: [[64, 9, 1, 5], [64, -9, 1, 5], [64, 9, 2, 5], ["64", 9, 1, 5], [64, 9, 1], [64, 9, 1, 5, 1]], address: "5abc" }), { ns: [64, 0], st: [], sg: 0, lv: [[64, 9, 1, 5]] });
+  assert.equal(A.wantsIn({ lv: Array.from({ length: 50 }, (_, i) => [1, 1, 1, i + 1]) }).lv.length, A.MOST_LEVELS);
 });
 
 test("what the site keeps for a device: where to send and which coins, for members, forgotten in time", () => {
   const src = read("lib/hub/bagAlerts.ts");
-  assert.match(src, /type Device = PushSub & \{ ns: number\[\]; at: number \};/);
-  assert.match(src, /JSON\.stringify\(\{ \.\.\.sub, ns, at: Date\.now\(\) \} satisfies Device\)/);
+  assert.match(src, /type Device = PushSub & \{ ns: number\[\]; st\?: number\[\]; sg\?: 0 \| 1; at: number \};/);
+  assert.match(src, /JSON\.stringify\(\{ \.\.\.sub, ns, st, sg, at: Date\.now\(\) \} satisfies Device\)/);
+  // the signals are what members pay for: they stop sooner, and each is told by one server, once
+  assert.match(src, /const SIGNALS_KEEP_MS = 14 \* 86_400_000;/);
+  assert.match(src, /d\.sg && now - d\.at < SIGNALS_KEEP_MS/);
+  assert.match(src, /\["SET", `push:signal:\$\{s\.id\}`, 1, "NX", "EX"/);
   assert.match(src, /const KEEP_MS = 30 \* 86_400_000;/);
   const route = read("app/(swarm)/swarm/api/hub/alerts/route.ts");
   for (const m of ["GET", "POST"]) assert.match(route, new RegExp(`export async function ${m}\\(request: NextRequest\\): Promise<Response> \\{\\s*if \\(!isMember\\(request\\)\\) return say\\(\\{ error: "members only" \\}, 403\\);`));
   const push = read("app/(swarm)/swarm/_member/push.ts");
-  assert.deepEqual([...push.matchAll(/send\("(\w+)", (\{.*?\})\)(?:;|\.catch)/g)].map((m) => [m[1], m[2]]), [["POST", '{ sub: sub.toJSON(), ns: coins ? coins.split(",").map(Number) : [] }'], ["DELETE", "{ e: sub.endpoint }"]]);
+  assert.deepEqual([...push.matchAll(/send\("(\w+)", (\{.*?\})\)(?:;|\.catch)/g)].map((m) => [m[1], m[2]]), [["DELETE", "{ e: sub.endpoint }"]]);
+  assert.match(push, /send\("POST", \{ sub: sub\.toJSON\(\), \.\.\.want \}\)/);
+  assert.match(push, /function wanted\(\): Wants \{/);
+  // the minute's clock tells the phones whatever X and Discord do
+  const tick = read("app/(swarm)/swarm/api/hub/news/tick/route.ts");
+  assert.ok(tick.indexOf("phoneTick(getSubnetNames)") > 0 && tick.indexOf("phoneTick(getSubnetNames)") < tick.indexOf("if (!newsOn() && !talkOn())"));
   // the worker answers no request, so it can never show an old page, and opens only our own pages
   const sw = read("public/brand/swarm/app/sw.js");
   assert.ok(!/addEventListener\("fetch"|caches/.test(sw));

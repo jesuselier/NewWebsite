@@ -31,11 +31,23 @@ test("the pages say it, and where", () => {
   const src = read("app/(swarm)/swarm/_member/Still.tsx");
   assert.match(src, /if \(since === null\) return null;/);
   assert.match(src, /timeZone: "America\/New_York"/);
-  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{live \? <StillRoom \/> : null\}/);
-  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /<main className="main"[^>]*>[\s\S]{0,300}<StillRoom \/>/);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{live \? <StillRoom welcome=\{links\.welcome\} \/> : null\}/);
+  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /<main className="main"[^>]*>[\s\S]{0,300}<StillRoom welcome=\{links\.welcome\} \/>/);
   assert.match(read("app/(swarm)/swarm/terminal/_components/live.ts"), /const now = useStillNow\(\) \?\? at;/);
   // a trade of hours ago is not "12s" old because no block came after it
   for (const f of ["Tape", "NetTrades"]) assert.match(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`), /still \?\? /, f);
+});
+
+test("the page's two small scripts run one after the other, each to its end", async () => {
+  const { liveScript } = await import("../lib/hub/deskAsk.ts");
+  const { DISCORD_JS } = await import("../lib/member/discordKept.ts");
+  const room = read("app/(swarm)/swarm/_member/StillRoom.tsx");
+  const joined = /__html: (`[^`]*`)/.exec(room)[1];
+  const js = new Function("liveScript", "DISCORD_JS", `return ${joined}`)(liveScript, DISCORD_JS);
+  const dataset = {};
+  const window = {};
+  new Function("window", "document", "localStorage", "fetch", "AbortSignal", js)(window, { documentElement: { dataset } }, { getItem: (k) => (k === "swarm-discord" ? "no 1798655193004" : null) }, () => new Promise(() => {}), AbortSignal);
+  assert.ok("nodc" in dataset && window.swarmFirst["/swarm/api/hub/live"]);
 });
 
 test("its room is there before it is, so the page does not jump", async () => {

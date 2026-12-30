@@ -185,9 +185,8 @@ test("its place (Jesus, Dec 21, 2026: 'put us macro under the crypto bubbles'): 
   assert.match(read(`${HUB}_components/MarketHeatmap.tsx`), /macro=\{<MacroTable renderedAt=\{renderedAt\} \/>\}/);
   const src = read(`${HUB}_components/charts/Heatmap.tsx`);
   const body = src.slice(src.indexOf("export function MarketHeatmapBody"), src.indexOf("export function SubnetHeatmapBody"));
-  const order = ["<HeatFigure", '<div className="hm-under">', '<div className="mv">', '<div className="hm-mac">{macro}</div>', "<ChartMore how={<HowTo items={how} />} table={table} />"].map((x) => body.indexOf(x));
+  const order = ["<HeatFigure", '<div className="hm-under">', '<div className="mv">', '<div className="hm-mac">{macro}</div>', "<ChartMore table={table} />"].map((x) => body.indexOf(x));
   assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join(", "));
-  assert.match(body, /\{ term: "US macro", text: "Fed and BLS schedules, in US Eastern time" \}/);
   // beside the lists where the body has the room, under them on a phone; its own box sets its compact widths
   const css = read(`${HUB}charts-heatmap.css`);
   assert.ok(css.includes("@container (min-width: 1030px) { .hm .hm-under { grid-template-columns: minmax(0, 656px) minmax(0, 1fr); column-gap: 32px; } }"));

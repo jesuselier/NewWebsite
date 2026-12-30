@@ -7,7 +7,6 @@ import {
   wallet30Rows,
   walletBar,
   walletDay,
-  walletHow,
   walletNowRows,
   walletShortRows,
   walletTiles,
@@ -18,7 +17,6 @@ import {
 } from "@/lib/hub/charts/shorts";
 import { num } from "@/lib/hub/format";
 import { walletView, type ShortersAnswer, type WalletView } from "@/lib/hub/shorters";
-import { InfoIcon } from "./Icons";
 import Seg from "./Seg";
 import StatTiles, { TileUnit, type StatTile } from "./StatTiles";
 
@@ -26,7 +24,7 @@ import StatTiles, { TileUnit, type StatTile } from "./StatTiles";
  * A shorter's wallet, the breakdown under its row (Dec 16, 2026): the lazy part of charts/ShortWallet.tsx, loaded on
  * the first open. At most 5 tiles (lib/hub/charts/shorts.ts walletTiles), the holdings now as a bar and a table, or with
  * the 30D switch each holding at the day block and now (a new wallet, or an answer without its 30D part, has that option
- * disabled), the wallet's open shorts, and How to read this wallet closed at the end (the Subnet limits footnote's look).
+ * disabled), and the wallet's open shorts.
  * Every string is the pure layout's, so the tests check exactly what is printed. Phones keep 3 columns, a muted second
  * line under each holding; the tables never scroll sideways (charts-bittensor.css, sh-w classes).
  */
@@ -293,33 +291,6 @@ function ShortsPart({ v, names }: { v: WalletView; names: ReadonlyMap<number, st
   );
 }
 
-/** How to read this wallet: a native details, closed, in the Subnet limits footnote's look. */
-function How({ v }: { v: WalletView }) {
-  return (
-    <details className="sh-lim sh-whow">
-      <summary>
-        <span className="sh-lim-in">
-          <InfoIcon />
-          <span className="sh-lim-t">
-            <span className="sh-lim-f">
-              How to read this wallet
-              <span className="sh-lim-c" aria-hidden="true" />
-            </span>
-          </span>
-        </span>
-      </summary>
-      <dl>
-        {walletHow(v).map((it) => (
-          <div key={it.term}>
-            <dt>{it.term}</dt>
-            <dd>{it.text}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
-  );
-}
-
 export default function ShortWalletDetail({ answer, k }: { answer: ShortersAnswer; k: string }) {
   const [view, setView] = useState<"now" | "30d">("now");
   const v = walletView(answer, k);
@@ -352,7 +323,6 @@ export default function ShortWalletDetail({ answer, k }: { answer: ShortersAnswe
         {shown === "30d" && d30 && day ? <ThirtyPart v={v} d30={d30} day={day} /> : <NowPart v={v} names={names} />}
       </section>
       {v.shorts.length ? <ShortsPart v={v} names={names} /> : null}
-      <How v={v} />
     </>
   );
 }

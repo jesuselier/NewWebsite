@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { BAG_RANGES } from "@/lib/hub/bags";
-import { utcClock, utcDay } from "@/lib/hub/format";
+import { etTime } from "@/lib/hub/format";
 import Pick from "../../subnets/_components/Pick";
 import { Pct, Tick } from "../../terminal/_components/bits";
 import { toggleHidden } from "./store";
@@ -19,7 +19,7 @@ export default function WorthNow({ b, side, about = 0 }: { b: Bagful; side?: Rea
   const shown = at === null || at >= grid.length ? null : { worth: w.worth[at], made: w.made[at], t: grid[at] };
   // the total moved by more than what was made: money came in or went out. Said from a hundredth of the most there was
   const moved = Math.abs(w.moved) >= Math.max(...w.worth) / 100;
-  const words = `${money(shown?.worth ?? total)}${shown ? `, ${utcDay(shown.t)}, ${utcClock(shown.t)}` : ""}`;
+  const words = `${money(shown?.worth ?? total)}${shown ? `, ${etTime(shown.t)}` : ""}`;
   return (
     <>
       <div className="pf-sum">
@@ -27,7 +27,7 @@ export default function WorthNow({ b, side, about = 0 }: { b: Bagful; side?: Rea
         {side}
       </div>
       <p className="pf-by">
-        {shown ? <>{sure ? <b className={shown.made >= 0 ? "up" : "dn"}>{signed(shown.made)}</b> : null}<i>{utcDay(shown.t)}, {utcClock(shown.t)}</i></>
+        {shown ? <>{sure ? <b className={shown.made >= 0 ? "up" : "dn"}>{signed(shown.made)}</b> : null}<i>{etTime(shown.t)}</i></>
           : b.out && !theirs ? <i role="status">Without {b.out < b.wallets.length ? `${b.out} of ${b.wallets.length} wallets` : b.out > 1 ? "your wallets" : "your wallet"}: the chain didn&rsquo;t answer</i>
           // what it made waits for every trade in the range: half of them would be a wrong number
           : drawn && !sure ? <><i role="status">{slow ?? (theirs ? "Finding every trade" : "Finding your trades")}</i><s aria-hidden="true"><u style={{ width: `${done}%` }} /></s></>

@@ -11,7 +11,7 @@ import { gunzipSync } from "node:zlib";
 import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
-import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_FLOOR_RAO, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, SHORT_BOOK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, lendingOf, offCounts, offOf, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
+import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_FLOOR_RAO, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, SHORT_BOOK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, offCounts, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
 import { RECENT_COLS, SCR_COLUMNS, moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 import { compact, compactAmount, sharePct, signedAmount, signedCompactUsd } from "../lib/hub/format.ts";
 
@@ -307,9 +307,9 @@ test("flows: the pool check guards the counters; a miss with a short on the book
   assert.ok(LENDING_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i)));
   // and the open shorts' lift and proceeds (hub-bt-recent-v8): a shorted subnet whose miss they explain votes in the guard
   assert.ok(SHORT_BOOK_ITEMS.every((i) => FLOW_HEAD_ITEMS.includes(i) && FLOW_ANCHOR_ITEMS.includes(i) && FLOW_WEEK_ITEMS.includes(i)));
-  // older entries (v5) have no lists: none, never a throw
-  const v5 = { ...ok, off: undefined, lending: undefined };
-  assert.deepEqual([offOf(v5, "d1"), lendingOf(v5, "w1"), leftOutOf(v5, "d1")], [[], [], []]);
+  // older entries (v5) have no list: none, never a throw
+  const v5 = { ...ok, leftOut: undefined };
+  assert.deepEqual([leftOutOf(v5, "d1"), leftOutOf(v5, "w1")], [[], []]);
 });
 
 test("flows: a subnet the chain does not emit to has no Root Prop; one registered after the anchor has no volume", async () => {
@@ -661,9 +661,8 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
   const { built } = await readRecorded();
   const f = built.data.flows;
   const subnets = f.rows.map((r) => ({ netuid: r[0], name: `n${r[0]}`, poolTao: 1000 + r[0], registeredAt: 1 }));
-  const root = { rootTao: 4_000_000, stakeTao: 5_000_000 };
   for (const [win, col, sums] of [["1D", 3, f.sums.d1], ["7D", 4, f.sums.w1]]) {
-    const v = recentView(win, f, built.data.headTs, subnets, root, null);
+    const v = recentView(win, f, subnets);
     const vals = f.rows.map((r) => r[col]).filter((x) => typeof x === "number");
     assert.equal(v.ok, true);
     assert.equal(v.net, vals.reduce((s, x) => s + x, 0));
@@ -675,7 +674,7 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
     assert.equal(v.pools, sums.poolTao, "pools: the pools' own change");
     assert.ok(Math.abs(v.pools - (v.net + v.proto)) < 0.01, "here every pool balances: net plus chain flow, within 0.01 τ");
     // an entry made before v6 (no poolTao): net plus chain flow
-    const v5 = recentView(win, { ...f, sums: { d1: { ...f.sums.d1, poolTao: undefined }, w1: { ...f.sums.w1, poolTao: undefined } } }, built.data.headTs, subnets, root, null);
+    const v5 = recentView(win, { ...f, sums: { d1: { ...f.sums.d1, poolTao: undefined }, w1: { ...f.sums.w1, poolTao: undefined } } }, subnets);
     assert.ok(Math.abs(v5.pools - (v5.net + v5.proto)) < 1e-9);
     // the bars: the largest inflows then the largest outflows, at most 8 each
     const ins = v.bars.filter((b) => b.tao > 0);
@@ -719,31 +718,28 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
     console.warn = warn;
   }
   assert.deepEqual(off.flowOk, { d1: false, w1: true });
-  const v1 = recentView("1D", off, built.data.headTs, subnets, root, null);
+  const v1 = recentView("1D", off, subnets);
   const t1 = stakeFlowTiles(v1, 300, 0.8);
   assert.equal(v1.bars, null);
   assert.deepEqual(t1.map((t) => t.label), ["Root TAO 1D"]);
   assert.equal(t1[0].value, signedTao(f.sums.d1.rootDeltaTao));
-  assert.equal(v1.how.find((h) => h.term === "Pool check").text, "0 of 11 within 0.05 τ, counters off, no flows shown");
-  assert.ok(!v1.how.some((h) => ["Left out", "Pool off, position open", "Pool off, under 1 τ or 1% of flow", "Shorts", "Subnets compared"].includes(h.term)), "a hidden window names no subnet");
-  assert.equal(recentView("1D", { ...off, check: { d1: { compared: 0, within: 0 }, w1: null } }, built.data.headTs, subnets, root, null).how.find((h) => h.term === "Pool check").text, "no subnet to compare, no flows shown");
-  assert.equal(recentView("7D", off, built.data.headTs, subnets, root, null).ok, true);
+  assert.deepEqual(off.check.d1, { compared: 11, within: 0 });
+  assert.deepEqual(v1.table.rows, [], "a hidden window names no subnet");
+  assert.equal(recentView("7D", off, subnets).ok, true);
   assert.equal(layoutFlowBars([], 320).nodes[0].s, "No flows");
-  // no read at all: no tile, How says the check did not run
-  const none = recentView("1D", null, null, null, root, null);
+  // no read at all: no tile
+  const none = recentView("1D", null, null);
   assert.equal(none.net, null);
   assert.deepEqual(stakeFlowTiles(none, 300, 0.8), []);
-  assert.equal(none.how.find((h) => h.term === "Pool check").text, "not run, the window's blocks did not load");
-  assert.ok(!none.how.some((h) => h.term === "Subnets compared"), "no count for a read that did not run");
   assert.equal(stakeFlowAnswer(none), "No stake flow shown over 1D.");
 });
 
-test("stake flow panel fix round: 1D's tiles and How to the letter, the other window's column, never n/a in the table", async () => {
+test("stake flow panel fix round: 1D's tiles, the other window's column, never n/a in the table", async () => {
   const { recentView, stakeFlowTiles } = await import("../lib/hub/charts/stakeFlow.ts");
   const { built } = await readRecorded();
   const f = built.data.flows;
   const subnets = f.rows.map((r) => ({ netuid: r[0], name: `n${r[0]}`, poolTao: 1000 + r[0], registeredAt: 1 }));
-  const v = recentView("1D", f, built.data.headTs, subnets, { rootTao: 4_000_000, stakeTao: 5_000_000 }, null);
+  const v = recentView("1D", f, subnets);
   const vals = f.rows.map((r) => r[3]).filter((x) => typeof x === "number");
   const [net, io, chain] = stakeFlowTiles(v, 300, 0.8);
   // the Net flow's dollars at the TAO price, the counts under In and Out, Pools under Chain flow, each with its unit
@@ -754,21 +750,13 @@ test("stake flow panel fix round: 1D's tiles and How to the letter, the other wi
   assert.equal(chain.sub, `Pools ${v.pools > 0 ? "+" : ""}${Math.round(v.pools).toLocaleString("en-US")} τ`);
   // the chain flow tile has its tone like the others (it was the text colour)
   assert.equal(chain.tone, v.proto > 0 ? "up" : "down");
-  // How: the counts add up (in plus out plus zero is compared), the new subnets counted from the snapshot's list
-  const how = Object.fromEntries(v.how.map((h) => [h.term, h.text]));
-  const flat = vals.filter((x) => x === 0).length;
-  assert.equal(how["Subnets compared"], flat ? `${vals.length}, ${flat} with no flow` : String(vals.length));
-  const zeroed = { ...f, rows: f.rows.map((r, i) => (i === 0 ? [r[0], r[1], r[2], 0, ...r.slice(4)] : r)) };
-  const zv = recentView("1D", zeroed, built.data.headTs, subnets, null, null);
-  assert.equal(Object.fromEntries(zv.how.map((h) => [h.term, h.text]))["Subnets compared"], `${zv.inCount + zv.outCount + 1}, 1 with no flow`);
+  // the counts add up: in plus out plus zero is compared
   assert.equal(v.inCount + v.outCount + vals.filter((x) => x === 0).length, vals.length);
-  assert.equal(how["New subnets"], "0 registered after the start, not compared");
-  const later = subnets.map((s, i) => (i < 2 ? { ...s, registeredAt: f.from.block + 1 } : s));
-  assert.equal(Object.fromEntries(recentView("1D", f, built.data.headTs, later, null, null).how.map((h) => [h.term, h.text]))["New subnets"], "2 registered after the start, not compared");
-  assert.equal(how["Pool check"], "every compared subnet within 0.05 τ");
-  assert.ok(!Object.keys(how).some((t) => /^(Left out|Pool off|Shorts)/.test(t)));
-  // SN9 0.06 TAO off (counted), SN51 1 rao past 1% of its flow (left out): both named, the count says so; no Shorts
-  // line for a window before shorting went live (block 9,729,691)
+  const zeroed = { ...f, rows: f.rows.map((r, i) => (i === 0 ? [r[0], r[1], r[2], 0, ...r.slice(4)] : r)) };
+  const zv = recentView("1D", zeroed, subnets);
+  assert.equal(zv.table.rows.length, zv.inCount + zv.outCount + 1, "a subnet with no flow is compared, in neither count");
+  assert.deepEqual([f.off.d1, f.lending.d1, leftOutOf(f, "d1")], [[], [], []], "every compared subnet within 0.05 τ");
+  // SN9 0.06 TAO off (counted), SN51 1 rao past 1% of its flow (left out): the check counts both, the table holds SN9
   const { raw } = await readRecorded();
   const warn = console.warn;
   console.warn = () => {};
@@ -779,13 +767,11 @@ test("stake flow panel fix round: 1D's tiles and How to the letter, the other wi
   } finally {
     console.warn = warn;
   }
-  const mh = Object.fromEntries(recentView("1D", mixed, built.data.headTs, subnets, null, null).how.map((h) => [h.term, h.text]));
-  assert.equal(mh["Pool check"], "9 of 11 within 0.05 τ");
-  assert.equal(mh["Pool off, under 1 τ or 1% of flow"], "SN9; counted");
-  assert.equal(mh["Left out"], "SN51: pool off by over 1 τ and 1% of the flow, no position open");
-  assert.ok(!("Pool off, position open" in mh));
-  assert.equal(mh["Subnets compared"], "10");
-  assert.ok(!("Shorts" in mh), "the fixture's head is before shorting");
+  assert.deepEqual(mixed.check.d1, { compared: 11, within: 9 });
+  assert.deepEqual([mixed.off.d1, mixed.lending.d1, leftOutOf(mixed, "d1")], [[9], [], [51]]);
+  const mv = recentView("1D", mixed, subnets);
+  assert.equal(mv.table.rows.length, 10);
+  assert.ok(mv.table.rows.some((r) => r[0] === "SN9 n9") && !mv.table.rows.some((r) => r[0] === "SN51 n51"));
   // the table: both windows' columns while both passed; a subnet registered after the 7D start reads "new" there,
   // a value the read did not have an empty cell, never n/a
   assert.deepEqual(v.table.columns.map((c) => c.label), ["Subnet", "Flow 1D τ", "Flow 7D τ", "Pool τ"]);
@@ -793,13 +779,13 @@ test("stake flow panel fix round: 1D's tiles and How to the letter, the other wi
   const holed = { ...f, rows: f.rows.map((r) => (r === young ? [...r.slice(0, 4), null, ...r.slice(5)] : r)) };
   const reg = subnets.map((s) => (s.netuid === young[0] ? { ...s, registeredAt: f.week.block + 1 } : s));
   const row = (view, n) => view.table.rows.find((r) => r[0] === `SN${n} n${n}`);
-  assert.equal(row(recentView("1D", holed, built.data.headTs, reg, null, null), young[0])[2], "new");
-  assert.equal(row(recentView("1D", holed, built.data.headTs, subnets, null, null), young[0])[2], "");
-  for (const view of [v, recentView("7D", f, built.data.headTs, subnets, null, null), recentView("1D", holed, built.data.headTs, reg, null, null)]) {
+  assert.equal(row(recentView("1D", holed, reg), young[0])[2], "new");
+  assert.equal(row(recentView("1D", holed, subnets), young[0])[2], "");
+  for (const view of [v, recentView("7D", f, subnets), recentView("1D", holed, reg)]) {
     assert.ok(!view.table.rows.some((r) => r.includes("n/a")), `${view.win}: no n/a cell`);
   }
   // the other window's column is left out when that window did not pass its check
-  const off = recentView("1D", { ...f, flowOk: { d1: true, w1: false } }, built.data.headTs, subnets, null, null);
+  const off = recentView("1D", { ...f, flowOk: { d1: true, w1: false } }, subnets);
   assert.deepEqual(off.table.columns.map((c) => c.label), ["Subnet", "Flow 1D τ", "Pool τ"]);
   assert.ok(off.table.rows.every((r) => r.length === 3));
 });

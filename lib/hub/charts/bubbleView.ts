@@ -2,9 +2,8 @@
 // it make it into one of those bubblemaps with the bubbles moving, you can move them around"): Tiles (the treemap, the
 // server's, and the subnet heatmap's default) or Bubbles (a field of drifting circles the reader can drag and fling,
 // charts/BubbleField.tsx, its own chunk; the crypto heatmap's default since Dec 21, 2026). What the switch needs before the Bubbles code loads: its options, the stored choice's
-// parse, the tiers by width and the How to read this text. Pure and small: it is in the page's first chunk.
+// parse and the tiers by width. Pure and small: it is in the page's first chunk.
 import { MOVER_ROWS, heatHeights } from "./heatmap.ts";
-import { utcTime } from "../format.ts";
 
 export type HeatView = "tiles" | "bubbles";
 
@@ -72,33 +71,13 @@ export function bubbleTier(width: number): BubbleTier {
   return { n: t.n, rMin: BUBBLE_R_MIN, rMax: Math.round(0.24 * Math.min(w, h)), fill: t.fill, adR: t.adR, h };
 }
 
-const [DESK, TAB, PHONE] = BUBBLE_TIERS;
-
-/**
- * The Bubbles line of each heatmap's How to read this, shown while the Bubbles view is (the subnet one names its window,
- * "1D"). The field holds the panel's Top mover and its Gainers and Losers, then the largest (in Bubbles the crypto
- * heatmap's size switch picks by 24H volume or by open interest). A bigger move is never a smaller bubble; when one or
- * two moves dwarf the rest, or area by the move would leave most bubbles at the floor, the small ones are scaled up
- * (bubbles.ts sizeRule) so the field stays full and readable, and the largest alone may be held at the cap.
- */
-export function bubbleHow(kind: HeatKind, winLabel = "24H"): string {
-  const counts = `${DESK.n} in all (${TAB.n} on tablets, ${PHONE.n} on phones)`;
-  const rest = `size by the ${winLabel} move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour`;
-  return kind === "mkt"
-    ? `the Top mover, the Gainers and Losers, then the largest perps by the size switch's volume or open interest, ${counts}; ${rest}; perps without a ${winLabel} reading are left out; drag or fling them, they float back`
-    : `the Top mover, the Gainers and Losers, then the largest subnets by market cap, ${counts}; ${rest}; subnets without a ${winLabel} reading are left out; drag or fling them, they float back; a tap opens one`;
-}
-
-/** The crypto heatmap's How to read this line for the ad bubble. */
-export const BUBBLE_AD_HOW = "the BTCC bubble is an ad, not a perp: no number, tile or table counts it";
-
 // ---------- the crypto Bubbles by market cap (Jesus, Dec 17, 2026: "put top 100 coins by market cap only on crypto
 // bubblemaps", "I should see the biggest losers and biggest gainers there"): CoinGecko's list, read in the browser when
 // the Bubbles view is shown (lib/hub/coingecko.ts, charts/../coinStore.ts). While it cannot be read, the field shows
-// the perps as before (bubbleHow("mkt") above, COIN_DOWN_HOW below).
+// the perps as before.
 
 /** The coins: the desktop tier's count, the largest real coins by market cap. */
-export const COIN_POOL = DESK.n;
+export const COIN_POOL = BUBBLE_TIERS[0].n;
 
 /**
  * The biggest gainers and losers that always get a bubble, each side: the panel's own Gainers and Losers lists' rows
@@ -110,50 +89,6 @@ export const COIN_MOVERS = MOVER_ROWS;
 
 /** The field's summary's words for the movers (bubbles.ts bubbleAnswer), the coins' field. */
 export const COIN_MOVER_WORDS = "the biggest 24H gainers and losers";
-
-/** "the 5 biggest gainers", "the biggest loser", or nothing for a side no coin is on. */
-function moverSide(k: number, word: string): string {
-  return k <= 0 ? "" : k === 1 ? `the biggest ${word}` : `the ${k} biggest ${word}s`;
-}
-
-/**
- * The crypto Bubbles' How to read this line while CoinGecko's coins are shown, with the answer's own counts (CgField):
- * `up` gainers and `down` losers always in (fewer than COIN_MOVERS on a day when fewer moved that way, none named for an
- * empty side), of a pool of `n` coins (COIN_POOL, fewer when too few rows of the answer can be used); each tier shows
- * at most its count of them.
- */
-export function coinBubbleHow(up: number, down: number, n: number): string {
-  const sides = [moverSide(up, "gainer"), moverSide(down, "loser")].filter(Boolean);
-  const which = sides.length
-    ? `${sides.join(" and ")} over 24H among the ${n} coins, then the largest by market cap`
-    : `the largest of the ${n} coins by market cap`;
-  return `${which}, ${Math.min(n, DESK.n)} in all (${Math.min(n, TAB.n)} on tablets, ${Math.min(n, PHONE.n)} on phones); size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; drag or fling them, they float back`;
-}
-
-/**
- * The other lines while CoinGecko's coins are shown: which coins (the pool's own count `n`), the logos, the source and
- * its time (the newest last_updated of the coins shown, as the field's legend shows it), and what stays Hyperliquid's.
- */
-export function coinHow(asOf: number, n: number): { term: string; text: string }[] {
-  return [
-    {
-      term: "Coins",
-      text: `CoinGecko's ${n} largest by market cap with a 24H reading, leaving out stablecoins, tokenized real world assets (gold, funds, stocks, credit) and wrapped, bridged or staked copies; the next largest fill in`,
-    },
-    { term: "24H", text: "CoinGecko's 24 hour change of the price in US dollars, the tiles' own window" },
-    { term: "Logos", text: "Hyperliquid's icon when the coin has a perp, else CoinGecko's image, both from this site's own files; a coin without one shows its symbol" },
-    {
-      term: "Bubbles source",
-      text: `CoinGecko's public API, read by this browser while Bubbles is shown, last at ${utcTime(asOf)}, named under the bubbles; the tiles, Up 24H, the weighted change, Top mover, the Gainers and Losers lists and the source above them stay Hyperliquid's perps`,
-    },
-  ];
-}
-
-/** The crypto heatmap's ad line while CoinGecko's coins are shown. */
-export const COIN_AD_HOW = "the BTCC bubble is an ad, not a coin: no number, tile or table counts it";
-
-/** How to read this when CoinGecko's list could not be read: the field shows the perps, as before. */
-export const COIN_DOWN_HOW = "CoinGecko's list could not be read in this browser, so the Bubbles show Hyperliquid's perps as the tiles do; it is asked again while Bubbles is shown";
 
 /**
  * The page's inline script (hub page.tsx, before the panels): marks <html data-hv> with each heatmap that opens on

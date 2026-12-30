@@ -21,7 +21,6 @@ import {
   heatSummary,
   shownChange,
   heatLegend,
-  edgeWords,
   keepCount,
   labelWidth,
   layoutHeatmap,
@@ -64,7 +63,6 @@ test("the scale: direction first, grey only for a change that reads 0.0%, then a
   assert.deepEqual(heatLegend(SUBNET_STEPS["1h"]).map((l) => l.s), ["-1%", "-0.4%", "0%", "+0.4%", "+1%"]);
   assert.deepEqual(heatLegend(SUBNET_STEPS["1d"]).map((l) => l.s), ["-8%", "-3%", "0%", "+3%", "+8%"]);
   assert.deepEqual(heatLegend(SUBNET_STEPS["1w"]).map((l) => l.s), ["-20%", "-8%", "0%", "+8%", "+20%"]);
-  assert.deepEqual([edgeWords(MARKET_STEPS), edgeWords(SUBNET_STEPS["1h"]), edgeWords(SUBNET_STEPS["1w"])], ["3% and 8%", "0.4% and 1%", "8% and 20%"]);
   const cases = [
     // grey: only what reads 0.0% at one decimal
     [0, 3],

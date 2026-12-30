@@ -1,9 +1,5 @@
 import { RECENT_SPANS } from "@/lib/hub/bittensorRecent";
-import { num, utcTime } from "@/lib/hub/format";
 import type { ScreenerRow } from "@/lib/hub/screener";
-import { leftOutOf } from "@/lib/hub/subnetFlows";
-import { COST_SIZE, sizeWords } from "@/lib/hub/tradeCost";
-import ScreenerHowLive from "./ScreenerHowLive";
 import { screenerData } from "./screenerData";
 import ScreenerTable, { type RecentInfo } from "./ScreenerTable";
 import type { Daily, TaoUsd } from "./SubnetDetail";
@@ -72,44 +68,6 @@ export default async function Screener({
       then={then}
       hide={hide}
       base={base}
-    />
-  );
-}
-
-/**
- * "How to read this" for the screener (the info icon, under the table): data lines only. The rows' shared data
- * (screenerData.ts, the same cached computation as the table's) gives the archive blocks behind Vol 24H and Root Prop;
- * `block` is the snapshot's (the pool behind Cost 100τ). The open row's costs join them in the browser (ScreenerHowLive).
- */
-export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow[]; histAsOf: number | null; block: number }) {
-  const { items: subnets, recent, flowOn } = await screenerData(rows, histAsOf);
-  const flows = recent && recent.data.flows ? recent.data.flows : null;
-  return (
-    <ScreenerHowLive
-      items={[
-        { term: "Subnets", text: num(rows.length) },
-        { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
-        { term: "Price", text: "every subnet's alpha price at the newest block, live" },
-        { term: "1H 4H 1D", text: "the price against recent archive blocks" },
-        { term: "1W 1M", text: "the price against the daily archive history" },
-        { term: "MCap", text: "the price times the alpha supply of the chain snapshot" },
-        { term: "τ or $", text: "Price, MCap, Vol 24H, Liquidity and Flow at the TAO price, live; each change in the same money" },
-        { term: "Order", text: "rows and Cap # as of the page's last refresh" },
-        { term: "Vol 24H", text: flows && flows.from ? `archive blocks ${num(flows.from.block)} to ${num(flows.head)}` : "n/a" },
-        ...(flows && flows.from && flowOn.d1 ? [{ term: "Flow 1D", text: `stake in minus stake out, archive blocks ${num(flows.from.block)} to ${num(flows.head)}` }] : []),
-        ...(flows && flows.week && flowOn.w1 ? [{ term: "Flow 7D", text: `in a subnet's detail, archive blocks ${num(flows.week.block)} to ${num(flows.head)}` }] : []),
-        // the subnets a window's pool check left out (their Flow cell empty): a pool off by over 1 τ and 1% of the flow
-        // with no short on the books (lib/hub/subnetFlows.ts); a subnet whose pool a short moved keeps its flow
-        ...(flows && flowOn.d1 && leftOutOf(flows, "d1").length ? [{ term: "Flow 1D left out", text: leftOutOf(flows, "d1").map((n) => `SN${n}`).join(", ") }] : []),
-        ...(flows && flowOn.w1 && leftOutOf(flows, "w1").length ? [{ term: "Flow 7D left out", text: leftOutOf(flows, "w1").map((n) => `SN${n}`).join(", ") }] : []),
-        { term: "Root Prop", text: flows ? `archive block ${num(flows.head)}` : "n/a" },
-        { term: "Last 7 days", text: "a candle for every 12 hours" },
-        { term: "Logo", text: "the subnet's on-chain identity" },
-        // B4 (Dec 15, 2026): the detail's Cost 100τ; the open row's 10, 100 and 1,000 τ follow (ScreenerHowLive). One
-        // line from a 390 px phone, two at 320 px with the block number never alone on the second (Dec 15 review: "pool
-        // at block" then "9,724,349" alone at 390 and 1,440 px)
-        ...(subnets.some((s) => s.tc) ? [{ term: `Cost ${COST_SIZE} τ`, text: `${sizeWords(COST_SIZE)} buy against spot, fee in, block\u00a0${num(block)}` }] : []),
-      ]}
     />
   );
 }

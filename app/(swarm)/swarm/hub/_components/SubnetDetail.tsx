@@ -15,6 +15,7 @@ import CandleView from "../../subnets/_components/CandleView";
 import { useUnit } from "../../subnets/_components/unit";
 import Finder from "../../subnets/_components/Finder";
 import { useChart } from "../../terminal/_components/live";
+import OpenOn from "../../terminal/_components/OpenOn";
 import StatTiles, { TileUnit, type StatTile } from "./charts/StatTiles";
 import { useLiveChain, useLiveMids } from "./liveData";
 
@@ -86,7 +87,7 @@ export default function SubnetDetail({
       tone: dir === "flat" ? undefined : dir,
     };
   };
-  // a window that left this subnet out by its pool check (the screener's How names it) leaves its column out, never n/a
+  // a window that left this subnet out by its pool check leaves its column out, never n/a
   const flows = [...(flowOn.d1 && !recentGone && item.flow1d !== "out" ? [flowCol("Flow 1D", item.flow1d)] : []), ...(flowOn.w1 && !recentGone && item.flow7d !== "out" ? [flowCol("Flow 7D", item.flow7d)] : [])];
   const tau = (x: number | null, fmt: (v: number) => string) =>
     x === null ? null : (
@@ -148,6 +149,7 @@ export default function SubnetDetail({
         <a className="btn-out scr-link" href={`${base}/${subnetSlug(netuid, name)}`} data-net={name}>
           Open its page
         </a>
+        <OpenOn n={netuid} name={name} base={base} className="btn-out scr-link" />
         <Finder base={base} keep={{ n: netuid, name, side: "a" }} label="Compare" className="btn-out scr-link" />
         {item.web ? (
           <a className="btn-out scr-link" href={item.web} target="_blank" rel="noopener nofollow">

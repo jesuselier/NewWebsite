@@ -2,12 +2,15 @@
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ON_TOP, SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
+import { useBack } from "../../_member/back";
 import Logo from "./Logo";
 import { Ahead, Meter, ToneKey } from "./Mark";
 import { useSay } from "./say";
 import { Under } from "./Named";
 import { ScoreChip } from "./Score";
 import Term from "./Term";
+import { WalletLook, warmLook } from "../../_member/walletAsk";
+import { warmNet } from "../../whales/_components/SubnetCard";
 
 /** The page opens on this many, next to each other. */
 const FIRST = 5;
@@ -23,14 +26,26 @@ const silent = (key: string, tone?: string): boolean => key === "posts" && tone 
 
 type Col = (typeof COLS)[number];
 
+/** How the board is set: the column it stands by (-1: the score) and which way, all of them or the first few, and the picked ones. */
+type BoardSet = { by: { col: number; flip: boolean }; all: boolean; picks: readonly number[] };
+const START: BoardSet = { by: { col: -1, flip: false }, all: false, picks: [] };
+const isSet = (x: unknown): x is BoardSet => {
+  const s = x as BoardSet | null;
+  return typeof s?.all === "boolean" && (s.by?.col === -1 || COLS.some((c) => c.i === s.by?.col)) && typeof s.by.flip === "boolean" && Array.isArray(s.picks) && s.picks.every(Number.isInteger);
+};
+
 /** One subnet's score and answers. Drawn again only when something of its own changes, so a pick redraws one row. `tops`: the
     words that lead each column, `won`: whether its score leads. */
-const Line = memo(function Line({ r, cols, base, taoUsd, tops, won, on, onPick }: { r: BoardRow; cols: readonly Col[]; base: string; taoUsd: number | null; tops: readonly (string | null)[] | null; won: boolean; on: boolean; onPick: (n: number) => void }) {
+const Line = memo(function Line({ r, cols, base, taoUsd, tops, won, on, onPick, onLook }: { r: BoardRow; cols: readonly Col[]; base: string; taoUsd: number | null; tops: readonly (string | null)[] | null; won: boolean; on: boolean; onPick: (n: number) => void; /** The subnet's window, as on All subnets (Dec 30, 2026): its chart on the Terminal and its page are a tap from there. */ onLook: (n: number) => void }) {
   const { say } = useSay(taoUsd);
   return (
     <tr data-v={r.verdict} data-on={on || undefined}>
       <th scope="row">
-        <a href={`${base}/${r.slug}`}>
+        <a href={`${base}/${r.slug}`} onPointerDown={() => { warmLook(); warmNet(r.n); }} onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+          e.preventDefault();
+          onLook(r.n);
+        }}>
           <Logo netuid={r.n} name={r.name} logo={r.logo} size={40} />
           <span><b>{r.name}</b><Under tag={r.tag}>SN{r.n}</Under></span>
         </a>
@@ -68,11 +83,10 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
   const { say } = useSay(taoUsd);
   // a column nobody has an answer in yet is not shown
   const cols = useMemo(() => COLS.filter((c) => !ON_TOP.includes(c.key) || rows.some((r) => r.cells[c.i].x !== null)), [rows]);
-  const [by, setBy] = useState<{ col: number; flip: boolean }>({ col: -1, flip: false });
-  const [all, setAll] = useState(false);
+  const [{ by, all, picks }, put] = useBack("scores", START, isSet);
   const rest = useDeferredValue(all);
-  const [picks, setPicks] = useState<readonly number[]>([]);
   const [only, setOnly] = useState(false);
+  const [look, setLook] = useState<number | null>(null);
   const alone = only && picks.length > 1;
   const list = useMemo(() => {
     const hits = alone ? rows.filter((r) => picks.includes(r.n)) : rows;
@@ -100,8 +114,8 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
   };
   const tops = beside ? COLS.map((_, i) => best(i)) : null;
   const high = beside && new Set(shown.map((r) => r.score)).size > 1 ? Math.max(...shown.map((r) => r.score)) : null;
-  const order = (col: number) => setBy((was) => ({ col, flip: was.col === col ? !was.flip : false }));
-  const toggle = useCallback((n: number) => setPicks((was) => (was.includes(n) ? was.filter((x) => x !== n) : [...was, n])), []);
+  const order = (col: number) => put((was) => ({ ...was, by: { col, flip: was.by.col === col ? !was.by.flip : false } }));
+  const toggle = useCallback((n: number) => put((was) => ({ ...was, picks: was.picks.includes(n) ? was.picks.filter((x) => x !== n) : [...was.picks, n] })), [put]);
   const sorted = (col: number) => {
     if (by.col !== col) return undefined;
     const dir = (COLS.find((x) => x.i === col)?.dir ?? -1) * (by.flip ? -1 : 1);
@@ -121,7 +135,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
       <div className="sb-sort">
         <label>
           <span>Best first by</span>
-          <select value={by.col} onChange={(e) => setBy({ col: Number(e.target.value), flip: false })}>
+          <select value={by.col} onChange={(e) => { const col = Number(e.target.value); put((was) => ({ ...was, by: { col, flip: false } })); }}>
             <option value={-1}>Score</option>
             {cols.map((c) => <option key={c.key} value={c.i}>{c.head}</option>)}
           </select>
@@ -140,20 +154,21 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
           </tr>
         </thead>
         <tbody>
-          {shown.map((r) => <Line key={r.n} r={r} cols={cols} base={base} taoUsd={taoUsd} tops={tops} won={r.score === high} on={picks.includes(r.n)} onPick={toggle} />)}
+          {shown.map((r) => <Line key={r.n} r={r} cols={cols} base={base} taoUsd={taoUsd} tops={tops} won={r.score === high} on={picks.includes(r.n)} onPick={toggle} onLook={setLook} />)}
         </tbody>
       </table>
       {few && list.length > FIRST ? (
-        <button type="button" className="btn-out sg-all" onClick={() => setAll(true)}>Show all {list.length}</button>
+        <button type="button" className="btn-out sg-all" onClick={() => put((was) => ({ ...was, all: true }))}>Show all {list.length}</button>
       ) : null}
       {picks.length ? (
         <div className="sb-bar" role="status">
           <b>{picks.length === 1 ? "1 picked. Add another." : `${picks.length} picked`}</b>
           {picks.length > 1 ? <button type="button" onClick={() => setOnly((x) => !x)}>{alone ? "Back" : "Compare"}</button> : null}
           {pair && alone ? <a href={pair}>Charts too</a> : null}
-          <button type="button" className="sb-x" onClick={() => { setPicks([]); setOnly(false); }}>Clear</button>
+          <button type="button" className="sb-x" onClick={() => { put((was) => ({ ...was, picks: [] })); setOnly(false); }}>Clear</button>
         </div>
       ) : null}
+      {look === null ? null : <WalletLook n={look} base={base} onClose={() => setLook(null)} />}
     </section>
   );
 }

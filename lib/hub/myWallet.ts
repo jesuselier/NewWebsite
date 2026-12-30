@@ -52,6 +52,9 @@ export const walletAsks = (raw: Uint8Array): [method: string, params: unknown[]]
   ["state_getStorage", [accountKey(raw)]],
   ["state_call", ["StakeInfoRuntimeApi_get_stake_info_for_coldkey", `0x${hex(raw)}`]],
 ];
+/** What it would get for the rewards its TAO on Root has earned and it has not claimed: they wait in the validators' funds, worth so many rao now. */
+export const owedAsk = (raw: Uint8Array): [method: string, params: unknown[]] => ["state_call", ["BetaBasketRuntimeApi_get_root_basket_owed", `0x${hex(raw)}`]];
+export const owedTao = (raw: unknown): number => le(toBytes(raw), 0, 8) / 1e9;
 
 function toBytes(h: unknown): Uint8Array {
   if (h === null || h === "0x") return new Uint8Array(0);

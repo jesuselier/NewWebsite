@@ -48,10 +48,12 @@ export function backToOld(): void {
 /** What Undo puts back. */
 export const keptNow = (): Saved => read();
 export const putBack = (was: Saved): void => write(was);
+/** A tile that shows whichever subnet was picked last. */
+const follows = (l: Layout): boolean => l.tiles.some((t) => isOne(t.kind) && !t.pin);
 /** A subnet tapped on another page is the one on the chart when the Terminal opens; false: the member has no tile that could show it. */
 export function openOn(n: number): boolean {
   const l = read().layout ?? START;
-  if (!l.tiles.some((t) => isOne(t.kind) && !t.pin)) return false;
+  if (!follows(l)) return false;
   keepLayout(settled(l, lookAt(l, n)));
   return true;
 }
@@ -78,6 +80,8 @@ function listen(l: () => void): () => void {
   };
 }
 export const useSaved = (): Saved => useSyncExternalStore(listen, read, () => FRESH);
+/** Whether openOn has a tile to show a subnet on. */
+export const useCanOpen = (): boolean => useSyncExternalStore(listen, () => follows(read().layout ?? START), () => true);
 
 const never = () => () => {};
 /** Whether this browser's own layout is the one on the page yet: the server knows only the start. */

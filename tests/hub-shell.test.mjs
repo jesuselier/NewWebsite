@@ -317,6 +317,15 @@ test("chart panel: tiles after the header, no question / answer / footnote, the 
   }
 });
 
+test("no panel of the hub explains itself, nor do Trending, Crypto and Portfolio (Jesus, Dec 30, 2026)", () => {
+  // the info icons and the folds at the foot of those pages came off; the table view's icon stays. HowTo.tsx itself
+  // serves the burns, gamma and Venice pages
+  for (const f of [`${HUB}HubPage.tsx`, ...COMPONENTS]) assert.ok(!/<HowTo\b|\bhow=\{/.test(read(f)), f);
+  for (const f of ["trending/_views/Trending.tsx", "crypto/_views/Crypto.tsx", "portfolio/_views/PortfolioView.tsx"]) {
+    assert.ok(!/<details|How to read/.test(read(`app/(swarm)/swarm/${f}`)), f);
+  }
+});
+
 test("info and table: native details whose summaries are labelled icon buttons in the header", () => {
   const how = read(`${HUB}_components/charts/HowTo.tsx`);
   const tv = read(`${HUB}_components/charts/TableView.tsx`);
@@ -351,7 +360,7 @@ test("page and sections: the h1 only, title and time only, no Sources and method
   assert.ok(!/sec-line|lineOnPhones|definitions|<details|sec-n\b/.test(section), "a section head is its title and its updated time");
   assert.match(section, /<h2 className="sec-t" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
   // the stamp is absolute; with `live` it moves to the live numbers' read time once they are newer (LiveClock.tsx)
-  assert.match(section, /<p className="sec-upd">Updated \{live \? <LiveClock source=\{live\} at=\{at\} \/> : utcClock\(at\)\}<\/p>/);
+  assert.match(section, /<p className="sec-upd">Updated \{live \? <LiveClock source=\{live\} at=\{at\} \/> : etClock\(at\)\}<\/p>/);
   assert.match(section, /<Updated at=\{props\.updated\} live=\{props\.live\} \/>/);
   // the first section's heading is for the outline and screen readers: the page's title is right above it
   assert.match(section, /\{props\.quiet \? \(\s*<h2 className="sr-only" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
@@ -407,13 +416,13 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   assert.match(css, /html:has\(\.tb\) \{ --tabbar: calc\(57px \+ env\(safe-area-inset-bottom, 0px\)\); \}\s*html:has\(\.tb\) body \{ padding-bottom: var\(--tabbar\); \}/);
   assert.match(css, /^html \{ --tabbar: 0px; \}$/m);
   assert.ok(!/gold|F5C542/i.test(css));
-  // on every page with the shared bar, once; the quiz has none (a game of its own)
+  // on every page with the shared bar, once
   assert.equal(read(`${HUB}HubPage.tsx`).split("<TabBar ").length, 2);
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<\/header>\s*<TabBar links=\{links\} here="burns" \/>/);
-  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /<\/header>\s*\{name \? null : <TabBar links=\{links\} here=\{here\} \/>\}/);
+  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /<\/header>\s*<TabBar links=\{links\} here=\{here\} \/>/);
 });
 
-test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked; the quiz keeps its name", () => {
+test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
   // Price first since Dec 28, 2026 (Jesus: "just have the page be a general Bittensor price watch")
   assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-term" href=\{links\.terminal\} aria-current=\{here === "terminal" \? "page" : undefined\}>\s*Terminal\s*<\/a>\s*<a className="pt-price" href=\{links\.price\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
@@ -429,11 +438,10 @@ test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of tho
   assert.match(bar, /html\[data-in\] \.gam:not\(\.mp\)/);
   const win = read(`${SW}_member/Window.tsx`);
   assert.match(win, /pointerType !== "mouse" && matchMedia\("\(max-width: 767px\)"\)/, "a finger pulls a window down to close it, on a phone only");
-  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{name \? <span className="ga-tag">\{name\}<\/span> : \(tabs \?\? <PageTabs links=\{links\} here=\{here\} \/>\)\}/);
+  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{tabs \?\? <PageTabs links=\{links\} here=\{here\} \/>\}/);
   // only the Terminal has something else there: the members' pages, so that its tiles start higher (Dec 29, 2026)
   assert.match(read(`${SW}terminal/_views/TerminalView.tsx`), /<GammaBarTop links=\{links\} live here="terminal" tabs=\{<MemberTabs links=\{links\} here="terminal" \/>\} tools=\{<EditBar \/>\} \/>/);
   assert.match(read(`${SW}tierlist/page.tsx`), /<GammaBarTop links=\{links\} here="tierlist" \/>/);
-  assert.match(read(`${SW}smart/page.tsx`), /<GammaBarTop links=\{links\} name="Quiz" \/>/);
   // the Terminal is what a subscription is for: filled in, first on every page, and never twice on one (Dec 30, 2026)
   const mem = read(`${SW}_member/MemberTabs.tsx`);
   assert.ok(!/label: "Terminal"/.test(mem));

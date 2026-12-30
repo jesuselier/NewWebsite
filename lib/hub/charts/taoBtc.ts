@@ -3,7 +3,7 @@
 // close over BTC close, same day), its 200D average, the live ratio now; the five tiles (TAO/BTC with its sats and
 // 24H chip, the ratio's change since the UTC close 7 and 30 days before today and since Dec 31, the ratio against its
 // 200D average, the 30D correlation of daily log returns with its beta, and the 30D volatility of each); the chart (the
-// daily ratio and its 200D average, the last point live), its table, How to read this and the svg's hidden summary.
+// daily ratio and its 200D average, the last point live), its table and the svg's hidden summary.
 // Before Hyperliquid's first TAO candle (Feb 19, 2024) the ratio is the committed seed's (lib/hub/taoEarly.ts: MEXC
 // spot TAO/USDT over BTC/USDT, one exchange and one UTC day, from Mar 4, 2023; Jesus, Dec 15, 2026: "same for TAO
 // BTC"), put in front by the server (taoBtcSeries' `early`); the 200D average and every stat run on the joined days.
@@ -13,7 +13,7 @@
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
 import { DAY_MS, RANGE_DAYS, TAO_DEFAULT_RANGE, TAO_RANGES, movingAverage, type TaoRange } from "../candles.ts";
-import { num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
+import { num, sig, signedPct, usdPrice } from "../format.ts";
 import { AGE_NOTE_AFTER } from "../freshness.ts";
 import { pairRatio, type PairNow } from "../live.ts";
 import { axisNum, linear, timeTicks } from "../viz/scale.ts";
@@ -52,8 +52,8 @@ function rangeSpan(points: RatioDay[], range: TaoBtcRange): string {
   return range === "ALL" && points.length && points[0].early ? `since ${utcDate(points[0].day * DAY_MS)}` : RANGE_SPAN[range];
 }
 
-/** The window of the tiles' correlation, beta and volatility, and the longer ones in How to read this. */
-export const RETURN_WINDOWS = [30, 90, 365] as const;
+/** The window of the tiles' correlation, beta and volatility, in daily returns. */
+export const RETURN_DAYS = 30;
 /** Days in a year, for annualising a daily volatility (crypto trades every day). */
 export const YEAR_DAYS = 365;
 /** The average line's length, in daily ratios. */
@@ -235,15 +235,12 @@ export type TaoBtcStats = {
   /** The latest 200D average (of completed days) and the ratio now against it. */
   avg: number | null;
   vsAvg: number | null;
-  /** Correlation, beta and volatility over 30, 90 and 365 days of returns (null when the series is shorter). */
-  windows: Record<(typeof RETURN_WINDOWS)[number], ReturnStats | null>;
-  /** The highest and lowest daily ratio over every completed day. */
-  high: RatioDay | null;
-  low: RatioDay | null;
+  /** Correlation, beta and volatility over RETURN_DAYS of returns (null when the series is shorter). */
+  returns: ReturnStats | null;
 };
 
 /**
- * Every tile's and How line's number. The changes are the ratio now against the ratio of a completed UTC day: 7 and
+ * Every tile's number. The changes are the ratio now against the ratio of a completed UTC day: 7 and
  * 30 days before today, and Dec 31 of last year (YTD); a missing anchor day reads n/a, never another day's.
  */
 export function taoBtcStats(days: RatioDay[], pair: PairNow | null): TaoBtcStats {
@@ -262,21 +259,13 @@ export function taoBtcStats(days: RatioDay[], pair: PairNow | null): TaoBtcStats
     return { key, day, from, change: now && from ? now.r / from.r - 1 : null };
   });
   const avg = last ? last.avg : null;
-  let high: RatioDay | null = null;
-  let low: RatioDay | null = null;
-  for (const d of days) {
-    if (!high || d.r > high.r) high = d;
-    if (!low || d.r < low.r) low = d;
-  }
   return {
     today,
     now,
     changes,
     avg,
     vsAvg: now && avg !== null && avg > 0 ? now.r / avg - 1 : null,
-    windows: { 30: returnStats(days, 30), 90: returnStats(days, 90), 365: returnStats(days, 365) },
-    high,
-    low,
+    returns: returnStats(days, RETURN_DAYS),
   };
 }
 
@@ -378,40 +367,6 @@ function sourceSplit(days: RatioDay[]): { mexcTo: number; hlFrom: number | null 
     else if (hlFrom === null) hlFrom = d.day;
   }
   return mexcTo === null ? null : { mexcTo, hlFrom };
-}
-
-/** How's price lines: Hyperliquid's perps, and before its first TAO day the seed's MEXC spot closes, each with its span. */
-function prices(days: RatioDay[]): { term: string; text: string }[] {
-  const split = sourceSplit(days);
-  const hl = { term: "Prices", text: "Hyperliquid's TAO and BTC perpetuals, UTC daily closes" };
-  if (!split) return [hl];
-  return [
-    split.hlFrom !== null ? { term: "Hyperliquid", text: `TAO and BTC perps, UTC daily closes from ${utcDate(split.hlFrom * DAY_MS)}` } : hl,
-    { term: "MEXC spot", text: `TAO/USDT and BTC/USDT daily closes to ${utcDate(split.mexcTo * DAY_MS)}` },
-  ];
-}
-
-/** How to read this: short labels and numbers. */
-export function taoBtcHow(days: RatioDay[], s: TaoBtcStats): { term: string; text: string }[] {
-  const w = s.windows;
-  const per = (f: (x: ReturnStats) => string, sep = ", ") =>
-    RETURN_WINDOWS.map((n) => `${n === 365 ? "1Y" : `${n}D`} ${w[n] ? f(w[n] as ReturnStats) : "n/a"}`).join(sep);
-  const w30 = w[30];
-  return [
-    { term: "Ratio", text: "TAO close over BTC close, same UTC day; today from the live mids" },
-    ...(s.now ? [{ term: "Now", text: `${ratioText(s.now.r)}, ${utcTime(s.now.pair.at)}` }] : []),
-    ...s.changes.map((c) => ({ term: `${c.key} vs`, text: c.from ? `${utcDate(c.day * DAY_MS)} close, ${ratioText(c.from.r)}` : `${utcDate(c.day * DAY_MS)}, no close` })),
-    ...(s.avg !== null ? [{ term: TAO_BTC_KEYS.avg, text: `${ratioText(s.avg)}, mean of the last ${AVG_DAYS} completed days` }] : []),
-    { term: "Correlation", text: per((x) => coef(x.corr)) },
-    { term: "Beta", text: per((x) => coef(x.beta)) },
-    { term: "Volatility", text: per((x) => `TAO ${volText(x.volTao)}, BTC ${volText(x.volBtc)}`, "; ") },
-    ...(w30 ? [{ term: "30D returns", text: `${utcDate(w30.from * DAY_MS)} to ${utcDate(w30.to * DAY_MS)}, completed UTC days` }] : []),
-    { term: "Method", text: "daily log returns; volatility is their sample SD times the square root of 365" },
-    ...(s.high ? [{ term: "High", text: `${ratioText(s.high.r)}, ${utcDate(s.high.day * DAY_MS)}${s.high.early ? ", MEXC" : ""}` }] : []),
-    ...(s.low ? [{ term: "Low", text: `${ratioText(s.low.r)}, ${utcDate(s.low.day * DAY_MS)}${s.low.early ? ", MEXC" : ""}` }] : []),
-    ...(days.length ? [{ term: "Days", text: `${num(days.length)} since ${utcDate(days[0].day * DAY_MS)}` }] : []),
-    ...prices(days),
-  ];
 }
 
 /** Below this plot width the chart is the phone variant (shorter), as the TAO price's. */

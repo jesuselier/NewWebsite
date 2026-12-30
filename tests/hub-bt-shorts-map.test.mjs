@@ -15,7 +15,7 @@ import { gunzipSync } from "node:zlib";
 import ts from "typescript";
 import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { buildShorts, readShortsRaw } from "../lib/hub/shorts.ts";
-import { shortsHow, shortsTiles, taoTile } from "../lib/hub/charts/shorts.ts";
+import { shortsTiles, taoTile } from "../lib/hub/charts/shorts.ts";
 import * as heatmap from "../lib/hub/charts/heatmap.ts";
 import * as shortsMap from "../lib/hub/charts/shortsMap.ts";
 import * as screener from "../lib/hub/bittensorScreener.ts";
@@ -25,7 +25,7 @@ import * as bubbleView from "../lib/hub/charts/bubbleView.ts";
 import { POOL_TAX_ITEM, VALUE_NETUID, buildFlows, headLongs, longsOf } from "../lib/hub/subnetFlows.ts";
 
 const { OTHER_KEY, SUBNET_STEPS, heatStep, layoutHeatmap } = heatmap;
-const { MAP_CAPTION, MAP_SIDES, MAP_STEPS, mapLabel, mapOrder, mapOtherWords, mapSides, mapTao, mapUnit, shortsMapAnswer, shortsMapHow, shortsMapItems, shortsMapTiles } = shortsMap;
+const { MAP_CAPTION, MAP_SIDES, MAP_STEPS, mapLabel, mapOrder, mapOtherWords, mapSides, mapTao, mapUnit, shortsMapAnswer, shortsMapItems, shortsMapTiles } = shortsMap;
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -304,11 +304,6 @@ test("4 colour: the subnet heatmap's 1D change on its own 1D scale, the legend c
     const legend = (x) => x.nodes.filter((n) => (n.t === "rect" && /\bhm-k\b/.test(n.c)) || (n.t === "text" && (n.c === "t-tick" || n.c === "t-cap")));
     assert.deepEqual(legend(m), legend(sub));
   }
-  // the panel's How says what the colour is, with the scale's own edges
-  const how = shortsMapHow(items, null);
-  const colour = how.find((h) => h.term === "Colour");
-  assert.match(colour.text, /^The subnet's 1D price change as the Subnet heatmap shows it/);
-  assert.ok(colour.text.includes(heatmap.edgeWords(SUBNET_STEPS["1d"])));
   // gold is never a chart colour: the figure uses the heatmap's own fills
   const css = read(FILES.css);
   const block = css.slice(css.indexOf("/* the shorts heatmap (Dec 17, 2026"), css.indexOf("/* the box's right edge fades"));
@@ -363,15 +358,10 @@ test("5 longs: the open longs at the archive head, from the same cached read; a 
   assert.equal(mapUnit("longs"), "Area: TAO lifted");
   const d = drawn(layout(longTiles, 1000, "longs"));
   assert.ok(d.get("sn116").area > d.get("sn28").area * 5);
-  // the How names the longs' block and sum only when they are offered
-  const how = shortsMapHow(items, { block: TX_HEAD });
-  assert.equal(how.find((h) => h.term === "Longs").text.includes("block 9,741,752"), true);
-  assert.match(how.find((h) => h.term === "Longs").text, /2 subnets, 14\.00 τ in all\.$/);
-  // none open (an empty list, or none read): Shorts alone, and no Longs in the How
+  // none open (an empty list, or none read): Shorts alone
   for (const none of [[], null]) {
     const only = shortsMapItems(v928(), V928_NAMES, SUBNETS, none);
     assert.deepEqual(mapSides(only), ["shorts"]);
-    assert.ok(!shortsMapHow(only, none ? { block: TX_HEAD } : null).some((h) => h.term === "Longs"));
   }
   // no shorts and no longs: no heatmap at all (the panel's "No open shorts" line alone)
   assert.deepEqual(mapSides(shortsMapItems({ shorts: [] }, new Map(), SUBNETS, [])), []);
@@ -384,18 +374,11 @@ test("5 longs: the open longs at the archive head, from the same cached read; a 
   assert.deepEqual(shortsMapTiles(rootLong, "longs").map((t) => [t.key, t.size]), [["sn66", 3]]);
 });
 
-// ---------- 6. The How text
+// ---------- 6. The words
 
-test("6 How: what the area, the colour, the longs and the phones' Other tile are, in the hub's words", () => {
+test("6 the heatmap's summary, label, unit lines and sides, in the hub's words", () => {
   const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, LONGS);
-  const how = shortsMapHow(items, { block: TX_HEAD });
-  assert.deepEqual(how.map((h) => h.term), ["Heatmap", "Colour", "Longs", "Phones"]);
-  // the panel's own How stays first, the heatmap's after it
-  const panel = read(FILES.panel);
-  assert.match(panel, /<HowTo items=\{\[\.\.\.shortsHow\(data\), \.\.\.\(mapOn \? shortsMapHow\(mapItems, longs\) : \[\]\)\]\} \/>/);
-  const terms = new Set(shortsHow(v928()).map((h) => h.term));
-  for (const h of how) assert.ok(!terms.has(h.term), `${h.term} is a new term`);
-  const words = [...how.map((h) => `${h.term} ${h.text}`), shortsMapAnswer(items, "shorts"), shortsMapAnswer(items, "longs"), mapLabel(items, "shorts"), mapUnit("shorts"), mapUnit("longs"), ...MAP_SIDES.map((s) => s.label)];
+  const words = [shortsMapAnswer(items, "shorts"), shortsMapAnswer(items, "longs"), mapLabel(items, "shorts"), mapUnit("shorts"), mapUnit("longs"), ...MAP_SIDES.map((s) => s.label)];
   for (const w of words) {
     assert.ok(!DASHES.test(w), `no dash: ${w}`);
     assert.ok(!/\bn\/a\b/i.test(w), `no n/a: ${w}`);

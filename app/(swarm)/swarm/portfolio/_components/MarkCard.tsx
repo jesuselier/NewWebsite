@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from "react";
 import { atMark } from "@/lib/hub/bags";
+import { etTime } from "@/lib/hub/format";
 import TradeMark from "../../subnets/_components/TradeMark";
 import { Mark, Pct } from "../../terminal/_components/bits";
 import { priceWords } from "./Trades";
@@ -12,7 +13,6 @@ const nameOf = (t: Trade): string => t.row?.name ?? `Subnet ${t.n}`;
 const didWord = (t: Trade): string => (t.buy ? "Bought" : "Sold");
 /** "$38 at $0.9574"; of several at one circle all of it and the price it came to, never how many (Jesus, Dec 30, 2026: "what is 2 for or 10 for / it should just have the amount and how much"). */
 const forWords = (worth: number | null, price: number | null, b: Money): string => (worth === null || price === null ? "" : `${b.money(worth)} at ${priceWords(price, b.unit)}`);
-const at = (t: number): string => `${new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET`;
 
 /** The same, for who hears the page. */
 export function markWords(on: readonly Trade[], b: Money): string {
@@ -35,7 +35,7 @@ export default function MarkCard({ on, x, low, b, one }: { on: readonly Trade[];
   return (
     <div className="td-tip" data-low={low || undefined} data-one={one || undefined} style={{ "--x": `${x}%` } as CSSProperties} aria-hidden="true">
       {one ? (
-        <p><TradeMark buy={last.buy} size={32} /><b>{didWord(last)}</b><i>{paid}</i><time>{at(last.t)}</time>{made ? <u>{made}</u> : null}</p>
+        <p><TradeMark buy={last.buy} size={32} /><b>{didWord(last)}</b><i>{paid}</i><time>{etTime(last.t)}</time>{made ? <u>{made}</u> : null}</p>
       ) : (
         <p>
           <Mark row={last.row ?? { n: last.n, name: nameOf(last), logo: null }} size={32} />

@@ -73,20 +73,17 @@ export function freeSlots(n: BittensorNetwork): number {
 /**
  * The panel's stat tiles, plain values: the open slots (free: none can go until that many more register; `full` when
  * the next registration removes the first in line), who is next out, the #2's margin over the next out (its EMA over
- * the next out's, less 1: how far it sits above the line; null when nobody is second), plus the slots used of the
- * chain's limit and the protected subnets already below the line (`below`), for "How to read this". Dec 2: 28 open,
- * SN40 Ralph, #2 +4.5%, 132 of 160, SN86 and SN16 below.
+ * the next out's, less 1: how far it sits above the line; null when nobody is second), plus the protected subnets
+ * already below the line (`below`, for the svg's summary). Dec 2: 28 open, SN40 Ralph, #2 +4.5%, SN86 and SN16 below.
  */
 export function deregTiles(
   n: BittensorNetwork,
   rows: DeregRow[],
   next: DeregRow,
-): { used: number; limit: number; next: { netuid: number; name: string }; free: number; full: boolean; margin: number | null; below: number[] } {
+): { next: { netuid: number; name: string }; free: number; full: boolean; margin: number | null; below: number[] } {
   const free = freeSlots(n);
   const second = rows.find((r) => r.rank === 2);
   return {
-    used: n.subnetsUsed,
-    limit: n.subnetLimit,
     next: { netuid: next.netuid, name: next.name },
     free,
     full: n.pruneRequiredNow || free === 0,

@@ -27,7 +27,6 @@ async function trending(bittensor: SourceResult<BittensorData>, bthist: SourceRe
     block: network.block,
     readAt: Math.max(...times),
     anchorTs: data.anchors,
-    since: Math.min(...times),
     taoUsd,
     renderedAt,
   };

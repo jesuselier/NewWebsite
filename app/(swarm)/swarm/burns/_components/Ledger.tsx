@@ -116,7 +116,7 @@ export default function Ledger() {
             <thead>
               <tr>
                 <th scope="col">Block</th>
-                <th scope="col">UTC</th>
+                <th scope="col">ET</th>
                 <th scope="col" className="n">
                   Burned τ
                 </th>

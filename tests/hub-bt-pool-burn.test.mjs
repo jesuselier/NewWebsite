@@ -16,7 +16,7 @@ import { gunzipSync } from "node:zlib";
 import { POOL_TAX_FLOOR_RAO, POOL_TAX_ITEM, POOL_TAX_RATES, VALUE_NETUID, buildFlows, poolTaxFractionQ64, poolTaxRao, scheduleTax, windowBurn, windowFlows } from "../lib/hub/subnetFlows.ts";
 import { burnSince, pointOfDay, pointOfRows, pointOfSnapshot, poolBurnView, spanBurn, taxedBlocks } from "../lib/hub/poolBurn.ts";
 import { POOL_TAX_START_META, POOL_TAX_START_POOLS } from "../lib/hub/poolTaxStart.ts";
-import { burnHow, burnKey, supplyHow, supplyUsdHow, supplyView } from "../lib/hub/charts/supply.ts";
+import { burnKey, supplyView } from "../lib/hub/charts/supply.ts";
 import { netPlan, parseNetDaySeed } from "../lib/hub/supply.ts";
 import { NET_DAY_SEED } from "../lib/hub/netDaySeed.ts";
 
@@ -192,13 +192,10 @@ test("a rate change: each part of a span at its own rate, the view at the rate a
   const view = poolBurnView(start, [], day, null, 0.5, rates);
   assert.equal(view.bps, 900);
   assert.equal(view.first, START + 1);
-  // the rate now burns from its own row's next block; How says so, and when the tax began, apart
+  // the rate now burns from its own row's next block
   assert.equal(view.rateFrom, 9_740_001);
   assert.equal(view.since.tao, tao(got));
-  const now = { block: day.block, ts: day.ts, issuedTao: 11_840_000 };
-  const pool = (v) => Object.fromEntries(burnHow(supplyView(null, now, 0.5, v)).map((h) => [h.term, h.text]))["Pool tax"];
-  assert.equal(pool(view), "9% a year of each subnet pool's TAO, root's excluded, every block from block 9,740,001; first burned in block 9,737,501, Dec 16, 2026");
-  assert.equal(pool(poolBurnView(start, [], day, null, 0.5)), "18% a year of each subnet pool's TAO, root's excluded, burned every block from block 9,737,501, Dec 16, 2026");
+  assert.equal(poolBurnView(start, [], day, null, 0.5).rateFrom, START + 1);
   // root set it to 0: what came before still counts, nothing after; the view stays, at 0%, with what was burned
   const stop = [{ setAt: START, bps: 1800 }, { setAt: 9_740_000, bps: 0 }];
   assert.equal(spanBurn(start, day, stop), spanBurn(start, { ...day, block: 9_740_000 }));
@@ -206,6 +203,7 @@ test("a rate change: each part of a span at its own rate, the view at the rate a
   assert.equal(stopped.bps, 0);
   assert.equal(stopped.since.tao, tao(spanBurn(start, day, stop)));
   assert.ok(stopped.since.tao > 0);
+  const now = { block: day.block, ts: day.ts, issuedTao: 11_840_000 };
   assert.deepEqual(burnKey(supplyView(null, now, 0.5, stopped)).items.map((i) => [i.label, i.value]), [
     ["Since Dec 16", `${Math.round(stopped.since.tao)} τ`],
     ["Rate", "0% a year"],
@@ -359,7 +357,7 @@ test("1D: the stake flow's window over every pool; its Pool tax over the pools i
   assert.equal(before.sums.d1, null);
 });
 
-test("the view and the key: 1D, since the start, its share of the TAO minted, the rate; How in both units, no dashes", () => {
+test("the view and the key: 1D, since the start, its share of the TAO minted, the rate, in both units, no dashes", () => {
   const start = startPoint();
   const head = headPoint();
   const d1 = { from: 9_736_104, to: FX.head.block, burn: { tao: 812.6, pools: 139 }, tax: { tao: 804.1, bps: 1800, from: START + 1 } };
@@ -390,26 +388,18 @@ test("the view and the key: 1D, since the start, its share of the TAO minted, th
   const usd = burnKey(v, 250);
   assert.deepEqual(usd.items.map((i) => i.label), ["1D", "Since Dec 16", "Of TAO minted 1D", "Rate"]);
   assert.match(usd.items[0].value, /^\$203(\.\d)?K$/);
-  const how = Object.fromEntries(burnHow(v).map((h) => [h.term, h.text]));
-  assert.equal(how["Pool tax"], "18% a year of each subnet pool's TAO, root's excluded, burned every block from block 9,737,501, Dec 16, 2026");
-  assert.match(how["Burned 1D"], /^813 τ from 139 pools, block 9,736,104 to 9,743,364, 27\.7% of the 2,932 τ minted in its taxed blocks$/);
-  assert.equal(how["In Stake flow 1D"], "804 τ of it, on the subnets it compared");
-  assert.equal(how["Burned since the start"], "818 τ, block 9,737,500 to 9,743,364, through 1 day block");
-  assert.match(how["Burn figures"], /^modelled, not read: .*; the chain keeps no total of the tax$/);
-  assert.match(how["Burn and TAO issued"], /removal mode is Burn/);
-  assert.match(Object.fromEntries(burnHow(v, 250).map((h) => [h.term, h.text]))["Burned 1D"], /^\$203(\.\d)?K, 813 τ/);
-  // the panel's How carries them in both units; the key and How hold no dash, no n/a
-  const all = [...supplyHow(v), ...burnHow(v, 250), key, usd].map((x) => JSON.stringify(x)).join(" ");
+  // the 1D window the burn was read over, and since the start through the one day block between
+  assert.deepEqual([view.d1.pools, view.d1.from, view.d1.to], [139, 9_736_104, 9_743_364]);
+  assert.equal(((view.d1.tao / view.d1.minted) * 100).toFixed(1), "27.7");
+  assert.deepEqual([view.start, view.since.to, view.since.dayBlocks], [9_737_500, 9_743_364, 1]);
+  // the key holds no dash and no n/a, in both units
+  const all = JSON.stringify([key, usd]);
   assert.ok(!DASHES.test(all));
   assert.ok(!/\bn\/a\b/.test(all));
-  assert.ok(supplyHow(v).some((h) => h.term === "Burned since the start"));
-  // without the burn: no key line, no How lines
+  // without the burn: no key line
   const none = supplyView(null, now, 0.5);
   assert.equal(none.burn, null);
   assert.equal(burnKey(none), null);
-  assert.deepEqual(burnHow(none), []);
-  assert.ok(!supplyHow(none).some((h) => /burn/i.test(h.term)));
-  assert.equal(typeof supplyUsdHow, "function");
 });
 
 test("the rate read on chain checks the table: a rate the table does not hold keeps 1D and hides since the start", () => {
@@ -417,7 +407,6 @@ test("the rate read on chain checks the table: a rate the table does not hold ke
   const head = headPoint();
   const win = (tax, burn = { tao: 812.6, pools: 139 }) => ({ from: 9_736_104, to: FX.head.block, burn, tax });
   const now = { block: FX.head.block, ts: FX.head.ts, issuedTao: 11_840_604.5 };
-  const how = (v) => Object.fromEntries(burnHow(supplyView(null, now, 0.5, v)).map((h) => [h.term, h.text]));
   const labels = (v) => burnKey(supplyView(null, now, 0.5, v)).items.map((i) => i.label);
   // root set 900 bps and the table has no row: the window read 900 at both ends (Stake flow used it, read: true)
   const read = poolBurnView(start, seedDays(), head, win({ tao: 402, bps: 900, from: 9_736_105 }), 0.5);
@@ -430,8 +419,6 @@ test("the rate read on chain checks the table: a rate the table does not hold ke
   // the read rate burned every block of the window
   assert.equal(read.d1.minted, 0.5 * (FX.head.block - 9_736_104));
   assert.deepEqual(labels(read), ["1D", "Of TAO minted 1D", "Rate"]);
-  assert.equal(how(read)["Pool tax"], "9% a year of each subnet pool's TAO, root's excluded, as read at block 9,743,364; first burned in block 9,737,501, Dec 16, 2026");
-  assert.equal(how(read)["Burned since the start"], "not shown while the rate read on chain is not one this burn follows yet");
   // the window's rate is not known (its ends read different rates): no 1D burn either, and no rate; nothing to show
   assert.equal(poolBurnView(start, seedDays(), head, win(null, null), 0.5), null);
   // the chain reads 0 where the table says 1,800 (no taxed block read): since the start hides, the rate reads 0%
@@ -445,7 +432,7 @@ test("the rate read on chain checks the table: a rate the table does not hold ke
   const noBurn = poolBurnView(start, seedDays(), head, { ...win({ tao: 804.1, bps: 1800, from: START + 1 }), burn: undefined }, 0.5);
   assert.equal(noBurn.d1, null);
   assert.ok(noBurn.since && noBurn.ratesOk);
-  for (const v of [read, zero, noBurn]) assert.ok(!DASHES.test(JSON.stringify([...burnHow(supplyView(null, now, 0.5, v)), burnKey(supplyView(null, now, 0.5, v))])));
+  for (const v of [read, zero, noBurn]) assert.ok(!DASHES.test(JSON.stringify(burnKey(supplyView(null, now, 0.5, v)))));
 });
 
 test("the start's pools stay on the render's path: the first day block after the start is still planned", () => {

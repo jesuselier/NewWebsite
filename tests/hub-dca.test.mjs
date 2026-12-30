@@ -13,7 +13,7 @@ import {
   dcaSeries, dcaWindow, parseAmount, parseChoice, pickRange, runDca, utcDayOf,
 } from "../lib/hub/dca.ts";
 import {
-  DCA_SOURCE, amountInput, amountText, dcaAnswer, dcaHow, dcaTable, dcaTiles, layoutDca, money, moneyUnit, profitRuns, roomOf, shownProfit,
+  DCA_SOURCE, amountInput, amountText, dcaAnswer, dcaTable, dcaTiles, layoutDca, money, moneyUnit, profitRuns, roomOf, shownProfit,
   signedMoney, taoColumn, taoText, widest,
 } from "../lib/hub/charts/dca.ts";
 import { utcDate } from "../lib/hub/charts/taoPrice.ts";
@@ -256,7 +256,6 @@ test("a buy day without a candle is skipped (nothing paid, counted), never fille
   // twelve buys at the $10 closes and today's at the $20 mid
   assert.ok(Math.abs(r.tao - 12.5) < 1e-12);
   assert.ok(Math.abs(r.value - 12.5 * 20) < 1e-9);
-  assert.deepEqual(dcaHow(r).at(-1), { term: "No candle", text: "2 buys skipped" });
   // every buy missed: no result
   assert.equal(runDca(made("2026-01-01", [null, null, null]), { px: 5, at: Date.parse("2026-01-02T12:00:00Z") }, { amount: 10, every: "week", range: "ALL" }), null);
 });
@@ -398,15 +397,10 @@ test("table: weekly and monthly one row a buy, daily one row a month, newest fir
   assert.deepEqual([12_345, 166.7].map(taoColumn([12_345, 166.7])), ["12.3K", "167"]);
 });
 
-test("how to read this and the summary: short labels and numbers, no dashes", () => {
+test("the summary: numbers, no dashes", () => {
   const r = runDca(series, now, DCA_DEFAULT);
-  const how = dcaHow(r);
-  assert.deepEqual(how.map((h) => h.term), ["Schedule", "First buy", "Last buy", "Buy price", "Now", "Lump sum", "Fees"]);
-  assert.equal(how[0].text, "$100 every week, 365 days");
-  assert.match(how[1].text, /^Dec 3, 2025 at \$\d/);
-  assert.match(how[2].text, /^Dec 2, 2026 at \$184\.31, live$/);
-  for (const h of how) assert.ok(h.text.split(" ").length <= 8 && !/[\u2013\u2014]/.test(h.text), h.text);
   assert.match(dcaAnswer(r), /^\$100 of TAO every week from Dec 3, 2025: 53 buys, \$5,300 in, /);
+  assert.ok(!/[\u2013\u2014]/.test(dcaAnswer(r)));
 });
 
 test("chart: value against invested, a step per buy, a wash split where they cross, no NaN, never gold", () => {

@@ -1,7 +1,6 @@
 // What a buy costs on a subnet's pool (TAO hub B4, Dec 15, 2026): the one-way loss against the spot price on a buy of
 // S TAO, the swap fee included, from the 5-minute snapshot's own numbers (never the live price). The subnet screener's
-// detail shows it for 100 TAO ("Cost 100τ", in the split tile Market cap and liquidity) and the screener's How to read
-// this for 10, 100 and 1,000 TAO on the open subnet. Pure: no run-time imports, so the tests load it with Node's type
+// detail shows it for 100 TAO ("Cost 100τ", in the split tile Market cap and liquidity). Pure: no run-time imports, so the tests load it with Node's type
 // stripping and the browser bundle may use it.
 //
 // Pools are balancer pools (opentensor/subtensor, pallets/swap/src/pallet/balancer.rs): x alpha (SubnetAlphaIn) against
@@ -28,7 +27,7 @@
 /** Swap.FeeRate's denominator: the stored rate is parts of 65,535 (u16::MAX). */
 export const FEE_UNIT = 65_535;
 
-/** The buys the screener prices, in TAO: How to read this shows all three, the detail's column the middle one. */
+/** The buys the screener prices, in TAO; the detail's column shows the middle one. */
 export const COST_SIZES = [10, 100, 1_000] as const;
 
 /** The detail's column: a 100 TAO buy (COST_SIZES[1]). */
@@ -92,9 +91,4 @@ export function tradeCosts(r: PoolInput): [number, number, number] | null {
   if (!pool) return null;
   const [a, b, c] = COST_SIZES.map((s) => buyCost(pool, s));
   return a === null || b === null || c === null ? null : [a, b, c];
-}
-
-/** A size in words for a key or a How line: "10 τ", "1,000 τ". */
-export function sizeWords(sizeTao: number): string {
-  return `${String(sizeTao).replace(/\B(?=(\d{3})+(?!\d))/g, ",")} τ`;
 }

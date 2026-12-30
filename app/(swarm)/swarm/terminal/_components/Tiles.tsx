@@ -21,6 +21,7 @@ import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
 import { setUnit } from "../../subnets/_components/unit";
 import { HotList, NewList } from "../../trending/_components/TrendLists";
+import { AlertsBell, LevelBell } from "../../_member/Alerts";
 import { Change, Net, NetStar, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
 import Moves from "../../whales/_components/Moves";
@@ -120,6 +121,7 @@ export function TileHead({ t, desk }: Props) {
       {t.kind === "tape" && t.n ? <Choose label="Smallest trade shown" value={t.min ?? SIZES[0].key} options={SIZES} onPick={(min) => desk.set(t.id, { min: min === SIZES[0].key ? undefined : min })} /> : null}
       {t.kind === "news" ? <Choose label="Whose news" value={t.n ? "one" : t.stars ? "stars" : "all"} options={desk.on || t.n ? WHOSE : WHOSE.slice(0, 2)} onPick={(k) => desk.set(t.id, { stars: k === "stars" || undefined, ...(k === "one" ? { go: true, n: desk.on || t.n } : { go: undefined, n: undefined }) })} /> : null}
       {t.kind === "list" && !t.all && !desk.narrow ? <Sides t={t} desk={desk} /> : null}
+      {t.kind === "signals" ? <AlertsBell className="wh-star" name={(n) => nameOf(desk, n)} /> : null}
       {t.kind === "movers" ? <Choose label="How far back" value={back} options={backs(["h1", "d1", "d7", "d30", "d90"])} onPick={pick} /> : null}
       {t.kind === "moves" || t.kind === "whales" || t.kind === "teams" ? <Choose label="How far back" value={t.kind === "teams" && !t.back ? "7d" : spanOf(t)} options={t.kind === "moves" ? SPANS.map((x) => ({ key: x.key, label: x.short })) : SPANS} onPick={(k) => pick(SPAN_BACK[k])} /> : null}
     </>
@@ -191,7 +193,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "chart") return <ChartTile t={t} desk={desk} />;
   if (t.kind === "board") return <Board t={t} desk={desk} />;
   if (t.kind === "swap") return <Swap key={t.tab === "sell" ? `sell${desk.on}` : "buy"} row={rowOf(desk, desk.on)} sell={t.tab === "sell"} desk={desk} />;
-  if (t.kind === "signals") return <Signals {...desk.signals} rows={narrow ? 15 : 40} />;
+  if (t.kind === "signals") return <>{narrow ? <AlertsBell className="al-row" words="Get signals on your phone" name={(n) => nameOf(desk, n)} /> : null}<Signals {...desk.signals} rows={narrow ? 15 : 40} /></>;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
   if (t.kind === "holders") return !t.n ? <p className="tm-note">Tap a subnet to see who owns it.</p> : rowOf(desk, t.n) ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">{NOT_THERE}</p>;
@@ -211,6 +213,9 @@ export function TileBody({ t, desk }: Props) {
 }
 
 // ---------- a chart
+
+/** A coin's name, as an alert says it. */
+const nameOf = (desk: Desk, n: number): string => (n ? (rowOf(desk, n)?.name ?? `Subnet ${n}`) : "TAO");
 
 /** Over the chart, two rows of six: the market, then what the score goes by (Jesus, Dec 30, 2026: "the important scoring notes u can have where it says market cap, etc. up there"). */
 const STRIP: readonly (ColKey | "liquid" | "own" | "top10")[] = ["cap", "vol", "liquid", "own", "top10", "score", "revenue", "inflation", "team", "holders", "pool", "removal"];
@@ -253,7 +258,7 @@ function ChartTile({ t, desk }: Props) {
   useKeepTrades(desk.view, desk.whales.codes, n > 0);
   const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);
   const { trades, b } = useMarks(n, about, { now: n === 0 ? 1 : now, usd, unit });
-  const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: trip.lead ?? NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
+  const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: trip.lead ?? NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p, more: <LevelBell key={n} n={n} name={titleOf(t, desk)} now={n === 0 ? usd : now === null || usd === null ? null : now * usd} /> });
   if (n > 0 && !row) return <p className="tm-note">{NOT_THERE}</p>;
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;

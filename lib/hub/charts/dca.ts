@@ -1,12 +1,12 @@
 // TAO DCA (Dec 14, 2026): the panel's words, numbers and chart from a lib/hub/dca.ts result. The tiles' texts (money
 // at one precision per scenario, chosen by the amount invested, so a live price never changes how a figure is written),
-// the table view, How to read this, the svg's hidden summary, and the chart: the holdings' value (a cream line) against
+// the table view, the svg's hidden summary, and the chart: the holdings' value (a cream line) against
 // the cumulative amount invested (a stepped line in tick colour; a step at every buy), with a 10% wash between them,
 // teal where the value is above what went in and coral where it is below. Daily points, one hit a day.
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
 import { DAY_MS } from "../candles.ts";
-import { compact, direction, num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
+import { compact, direction, num, sig, signedPct, usdPrice } from "../format.ts";
 import { axisUsd, linTicks, linear, tickCountFor, timeTicks } from "../viz/scale.ts";
 import { linePath, pathPen, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type KeyName, type SvgNode } from "../viz/model.ts";
@@ -156,30 +156,6 @@ export function dcaAnswer(r: DcaResult): string {
     `${amountText(r.amount)} of TAO every ${EVERY_WORD[r.every]} from ${utcDate(r.start * DAY_MS)}: ${t.buys}, ${t.invested} in, ` +
     `${t.tao} TAO worth ${t.value} now (${t.pct}); the same total on the first day would be worth ${t.lump} (${t.lumpPct}).`
   );
-}
-
-/** How to read this: short labels and numbers. */
-export function dcaHow(r: DcaResult): { term: string; text: string }[] {
-  const first = r.buys[0];
-  const last = r.buys[r.buys.length - 1];
-  const at = (b: { day: number; px: number; live: boolean }) => `${utcDate(b.day * DAY_MS)} at ${usdPrice(b.px)}${b.live ? ", live" : ""}`;
-  return [
-    { term: "Schedule", text: `${amountText(r.amount)} every ${EVERY_WORD[r.every]}, ${num(r.points.length)} days` },
-    { term: "First buy", text: at(first) },
-    { term: "Last buy", text: at(last) },
-    { term: "Buy price", text: "the UTC day's close; today's live" },
-    { term: "Now", text: `${usdPrice(r.now.px)}, ${utcTime(r.now.at)}` },
-    { term: "Lump sum", text: `${money(r.invested, moneyUnit(r.invested))} at ${usdPrice(r.lump.px)}, ${utcDate(r.lump.day * DAY_MS)}` },
-    { term: "Fees", text: "none, no slippage" },
-    ...(r.missed.length ? [{ term: "No candle", text: `${buysText(r.missed.length)} skipped` }] : []),
-    // ALL reaches back before Hyperliquid listed TAO: where each part's closes come from (lib/hub/taoEarly.ts)
-    ...(r.h0 !== null
-      ? [
-          { term: "Hyperliquid", text: `TAO perp daily closes from ${utcDate(r.h0 * DAY_MS)}` },
-          { term: "MEXC spot", text: `TAO/USDT daily closes to ${utcDate((r.h0 - 1) * DAY_MS)}` },
-        ]
-      : []),
-  ];
 }
 
 /** The table caption's source note when the window starts before Hyperliquid listed TAO. */

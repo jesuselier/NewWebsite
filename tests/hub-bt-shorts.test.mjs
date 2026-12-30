@@ -14,7 +14,7 @@ import { AccountId } from "@polkadot-api/substrate-bindings";
 import { ARCHIVE_BATCH_MAX, builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { BLOCK_MS, MAX_CALLS, SHORTS_ROWS, VIEW_MAX, buildShorts, estUtc, readShortsRaw, shortOwner, valueRao } from "../lib/hub/shorts.ts";
 import * as shortsLayout from "../lib/hub/charts/shorts.ts";
-import { END_WINDOW_BLOCKS, SHORTS_FIRST, capUsed, fullestCap, limitText, nameSn, nameSnText, shortsHow, shortsLimits, shortsMoreWords, shortsRows, shortsSubnetRows, shortsTiles, signedTao, taoTile } from "../lib/hub/charts/shorts.ts";
+import { END_WINDOW_BLOCKS, SHORTS_FIRST, capUsed, fullestCap, limitText, nameSn, nameSnText, shortsLimits, shortsMoreWords, shortsRows, shortsSubnetRows, shortsTiles, signedTao, taoTile } from "../lib/hub/charts/shorts.ts";
 import * as format from "../lib/hub/format.ts";
 import * as shortsLib from "../lib/hub/shorts.ts";
 import * as shorters from "../lib/hub/shorters.ts";
@@ -422,7 +422,7 @@ test("3 values pinned from VERIFY: row 1 and the tiles at block 9,731,928", () =
   assert.equal(r.rate, "26.1%");
   assert.equal(r.entry, "0.02024");
   assert.equal(r.price, "0.01941");
-  assert.equal(r.opened, "Dec 15 19:22");
+  assert.equal(r.opened, "Dec 15, 2:22 PM");
   assert.deepEqual(r.ends, { text: "Dec 22, 2026" });
   // a loss in the down tone, its sign kept: Liquidity SN77's second short
   assert.deepEqual(rows[3].pnl, { text: "-0.01", tone: "down" });
@@ -463,14 +463,11 @@ test("3 values pinned from VERIFY: row 1 and the tiles at block 9,731,928", () =
   const bigger = v928({ shorts: v928().shorts.map((s, i) => (i === 0 ? { ...s, collateralTao: 2105.476527567, proceedsTao: 1032.376818278 } : s)) });
   assert.deepEqual(shortsTiles(bigger, V928_NAMES).slice(1, 3).map((t) => [t.value, t.sub]), [["82.45", "Sold for 1,084\u00a0τ"], ["2,271", undefined]]);
 
-  // the VIEW_MAX rule: 60 shorts, the P&L tile left out, 25 rows, and How to read this says so
+  // the VIEW_MAX rule: 60 shorts, the P&L tile left out, 25 rows
   const big = many(60);
   assert.ok(!shortsTiles(big, V928_NAMES).some((t) => t.label === "P&L if closed"));
   assert.equal(shortsTiles(big, V928_NAMES)[0].value, "60");
   assert.equal(shortsRows(big, V928_NAMES).length, SHORTS_ROWS);
-  const rowsItem = shortsHow(big).find((h) => h.term === "Rows");
-  assert.equal(rowsItem.text, "The 25 largest of 60 shorts by value; the tiles count all 60.");
-  assert.equal(shortsHow(data).find((h) => h.term === "Rows"), undefined);
 });
 
 // ---------- 4. Zero shorts
@@ -527,7 +524,6 @@ test("5 and 6 no n/a or empty cell in any state; five tiles at most, labels and 
       for (const c of cells) assert.ok(typeof c === "string" && c.length > 0 && !/n\/a/i.test(c), `${name}: a row cell reads ${JSON.stringify(c)}`);
     }
     for (const row of shortsSubnetRows(data, names)) for (const c of row) assert.ok(c.length > 0 && !/n\/a/i.test(c), `${name}: ${c}`);
-    for (const h of shortsHow(data)) assert.ok(!/n\/a/i.test(h.text), h.term);
   }
   assert.deepEqual(shortsRows(states.refused, V928_NAMES)[2].pnl, { text: "No quote", muted: true });
   assert.deepEqual(shortsRows(states.overdue, V928_NAMES)[0].ends, { text: "Overdue", overdue: true });
@@ -563,9 +559,9 @@ test("8 subnets read name then number, the number alone without a name", () => {
   assert.match(read(FILES.panel), /\{t\.subnet\.name\} <span className="tile-u">\{t\.subnet\.sn\}<\/span>/);
 });
 
-// ---------- 9. Every limit from the read's own parameters: the Subnet limits footnote; How to read this the meanings
+// ---------- 9. Every limit from the read's own parameters: the Subnet limits footnote
 
-test("9 Subnet limits states the read's parameters, never the launch's figures; How to read this keeps the meanings", async () => {
+test("9 Subnet limits states the read's parameters, never the launch's figures", async () => {
   const synth = v928({ params: { coverBps: 30000, shareBps: 200, durationBlocks: 36000, minNotionalTao: 1, aprBps: 2000, rateCapBps: 15000, chargeBlocks: 900 } });
   const lim = limSp(synth, V928_NAMES);
   const text = [lim.label, ...lim.facts, ...lim.items.map(limitText)].join("\n");
@@ -623,26 +619,6 @@ test("9 Subnet limits states the read's parameters, never the launch's figures; 
   // recording have it: ends_by is the last block of the day of its 600-block set, after ends_from by under a day
   assert.equal(END_WINDOW_BLOCKS * BLOCK_MS, 86_400_000);
 
-  // How to read this: what each figure means, a pointer to the footnote, none of the rules it now holds
-  const how = shortsHow(v928());
-  assert.deepEqual(how.map((h) => h.term), ["Short", "Value", "P&L", "Collateral", "Rate", "Cap used and Room", "Ends", "Limits", "Entry and Price", "Owner", "Times"]);
-  const H = Object.fromEntries(how.map((h) => [h.term, h.text]));
-  assert.equal(H.Collateral, "TAO the holder posted, less the interest charged from it so far.");
-  assert.equal(H["Cap used and Room"], "Cap used is what a subnet's shorts count, over its cap. Room is how much new short, in TAO, still fits.");
-  assert.equal(H.Limits, "See Subnet limits, just above this list.");
-  const howText = how.map((h) => h.text).join("\n");
-  for (const moved of [
-    "400%", "1%", "18%", "200%", "50,400", "1,800", "0.25", "about 7 days", "random block", "liquidation", "default", "slow average price",
-    "root proportion", "refused", "principal", "lifted with it", "Opening is", "Minimum size", "cover", "at least", "at most",
-  ]) {
-    assert.ok(!howText.includes(moved), `How to read this still says "${moved}"`);
-  }
-  // the params never reach How: a changed parameter changes none of its text but the block line
-  const howSynth = shortsHow(synth).map((h) => h.text).join("\n");
-  assert.equal(howSynth, howText);
-  for (const live of ["12 s a block", "block 9,731,928", "Funding now: Lift"]) assert.ok(howText.includes(live), live);
-  assert.ok(shortsHow(v928({ funding: "Mint" }))[0].text.includes("Mint, the alpha minted"));
-
   // and the recording agrees with the cover rule: every short has C + P of at least the cover times P, while its
   // collateral alone is under the cover times its value (what the old wording claimed)
   const rawRec = await readShortsRaw(rpcOf(recorded()), at507);
@@ -683,8 +659,6 @@ const CADENCE = [
 test("10 the panel's words: no en or em dash, no banned phrase, no gold, no cadence", () => {
   const texts = [
     ...Object.values(FILES).map((f) => [f, read(f)]),
-    ...shortsHow(v928()).map((h) => [`How ${h.term}`, `${h.term} ${h.text}`]),
-    ...shortsHow(many(60)).map((h) => [`How ${h.term}`, `${h.term} ${h.text}`]),
     ...[
       v928(),
       v928({ total: 0, shorts: [], subnets: [] }),
@@ -735,8 +709,6 @@ test("11 after Stake flow, before Supply and halving and Staking (Jesus's order,
   assert.match(panel, /title="Subnet shorts"/);
   assert.match(panel, /source="bittensor"/);
   assert.match(panel, /className="bt-shorts"/);
-  // the shorts heatmap's lines after the panel's own (Dec 17, 2026), only while it is drawn
-  assert.match(panel, /<HowTo items=\{\[\.\.\.shortsHow\(data\), \.\.\.\(mapOn \? shortsMapHow\(mapItems, longs\) : \[\]\)\]\} \/>/);
   // a slow or failed read shows this instance's last good one, as Stake flow
   // (with the screener's items alongside since Dec 17, 2026: the same cached computation as the Subnet heatmap's)
   assert.match(panel, /const \[read, scr\] = await Promise\.all\(\[\n    capped\(getShorts\(\), WAIT_MS\)\.then\(\(r\) => r \?\? lastGood<BtShorts>\("bt-shorts"\)\),\n    rows \? screenerData\(rows, histAsOf\) : Promise\.resolve\(null\),\n  \]\);/);
@@ -847,8 +819,6 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   // labels and numbers only when closed: three short phrases after the label, nothing that reads n/a
   assert.ok(lim.facts.length === 3 && lim.facts.every((f) => f.split(" ").length <= 4), lim.facts.join(", "));
   for (const h of [...lim.items, ...zero.items]) assert.ok(!/n\/a/i.test(limitText(h)) && h.text.length > 0 && h.lead.length > 0, h.term);
-  // How to read this points at the footnote, which sits just above its list
-  assert.equal(shortsHow(data).find((h) => h.term === "Limits").text, "See Subnet limits, just above this list.");
 
   // the panel: a native details with its own id, the summary's text its name (the info mark hidden from readers), the
   // rules under it; under the table or the No open shorts line, only with a read
@@ -883,7 +853,7 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   assert.match(mine, /\.sh-lim-v \{ font-weight: 600; color: var\(--swarm-text\); \}/);
   assert.match(mine, /\.sh-lim dl \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/);
   assert.match(mine, /@container \(max-width: 1099px\) \{ \.sh-lim dl \{ grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\); \} \}/);
-  // How to read this and the table view open under the footnote with a rule between them
+  // the table view opens under the footnote with a rule between them
   assert.match(mine, /\.bt-shorts \.c-more:has\(> details\[open\]\) \{ margin-top: 14px; border-top: 1px solid var\(--swarm-line\); \}/);
   assert.ok(!/gold|#[0-9a-f]{3,8}\b|rgb\(|hsl\(/i.test(mine.replace(/\/\*[\s\S]*?\*\//g, "")), "colours only through the hub's tokens");
 });

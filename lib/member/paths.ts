@@ -5,7 +5,7 @@
 const SLUG = "(?:scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)";
 /** joinswarm.ai's addresses, and the same pages on a preview under /swarm. */
 const GATED = new RegExp(`^(?:/swarm)?/(hub|whales|terminal|trending|portfolio|crypto|affiliate|subnets(?:/${SLUG})?)$`);
-const OPEN = new RegExp("^(?:/|(?:/swarm)?/(?:price|burns|gamma|venice|smart|tierlist))$");
+const OPEN = new RegExp("^(?:/|(?:/swarm)?/(?:price|burns|gamma|venice|tierlist))$");
 
 /** The member version's own address for a page's address, or null for a page that has none. */
 export function memberPath(pathname: string, pass: string): string | null {

@@ -1,7 +1,7 @@
 "use client";
 
 import { BURNS_HTTP, rpcBody } from "@/lib/hub/burnsLive";
-import { accountKey, bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
+import { accountKey, bytesOf, freeTao, owedAsk, owedTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 
 /** What a wallet holds: TAO that is not staked, and its stakes by subnet (0: TAO). `signed`: how many times it has signed something. */
 export type Held = { free: number; stakes: [n: number, tokens: number][]; signed: number };
@@ -16,6 +16,12 @@ export async function readWallet(address: string): Promise<Held> {
   const [acc, stakes] = [0, 1].map((i) => all.find((x) => x.id === i));
   if (!acc || !stakes || acc.error || stakes.error || typeof stakes.result !== "string") throw new Error("wallet: no answer");
   return { free: freeTao(acc.result ?? null), stakes: stakesOf(stakes.result), signed: signedOf(acc.result ?? null) };
+}
+/** The rewards of its TAO on Root that wait to be claimed, in TAO. */
+export async function readOwed(address: string): Promise<number> {
+  const res = await fetch(BURNS_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: rpcBody(0, ...owedAsk(bytesOf(address)!)), signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`wallet: HTTP ${res.status}`);
+  return owedTao(((await res.json()) as { result?: unknown }).result);
 }
 
 /** Only how often each of a few wallets has signed and its TAO that is not staked: 200 bytes that change with every trade. Null: no answer for it. */

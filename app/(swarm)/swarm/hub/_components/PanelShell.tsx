@@ -40,10 +40,9 @@ type Props = {
 /**
  * A panel frame: the header bar (the title as a bold sentence-case h3, id `${id}-t`, which labels the panel and its
  * figure; the section carries the one "Updated" stamp and the footer the sources), the server-rendered body, and its
- * state (data-state "ok" or "unavailable"). The right end of the header is the tools slot: the body's "How to read
- * this" and "Show as table" disclosures (HowTo, TableView) put their icon summaries there by CSS (hub.css "panel
- * tools"), while their content opens in the body under the chart; the header keeps that room free only when the body
- * has them.
+ * state (data-state "ok" or "unavailable"). The right end of the header is the tools slot: the body's "Show as table"
+ * disclosure (TableView) puts its icon summary there by CSS (hub.css "panel tools"), while its content opens in the
+ * body under the chart; the header keeps that room free only when the body has one.
  * The age of the data never dims, hides or covers a number (Jesus, Dec 7, 2026): a panel always shows the last numbers
  * it has. When they are clearly old for their source (lib/hub/freshness.ts AGE_NOTE_AFTER, counted from the newer of
  * the server's read and the live numbers that keep the source current, liveStore.ts), the header adds one small muted

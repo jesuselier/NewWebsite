@@ -1,6 +1,6 @@
 import { Fragment } from "react";
-import { SUBNET_COLUMNS, shortsHow, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles, type ShortsLimits, type ShortsTile } from "@/lib/hub/charts/shorts";
-import { mapSides, shortsMapHow, shortsMapItems } from "@/lib/hub/charts/shortsMap";
+import { SUBNET_COLUMNS, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles, type ShortsLimits, type ShortsTile } from "@/lib/hub/charts/shorts";
+import { mapSides, shortsMapItems } from "@/lib/hub/charts/shortsMap";
 import { num } from "@/lib/hub/format";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import { SHORTERS_TOP, topShorters, type BtShorts } from "@/lib/hub/shorts";
@@ -10,7 +10,6 @@ import { longsOf } from "@/lib/hub/subnetFlows";
 import type { BittensorData } from "@/lib/hub/types";
 import { WAIT_MS, capped } from "./capped";
 import ChartPanel from "./charts/ChartPanel";
-import HowTo from "./charts/HowTo";
 import { InfoIcon } from "./charts/Icons";
 import ShortsHeatmap from "./charts/ShortsHeatmap";
 import ShortsTable from "./charts/ShortsTable";
@@ -86,8 +85,8 @@ function Limits({ l }: { l: ShortsLimits }) {
  * Subnet shorts (Dec 16, 2026, Jesus: "see if it can find shorting on Bittensor & the current active trades for
  * shorting"), after Stake flow: every open short on the chain's Lending pallet (hub-bt-shorts-v2, lib/hub/shorts.ts),
  * read at the public node's head. Up to five tiles (lib/hub/charts/shorts.ts shortsTiles), the table of open shorts
- * (charts/ShortsTable.tsx), the Subnet limits footnote under it, whose limits are the read's own parameters, the per
- * subnet table view and How to read this. Names are the chain snapshot's (`d`), joined here. The read gets at most
+ * (charts/ShortsTable.tsx), the Subnet limits footnote under it, whose limits are the read's own parameters, and the per
+ * subnet table view. Names are the chain snapshot's (`d`), joined here. The read gets at most
  * WAIT_MS more than the page's own sources (capped.ts), else this instance's last good answer, as Stake flow. The
  * server's numbers only: nothing here moves live, so the age note follows the read's block time. No read, no
  * footnote: the Unavailable cover alone.
@@ -133,7 +132,7 @@ export default async function ShortsPanel({
         longs ? longs.rows : null,
       )
     : [];
-  // the heatmap is the shorts' (its How speaks of shorts): only while a short is open, Longs a switch beside it
+  // the heatmap is the shorts': only while a short is open, Longs a switch beside it
   const mapOn = mapSides(mapItems).includes("shorts");
   return (
     <ChartPanel
@@ -152,7 +151,6 @@ export default async function ShortsPanel({
           <TableView caption={`Shorts by subnet at block ${num(data.block)}`} columns={SUBNET_COLUMNS} rows={subnetRows} />
         ) : undefined
       }
-      how={data ? <HowTo items={[...shortsHow(data), ...(mapOn ? shortsMapHow(mapItems, longs) : [])]} /> : undefined}
     >
       {data ? (
         <>

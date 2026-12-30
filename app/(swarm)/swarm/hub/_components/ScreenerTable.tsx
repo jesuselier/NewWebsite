@@ -32,10 +32,11 @@ import {
   type ScreenerUnit,
 } from "@/lib/hub/bittensorScreener";
 import type { HistoryChange } from "@/lib/hub/btHistory";
-import { dataValue, num, sharePct, usdPrice, utcTime } from "@/lib/hub/format";
+import { dataValue, num, sharePct, usdPrice, etTime } from "@/lib/hub/format";
 import { dollarCols, inDollars, liveHour, liveRanks, liveScreenerItems, liveTaoUsd, withHeld, type LiveChain, type TaoThen } from "@/lib/hub/live";
 import { emissionCell, rootPropCell } from "@/lib/hub/screener";
 import type { FlowValue } from "@/lib/hub/subnetFlows";
+import { useBack } from "../../_member/back";
 import Shape from "../../subnets/_components/Shape";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import Seg from "./charts/Seg";
@@ -44,8 +45,15 @@ import { useLiveChain, useLiveMids, useStill } from "./liveData";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
-import { setOpenCost } from "./costStore";
 import { goFind, landRow, markRow, onQuickGo, publishQuickRows, type QuickGo } from "./quickFindStore";
+
+/** The order picked, and whether every row is shown. */
+type TableSet = { sort: ScreenerSort; all: boolean };
+const START: TableSet = { sort: SCR_DEFAULT_SORT, all: false };
+const isSet = (x: unknown): x is TableSet => {
+  const s = x as TableSet | null;
+  return typeof s?.all === "boolean" && SCR_COLUMNS.some((c) => c.key === s.sort?.key) && (s.sort.dir === "asc" || s.sort.dir === "desc");
+};
 
 /**
  * The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time; and the
@@ -177,10 +185,9 @@ export default function ScreenerTable({
     return live.length ? [...hide, ...live] : hide;
   }, [items, hide, still]);
   const cols = useMemo(() => SCR_COLUMNS.filter((c) => !hidden.includes(c.key)), [hidden]);
-  const [picked, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
+  const [{ sort: picked, all }, put] = useBack("screener", START, isSet);
   // a sort on a column that is now hidden falls back to the default order (the choice returns with the column)
   const sort = hidden.includes(picked.key) ? SCR_DEFAULT_SORT : picked;
-  const [all, setAll] = useState(false);
   // how many of the rows to be seen are in the page
   const [most, setMost] = useState(SCR_STEP);
   // the search field's text (empty on the server and at hydration); while it has any, the matches replace the fold
@@ -199,12 +206,12 @@ export default function ScreenerTable({
   // another order: as many rows as the screen stands on, and the others once it comes to them
   const sortBy = (next: ScreenerSort) => {
     setMost(inView(tableRef.current));
-    setSort(next);
+    put((was) => ({ ...was, sort: next }));
   };
   // "Show top 10" at the foot of all the rows: once they fold away the button would sit far above the window (in the
   // Attention Cycle at 1,440), so it is brought back into view with the rows above it, keeping its focus on screen
   const toggleAll = (btn: HTMLButtonElement) => {
-    setAll(!all);
+    put((was) => ({ ...was, all: !all }));
     setMost(inView(tableRef.current));
     if (!all) return;
     requestAnimationFrame(() => {
@@ -258,14 +265,6 @@ export default function ScreenerTable({
     io.observe(wait);
     return () => io.disconnect();
   }, [left]);
-  // the open row's trade costs for How to read this (costStore.ts; B4, Dec 15, 2026): the snapshot's, never live, and
-  // only while its detail is on screen (a search or the fold can hide it)
-  const openSeen = rowOnScreen(sorted, fold, openId, all);
-  useEffect(() => {
-    const it = openId === null || !openSeen ? undefined : served.find((r) => r.netuid === openId);
-    setOpenCost(it && it.tc ? { netuid: it.netuid, tc: it.tc } : null);
-  }, [openId, openSeen, served]);
-  useEffect(() => () => setOpenCost(null), []);
   // A quick search choice (quickFindStore.ts quickGo), taken outside React's render with the table as last drawn: this
   // search set as goFind says (`quickSet`: the text the quick search last put there, forgotten once the reader types)
   // and the subnet's row opened; once the (deferred) search has caught up the effect below lands on the row, or on
@@ -328,7 +327,7 @@ export default function ScreenerTable({
         : recent && !recentGone
           ? recent.anchors.find((x) => x.key === key)
           : undefined;
-    return a && a.block !== null && a.ts !== null ? `vs block ${num(a.block)}, ${utcTime(a.ts)}` : undefined;
+    return a && a.block !== null && a.ts !== null ? `vs block ${num(a.block)}, ${etTime(a.ts)}` : undefined;
   };
   const flowD1 = !hidden.includes("flow1d");
   const flowW1 = !!(recent && !recentGone && recent.flows && recent.flows.w1 !== null);
@@ -612,7 +611,7 @@ function Week({ k, w1 }: { k: string | undefined; w1: HistoryChange }) {
  * subnet younger than the window; in dollars at `rate` in $ mode. */
 function Flow({ value, rate }: { value: FlowValue; rate: number | null }) {
   if (value === "new") return <span className="scr-new">new</span>;
-  // left out by the window's pool check (How to read this names it): an empty cell, never n/a
+  // left out by the window's pool check: an empty cell, never n/a
   if (value === "out") return <span className="sr-only">left out</span>;
   if (value === null || !Number.isFinite(value)) return <span className="num na">n/a</span>;
   return (

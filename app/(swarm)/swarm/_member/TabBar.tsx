@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import "./tabbar.css";
 
-type TabKey = "home" | "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome";
+type TabKey = "home" | "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome" | "none";
 
 /**
  * Under 1,024 px every Swarm page has the same bar at the foot of the screen (Jesus, Dec 28, 2026: "On mobile I should
@@ -53,9 +53,6 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         <a className="tb-tiers" href={links.tierlist}>
           Tier List
         </a>
-        <a className="tb-quiz" href={links.smart}>
-          Quiz
-        </a>
         <a className="tb-claim" href={links.welcome}>
           Claim access
         </a>
@@ -91,12 +88,8 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         <a className="tb-claim" href={links.welcome}>
           Claim access
         </a>
-        <p>Fun Corner</p>
         <a className="tb-tiers" href={links.tierlist}>
           Tier List
-        </a>
-        <a className="tb-quiz" href={links.smart}>
-          Quiz
         </a>
         {/* a form, so no link can do it */}
         <form action={SIGN_OUT} method="post">
