@@ -55,7 +55,7 @@ const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: 
       <p ref={text} className="tn-text" data-shut={!open || undefined}>{partsOf(words, p.links).map((x, i) => (typeof x === "string" ? x : <a key={i} href={x[1]} target="_blank" rel="noopener noreferrer">{x[0]}</a>))}</p>
       {(row && !one) || cut || open ? (
         <div className="tn-do">
-          {row && !one ? <button type="button" className="tn-net" onPointerDown={() => warmNet(row.n)} onClick={() => onNet(row.n)}><Logo netuid={row.n} name={row.name} logo={row.logo} size={20} /><b>{row.name}</b><Pct by={by} none={noChange(row, "d1")} /></button> : <span />}
+          {row && !one ? <button type="button" className="tn-net" data-peek={row.n} onPointerDown={() => warmNet(row.n)} onClick={() => onNet(row.n)}><Logo netuid={row.n} name={row.name} logo={row.logo} size={20} /><b>{row.name}</b><Pct by={by} none={noChange(row, "d1")} /></button> : <span />}
           {cut || open ? <More open={open} onTap={() => setOpen(!open)} /> : null}
         </div>
       ) : null}

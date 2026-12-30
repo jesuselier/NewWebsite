@@ -64,7 +64,7 @@ function Bags({ view, codes, onCoin, onHold }: OfBags) {
                 {r.gain === null && b.seeking ? <u>Reading</u> : <Pct by={r.by} none="" />}
               </>
             );
-            return <li key={r.n}>{go ? <button type="button" onPointerDown={() => r.n && warmNet(r.n)} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
+            return <li key={r.n}>{go ? <button type="button" data-peek={r.n || undefined} onPointerDown={() => r.n && warmNet(r.n)} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
           })}
         </ul>
       ) : <p className="tm-note">Nothing in this wallet yet.</p>}

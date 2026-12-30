@@ -47,7 +47,7 @@ function Moves({ view, span, rows = 10, only, whole, onWallet, onNet }: { view: 
                 <button type="button" className="wh-mw" onClick={() => onWallet(r.w)}><Owner w={r.w} who={view.who[r.w]} /></button>
                 <span className="wh-act"><b className={r.up ? "up" : "dn"}>{r.up ? ACT_WORDS.added : soldWords(r)}</b>{r.fresh ? <i>New position</i> : null}</span>
                 {r.nets.length === 1 ? (
-                  <button type="button" className="wh-mn" onPointerDown={() => warmNet(n)} onClick={() => onNet(n)}><Net n={n} nets={view.nets} size={24} /></button>
+                  <button type="button" className="wh-mn" data-peek={n} onPointerDown={() => warmNet(n)} onClick={() => onNet(n)}><Net n={n} nets={view.nets} size={24} /></button>
                 ) : (
                   <span className="wh-tops">{r.nets.slice(0, 3).map((x) => <Logo key={x} netuid={x} name={view.nets[x]?.name ?? `Subnet ${x}`} logo={view.nets[x]?.logo ?? null} size={28} />)}<i>{r.nets.length} subnets</i></span>
                 )}

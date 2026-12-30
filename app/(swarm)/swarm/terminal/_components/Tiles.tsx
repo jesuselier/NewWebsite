@@ -339,7 +339,7 @@ const WatchRow = memo(function WatchRow({ r, cols, view, on, onNet, px, usd, uni
   const now = { px, usd, unit, at };
   return (
     <tr aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={(e) => (e.target as Element).closest(".wh-star") || onNet(r.n)}>
-      <th scope="row"><div><NetStar n={r.n} name={r.name} /><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></div></th>
+      <th scope="row"><div><NetStar n={r.n} name={r.name} /><button type="button" data-peek={r.n}><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></div></th>
       {cols.map((c) => <td key={c}><Cell r={r} col={c} now={now} view={view} /></td>)}
     </tr>
   );
@@ -503,7 +503,7 @@ export function TeamList({ view, span, rows, onNet }: { view: WhaleView; span: S
       <ul className="tm-rows">
         {shown.map(({ n, by, part }) => (
           <li key={n}>
-            <button type="button" onClick={() => onNet(n)}>
+            <button type="button" data-peek={n} onClick={() => onNet(n)}>
               <Net n={n} nets={view.nets} size={28} />
               <span className="tm-by"><Change tao={by * price(n)} amount={amount} />{part === null ? null : <i>{Math.abs(part) >= 0.995 && part < 0 ? "All of it" : `${Math.abs(part * 100).toFixed(Math.abs(part) < 0.1 ? 1 : 0)}% of its tokens`}</i>}</span>
             </button>
@@ -545,7 +545,7 @@ function SeasonTile({ desk }: { desk: Desk }) {
         <>
           <h3>Ahead of TAO, {head.label}</h3>
           <ul className="tm-rows">
-            {best.map(({ r, by }) => <li key={r.n}><button type="button" onPointerDown={() => warmNet(r.n)} onClick={() => desk.focus(r.n)}><Mark row={r} size={28} /><b>{r.name}</b><Pct by={by} /></button></li>)}
+            {best.map(({ r, by }) => <li key={r.n}><button type="button" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => desk.focus(r.n)}><Mark row={r} size={28} /><b>{r.name}</b><Pct by={by} /></button></li>)}
           </ul>
         </>
       ) : null}

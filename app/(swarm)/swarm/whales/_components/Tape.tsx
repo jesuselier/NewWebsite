@@ -38,7 +38,7 @@ function Tape({ view, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd
         <ul className="wh-trades">
           {shown.map((t) => (
             <li key={t.id}>
-              <button type="button" onClick={() => onNet(t.n)}>
+              <button type="button" data-peek={t.n} onClick={() => onNet(t.n)}>
                 <span className="wh-t">{since(now - t.ts)}</span>
                 <b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b>
                 <Net n={t.n} nets={view.nets} size={24} />

@@ -9363,3 +9363,18 @@ Trending, Crypto, Scores, Subnets, Hub) now carry the swarm of subnets with TAO 
 from the site's own drawing (`render.mjs --art=<address of the front page>` writes `hive.webp`). X lays the page's title
 over a large card's bottom left from about y 560 of 630, so no words stand there. `?v=2` on the address makes X and
 others fetch the new picture; count it up when the pictures change again.
+
+## Dec 30, 2026: Quick look card (members, computer only)
+
+Jesus: "Build quick look card". The mouse rests on a subnet in a list and a card shows its price, a week of candles, four
+changes, what whales added and sold in the week, its score and the six marks it goes by (a colored dot and a word each).
+
+- **Beside the list, never over it.** What popped up over the Terminal's list before covered the subnet above ("it blocks
+  out the top subnet"). `placePeek` (lib/hub/peek.ts, tested) puts it next to the tile or card that holds the list. In a
+  list as wide as the page (Whale Watch) it goes right of the names, over or under the row pointed at. No such place: no card.
+- Where: Terminal (list, news, trades, watchlist, teams), Portfolio's alerts, Trending, Whale Watch. **Not** in Scores, All
+  subnets or the screener: tried there, and it hid the numbers those tables are for, which say all of it already.
+- After a rest of 320 ms (80 ms from one row to the next); gone on leaving, scroll, a press or a key; takes no click. Not for
+  the subnet on the chart. A click still opens the window, and that is all a phone has.
+- `data-peek={n}` on an element is all a list needs, with one `<Peek />` on its page. The card's code comes with the first
+  subnet touched. It stands in the browser's top layer (popover), so no tile cuts it off.

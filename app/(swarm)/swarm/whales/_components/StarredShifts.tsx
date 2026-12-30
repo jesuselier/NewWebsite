@@ -23,7 +23,7 @@ export default function StarredShifts({ view, span, rows = 10, onWallet, onNet }
           <li key={`${s.w}${s.n}`}>
             <button type="button" className="wh-mw" onClick={() => onWallet(s.w)}><Owner w={s.w} who={view.who[s.w] ?? names?.[s.w]} /></button>
             <span className="wh-act"><b>{shiftWords(s)}</b></span>
-            <button type="button" className="wh-mn" onPointerDown={() => warmNet(s.n)} onClick={() => onNet(s.n)}><Net n={s.n} nets={view.nets} size={24} /></button>
+            <button type="button" className="wh-mn" data-peek={s.n} onPointerDown={() => warmNet(s.n)} onClick={() => onNet(s.n)}><Net n={s.n} nets={view.nets} size={24} /></button>
             <strong className={s.tao > 0 ? "up" : "dn"}>{s.tao > 0 ? "+" : "-"}{amount(s.tao)}</strong>
           </li>
         ))}

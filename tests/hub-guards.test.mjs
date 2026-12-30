@@ -219,6 +219,8 @@ const PURE = [
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener",
   "bittensorReader", "subnetLogos", "subnetFacts", "subnetWallets", "poolLiquidity", "holdScore", "revenue", "subnetStories", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",
+  // the quick look card's place (Dec 30, 2026)
+  "peek",
   // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
   // the Portfolio's arithmetic (Dec 28, 2026), and its trades (Dec 29, 2026)

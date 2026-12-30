@@ -295,7 +295,7 @@ test("a move's row: the wallet opens its holdings, the subnet opens the subnet, 
   const w = "app/(swarm)/swarm/whales/_components/";
   const moves = read(`${w}Moves.tsx`);
   assert.match(moves, /className="wh-mw" onClick=\{\(\) => onWallet\(r\.w\)\}/);
-  assert.match(moves, /className="wh-mn" onPointerDown=\{\(\) => warmNet\(n\)\} onClick=\{\(\) => onNet\(n\)\}/);
+  assert.match(moves, /className="wh-mn" data-peek=\{n\} onPointerDown=\{\(\) => warmNet\(n\)\} onClick=\{\(\) => onNet\(n\)\}/);
   // every wallet of a move that is not among the biggest is kept with what it holds
   const source = read("lib/hub/sources-whales.ts");
   assert.match(source, /const movers = whaleRows\(\[\.\.\.new Set\(moved\.flatMap/);

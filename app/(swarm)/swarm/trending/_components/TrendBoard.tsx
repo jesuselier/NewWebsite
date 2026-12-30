@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import type { TrendDeskPage } from "@/lib/hub/trendPage";
+import Peek from "../../_member/Peek";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
@@ -58,6 +59,7 @@ export default function TrendBoard({ page, base, terminal }: { page: TrendDeskPa
         </section>
       </div>
       <Sheet view={view} rows={page.rows} look={look} base={base} onLook={setLook} />
+      <Peek />
     </>
   );
 }

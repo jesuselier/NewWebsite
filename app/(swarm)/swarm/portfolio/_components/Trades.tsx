@@ -43,7 +43,7 @@ export default function Trades({ b, first, small, onCoin }: { b: Bagful; /** How
               <strong>{t.worth === null ? "" : hide ? money(0) : money(t.worth)}</strong>
             </>
           );
-          return <li key={`${t.b}${t.n}${t.buy}`}>{go ? <button type="button" onPointerDown={() => warmNet(t.n)} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
+          return <li key={`${t.b}${t.n}${t.buy}`}>{go ? <button type="button" data-peek={t.n} onPointerDown={() => warmNet(t.n)} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
         })}
       </ul>
       {trades.length > first && !all ? <button type="button" className="btn-out pf-all" onClick={() => setAll(true)}>Show all {trades.length}</button> : null}
