@@ -9,7 +9,7 @@ import "./window.css";
  * its top. `onBack`: where the back button goes; none, no button. On a phone it comes up from the foot of the screen, and a
  * pull on its top takes it away.
  */
-export default function Window({ open, label, at, onClose, onBack, children }: { open: boolean; label: string; at: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
+export default function Window({ open, label, at, wide, onClose, onBack, children }: { open: boolean; /** A wallet's portfolio: more room, and as tall while it is read as after. */ wide?: boolean; label: string; at: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const el = box.current;
@@ -42,7 +42,7 @@ export default function Window({ open, label, at, onClose, onBack, children }: {
     if (!off && (by > 120 || fast)) onClose();
   };
   return (
-    <dialog ref={box} tabIndex={-1} className="mw-sheet" aria-label={label} onClose={onClose} onClick={(e) => e.target === box.current && onClose()}>
+    <dialog ref={box} tabIndex={-1} className="mw-sheet" data-wide={wide || undefined} aria-label={label} onClose={onClose} onClick={(e) => e.target === box.current && onClose()}>
       {open ? (
         <div className="mw-in">
           <div

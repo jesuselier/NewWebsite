@@ -1,7 +1,7 @@
 "use client";
 
 import { compact } from "@/lib/hub/format";
-import { calledAs, money, type WhaleView, type Who } from "@/lib/hub/whales";
+import { calledAs, money, shortWallet, type WhaleView, type Who } from "@/lib/hub/whales";
 import { useLabels } from "../../_member/labels";
 import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
 import Logo from "../../subnets/_components/Logo";
@@ -29,9 +29,11 @@ export function Change({ tao, amount, none = "No change" }: { tao: number | null
   return <b className={tao > 0 ? "up" : "dn"}>{tao > 0 ? "+" : "-"}{amount(tao)}</b>;
 }
 
-/** Whose a wallet is: the member's own label, its name, or what it is, with the address; the address alone when nobody knows more. */
-export function Owner({ w, who }: { w: string; who: Who | undefined }) {
-  const { name, sub } = calledAs(w, who, useLabels()[w]);
+/** Whose a wallet is: the member's own label, its name, or what it is, with the address; the address alone when nobody knows more. `short`: no address after a name, which only that wallet has. */
+export function Owner({ w, who, short }: { w: string; who: Who | undefined; short?: boolean }) {
+  const label = useLabels()[w];
+  const { name, sub: all } = calledAs(w, who, label);
+  const sub = short && (label || who?.name) ? (all ?? "").split(" · ").filter((x) => x !== shortWallet(w)).join(" · ") : all;
   return (
     <span className="wh-who" data-kind={who?.kind ?? "whale"}>
       <b>{name}</b>

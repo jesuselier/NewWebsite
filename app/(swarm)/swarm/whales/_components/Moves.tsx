@@ -21,8 +21,8 @@ type Show = (typeof SHOW)[number]["key"];
     sold is one row, with how much of its bag went (Dec 29, 2026: one that left 20 subnets was 5 rows of "Sold"). A tap on the
     subnet opens the subnet, anywhere else on the row the wallet's holdings (Jesus, Dec 28, 2026: "if I click on an address
     it should show me holdings quickly / If I click on the subnet it should show me the subnet quickly"). `whole`: whale watch, where the starred
-    wallets have a view of their own. */
-function Moves({ view, span, rows = 10, only, whole, onWallet, onNet }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; whole?: boolean; onWallet: (w: string) => void; onNet: (n: number) => void }) {
+    wallets have a view of their own, and so have those who add and those who sell. */
+function Moves({ view, span, rows = 10, only, whole, on, onWallet, onNet }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; whole?: boolean; /** The wallet shown beside the list. */ on?: string | null; onWallet: (w: string) => void; onNet: (n: number) => void }) {
   const { price, usd, amount } = usePrices(view);
   const [show, setShow] = useState<Show>("all");
   const [open, setOpen] = useState(false);
@@ -37,13 +37,13 @@ function Moves({ view, span, rows = 10, only, whole, onWallet, onNet }: { view: 
   const shown = open ? hits : hits.slice(0, rows);
   return (
     <div className="wh-moves">
-      <div className="wh-bar"><Pick label="Which moves" value={show} options={whole ? SHOW.slice(0, 3) : SHOW} onPick={setShow} /></div>
+      {whole ? null : <div className="wh-bar"><Pick label="Which moves" value={show} options={SHOW} onPick={setShow} /></div>}
       {shown.length ? (
         <ul className="wh-list">
           {shown.map((r) => {
             const n = r.nets[0];
             return (
-              <li key={`${r.w}${r.up ? n : ""}`}>
+              <li key={`${r.w}${r.up ? n : ""}`} data-on={r.w === on || undefined}>
                 <button type="button" className="wh-mw" onClick={() => onWallet(r.w)}><Owner w={r.w} who={view.who[r.w]} /></button>
                 <span className="wh-act"><b className={r.up ? "up" : "dn"}>{r.up ? ACT_WORDS.added : soldWords(r)}</b>{r.fresh ? <i>New position</i> : null}</span>
                 {r.nets.length === 1 ? (

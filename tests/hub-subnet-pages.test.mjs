@@ -427,7 +427,7 @@ test("his videos: the long one opens at the subnet's own chapter, the Short as a
   assert.equal(STORIES[8].videos, undefined);
 });
 
-const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "_member/peek.css", "_member/window.css"];
+const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "portfolio/_components/worth.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "_member/peek.css", "_member/window.css"];
 test("one design rulebook: every size, weight, gap and corner on the subnet and member pages is on its scale, and nothing to tap is under 44 px", () => {
   for (const file of KIT) {
     const css = read(`app/(swarm)/swarm/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");

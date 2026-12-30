@@ -20,6 +20,8 @@ const NO_WALLETS: readonly string[] = [];
 const NOTHING: readonly Holding[] = [];
 export const useWallets = (): readonly string[] => wallets.use() ?? NO_WALLETS;
 export const useOwn = (): readonly Holding[] => own.use() ?? NOTHING;
+/** The same, outside a component: what this browser may keep of a wallet's past is only that of these (past.ts). */
+export const myWallets = wallets.get;
 export const toggleWallet = wallets.toggle;
 export const addWallets = wallets.add;
 export const putOwn = own.put;

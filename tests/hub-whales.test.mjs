@@ -137,7 +137,7 @@ test("the whales are the wallets with the most in subnet tokens, an exchange or 
   assert.ok(!/Account\b.*free|taoMoves|whaleSeed/.test(src), "no wallet's free TAO is read");
   // nor shown anywhere: whale watch, the terminal's tiles and Discord know two words
   assert.deepEqual(Object.values(W.ACT_WORDS), ["Added", "Sold"]);
-  for (const f of ["WhaleWatch", "Moves", "WhaleList", "Sheet", "bits"]) assert.ok(!/["'> ](?:Sent|Received|Staked TAO|Not staked)\b/.test(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`)), f);
+  for (const f of ["WhaleWatch", "Moves", "WhaleList", "WhalePort", "Sheet", "bits"]) assert.ok(!/["'> ](?:Sent|Received|Staked TAO|Not staked)\b/.test(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`)), f);
 });
 
 test("a group's change, a team's own tokens, and a day that is not known stays not known", () => {
@@ -188,7 +188,7 @@ test("stars (Jesus, Dec 29, 2026): on every row of whale watch, a view of their 
   const w = "app/(swarm)/swarm/whales/_components/", t = "app/(swarm)/swarm/terminal/_components/";
   assert.match(read(`${w}Moves.tsx`), /<Star w=\{r\.w\}/);
   assert.match(read(`${w}WhaleList.tsx`), /<Star w=\{w\}/);
-  assert.match(read(`${w}WhaleWatch.tsx`), /\{ key: "all", label: "All wallets" \},\n {2}\{ key: "mine", label: "Starred" \},/);
+  assert.match(read(`${w}WhaleWatch.tsx`), /\{ key: "worth", label: "Biggest" \},\n {2}\{ key: "added", label: "Adding" \},\n {2}\{ key: "sold", label: "Selling" \},\n {2}\{ key: "moves", label: "Moves" \},\n {2}\{ key: "mine", label: "Starred" \},/);
   assert.match(read(`${t}Tiles.tsx`), /\{ key: "nets", label: "Subnets" \},\n {2}\{ key: "wallets", label: "Wallets" \},/);
   assert.match(read(`${t}WatchWallets.tsx`), /<Star w=\{w\}/);
   for (const f of ["Moves", "WhaleList", "WhaleWatch", "bits"]) assert.ok(!/Following|Follow \$/.test(read(`${w}${f}.tsx`)), f);
@@ -300,8 +300,31 @@ test("a move's row: the wallet opens its holdings, the subnet opens the subnet, 
   const source = read("lib/hub/sources-whales.ts");
   assert.match(source, /const movers = whaleRows\(\[\.\.\.new Set\(moved\.flatMap/);
   assert.match(source, /\.filter\(\(w\) => !big\.has\(w\)\)/);
-  assert.match(read(`${w}Sheet.tsx`), /page\.whales\.find\(\(x\) => x\.w === w\) \?\? page\.movers\.find/);
+  assert.match(read(`${w}useWhale.ts`), /full\.whales\.find\(\(x\) => x\.w === w\) \?\? full\.movers\.find/);
   assert.match(read("lib/hub/sources-desk.ts"), /return \{ whales, rows: view\?\.rows\.map\(netRow\) \?\? \[\] \};/);
   // a label stays in the member's browser
   assert.ok(!/fetch\(|sendBeacon/.test(read("app/(swarm)/swarm/_member/labels.ts") + read("app/(swarm)/swarm/_member/LabelForm.tsx")));
+});
+
+// ---------- a whale, like a portfolio (Jesus, Dec 30, 2026: "easier to get to what the whales are holding" / "pull it up like their portfolio")
+
+test("a whale opens as a portfolio, on whale watch beside the list and everywhere else in the window", () => {
+  const w = "app/(swarm)/swarm/whales/_components/";
+  assert.match(read(`${w}Sheet.tsx`), /<WhalePort key=\{wallet\} w=\{wallet\} page=\{page\}/);
+  assert.match(read(`${w}WhaleWatch.tsx`), /const on = narrow \? null : picked;[\s\S]*<WhalePort key=\{on\} w=\{on\} page=\{view\}/, "one of them at a time, so its past is read once");
+  const port = read(`${w}WhalePort.tsx`);
+  for (const x of ["useTheirBags(bags, codes, p.x.w, range, setRange)", "<WorthNow b={b} about={about} />", "<Trades b={b}", "<Faces on={face}"]) assert.ok(port.includes(x), x);
+  assert.doesNotMatch(port, /\byour\b/i, "it is theirs");
+  // all it holds is in the page's answer: a list cut at 40 made the biggest one $800K smaller than it is
+  assert.doesNotMatch(read("lib/hub/sources-whales.ts"), /holds\.slice\(/);
+});
+
+test("somebody else's wallet leaves nothing in the browser, and what is kept of the member's own stays", () => {
+  const past = read("app/(swarm)/swarm/portfolio/_components/past.ts");
+  assert.equal(past.match(/\bkeep\(/g).length - (past.match(/(?:function|const) keep\b/g)?.length ?? 0), 2, "two places write");
+  assert.match(past, /const mine = myWallets\(\);\n\s*if \(mine\.includes\(w\)\) keep\(NOW_KEY, Object\.fromEntries\(mine\.flatMap/);
+  assert.match(past, /const mine = myWallets\(\);\n\s*if \(\[\.\.\.wants\.values\(\)\]\.some\(\(x\) => x\.wallets\.some\(\(w\) => mine\.includes\(w\)\)\)\) keep\(BOOK_KEY, Object\.fromEntries\(\[\.\.\.reading\]\.filter\(\(\[w\]\) => mine\.includes\(w\)\)/);
+  // its range is its own, and its amounts are never the ones the member hid
+  const bags = read("app/(swarm)/swarm/portfolio/_components/useBags.ts");
+  assert.match(bags, /return useWorth\(view, codes, \{ wallets, own: NO_OWN, hide: false, range, onRange, theirs: true \}\);/);
 });

@@ -1,15 +1,15 @@
 "use client";
 
 import { useMemo } from "react";
-import { BAG_RANGES, addUp, crumbsOf, gridOf, heldAt, priceFrom, worthOver, type BagRange, type Reading, type Worth } from "@/lib/hub/bags";
+import { BAG_RANGES, addUp, crumbsOf, gridOf, heldAt, priceFrom, worthOver, type BagRange, type Holding, type Reading, type Worth } from "@/lib/hub/bags";
 import { num, usdAmount } from "@/lib/hub/format";
 import type { TapeCodes } from "@/lib/hub/tape";
-import type { TermView } from "@/lib/hub/terminal";
+import type { TermRow, TermView } from "@/lib/hub/terminal";
 import { beganWith, heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Fate, type Kept, type Story } from "@/lib/hub/walletBook";
 import { useCharts, useNows } from "../../terminal/_components/live";
 import { useBooks, useHeldKnown, useHeldNow, usePast } from "./past";
 import { usePriceAt } from "./prices";
-import { useHidden, useOwn, useRange, useWallets } from "./store";
+import { putRange, useHidden, useOwn, useRange, useWallets } from "./store";
 
 const DAY = 86_400_000;
 /** How far back the charts' own prices go. */
@@ -43,19 +43,29 @@ function tradeOf(d: Deed, unit: Unit, priceAt: PriceAt, book: ReturnType<typeof 
   return { ...d, worth: r === null ? null : d.tao * r, price: r === null ? null : (d.tao / d.tokens) * r, gain: c ? (unit === "usd" ? c.usd : c.tao) : null, by: c ? (unit === "usd" ? c.byUsd : c.byTao) : null, up };
 }
 /** An amount in the chosen unit, and the same with its sign; dots while the member hides them. */
-function wordsOf(unit: Unit, hide: boolean) {
+export function wordsOf(unit: Unit, hide: boolean) {
   const money = (x: number, exact = false): string => (hide ? "\u2022\u2022\u2022\u2022\u2022" : unit === "usd" ? (exact || Math.abs(x) < 100_000 ? `$${num(x, Math.abs(x) < 1_000 ? 2 : 0)}` : usdAmount(x)) : `${num(x, Math.abs(x) < 1 ? 3 : Math.abs(x) < 100 ? 2 : 0)} TAO`);
   const least = unit === "usd" ? 0.005 : 0.0005;
   const signed = (x: number): string => `${x >= least ? "+" : x <= -least ? "-" : ""}${money(Math.abs(x))}`;
   return { money, signed };
 }
 
+/** What is needed of a page: the prices, and each subnet's name, mark and score. */
+export type BagView = Pick<TermView, "at" | "taoUsd"> & { rows: readonly Pick<TermRow, "n" | "name" | "logo" | "tag" | "px" | "score" | "verdict">[] };
+type Whose = { wallets: readonly string[]; own: readonly Holding[]; hide: boolean; range: BagRange; onRange: (next: BagRange) => void; /** Somebody else's: its subnets alone, and the crumbs of a big wallet at today's price. */ theirs?: boolean };
+
 /** What the member holds, now and over a range, with every trade and what it made: the page's (Portfolio.tsx) and the Terminal's (Tiles.tsx). */
 export function useBags(view: TermView, codes: TapeCodes) {
-  const range: BagRange = useRange();
-  const wallets = useWallets();
-  const own = useOwn();
-  const hide = useHidden();
+  return useWorth(view, codes, { wallets: useWallets(), own: useOwn(), hide: useHidden(), range: useRange(), onRange: putRange });
+}
+/** Anybody's wallet the same way (Jesus, Dec 30, 2026: "pull it up like their portfolio"), its TAO apart: whale watch is about subnets. Nothing of it is kept in the browser (past.ts). */
+export function useTheirBags(view: BagView, codes: TapeCodes, w: string, range: BagRange, onRange: (next: BagRange) => void) {
+  const wallets = useMemo(() => [w], [w]);
+  return useWorth(view, codes, { wallets, own: NO_OWN, hide: false, range, onRange, theirs: true });
+}
+const NO_OWN: readonly Holding[] = [];
+
+function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, onRange, theirs = false }: Whose) {
   const { live, usd, unit, at: priced } = useNows(view);
   const { now: heldNow, failed: lost } = useHeldNow(wallets);
   const spec = BAG_RANGES.find((r) => r.key === range)!;
@@ -72,13 +82,18 @@ export function useBags(view: TermView, codes: TapeCodes) {
     const grid = gridOf(now - spec.span, now, spec.step);
     const all = wallets.map((w) => ({ k: books.get(w), is: heldNow.get(w) })).map((x) => ({ ...x, same: !!x.k && !!x.is && upToDate(x.k, x.is, about) }));
     const lines = all.map((x) => readingsOf(x.k, x.is, x.same));
+    const at = (t: number) => {
+      const all = addUp([...lines.map((l) => heldAt(l, t)), own]);
+      if (theirs) all.delete(0);
+      return all;
+    };
     return {
       grid,
-      held: grid.map((t) => addUp([...lines.map((l) => heldAt(l, t)), own])),
+      held: grid.map(at),
       /** Up to when everything the wallets did is known. */
       until: Math.min(...all.map((x) => (x.same ? Infinity : (x.k?.fulls.at(-1)?.t ?? 0)))),
     };
-  }, [now, spec, wallets, books, heldNow, own, about]);
+  }, [now, spec, wallets, books, heldNow, own, about, theirs]);
   const story = useMemo((): Story | null => {
     const mine = wallets.flatMap((w) => books.get(w) ?? []);
     return mine.length && mine.length === wallets.length ? storyOf(mine, about) : null;
@@ -86,10 +101,11 @@ export function useBags(view: TermView, codes: TapeCodes) {
 
   const is = held[held.length - 1];
   const ns = [...new Set(held.flatMap((h) => [...h.keys()]))].filter((n) => n === 0 || byN.has(n)).sort((a, b) => a - b);
+  // what never came to anything (a wallet can hold a hundred crumbs) keeps today's price: its own chart is not asked for.
+  // Of a whale's hundred coins those that never were a five-hundredth of it are crumbs
+  const crumbs = useMemo(() => (theirs ? crumbsOf(held, about, Infinity, 1 / 500) : crumbsOf(held, about)), [held, about, theirs]);
   // tokens that came from elsewhere are worth what they were worth that day
-  const came = useMemo(() => [...new Set(story?.flows.flatMap((f) => (f.n ? [f.n] : [])) ?? [])], [story]);
-  // what never came to anything (a wallet can hold a hundred crumbs) keeps today's price: its own chart is not asked for
-  const crumbs = useMemo(() => crumbsOf(held, about), [held, about]);
+  const came = useMemo(() => [...new Set(story?.flows.flatMap((f) => (f.n && !(theirs && crumbs.has(f.n)) ? [f.n] : [])) ?? [])], [story, theirs, crumbs]);
   const charts = useCharts([...new Set([0, ...ns.filter((n) => !crumbs.has(n)), ...came])]);
   const old = useMemo(() => {
     const first = Math.min(...[...(story?.deeds ?? []), ...(story?.flows ?? [])].map((x) => x.t));
@@ -109,7 +125,13 @@ export function useBags(view: TermView, codes: TapeCodes) {
     return [n, grid.map((t, i) => (n === 0 && unit === "tao" ? 1 : i === grid.length - 1 || (crumbs.has(n) && !charts.has(n)) ? (last === null ? null : last * rate) : i === 0 && opened ? opened : list ? priceFrom(list, spec.step, t) : null))];
   }));
   const loaded = ns.every((n) => (n === 0 && unit === "tao") || crumbs.has(n) || charts.has(n));
-  const put = useMemo(() => (story ? putsOf(story, until, grid, unit === "usd" ? (t) => priceAt(0, t) : () => 1, (n, t) => priceAt(n, t)) : []), [story, until, grid, unit, priceAt]);
+  const put = useMemo(() => {
+    if (!story) return [];
+    const all = putsOf(theirs ? { ...story, flows: story.flows.filter((f) => f.n && !crumbs.has(f.n)) } : story, until, grid, unit === "usd" ? (t) => priceAt(0, t) : () => 1, (n, t) => priceAt(n, t));
+    // what was paid in TAO left the wallet's subnets for its TAO, and that is not looked at
+    if (theirs) for (const m of all) m?.delete(0);
+    return all;
+  }, [story, until, grid, unit, priceAt, theirs, crumbs]);
   const w: Worth = worthOver(grid, held, (n, i) => prices.get(n)?.[i] ?? null, put);
   const total = w.worth[w.worth.length - 1];
   /** The line can be drawn; `sure`: with every trade in it, so that what it made is known too. */
@@ -136,7 +158,8 @@ export function useBags(view: TermView, codes: TapeCodes) {
     return { n, row: byN.get(n) ?? null, tokens, worth, ...pl };
   }).filter((r) => r.worth >= 0.01 * (unit === "usd" ? 1 : 0.005)).sort((a, b) => b.worth - a.worth);
 
-  const nets = rows.filter((r) => r.n !== 0);
+  // of a whale's hundred coins, what the crumbs made is not looked for
+  const nets = rows.filter((r) => r.n !== 0 && !(theirs && crumbs.has(r.n)));
   const known = nets.filter((r) => r.entry !== null);
   const paid = known.reduce((s, r) => s + r.cost, 0);
   const made = known.reduce((s, r) => s + (r.gain ?? 0), 0);
@@ -151,7 +174,11 @@ export function useBags(view: TermView, codes: TapeCodes) {
   const waiting = out > 0 && (!lost || (out === wallets.length && !own.length));
   /** Something is still being read that a number waits for. */
   const seeking = past.busy !== null || past.deeper;
-  return { wallets, unit, rate, usd, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, trades, money, signed, waiting, out, lost, past };
+  /** It was read, and there was nothing in it over the whole range: no line to draw. */
+  const none = past.line && !out && !ns.length;
+  /** The TAO in somebody else's wallet, staked or not. */
+  const tao = theirs ? (heldNow.get(wallets[0])?.h.find((h) => h[0] === 0)?.[1] ?? null) : null;
+  return { wallets, unit, rate, usd, hide, range, onRange, spec, now, px, grid, w, total, tao, theirs, drawn, none, sure, seeking, rows, open, closed, trades, money, signed, waiting, out, lost, past };
 }
 export type Bagful = ReturnType<typeof useBags>;
 export type Bag = Bagful["rows"][number];
