@@ -32,8 +32,8 @@ const BUSY_MS = 30_000;
  *   endpoint about every 9 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
  *   and the panels redraw their prices, changes and colours from it (lib/hub/live.ts); sizes and orders wait for the
  *   next refresh, so nothing moves in front of the reader.
- * - Campaign and affiliate links: the Join Swarm links to the pitch (/join, a[data-join]) carry the page's own utm_*
- *   and ?a= parameters (withCampaign), which the pitch's checkout passes to Whop as attribution and affiliate code.
+ * - Campaign and affiliate links: the Join Swarm links (a[data-join]) carry the page's own utm_* and ?a= parameters
+ *   (withCampaign) on to Whop as attribution and affiliate code (lib/hub/joinWhop.ts).
  */
 export default function HubClient({ renderedAt }: { renderedAt: number }) {
   const router = useRouter();

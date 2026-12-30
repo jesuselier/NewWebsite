@@ -143,11 +143,29 @@ test("a tap on a subnet is answered at once, from every list", () => {
   assert.match(read(`${W}subnets/_components/Logo.tsx`), /className="sn-logo" data-n=\{netuid\} data-name=\{name\}/);
 });
 
+test("a tab is the open one as soon as it is tapped, and its page is asked for a little sooner", () => {
+  const src = read(`${W}subnets/_components/Opening.tsx`);
+  const tabs = /const TABS = "(.+)";/.exec(src)[1].split(", ");
+  // every row of tabs there is, and only those: a page asked for early is a request
+  const files = { ".pt": "hub/_components/PageTabs.tsx", ".sn-tabs": "_member/MemberTabs.tsx", ".tb": "_member/TabBar.tsx", ".mem-nav": "hub/_components/Sidebar.tsx" };
+  assert.deepEqual(tabs, Object.keys(files));
+  for (const [c, f] of Object.entries(files)) assert.match(read(W + f), new RegExp(`<nav[^>]*className=(?:"|\\{\`)(?:[\\w-]+ )*${c.slice(1)}(?![\\w-])`), c);
+  const rules = new Function(`return ${/const TABS_SOONER = (\{.+\});/.exec(src)[1]}`)();
+  const [mouse, touch] = [rules.mouse, rules.touch].map((r) => JSON.parse(r).prefetch);
+  assert.deepEqual(mouse, [{ where: { selector_matches: ":is(.pt, .sn-tabs, .mem-nav) a" }, eagerness: "moderate" }]);
+  assert.deepEqual(touch, [{ where: { selector_matches: ".tb a" }, eagerness: "conservative" }]);
+  // never opened ahead of the tap: that would run the page, its counting and its questions to our server too
+  assert.doesNotMatch(src, /prerender/);
+  // the old tab is the open one again when the page is left (the back button) or the new one never comes
+  assert.match(src, /const close = \(\) => \{\n\s*clearTimeout\(timer\);\n\s*untap\(\);/);
+});
+
 test("a subnet page is only ever asked for by a tap: no list in view and no scrolling finger costs a page", () => {
   const src = read(`${W}subnets/_components/Opening.tsx`);
   const rules = new Function(`return ${/const ASK_SOONER = JSON\.stringify\((\{.+\})\);/.exec(src)[1]}`)();
   assert.deepEqual(rules.prefetch.map((r) => r.eagerness), ["conservative"]);
-  assert.match(src, /!matchMedia\("\(hover: hover\) and \(pointer: fine\)"\)\.matches\) return;/);
+  // a mouse only: a finger that scrolls a list presses too
+  assert.match(src, /const mouse = matchMedia\("\(hover: hover\) and \(pointer: fine\)"\)\.matches;\n\s*const all = mouse \? \[add\(ASK_SOONER\), add\(TABS_SOONER\.mouse\)\] : \[add\(TABS_SOONER\.touch\)\];/);
   // whoever leaves for a subnet without a link says it first
   const all = readdirSync(new URL(`../${W}`, import.meta.url), { recursive: true }).filter((f) => f.endsWith(".tsx"));
   const leaves = all.filter((f) => /location\.href = (?!=)/.test(read(W + f)));

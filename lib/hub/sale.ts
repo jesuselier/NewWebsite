@@ -2,10 +2,9 @@
 // a month to 49 a month"; December 3: "were gonna extend the black friday sale as more of a year end sale so december
 // 31st itll end". $99/mo struck, $49.99/mo on Whop's early bird plan "through Dec 31"; from Fri Jan 1, 2027, 12:00 AM ET
 // (2027-01-01T05:00:00Z) Swarm Monthly at $99/mo. Launch day (Dec 4) changes nothing here: the hub's words never mention
-// the waitlist. Its Join Swarm buttons (this CTA and the sidebar's) link the checkout embedded in the pitch page,
-// /join, whose checkout (lib/hub/links.ts; December 3, "yes do the checkout on the site"), which moves from the early bird plan
-// to Swarm Monthly at the pitch page's ENDED state, the same instant this CTA's price flips (tests/hub-sale.test.mjs
-// checks both). The hub itself names no Whop link or plan.
+// the waitlist. Its Join Swarm button goes straight to Whop (joinWhop.ts, Dec 30, 2026), to the early bird until the
+// instant this CTA's price flips and to Swarm Monthly from then on, as the checkout on the pitch page, /join, does
+// (tests/hub-sale.test.mjs checks both). The hub itself names no Whop link or plan.
 // One instant drives everything: the server's state at render (html[data-bf-ssr], for readers without JavaScript)
 // and the first script in <head>, which sets html[data-bf] from the visitor's clock before first paint and flips it
 // at the instant in an open tab. CSS shows one state and hides the other (app/(swarm)/swarm.css). No countdown.

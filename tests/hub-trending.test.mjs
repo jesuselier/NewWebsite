@@ -454,7 +454,8 @@ test("the built hub (when present): the rows of panels, one Trending panel, no P
   assert.deepEqual(panels.map((m) => m[3]), PARTS.flatMap((p) => p.panels.map((x) => x.short ?? x.label)));
   for (const [, href, spy, label] of panels) {
     assert.equal(href, spy);
-    assert.equal(html.split(` id="${href}"`).length, 2, `#${href} (${label}) is on the page once`);
+    // US macro is inside the heatmap's panel, made in the browser once it is asked for (panelOpen.ts, Dec 30, 2026)
+    assert.equal(html.split(` id="${href}"`).length, href === "us-macro" ? 1 : 2, `#${href} (${label}) is on the page once`);
   }
   assert.equal(html.split(' id="trending"').length, 2);
   assert.ok(!/ETH\/BTC|snt-r-|name="snt-view"/.test(html));

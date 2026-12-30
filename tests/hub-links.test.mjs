@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { SOCIAL, hubLinks, withCampaign } from "../lib/hub/links.ts";
 
 test("production and local builds link the clean joinswarm.ai paths", () => {
-  const want = { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", price: "/bittensor", hub: "/hub", burns: "/burns", gamma: "/gamma", venice: "/venice", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending", portfolio: "/portfolio", crypto: "/crypto", affiliate: "/affiliate" };
+  const want = { join: "/swarm/api/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", price: "/bittensor", hub: "/hub", burns: "/burns", gamma: "/gamma", venice: "/venice", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending", portfolio: "/portfolio", crypto: "/crypto", affiliate: "/affiliate" };
   assert.deepEqual(hubLinks("production"), want);
   assert.deepEqual(hubLinks(undefined), want);
   assert.deepEqual(hubLinks("development"), want);
@@ -11,7 +11,7 @@ test("production and local builds link the clean joinswarm.ai paths", () => {
 
 test("preview deployments link the pitch at /swarm and the legal files", () => {
   assert.deepEqual(hubLinks("preview"), {
-    join: "/swarm",
+    join: "/swarm/api/join",
     terms: "/swarm-site/terms.html",
     privacy: "/swarm-site/privacy.html",
     refunds: "/swarm-site/refunds.html",

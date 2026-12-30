@@ -113,12 +113,23 @@ test("the script holds one instant and nothing else that sets a time", () => {
   assert.ok(!/new Date\(|Date\.parse/.test(js));
 });
 
-test("every Join Swarm button on the hub opens the pitch at the top, /join (not its checkout), and the hub names no Whop link", () => {
-  // Jesus, December 3, 2026: hub buttons open the landing page, where Swarm is explained; its own buttons lead to the checkout.
-  assert.equal(hubLinks("production").join, "/join");
-  assert.equal(hubLinks(undefined).join, "/join");
-  assert.equal(hubLinks("preview").join, "/swarm");
-  assert.ok(!("checkout" in hubLinks("production")), "the hub has no link straight to the checkout");
+test("every Join Swarm button goes straight to Whop, through one address of ours, and the hub names no Whop link", async () => {
+  // Jesus, Dec 30, 2026: "the join swarm button should just take them straight to the whop"
+  for (const env of ["production", "preview", undefined]) assert.equal(hubLinks(env).join, "/swarm/api/join", String(env));
+  const { joinAt, joinKeep } = await import("../lib/hub/joinWhop.ts");
+  assert.equal(joinAt(SALE_END_MS - 1, ""), EARLY_BIRD_URL);
+  assert.equal(joinAt(SALE_END_MS, ""), MONTHLY_URL);
+  // whoever sent them comes along, and nothing else
+  assert.equal(joinAt(0, "?a=marcus_w&utm_source=youtube&ref=x&next=https://evil.example"), `${EARLY_BIRD_URL}?a=marcus_w&utm_source=youtube`);
+  for (const bad of ["?a=a b", "?a=%3Cb%3E", `?a=${"x".repeat(65)}`, "?utm_source=%3Cscript%3E", `?utm_source=${"y".repeat(201)}`, "?a="]) assert.equal(joinAt(0, bad), EARLY_BIRD_URL, bad);
+  // the CDN never keeps the early bird's address past its end
+  assert.equal(joinKeep(SALE_END_MS - 90_000), 90);
+  assert.equal(joinKeep(SALE_END_MS - 500), 0);
+  assert.equal(joinKeep(SALE_END_MS - 86_400_000), 3600);
+  assert.equal(joinKeep(SALE_END_MS), 3600);
+  const route = read("app/(swarm)/swarm/api/join/route.ts");
+  assert.match(route, /status: 307,/);
+  assert.match(route, /Location: joinAt\(now, new URL\(request\.url\)\.search\)/);
   const cta = read("app/(swarm)/swarm/hub/_components/SaleCta.tsx");
   const ctaLinks = [...cta.matchAll(/<a\b[^>]*>/g)].map(([tag]) => tag);
   // and, where a page is a member's, a plain Sign in link (Dec 28, 2026)

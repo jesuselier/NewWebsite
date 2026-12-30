@@ -17,10 +17,7 @@ export default function EditBar() {
           <button type="button" className="tm-done" onClick={() => ask("edit")}>Done</button>
         </>
       ) : (
-        <>
-          <button type="button" className="tm-ask" onClick={() => ask("help")}><span aria-hidden="true">?</span><span className="sr-only">How to read this</span></button>
-          <button type="button" onClick={() => ask("edit")}><Icon of="pen" size={20} /><span>Edit</span></button>
-        </>
+        <button type="button" onClick={() => ask("edit")}><Icon of="pen" size={20} /><span>Edit</span></button>
       )}
     </div>
   );

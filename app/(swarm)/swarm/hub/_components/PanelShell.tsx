@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
 import { ageNote, showAgeNote } from "@/lib/hub/freshness";
 import type { SourceId } from "@/lib/hub/types";
 import { pageLoadedAt, useNow } from "./clock";
 import { PanelGateContext, createPanelGate, useLiveAsOf } from "./liveStore";
 import { watchNear } from "./nearScreen";
+import { usePanelOpen } from "./panelOpen";
 
 /** "ok": the panel has data (of any age); "unavailable": the server has never had data for it. */
 export type PanelState = "ok" | "unavailable";
@@ -52,11 +53,14 @@ type Props = {
  * every reader inside it shows, the age note here too, so its numbers and its note always come from one live answer.
  * nearScreen.ts tells the gate when the panel comes near the screen or goes far; far, nothing in it redraws on the live
  * poll's answers, and it catches up in one update before it shows.
+ * Not opened yet (Dec 30, 2026): only the frame is in the page. What is inside is made in the browser's spare time and run
+ * once the panel is first on screen (panelOpen.ts, React's Activity).
  */
 export default function PanelShell(props: Props) {
   const now = useNow();
   const ref = useRef<HTMLElement>(null);
   const [gate] = useState(createPanelGate);
+  const open = usePanelOpen(props.id);
   useEffect(() => {
     const el = ref.current;
     return el ? watchNear(el, gate.setNear) : undefined;
@@ -94,7 +98,7 @@ export default function PanelShell(props: Props) {
           ) : null}
         </div>
         <div className="p-body" aria-hidden={state === "unavailable" ? true : undefined}>
-          {props.children}
+          <Activity mode={open ? "visible" : "hidden"}>{props.children}</Activity>
         </div>
         {state === "unavailable" ? (
           <p className="p-msg" role="status">

@@ -24,8 +24,8 @@ export function Ring() {
  * The bottom call to action. Both states are in the HTML; html[data-bf] (the visitor's clock, set before first paint)
  * or, without JavaScript, html[data-bf-ssr] (the server's clock at render) shows one of them (app/(swarm)/swarm.css).
  * Sale, before 2027-01-01T05:00:00Z: Year End Sale, $99/mo struck, gold $49.99/mo, "through Dec 31". Regular, from that
- * instant: $99/mo. Both buttons open the pitch page at the top (`join`: /join, same tab, December 3, 2026), whose
- * embedded checkout picks the Whop plan by the same instant, so the link itself never changes.
+ * instant: $99/mo. Both buttons go straight to Whop (`join`, same tab, Dec 30, 2026), through an address of ours that
+ * picks the Whop page by the same instant, so the link itself never changes.
  * A page rendered after the instant carries the regular state only, shown whatever the visitor's clock says. Screen readers hear "Price from Jan 1: $99/mo, now $49.99/mo": Swarm has never
  * been sold at $99/mo, so the struck price is not announced as a former ("was") price.
  * `signIn` (Dec 28, 2026): the page a member comes back to, under the button as "Sign in with Whop". One gold button; the

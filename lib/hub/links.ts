@@ -1,8 +1,7 @@
-// Links on the hub that depend on where the page runs. On joinswarm.ai the pitch is /join (every Join Swarm button on
-// the hub opens it at the top, where Swarm is explained; its own buttons then lead to the embedded Whop checkout further
-// down, Jesus, December 3, 2026), and the legal pages are /terms, /privacy and /refunds
-// (host rewrites in next.config.ts). Vercel preview deployments have no Swarm host, so there the pitch is /swarm and the
-// legal pages are their files. The page is rendered on the server (at build and
+// Links on the hub that depend on where the page runs. Every Join Swarm button goes straight to Whop, through JOIN (Jesus,
+// Dec 30, 2026; joinWhop.ts). The pitch page stays at joinswarm.ai/join for those who are sent there, and the legal pages
+// are /terms, /privacy and /refunds (host rewrites in next.config.ts). Vercel preview deployments have no Swarm host, so
+// there the legal pages are their files. The page is rendered on the server (at build and
 // when it regenerates), where Vercel sets VERCEL_ENV, so the HTML is right without any client script.
 // Pure: no run-time imports (the tests load it with Node's type stripping).
 
@@ -10,6 +9,9 @@ export const SOCIAL = {
   youtube: { href: "https://www.youtube.com/@jm_crypto", label: "JM Crypto on YouTube" },
   x: { href: "https://x.com/JesusMartinez", label: "@JesusMartinez on X" },
 } as const;
+
+/** Where "Join Swarm" goes: on to Swarm's page on Whop (api/join/route.ts), the same address everywhere. */
+export const JOIN = "/swarm/api/join";
 
 export const CONTACT_EMAIL = "JMCrypto@wealthgardenent.com";
 
@@ -26,7 +28,7 @@ export type HubLinks = { join: string; terms: string; privacy: string; refunds: 
 export function hubLinks(env: string | undefined): HubLinks {
   if (env === "preview") {
     return {
-      join: "/swarm",
+      join: JOIN,
       terms: "/swarm-site/terms.html",
       privacy: "/swarm-site/privacy.html",
       refunds: "/swarm-site/refunds.html",
@@ -47,7 +49,7 @@ export function hubLinks(env: string | undefined): HubLinks {
       affiliate: "/swarm/affiliate",
     };
   }
-  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", price: "/bittensor", hub: "/hub", burns: "/burns", gamma: "/gamma", venice: "/venice", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending", portfolio: "/portfolio", crypto: "/crypto", affiliate: "/affiliate" };
+  return { join: JOIN, terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", price: "/bittensor", hub: "/hub", burns: "/burns", gamma: "/gamma", venice: "/venice", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending", portfolio: "/portfolio", crypto: "/crypto", affiliate: "/affiliate" };
 }
 
 /** Where "Sign in with Whop" starts, and the page it comes back to (lib/member). */
@@ -56,8 +58,7 @@ export const SIGN_OUT = "/swarm/api/member/out";
 
 /**
  * The Join Swarm link with the hub page's own campaign and affiliate parameters (utm_* and ?a=), so a campaign or
- * affiliate link to the hub (joinswarm.ai/?a=...) still reaches Whop's checkout on the pitch, which reads them from its
- * own URL. HubClient applies it to every Join Swarm link (a[data-join]) after the page loads; the server HTML keeps the
+ * affiliate link to the hub (joinswarm.ai/?a=...) still reaches Whop, through JOIN. HubClient applies it to every Join Swarm link (a[data-join]) after the page loads; the server HTML keeps the
  * plain link.
  * Only the keys checkout.js uses are carried, at most 20, and nothing changes when there are none.
  */

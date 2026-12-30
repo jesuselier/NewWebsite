@@ -224,6 +224,8 @@ test("the old anchors are on the page as TAO price's aliases: empty hidden boxes
     // the panel's live gate (Dec 20, 2026): a context with no gate, and no screen to watch on the server
     "./liveStore": { useLiveAsOf: () => null, createPanelGate: () => null, PanelGateContext: React.createContext(null) },
     "./nearScreen": { watchNear: () => () => {} },
+    // whether it was on screen yet (Dec 30, 2026)
+    "./panelOpen": { usePanelOpen: () => true },
     "@/lib/hub/freshness": freshness,
   });
   const base = { id: "tao", title: "TAO price", source: "tao", asOf: 1, renderedAt: 1, unavailableText: "Unavailable.", children: "body" };

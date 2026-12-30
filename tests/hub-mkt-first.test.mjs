@@ -131,7 +131,8 @@ test("the built hub (when present): the screener is the first panel, the crypto 
   assert.deepEqual(ids.filter((id) => listed.includes(id)), listed);
   assert.deepEqual(ids.slice(0, 3), ["subnets", "screener", "trending"]);
   assert.deepEqual(ids.slice(-3), ["sentiment", "crypto-heatmap", "exchanges"]);
-  for (const p of PARTS) for (const id of [p.at, ...p.panels.map((x) => x.id)]) assert.equal(html.split(` id="${id}"`).length, 2, `#${id} is on the page once`);
+  // the macro calendar is inside the heatmap's panel, which the browser makes when it is asked for (panelOpen.ts)
+  for (const p of PARTS) for (const id of [p.at, ...p.panels.map((x) => x.id)]) assert.equal(html.split(` id="${id}"`).length, id === "us-macro" ? 1 : 2, `#${id} is on the page once`);
   // the outline: the h1, then each part's h2 with its panels' h3s (the finders' own headings are in their closed sheets)
   const heads = [...main.matchAll(/<(h[1-3])\b([^>]*)>/g)].map((m) => [m[1], m[2].match(/\bid="([^"]+)"/)?.[1]].filter(Boolean).join(" ")).filter((x) => !/^h2 _R_/.test(x));
   assert.deepEqual(heads.slice(0, 4), ["h1", "h2 subnets-h", "h3 screener-t", "h3 trending-t"]);

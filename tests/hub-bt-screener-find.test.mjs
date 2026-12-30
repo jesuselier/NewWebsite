@@ -189,7 +189,10 @@ test("the table: rows kept and memoized, the field labelled, typed search, no au
   // the server and hydration render the field empty: the same markup on both; text typed before hydration is taken up
   assert.match(src, /const \[find, setFind\] = useState\(""\);/);
   assert.match(src, /useEffect\(\(\) => \{\s*const typed = findRef\.current\?\.value;\s*if \(typed\) setFind\(typed\);\s*\}, \[\]\);/);
-  // the filter on a deferred copy; every row drawn (sorted.map), each with its fold class, memoized
+  // the filter on a deferred copy; every row drawn (sorted.map), each with its fold class, memoized. The ones out of sight
+  // are made after the page has loaded, or as soon as they are asked for (Dec 30, 2026)
+  assert.match(src, /\{sorted\.map\(\(r, i\) => \{\s*if \(!rest && !all && fold\[i\]\) return null;/);
+  assert.match(src, /useEffect\(\(\) => whenIdle\(\(\) => startTransition\(\(\) => setRest\(true\)\)\), \[\]\);/);
   assert.match(src, /const query = useDeferredValue\(find\);/);
   assert.match(src, /const \{ searching, count, fold \} = useMemo\(\(\) => screenerFold\(sorted, query\), \[sorted, query\]\);/);
   assert.match(src, /\{sorted\.map\(\(r, i\) => \{[\s\S]*?<Row[\s\S]*?fold=\{fold\[i\]\}/);
@@ -299,6 +302,7 @@ function table() {
     return mod.exports;
   };
   const Table = load("ScreenerTable.tsx", {
+    "./whenIdle": { whenIdle: () => () => {} },
     "./charts/Seg": load("charts/Seg.tsx", {}),
     "./liveData": { useLiveChain: () => null, useLiveMids: () => null },
     "./Num": load("Num.tsx", {}),
@@ -322,19 +326,16 @@ function table() {
   return renderToStaticMarkup(React.createElement(Table, props));
 }
 
-test("the server's table: 10 rows on screen, the rest behind Show all, the field empty, no clear button, a quiet count", () => {
+test("the server's table: the 10 rows on screen, the rest made later behind Show all, the field empty, no clear button, a quiet count", () => {
   const html = table();
   assert.match(html, /^<div class="scr more" data-phone="d1" data-unit="tao"><div class="cmp"><\/div><div class="scr-tools">/, "the comparison, then the tools");
   const body = html.slice(html.indexOf("<tbody>"), html.indexOf("</tbody>"));
   const trs = [...body.matchAll(/<tr( class="([^"]*)")?>/g)].map((m) => m[2] ?? "");
-  assert.equal(trs.length, 132, "every row drawn");
-  assert.deepEqual(trs.slice(0, SCR_FIRST), Array(SCR_FIRST).fill(""), "the top 10 carry no class");
-  assert.ok(trs.slice(SCR_FIRST).every((c) => c === "r-more"), "the rest are behind Show all");
-  assert.equal((html.match(/class="r-more"/g) || []).length, 132 - SCR_FIRST);
+  assert.deepEqual(trs, Array(SCR_FIRST).fill(""), "the top 10, and nothing the reader cannot see (Dec 30, 2026)");
   assert.ok(!html.includes("r-out") && !html.includes("finding") && !html.includes("scr-none"), "no search on the server");
   // the default order: market cap, high to low (the fixture's own order)
   const first = [...body.matchAll(/<span class="scr-sn"><span>SN(\d+)<\/span><\/span>/g)].map((m) => Number(m[1]));
-  assert.deepEqual(first, rows.map((r) => r.netuid));
+  assert.deepEqual(first, rows.slice(0, SCR_FIRST).map((r) => r.netuid));
   // the field: labelled, typed search, empty, no clear button, an empty live region; after the switch
   const tools = html.slice(html.indexOf('<div class="scr-tools">'), html.indexOf('<div class="scr-wrap"'));
   const id = (tools.match(/<label class="sr-only" for="([^"]+)">Filter the screener<\/label>/) || [])[1];
