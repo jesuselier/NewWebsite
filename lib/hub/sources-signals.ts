@@ -1,7 +1,7 @@
 import "server-only";
 import { readChannel, readFeed } from "./discord";
 import { putReady, takeReady } from "./ready";
-import { ASK_MS, PIC_MOST, SIGNALS_LINK, channelOf, isPic, selectSignals, signalsView, type SignalsBook, type SignalsView } from "./signals";
+import { ASK_MS, PIC_MOST, SIGNAL_LINKS, channelOf, isPic, selectSignals, signalsView, together, type SignalsBook, type SignalsView } from "./signals";
 import { getTalks, token } from "./sources-discord";
 
 // The Swarm Discord's signals and Bittensor's announcements (signals.ts), read with the token of the bot (sources-discord.ts,
@@ -13,8 +13,8 @@ const NAME = "signals";
 const NONE: SignalsBook = { at: 0, signals: [], talks: [] };
 let held: { at: number; book: SignalsBook } | null = null;
 let reading: Promise<SignalsBook> | null = null;
-/** Whether Discord gave the channel the last time it was asked. */
-let open = true;
+/** Which of the channels Discord gave the last time it was asked. */
+let open: readonly boolean[] = SIGNAL_LINKS.map(() => true);
 
 const same = (a: SignalsBook, b: SignalsBook): boolean => JSON.stringify([a.signals, a.talks]) === JSON.stringify([b.signals, b.talks]);
 /** A picture's address on Discord is signed again every time; the one that was there works as long as the new one is not needed. */
@@ -28,14 +28,16 @@ async function readNow(): Promise<SignalsBook> {
   }
   const key = token();
   if (!key) return was;
-  const channel = channelOf(SIGNALS_LINK);
   const now = Date.now();
-  const [signals, feed] = await Promise.allSettled([channel ? readChannel(fetch, key, channel, 5_000).then((m) => selectSignals(m, now)) : [], readFeed(fetch, key, 5_000)]);
-  open = signals.status === "fulfilled";
-  for (const r of [signals, feed]) if (r.status === "rejected") console.warn(`[hub] signals: ${String((r.reason as Error)?.message).split(key).join("[token]")}`);
+  const [signals, [feed]] = await Promise.all([
+    Promise.allSettled(SIGNAL_LINKS.map(async (link, ch) => selectSignals(await readChannel(fetch, key, channelOf(link)!, 5_000), now, ch))),
+    Promise.allSettled([readFeed(fetch, key, 5_000)]),
+  ]);
+  open = signals.map((r) => r.status === "fulfilled");
+  for (const r of [...signals, feed]) if (r.status === "rejected") console.warn(`[hub] signals: ${String((r.reason as Error)?.message).split(key).join("[token]")}`);
   const book: SignalsBook = {
     at: now,
-    signals: signals.status === "fulfilled" ? signals.value : was.signals,
+    signals: together(signals.map((r) => (r.status === "fulfilled" ? r.value : null)), was.signals),
     talks: feed.status === "fulfilled" ? await getTalks(async () => feed.value) : was.talks,
   };
   if (was.at && now - was.at < SIGN_MS && same(unsigned(was), unsigned(book))) return was;
@@ -52,11 +54,11 @@ async function getBook(): Promise<SignalsBook> {
   return reading.catch(() => held?.book ?? NONE);
 }
 export const getSignals = async (): Promise<SignalsView> => signalsView(await getBook());
-/** For whoever looks after the site: how many posts are up, or that there is no token or no way into the channel. */
-export async function signalsState(): Promise<number | "off" | "refused"> {
-  if (!token() || !channelOf(SIGNALS_LINK)) return "off";
+/** For whoever looks after the site: how many posts of each channel are up, or that there is no token or no way into it. */
+export async function signalsState(): Promise<(number | "refused")[] | "off"> {
+  if (!token()) return "off";
   const { signals } = await getBook();
-  return open ? signals.length : "refused";
+  return open.map((yes, ch) => (yes ? signals.filter((s) => (s.ch ?? 0) === ch).length : "refused"));
 }
 
 /** One posted picture, through our own server, so Discord hears nothing from a member; null: no such one, or Discord did not give it. */

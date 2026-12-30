@@ -140,11 +140,13 @@ test("a price a member set: told when it is reached, from the side it was set on
 });
 
 test("a new signal: his words, cut short; a picture alone says so", () => {
-  assert.deepEqual(A.signalNote([{ id: "9", text: "Watching\n Chutes " }]), { title: "New signal", body: "Watching Chutes", tag: "s9", url: "/terminal" });
-  assert.equal(A.signalNote([{ id: "9", text: "" }]).body, "Tap to see the picture.");
-  const long = A.signalNote([{ id: "9", text: "a".repeat(900) }, { id: "8", text: "b" }]);
+  const by = "Jesus Martinez";
+  assert.deepEqual(A.signalNote([{ id: "9", by, text: "Watching\n Chutes " }]), { title: "New signal from Jesus Martinez", body: "Watching Chutes", tag: "s9", url: "/terminal" });
+  assert.equal(A.signalNote([{ id: "9", by, text: "" }]).body, "Tap to see the picture.");
+  const long = A.signalNote([{ id: "9", by, text: "a".repeat(900) }, { id: "8", by, text: "b" }]);
   assert.equal(long.title, "2 new signals");
   assert.equal(long.body.length, 240);
+  assert.equal(A.signalNote([{ id: "9", by, text: "Up" }, { id: "8", by: "Second", text: "Down" }, { id: "7", by, text: "" }]).body, "Jesus Martinez: Up\nSecond: Down", "two traders: who said what");
   assert.equal(A.signalNote([]), null);
 });
 

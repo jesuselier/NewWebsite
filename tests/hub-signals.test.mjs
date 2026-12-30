@@ -57,7 +57,7 @@ test("a new signal is lit for a while, for whoever comes a little later too, and
 test("a picture is asked for from our own route: its Discord address stays on the server, and nothing else is ever opened", () => {
   const s = S.signalOf(post({ attachments: [file(), file({ id: id(NOW, 1), url: "https://evil.example/attachments/1/2/a.png" }), file({ content_type: "image/svg+xml" }), file({ size: 9e9 }), file({ content_type: "video/mp4" })] }));
   assert.equal(s.pics.length, 1);
-  const view = S.signalsView({ at: 1, signals: [s], talks: [] }, "https://discord.com/channels/123456/654321");
+  const view = S.signalsView({ at: 1, signals: [s], talks: [] }, ["https://discord.com/channels/123456/654321"]);
   assert.deepEqual(view.signals[0].pics, [[s.pics[0].id, 1200, 800]]);
   assert.ok(!JSON.stringify(view).includes("discordapp"));
   for (const bad of ["http://cdn.discordapp.com/attachments/1", "https://cdn.discordapp.com:8443/attachments/1", "https://cdn.discordapp.com.evil.example/attachments/1", "https://a@cdn.discordapp.com/attachments/1", "https://cdn.discordapp.com/avatars/1", "file:///etc/passwd", ""]) assert.equal(S.isPic(bad), false, bad);
@@ -81,6 +81,23 @@ test("members only, never on a free page, and the bot's token never leaves the s
 test("the channel is the one of the link; the channel is asked a little more often than a browser looks", () => {
   assert.equal(S.channelOf("https://discord.com/channels/1234567890/9876543210"), "9876543210");
   for (const bad of [null, "", "https://discord.com/channels/@me/9876543210", "https://discord.com/channels/1234567890/9876543210/5", "https://evil.example/channels/1234567890/9876543210"]) assert.equal(S.channelOf(bad), null);
-  assert.ok(S.SIGNALS_LINK === null || S.channelOf(S.SIGNALS_LINK));
+  assert.equal(new Set(S.SIGNAL_LINKS.map(S.channelOf)).size, 2);
+  assert.ok(S.SIGNAL_LINKS.every(S.channelOf));
   assert.ok(S.POLL_MS >= 20_000 && S.ASK_MS < S.POLL_MS && S.POLL_MS < 2 * S.ASK_MS);
+});
+
+test("the second trader's channel: under the name Discord shows, each post a link to its own channel, and one that does not answer leaves both as they were", () => {
+  const his = S.selectSignals([post({ id: id(NOW - 3 * HOUR), content: "First" }), post({ id: id(NOW - HOUR), content: "Third" })], NOW);
+  const other = S.selectSignals([post({ id: id(NOW - 2 * HOUR), content: "Second", author: { username: "someone", global_name: "Some One" } })], NOW, 1);
+  assert.deepEqual(other.map((s) => [s.by, s.me, s.ch]), [["Some One", undefined, 1]]);
+  const all = S.together([his, other], []);
+  assert.deepEqual(all.map((s) => s.text), ["Third", "Second", "First"], "one list, the newest on top");
+  const view = S.signalsView({ at: 1, signals: all, talks: [] }, ["https://discord.com/channels/123456/111111", "https://discord.com/channels/123456/222222"]);
+  assert.deepEqual(view.signals.map((s) => s.url.split("/").slice(-2)), [["111111", all[0].id], ["222222", all[1].id], ["111111", all[2].id]]);
+  assert.ok(view.signals.every((s) => !("ch" in s)));
+  assert.deepEqual(S.together([null, []], all).map((s) => s.text), ["Third", "First"], "his stay up while Discord does not give his channel; the other's are gone when they were deleted");
+  assert.deepEqual(S.together([his, null], all), all);
+  const server = read("lib/hub/sources-signals.ts");
+  assert.match(server, /Promise\.allSettled\(SIGNAL_LINKS\.map\(async \(link, ch\) =>/, "one channel's failure is its own");
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Signals.tsx"), /href=\{s\.url\}/);
 });

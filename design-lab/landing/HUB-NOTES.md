@@ -9471,3 +9471,12 @@ Jesus: "a tracker next to your holdings that tracks how much extra you've earned
 - **TAO on Root:** its rewards wait in the validators' funds until they are claimed. The browser asks the public node what waits (`BetaBasketRuntimeApi_get_root_basket_owed`), only for the member's own wallets; what was claimed before is added where it is known (`claimedOf`). A claim used to count as TAO put in; it is a gain now.
 - Nothing is shown while a coin's entry is not known, for coins added by hand, or when tokens came that nobody can explain. The total says how many coins it covers.
 - Laptop: a Staking column. Phone: a line under the holding. No whale's page has it.
+
+## Dec 30, 2026: a second signals channel
+
+Jesus asked for the second trader's channel in the Signals tab.
+
+- `SIGNAL_LINKS` in `lib/hub/signals.ts` lists the channels, his own first. Posts of all of them are one list, the newest on top; each links to its own channel. Up to 30 posts of each.
+- In his own channel a person's post is his, with his picture. In any other it has the name Discord shows for whoever posted it: no name is in the code.
+- A channel that does not answer keeps what it had, and the other goes on. `api/hub/whales/tick` says for each how many posts are up, or "refused": then the bot needs View Channel and Read Message History there.
+- The phone alert follows: "New signal from" and the name. Its switch is called Signals now.
