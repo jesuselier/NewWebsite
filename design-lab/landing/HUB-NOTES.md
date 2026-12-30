@@ -9391,3 +9391,18 @@ TAO's dollar price of the moment, and "1H" was the hour before the stop with sev
   the time it is, not from the last block's. The changes over a day and longer stand, up to TAO's price now.
 - **Live trades' ages** went by the newest block, so the last trades stayed "12s" old for hours. While the chain stands still
   they go by the clock.
+
+## Dec 30, 2026: What the teams write on Discord, in the news
+
+Jesus: "ditto just sent me this to add bittensor discord webhook to your site", after "We need news flow". Ditto (subnet 118)
+reads the subnets' channels on Bittensor's Discord and passes on what their owners write.
+
+- **In the news it stands like a post from X**: the subnet's logo, name and day, the words, how long ago, and Discord's sign
+  as the way to it. In the Terminal's News, and on each subnet's page (the four newest of X and Discord together).
+- **What is left out**: replies and threads, chat (fewer than 60 letters, or 15 with a link that goes somewhere), who was
+  called, anybody's name, and what the team said on X in the same words. The numbers are a guess until real messages come.
+- **How it comes** (`lib/hub/sources-talk.ts`): the live site asks Ditto once to call `api/hub/news/discord`, keeps the
+  secret in our store and checks each call's signature with it. A few channels at a time are read too, each once a day, so
+  what was deleted on Discord goes here as well. Members' browsers never contact Ditto, and its package is not installed.
+- **As of today Ditto answers "bittensor_discord_unconfigured"**: its own reading is not switched on. The site asks again by
+  itself and starts when it is. `api/hub/news/tick` says how it stands (`talk`).

@@ -312,7 +312,7 @@ test("a subnet's page has its own account's last three posts, and asks X for not
   assert.doesNotMatch(route, /newsTick|newsDue/);
   // a store that did not answer is not a team without posts: the page keeps the ones it came with
   assert.match(route, /if \(!news\) return Response\.json\(\{ error: "not now" \}, \{ status: 503, headers: HEAD \}\);/);
-  assert.match(read("lib/hub/sources-news.ts"), /return now\?\.faces \? netNews\(now\.book, now\.faces, n\) : null;/);
+  assert.match(read("lib/hub/sources-news.ts"), /return now\?\.faces \? \{ \.\.\.netNews\(now\.book, now\.faces, n\), talks: [^\n]* \} : null;/);
   // X counts a post once a UTC day, and so does the month's budget, however often the day's list is tried again
   assert.match(read("lib/hub/sources-news.ts"), /\["SET", `news:likes:\$\{today\}`, 1, "NX", "EX", 90_000\]\]\);\s*if \(first === "OK"\) await storeRun\(\[\["HINCRBY", STATE, month\(\), again\]\]\);/);
   const pages = read("lib/hub/sources-subnet-pages.ts");

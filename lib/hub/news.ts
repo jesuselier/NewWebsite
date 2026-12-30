@@ -149,14 +149,15 @@ export type NewsView = {
   /** Whose they are: the name, the account as it is written, its picture ("" for none), and its subnets. */
   who: Record<string, [name: string, handle: string, pic: string, nets: number[]]>;
   /** What else is news, whether X is asked or not (Jesus, Dec 29, 2026: "I'd much rather a news flow than watchlist"):
-   * Bittensor's own announcements (sources-discord.ts), and the day's big trades of every subnet (sources-trades.ts). */
+   * Bittensor's own announcements (sources-discord.ts), what the teams write on its Discord (sources-talk.ts), and the
+   * day's big trades of every subnet (sources-trades.ts). */
   talks?: Talk[];
   big?: Big[];
   /** There is no key for X: nobody is asking it. */
   off?: true;
 };
-/** An announcement on Discord: its number there, when, its words, and the way to it. */
-export type Talk = { id: string; at: number; text: string; url: string };
+/** A post on Discord: its number there, when, its words, and the way to it. `n`: the subnet whose team wrote it; none: an announcement of Bittensor's. */
+export type Talk = { id: string; at: number; text: string; url: string; n?: number };
 export function newsView(book: NewsBook, faces: Faces): NewsView {
   const posts = book.posts.filter((p) => faces[p.by] && book.nets[p.by]?.length).slice(0, SHOW_MOST);
   const who: NewsView["who"] = {};
@@ -165,12 +166,16 @@ export function newsView(book: NewsBook, faces: Faces): NewsView {
 }
 
 /** One subnet's own news, for its page (Jesus, Dec 30, 2026: "the latest news for each subnet should be on its subnet page"). */
-export type NetNews = { /** Its account as it is written; "" when it has none that posted. */ handle: string; posts: Omit<NewsPost, "ok" | "by">[] };
+export type NetNews = { /** Its account as it is written; "" when it has none that posted. */ handle: string; posts: Omit<NewsPost, "ok" | "by">[]; /** What its team wrote on Discord. */ talks?: Talk[] };
 const NET_MOST = 3;
 export function netNews(book: NewsBook, faces: Faces, n: number): NetNews {
   const posts = book.posts.filter((p) => faces[p.by] && book.nets[p.by]?.includes(n)).slice(0, NET_MOST);
   return { handle: posts.length ? faces[posts[0].by][2] : "", posts: posts.map(({ id, at, text, links }) => ({ id, at, text, ...(links ? { links } : {}) })) };
 }
+
+/** Both in one list for the page, the newest first. */
+export const PAGE_MOST = 4;
+export const pageNews = ({ posts, talks = [] }: NetNews): (NetNews["posts"][number] | Talk)[] => [...posts, ...talks].sort((a, b) => b.at - a.at).slice(0, PAGE_MOST);
 
 // ---------- what is told in Discord (sources-feed.ts)
 

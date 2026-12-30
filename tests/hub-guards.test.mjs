@@ -107,6 +107,9 @@ const DATA_HOSTS = new Set([
   "publish.x.com",
   // each account's picture, loaded through our own image route (lib/hub/news.ts faceUrl), never by a member's browser
   "pbs.twimg.com",
+  // what the teams write on Bittensor's Discord (Dec 30, 2026: "ditto just sent me this to add bittensor discord webhook to
+  // your site"): Ditto, asked with a key of ours and from the server only (lib/hub/sources-talk.ts)
+  "router.heyditto.ai",
 ]);
 const LINK_HOSTS = new Set([
   "www.w3.org", "schema.org", "www.sitemaps.org", // namespaces
@@ -227,7 +230,7 @@ const PURE = [
   "bags",
   "walletBook",
   // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
-  "glance", "codeFeed", "subnetX", "xPosts", "news",
+  "glance", "codeFeed", "subnetX", "xPosts", "news", "teamTalk",
   // the clarity round (Dec 29, 2026): what each subnet does in two words, its day next to its usual one, what a label means
   "subnetTags", "marketDay", "labelNotes",
   // the Terminal's charts back to the first day (Dec 29, 2026): the packed readings and the window over them

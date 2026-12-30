@@ -40,5 +40,5 @@ export async function GET(request: NextRequest): Promise<Response> {
   const [view, { talks, big, late }] = await Promise.all([getNews(), getRest(began)]);
   after(() => newsLooks());
   if (late) after(() => growBook(began + 50_000));
-  return answerOnce(request, { ...view, talks, big, ...(newsOn() ? {} : { off: true }) } satisfies NewsView, HEAD);
+  return answerOnce(request, { ...view, talks: [...talks, ...(view.talks ?? [])], big, ...(newsOn() ? {} : { off: true }) } satisfies NewsView, HEAD);
 }
