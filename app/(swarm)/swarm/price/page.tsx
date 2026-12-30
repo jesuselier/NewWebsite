@@ -97,7 +97,7 @@ export default async function PricePage() {
   const burned = burns ? taoOf(burns.head.burned) : null;
   return (
     <div className="gam sn pr" data-day={view && view.usd < view.ago.day ? "dn" : "up"}>
-      <GammaBarTop links={links} here="price" />
+      <GammaBarTop links={links} live here="price" />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view?.at ?? renderedAt) }} />
         {view ? (

@@ -21,7 +21,7 @@ export default function Crypto({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh cyp">
       <DeskFirst page="crypto" />
-      <GammaBarTop links={links} here="crypto" />
+      <GammaBarTop links={links} live here="crypto" />
       <main>
         <header className="sn-top wh-hero">
           <h1>Crypto</h1>

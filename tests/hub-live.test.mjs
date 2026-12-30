@@ -597,7 +597,7 @@ test("endpoint: our own origin only, cached 5 s at the CDN, its reads in the ins
   assert.match(src, /urls: \[BT_RPC, BT_RPC_FALLBACK\]/);
   // the browser asks our own path only, never a source's host, and never while the tab is hidden
   const poll = read("app/(swarm)/swarm/hub/_components/livePoll.ts");
-  assert.match(poll, /fetch\(LIVE_PATH, \{ cache: "reload"/);
+  assert.match(poll, /\(performance\.now\(\) < 15_000 \? askFirst : fetch\)\(LIVE_PATH, \{ cache: "reload"/);
   assert.ok(!/https?:\/\//.test(poll), "no host");
   assert.match(poll, /document\.visibilityState === "visible"/);
   assert.match(read("app/(swarm)/swarm/hub/_components/HubClient.tsx"), /useEffect\(\(\) => startLivePoll\(\), \[\]\);/);

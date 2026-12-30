@@ -44,7 +44,7 @@ export default function SubnetOne({ view, member, links, renderedAt, soon }: { v
   ) : null;
   return (
     <div className="gam sn">
-      <GammaBarTop links={links} here="subnets" />
+      <GammaBarTop links={links} live here="subnets" />
       <main className="sp" data-dir={view.up ? "up" : "dn"}>
         <div className="sn-in">
           <div className="sp-nav">

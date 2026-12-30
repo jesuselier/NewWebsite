@@ -6,6 +6,8 @@
 .fp-door > p { margin: 16px 0 0; font: 400 20px/1.4 var(--swarm-font-body); color: #C7C7CC; }
 .fp-in { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 24px; }
 .fp-in .btn-gold, .fp-sign { width: 232px; height: 56px; min-width: 0; margin: 0; padding: 0; border-radius: 999px; font: 600 17px/1 var(--swarm-font-body); }
+.fp-price { margin: 12px 0 0; font: 400 15px/1.4 var(--swarm-font-body); color: #C7C7CC; white-space: nowrap; }
+.fp-price s { color: #A1A1A6; } .fp-price b { font-weight: 600; color: var(--swarm-text); }
 .fp-in .ring rect { rx: 34px; }
 .fp-sign { display: flex; align-items: center; justify-content: center; background: var(--ctl); color: var(--swarm-text); text-decoration: none; transition: background-color .16s ease; }
 .fp-sign:focus-visible, .fp a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
@@ -33,7 +35,7 @@
 @media (max-width: 1099px) { .fp-door h1 { font-size: 48px; } .fp-free ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 767px) {
   .fp-door { --u: .85px; } .fp-door h1 { max-width: 360px; font-size: 34px; line-height: 1.05; } .fp-door > p { margin-top: 12px; font-size: 17px; }
-  .fp-in { flex-direction: column; align-items: center; gap: 12px; width: 100%; } .fp-in .btn-gold, .fp-sign { width: 100%; max-width: 360px; }
+  .fp-in { flex-direction: column; align-items: center; gap: 16px; width: 100%; } .fp-in > div { width: 100%; max-width: 360px; } .fp-in .btn-gold, .fp-sign { width: 100%; max-width: 360px; }
   .fp-shots { grid-template-columns: minmax(0, 1fr); margin-top: 16px; } .fp-shots a { border-radius: 16px; } .fp-shots h2 { padding: 24px 16px 0; } .fp-shots p { padding: 0 16px; }
   .fp-wide i { width: calc(100% + 640px); height: 260px; background-image: url("/brand/swarm/front/terminal-phone.webp"); background-size: 640px 260px; animation-name: fp-run-s; animation-duration: 32s; }
   .fp-shots h2, .fp-free h2 { font-size: 20px; } .fp-shots img { margin-top: 8px; } .fp-free { margin-top: 48px; }

@@ -42,5 +42,10 @@ export function useStill(): number | null {
   return useLiveSelect((s) => stillSince(s.data as LiveData));
 }
 
+/** Whether both prices have come, so that the one above says something. */
+export function useLiveKnown(): boolean {
+  return useLiveSelect((s) => ((s.data as LiveData).hl && (s.data as LiveData).bt ? true : null)) ?? false;
+}
+
 /** The minute it is while the chain stands still, as its own newest block no longer tells it; null as long as it runs. */
 export const useStillNow = (): number | null => useLiveMinute(useStill() !== null);

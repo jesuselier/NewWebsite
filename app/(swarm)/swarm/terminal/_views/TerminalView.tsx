@@ -21,7 +21,7 @@ export default function TerminalView({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh tmv">
       <DeskFirst page="terminal" next />
-      <GammaBarTop links={links} here="terminal" tabs={<MemberTabs links={links} here="terminal" />} tools={<EditBar />} />
+      <GammaBarTop links={links} live here="terminal" tabs={<MemberTabs links={links} here="terminal" />} tools={<EditBar />} />
       <main>
         <div className="tm-in">
           <h1 className="sr-only">Terminal</h1>

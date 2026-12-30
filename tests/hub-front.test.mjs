@@ -108,3 +108,12 @@ test("the ring round Join Swarm is whole: the box it stands in, which cuts at it
   const css = read("app/(swarm)/swarm/front/_components/front.css");
   assert.match(css, /\.fp-door \{ [^}]*overflow: hidden; padding: calc\(212 \* var\(--u\)\) var\(--pad\) 16px;/);
 });
+
+test("the price stands under Join Swarm, and turns into the regular one by itself", () => {
+  const door = page.slice(page.indexOf('className="fp-door"'));
+  assert.match(door, /Join Swarm<\/span>\s*<\/a>\s*<JoinPrice ended=\{saleState\(now\(\)\) === "regular"\} \/>/);
+  assert.match(page, /\{ended \? null : \(\s*<p className="fp-price" data-bf-show="sale">/);
+  assert.match(page, /data-bf-show=\{ended \? undefined : "regular"\}/);
+  for (const x of ["SALE_COPY.was", "SALE_COPY.now", "SALE_COPY.note", "REGULAR_COPY.price"]) assert.ok(page.includes(x), x);
+  assert.ok(!/\$\d/.test(page.replace(/^\s*(\/\/|\*|\/\*).*$/gm, "")), "no price of its own");
+});

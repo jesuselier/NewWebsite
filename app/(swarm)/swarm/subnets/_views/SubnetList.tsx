@@ -21,7 +21,7 @@ export default function SubnetList({ view, links, renderedAt, member, soon }: { 
   const field = <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />;
   return (
     <div className="gam sn">
-      <GammaBarTop links={links} here="subnets" title={member ? "Subnets" : undefined} />
+      <GammaBarTop links={links} live here="subnets" title={member ? "Subnets" : undefined} />
       <main>
         <header className={member ? "sn-top sn-mb" : "sn-top"}>
           <h1>Bittensor Subnets</h1>

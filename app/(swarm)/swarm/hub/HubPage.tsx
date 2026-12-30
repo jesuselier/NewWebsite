@@ -14,7 +14,7 @@ import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
 import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
-import Still from "../_member/Still";
+import StillRoom from "../_member/StillRoom";
 import HubClient from "./_components/HubClient";
 import { PartPanels, PartSwitch } from "./_components/Parts";
 import { Updated } from "./_components/Section";
@@ -123,7 +123,7 @@ export default async function HubPage() {
         <main className="main" id="main" data-rendered-at={renderedAt}>
           {/* the title ("Bittensor analytics" for search, Dec 16, 2026) and when the first panel was read, on one line; the
               disclaimer is in the footer */}
-          <Still />
+          <StillRoom />
           <div className="intro">
             <h1>Bittensor Analytics</h1>
             <Updated at={bittensor.ok ? bittensor.asOf : marks.ok ? marks.asOf : null} live={bittensor.ok ? "bittensor" : marks.ok ? "marks" : undefined} />

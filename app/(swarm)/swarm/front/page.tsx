@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import { hubLinks, signInHref } from "@/lib/hub/links";
+import { REGULAR_COPY, SALE_COPY, saleState } from "@/lib/hub/sale";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import HiveArt from "../_member/HiveArt";
 import MembersOnly from "../_member/MembersOnly";
@@ -58,6 +59,25 @@ function now() {
   return Date.now();
 }
 
+/** What it costs, right under the button (Dec 30, 2026; it stood at the foot of the page alone): the sale's price and its last
+ * day until the instant it ends, then the regular one, by the same switch and in the same words as down there (SaleCta.tsx). */
+function JoinPrice({ ended }: { ended: boolean }) {
+  return (
+    <>
+      {ended ? null : (
+        <p className="fp-price" data-bf-show="sale">
+          <span className="sr-only">Price from Jan 1: </span>
+          <s>{SALE_COPY.was}</s>
+          <span className="sr-only">, now </span> <b>{SALE_COPY.now}</b> {SALE_COPY.note.replace("Dec 31", "Dec\u00a031")}
+        </p>
+      )}
+      <p className="fp-price" data-bf-show={ended ? undefined : "regular"}>
+        <b>{REGULAR_COPY.price}</b>
+      </p>
+    </>
+  );
+}
+
 /** What the members' pages are for: the swarm's cells lit in its shape, nothing of the page. */
 const FEATURES = [
   { file: "portfolio", to: "portfolio", name: "Portfolio", line: "Every buy and sell, and what it made" },
@@ -85,10 +105,13 @@ export default function FrontPage() {
           <h1>The Ultimate Bittensor Trading Terminal</h1>
           <p>Every subnet, whale and chart on one screen</p>
           <div className="fp-in">
-            <a className="btn-gold cta-btn" href={links.join} data-join="">
-              <Ring />
-              <span className="bl">Join Swarm</span>
-            </a>
+            <div>
+              <a className="btn-gold cta-btn" href={links.join} data-join="">
+                <Ring />
+                <span className="bl">Join Swarm</span>
+              </a>
+              <JoinPrice ended={saleState(now()) === "regular"} />
+            </div>
             <a className="fp-sign" href={signInHref(links.portfolio)} rel="nofollow">Sign in with Whop</a>
           </div>
         </header>

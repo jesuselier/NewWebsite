@@ -18,7 +18,7 @@ import * as format from "../lib/hub/format.ts";
 import * as live from "../lib/hub/live.ts";
 import * as screenerCells from "../lib/hub/screener.ts";
 
-const { SCR_FIRST, findCaption, findFold, findItems, findKey, findMatch, findWords, moreWords, parseFind, rowOnScreen, screenerFold, sortItems } = screener;
+const { SCR_FIRST, findCaption, findFold, findItems, findKey, findMatch, findWords, moreWords, parseFind, rowOnScreen, rowsDrawn, SCR_STEP, screenerFold, sortItems } = screener;
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const fx = JSON.parse(read("tests/fixtures/hub/bt-heatmap-items-2026-12-04.json"));
@@ -189,14 +189,13 @@ test("the table: rows kept and memoized, the field labelled, typed search, no au
   // the server and hydration render the field empty: the same markup on both; text typed before hydration is taken up
   assert.match(src, /const \[find, setFind\] = useState\(""\);/);
   assert.match(src, /useEffect\(\(\) => \{\s*const typed = findRef\.current\?\.value;\s*if \(typed\) setFind\(typed\);\s*\}, \[\]\);/);
-  // the filter on a deferred copy; every row drawn (sorted.map), each with its fold class, memoized. The ones out of sight
-  // are made after the page has loaded, or as soon as they are asked for (Dec 30, 2026)
-  assert.match(src, /\{sorted\.map\(\(r, i\) => \{\s*if \(!rest && !all && fold\[i\]\) return null;/);
-  assert.match(src, /useEffect\(\(\) => whenIdle\(\(\) => startTransition\(\(\) => setRest\(true\)\)\), \[\]\);/);
+  // the filter on a deferred copy; only the rows to be seen in the page, each with its fold class, memoized, and more of
+  // them as the reader comes near their end (Dec 30, 2026)
+  assert.match(src, /rowsDrawn\(sorted, fold, all, most, openId\)/);
+  assert.match(src, /startTransition\(\(\) => setMost\(\(m\) => m \+ Math\.max\(SCR_STEP, need\)\)\)/);
   assert.match(src, /const query = useDeferredValue\(find\);/);
   assert.match(src, /const \{ searching, count, fold \} = useMemo\(\(\) => screenerFold\(sorted, query\), \[sorted, query\]\);/);
-  assert.match(src, /\{sorted\.map\(\(r, i\) => \{[\s\S]*?<Row[\s\S]*?fold=\{fold\[i\]\}/);
-  assert.ok(!/shown\.map|findItems\(sorted/.test(src), "no row is dropped from the tree");
+  assert.match(src, /\{drawnAt\.map\(\(i\) => \{[\s\S]*?<Row[\s\S]*?fold=\{fold\[i\]\}/);
   assert.match(src, /const Row = memo\(function Row\(/);
   assert.match(src, /<tr className=\{`\$\{fold\}\$\{open \? " scr-on" : ""\}`\.trim\(\) \|\| undefined\}>/);
   assert.match(src, /<tr className=\{`scr-dr\$\{fold \? ` \$\{fold\}` : ""\}`\}>/);
@@ -302,7 +301,6 @@ function table() {
     return mod.exports;
   };
   const Table = load("ScreenerTable.tsx", {
-    "./whenIdle": { whenIdle: () => () => {} },
     "./charts/Seg": load("charts/Seg.tsx", {}),
     "./liveData": { useLiveChain: () => null, useLiveMids: () => null, useStill: () => null },
     "./Num": load("Num.tsx", {}),
@@ -349,11 +347,19 @@ test("the server's table: the 10 rows on screen, the rest made later behind Show
   assert.ok(!/[\u2013\u2014]/.test(html), "no en or em dash");
 });
 
-test("a row out of sight is not redrawn by a live answer, and its week is drawn after it comes in (Dec 30, 2026)", () => {
-  const src = read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx");
-  assert.match(src, /if \(!now\.seen && !now\.open && !was\.open && was\.fold === now\.fold\) return true;/);
-  assert.match(src, /every\(\(k\) => k === "seen" \|\| Object\.is\(was\[k\], now\[k\]\)\)/);
-  assert.match(src, /\}, unseen\);/);
-  assert.match(src, /seen=\{fold\[i\] === "" \|\| \(all && fold\[i\] === "r-more"\)\}/);
-  assert.match(src, /const weeks = useDeferredValue\(more\);/);
+test("only the rows to be seen are in the page, more of them as the reader goes on, and the open one always (Dec 30, 2026)", () => {
+  const plain = screenerFold(rows, "").fold;
+  const upTo = (n) => Array.from({ length: n }, (_, i) => i);
+  assert.deepEqual(rowsDrawn(rows, plain, false, SCR_STEP, null), { at: upTo(SCR_FIRST), left: 0 }, "folded: the top 10, and nothing to come");
+  assert.deepEqual(rowsDrawn(rows, plain, true, SCR_STEP, null), { at: upTo(SCR_STEP), left: rows.length - SCR_STEP });
+  assert.deepEqual(rowsDrawn(rows, plain, true, 9999, null), { at: upTo(rows.length), left: 0 });
+  // details open far down: every row down to it; set aside by the fold or a search: it alone, hidden by its class
+  assert.deepEqual(rowsDrawn(rows, plain, true, SCR_STEP, rows[60].netuid), { at: upTo(61), left: rows.length - 61 });
+  assert.deepEqual(rowsDrawn(rows, plain, false, SCR_STEP, rows[60].netuid), { at: [...upTo(SCR_FIRST), 60], left: 0 });
+  assert.equal(plain[60], "r-more");
+  const ai = screenerFold(rows, "ai").fold;
+  const hits = ai.flatMap((c, i) => (c === "" ? [i] : []));
+  assert.deepEqual(rowsDrawn(rows, ai, true, 9999, null), { at: hits, left: 0 });
+  assert.deepEqual(rowsDrawn(rows, ai, false, 1, null), { at: hits.slice(0, 1), left: hits.length - 1 });
+  assert.deepEqual(rowsDrawn(rows, plain, true, 9999, 99999).left, 0, "a subnet that is not listed");
 });

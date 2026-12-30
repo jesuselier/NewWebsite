@@ -1,3 +1,4 @@
+import { ask as askFirst } from "@/lib/hub/deskAsk";
 import { LIVE_PATH, LIVE_TIMEOUT_MS, liveAsOf, mergeLive, nextPollIn, parseLiveWire, type LiveData } from "@/lib/hub/live";
 import { publishLive, readLive } from "./liveStore";
 
@@ -44,8 +45,9 @@ export function startLivePoll(): () => void {
     lastAsk = Date.now();
     const giveUp = setTimeout(() => ctl.abort(), LIVE_TIMEOUT_MS);
     try {
-      // reload: the CDN's copy (5 s at most), never one in the browser's own cache
-      const res = await fetch(LIVE_PATH, { cache: "reload", signal: ctl.signal, headers: { accept: "application/json" } });
+      // reload: the CDN's copy (5 s at most), never one in the browser's own cache. The first one was asked for by the page's
+      // own script (deskAsk.ts liveScript); a tab opened behind another comes to it too late to take it
+      const res = await (performance.now() < 15_000 ? askFirst : fetch)(LIVE_PATH, { cache: "reload", signal: ctl.signal, headers: { accept: "application/json" } });
       if (!res.ok) throw new Error(`live: HTTP ${res.status}`);
       const next = parseLiveWire(await res.json());
       if (!next) throw new Error("live: an answer that does not parse");
