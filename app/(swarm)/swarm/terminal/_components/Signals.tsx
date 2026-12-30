@@ -10,10 +10,13 @@ import { DISCORD_MARK } from "../../subnets/_components/LinkIcons";
 import { useCut } from "../../subnets/_components/cut";
 import Icon from "./Icon";
 import jesus from "./jesus.webp";
+import shizzy from "./shizzy.webp";
 import { More, TalkRow } from "./News";
 import type { Signals as State } from "./signals";
 
 type Signal = SignalsView["signals"][number];
+/** The traders' pictures, in the order of TRADERS (lib/hub/signals.ts). */
+const FACES = [jesus, shizzy];
 
 /** One post of the signals channel: its words as they are, and its pictures, each opening whole. A new one is lit green;
  * `just`: it came in while the member was looking. */
@@ -23,7 +26,7 @@ const SignalRow = memo(function SignalRow({ s, age, fresh, just }: { s: Signal; 
   return (
     <li data-hot={fresh || undefined} data-just={(fresh && just) || undefined}>
       <div className="tn-by">
-        <span>{s.me ? <Image unoptimized className="ts-him" src={jesus} alt="" width={32} height={32} /> : <span className="ts-mark"><Icon of="signals" size={16} /></span>}<span><b>{s.by}</b><i>{fresh ? "New signal" : "Signal"}</i></span></span>
+        <span>{s.who !== undefined ? <Image unoptimized className="ts-him" src={FACES[s.who]} alt="" width={32} height={32} /> : <span className="ts-mark"><Icon of="signals" size={16} /></span>}<span><b>{s.by}</b><i>{fresh ? "New signal" : "Signal"}</i></span></span>
         <a className="tn-at" href={s.url} target="_blank" rel="noopener noreferrer">
           <time dateTime={new Date(s.at).toISOString()}>{age}</time>
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={DISCORD_MARK} fill="currentColor" /></svg>

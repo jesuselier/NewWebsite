@@ -37,13 +37,13 @@ test("a bot's card is a signal too, a link's preview is not, and a forwarded pos
 });
 
 test("a person's post in his channel is his, with his picture; a bot's keeps the bot's name (Jesus, Dec 30, 2026)", () => {
-  const who = (o) => { const s = S.signalOf(post({ content: "x", ...o })); return [s.by, s.me]; };
-  assert.deepEqual(who({}), ["Jesus Martinez", true]);
+  const who = (o) => { const s = S.signalOf(post({ content: "x", ...o })); return [s.by, s.who]; };
+  assert.deepEqual(who({}), ["Jesus Martinez", 0]);
   assert.deepEqual(who({ author: { username: "Trade Bot", bot: true } }), ["Trade Bot", undefined]);
   assert.deepEqual(who({ webhook_id: "900000000000000001", author: { username: "Alerts" } }), ["Alerts", undefined]);
-  assert.deepEqual(S.signalsView({ at: 1, signals: [S.signalOf(post({ content: "x" }))], talks: [] }).signals.map((s) => s.me), [true], "a member's browser is told");
-  assert.match(read("app/(swarm)/swarm/terminal/_components/Signals.tsx"), /s\.me \? <Image unoptimized className="ts-him" src=\{jesus\}/);
-  assert.ok(readFileSync(new URL("../app/(swarm)/swarm/terminal/_components/jesus.webp", import.meta.url)).length < 6_000);
+  assert.deepEqual(S.signalsView({ at: 1, signals: [S.signalOf(post({ content: "x" }))], talks: [] }).signals.map((s) => s.who), [0], "a member's browser is told");
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Signals.tsx"), /const FACES = \[jesus, shizzy\];[\s\S]*s\.who !== undefined \? <Image unoptimized className="ts-him" src=\{FACES\[s\.who\]\}/);
+  for (const f of ["jesus", "shizzy"]) assert.ok(readFileSync(new URL(`../app/(swarm)/swarm/terminal/_components/${f}.webp`, import.meta.url)).length < 6_000);
 });
 
 test("a new signal is lit for a while, for whoever comes a little later too, and its tab has a dot", () => {
@@ -86,10 +86,13 @@ test("the channel is the one of the link; the channel is asked a little more oft
   assert.ok(S.POLL_MS >= 20_000 && S.ASK_MS < S.POLL_MS && S.POLL_MS < 2 * S.ASK_MS);
 });
 
-test("the second trader's channel: under the name Discord shows, each post a link to its own channel, and one that does not answer leaves both as they were", () => {
+test("Shizzy's channel: his name and picture whatever Discord calls him, a bot's keeps the bot's, each post a link to its own channel, and one that does not answer leaves both as they were", () => {
   const his = S.selectSignals([post({ id: id(NOW - 3 * HOUR), content: "First" }), post({ id: id(NOW - HOUR), content: "Third" })], NOW);
   const other = S.selectSignals([post({ id: id(NOW - 2 * HOUR), content: "Second", author: { username: "someone", global_name: "Some One" } })], NOW, 1);
-  assert.deepEqual(other.map((s) => [s.by, s.me, s.ch]), [["Some One", undefined, 1]]);
+  assert.deepEqual(other.map((s) => [s.by, s.who, s.ch]), [["Shizzy", 1, 1]]);
+  const bot = S.signalOf(post({ content: "x", author: { username: "Trade Bot", bot: true } }), 1);
+  assert.deepEqual([bot.by, bot.who, bot.ch], ["Trade Bot", undefined, 1]);
+  assert.equal(S.TRADERS.length, S.SIGNAL_LINKS.length);
   const all = S.together([his, other], []);
   assert.deepEqual(all.map((s) => s.text), ["Third", "Second", "First"], "one list, the newest on top");
   const view = S.signalsView({ at: 1, signals: all, talks: [] }, ["https://discord.com/channels/123456/111111", "https://discord.com/channels/123456/222222"]);
