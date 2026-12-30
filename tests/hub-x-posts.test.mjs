@@ -93,7 +93,7 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
   const asked = [];
   let answer = 200;
   globalThis.fetch = async (url, init) => {
-    if (!String(url).startsWith("https://api.x.com/")) return Response.json(JSON.parse(init.body).map(([c, k, v, nx]) => ({ result: c === "GET" ? (kept.get(k) ?? null) : nx === "NX" && kept.has(k) ? null : (kept.set(k, v), "OK") })));
+    if (!String(url).startsWith("https://api.x.com/")) return Response.json(JSON.parse(init.body).map(([c, k, v, nx]) => ({ result: c === "GET" ? (kept.get(k) ?? null) : c === "MGET" ? [kept.get(k) ?? null] : nx === "NX" && kept.has(k) ? null : (kept.set(k, v), "OK") })));
     asked.push(String(url));
     assert.equal(init.headers.Authorization, "Bearer k");
     assert.equal(init.redirect, "error");

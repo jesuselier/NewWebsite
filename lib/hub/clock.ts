@@ -3,23 +3,30 @@ import { after } from "next/server";
 import { SWARM_ORIGIN } from "../swarm";
 import { storeOpen, storeRun } from "./store";
 
-// The half-hour's work (api/hub/whales/tick: numbers made ready, whale moves to Discord, notifications to phones) is
-// asked for by GitHub's clock (.github/workflows/whale-alerts.yml). That clock comes late and skips turns: in its first
-// eight hours, on Dec 28, 2026, it did not come once. So when a turn is overdue, whoever has the site open asks for it.
-// This file stays light: the prices' route imports it.
-const CLOCK = "clock";
-/** Over GitHub's half hour, so a visit asks only when that one did not. */
-const DUE_S = 2_100;
-/** The same for the teams' posts on X, which go to Discord whether or not a member has the news open (Dec 30, 2026):
- * GitHub's clock for them (.github/workflows/subnet-feed.yml) is as late as the other one. */
-const CLOCKS = [["whales/tick", CLOCK, DUE_S], ["news/tick", "clock:news", 280]] as const;
-/** A server looks at the clock this often at most: the store counts every command. */
+// What the site does whether or not anybody is on it. Vercel's clock asks for it (vercel.json, Dec 30, 2026, on Pro; the
+// live site only): api/hub/whales/tick every twelve minutes (the members' numbers made ready, whale moves to Discord,
+// notifications to phones), api/hub/news/tick every minute (what the teams post on X, to Discord's #subnet-feed). Until
+// then it was GitHub's clock, which came five times in two days and never once for the posts.
+// Should that clock stop, whoever has the site open asks for what is overdue. This file stays light: the prices' route
+// imports it.
+export type Turn = "whales/tick" | "news/tick";
+/** Each turn's key, gone when the turn is overdue: after so many seconds. */
+const CLOCKS: Record<Turn, readonly [key: string, due: number]> = { "whales/tick": ["clock", 1_500], "news/tick": ["clock:news", 900] };
+/** A server looks at the clock this often at most, and winds it no more often: the store counts every command. */
 const LOOK_MS = 300_000;
 let next = 0;
+const wound = new Map<Turn, number>();
 
-/** The turn is being taken: nobody else has to for a while. Never throws. */
-export async function windClock(): Promise<void> {
-  if (storeOpen) await storeRun([["SET", CLOCK, 1, "EX", DUE_S]]).catch(() => null);
+/** The turn is being taken: nobody else has to for a while. How many seconds ago it was the last time; null: not known. Never throws. */
+export async function windClock(turn: Turn): Promise<number | null> {
+  const now = Date.now();
+  if (!storeOpen || now - (wound.get(turn) ?? 0) < LOOK_MS) return null;
+  wound.set(turn, now);
+  const [key, due] = CLOCKS[turn];
+  const [was] = await storeRun([["SET", key, now, "EX", due, "GET"]]).catch(() => [null]);
+  const ago = Math.round((now - Number(was ?? 0)) / 1000);
+  // no longer ago than the key lives; anything else was not written here
+  return ago >= 0 && ago <= due ? ago : null;
 }
 
 /** Asks for what is overdue, after the visitor has been answered. The live site only. */
@@ -28,9 +35,10 @@ export function keepTime(): void {
   next = Date.now() + LOOK_MS;
   after(async () => {
     try {
-      const mine = await storeRun(CLOCKS.map(([, key, due]) => ["SET", key, 1, "NX", "EX", due]));
+      const turns = Object.entries(CLOCKS);
+      const mine = await storeRun(turns.map(([, [key, due]]) => ["SET", key, Date.now(), "NX", "EX", due]));
       // each runs in a server of its own and goes on without this one
-      await Promise.all(CLOCKS.map(([at], i) => mine[i] === "OK" && fetch(`${SWARM_ORIGIN}/swarm/api/hub/${at}`, { signal: AbortSignal.timeout(20_000) })));
+      await Promise.all(turns.map(([turn], i) => mine[i] === "OK" && fetch(`${SWARM_ORIGIN}/swarm/api/hub/${turn}`, { signal: AbortSignal.timeout(20_000) })));
     } catch (e) {
       console.warn(`[hub] clock: ${(e as Error)?.message}`);
     }

@@ -3,7 +3,7 @@ import { getTermChart } from "@/lib/hub/sources-subnet-pages";
 
 // One chart of the members' terminal (Dec 28, 2026): the candles of a subnet, or of TAO at 0. The same candles stand on
 // that subnet's own page and on the price page, which anyone may read, so this may be read by anyone too, and the CDN
-// keeps an answer for ten minutes: a member who goes through twenty subnets reads what others have asked for already.
+// keeps an answer for five minutes: a member who goes through twenty subnets reads what others have asked for already.
 // One made of old readings (lib/hub/cached.ts) is kept for half a minute.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function GET(_: Request, { params }: { params: Promise<{ n: string 
   if (!/^(0|[1-9][0-9]{0,3})$/.test(n)) return json(404, { error: "no such chart" }, 0);
   try {
     const { got: chart, old } = await inHurry(() => getTermChart(Number(n)));
-    return chart ? json(200, chart, old ? 30 : 600) : json(404, { error: "no such chart" }, 300);
+    return chart ? json(200, chart, old ? 30 : 300) : json(404, { error: "no such chart" }, 300);
   } catch (e) {
     console.warn(`[hub] terminal chart ${n}: ${(e as Error)?.message}`);
     return json(503, { error: "no answer" }, 10);

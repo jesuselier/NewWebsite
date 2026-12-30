@@ -8,7 +8,7 @@ import Scores from "../../../../subnets/_views/Scores";
 
 // Reached only through proxy.ts, for a signed-in Swarm member (Dec 28, 2026). `pass` is the part of the address nobody
 // outside knows; any other one is a page that does not exist.
-export const revalidate = 1800;
+export const revalidate = 600;
 export const maxDuration = 60;
 
 export const metadata: Metadata = { title: "Bittensor Subnet Scores | Swarm", robots: { index: false, follow: false } };

@@ -483,7 +483,7 @@ test("built page: the search adds no subnet list to the HTML or the RSC payload,
   // 8.6 KB since the section drop downs (Dec 27, 2026): 18 links, in the sidebar and in the Menu; 9.3 KB with the
   // members' pages (Dec 28, 2026)
   assert.ok(side.length < 9600, `${side.length} B`);
-  // still static ISR at 1800 s
+  // still static ISR at 600 s
   const manifest = JSON.parse(readFileSync(new URL("../.next/prerender-manifest.json", import.meta.url), "utf8"));
-  assert.equal(manifest.routes[`/swarm/m/${dir.pathname.split("/").at(-2)}/hub`].initialRevalidateSeconds, 1800);
+  assert.equal(manifest.routes[`/swarm/m/${dir.pathname.split("/").at(-2)}/hub`].initialRevalidateSeconds, 600);
 });

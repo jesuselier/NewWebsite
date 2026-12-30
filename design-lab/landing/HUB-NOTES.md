@@ -9294,3 +9294,25 @@ Jesus: "optimize the website as a whole, make sure loading times are crisp for m
   it, on a phone as the finger lands (Chrome and Edge; Safari does nothing). Prefetched, never prerendered: that would run the page.
 - From tab to tab with the app already on the phone: painted in 0.2 to 0.4 s, the numbers there by 0.2 to 0.4 s, on that same
   slowed phone.
+
+## Dec 30, 2026: On Vercel Pro
+
+Jesus: "You can upgrade the site to take advantage of the fact I have vercel pro" / "Remember the main thing is the terminal".
+
+- Timers are Vercel's own (`vercel.json`, crons), the live site only: `news/tick` every minute (what the teams post on X, to
+  Discord), `whales/tick` every 12 minutes (the members' numbers made ready, whale moves, phone notifications). GitHub's clock
+  came five times in two days and never for the posts; its two workflows are gone. A visit still asks for a turn that is
+  overdue (`clock.ts`). Each tick says how many seconds ago the one before it was (`last`): that is how to see they come.
+- Numbers are read every 10 minutes, not every 30: the chain, the marks, TAO, the candles, and the Hub, price and subnet
+  pages. Whale wallets every 20 (one read is 11 MB from a public node). An open Terminal asks for new numbers every 5
+  minutes, not 10; prices, trades and news have their own quicker way, as before.
+- 12 minutes, not 10: a reading is stored up to a minute into a round, so a round every 10 would find it a little too new
+  every second time and the numbers would be 20 minutes old.
+- A bug this turned up: in a route Next hands out an entry past its time and reads the new one beside it, so the answers the
+  clock made were of the readings of the round before, and looked new. `patiently` (cached.ts) waits for the new ones; a page
+  somebody waits for still takes what is there (`quickly`, `inHurry`).
+- What it costs, at the most, around the clock: the Hub's page 176 write units of 8 KB each time, $3 a month; price and
+  subnets $2; the Data Cache $2; the ticks' run time $2. Every minute instead of every 10 would be ten times the first three.
+- The store (Upstash, free: 500,000 commands a month, each one in a pipeline counts): the ticks take about 210,000, an open
+  Terminal about 440 an hour for each warm server. `takeReady` asks for all its names in one command, and the accounts and the
+  clock are kept in memory between rounds.

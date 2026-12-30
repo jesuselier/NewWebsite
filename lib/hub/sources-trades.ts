@@ -20,8 +20,8 @@ const LOCK = "trades:lock";
 const SETTLE = 3;
 /** Read before the answer goes out when the last read is older than this: the browser's own list starts 30 blocks back. */
 const BEHIND = 20;
-/** Blocks in some 35 minutes. */
-const LATE = 175;
+/** Blocks in some 18 minutes. */
+const LATE = 90;
 const PART = 100;
 const KEEP_S = 3 * 86_400;
 const BLOCK_MS = 12_000;
@@ -102,7 +102,7 @@ export async function bookOf(n: number): Promise<Book> {
   return { block, at: state.at, from, more: !whole(state), trades: list.filter((t) => t[0] >= from) };
 }
 
-/** The past day's big trades of every subnet, as they were read last; `late`: longer ago than the half-hour's work goes. */
+/** The past day's big trades of every subnet, as they were read last; `late`: longer ago than the clock's work goes. */
 export async function bigTrades(): Promise<{ big: Big[]; late: boolean }> {
   if (!storeOpen) return { big: [], late: false };
   const [[state, list]] = (await storeRun([["HMGET", BOOK, "state", BIG]])) as [[unknown, unknown]];
@@ -110,7 +110,7 @@ export async function bigTrades(): Promise<{ big: Big[]; late: boolean }> {
   return { big: (parse<Big[]>(list) ?? []).filter((t) => t[4] >= day), late: behind(parse<State>(state)) > LATE };
 }
 
-/** The hours before, until `until`: after an answer, and with the half-hour's work. Never throws. */
+/** The hours before, until `until`: after an answer, and with the clock's work. Never throws. */
 export async function growBook(until: number): Promise<void> {
   if (storeOpen) await grow(until).catch((e) => console.warn(`[hub] trades: ${(e as Error)?.message}`));
 }

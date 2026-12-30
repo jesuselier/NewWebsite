@@ -171,7 +171,7 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   const DIR = "app/(swarm)/swarm/subnets/";
   const list = read(`${DIR}page.tsx`);
   const one = read(`${DIR}[slug]/page.tsx`);
-  for (const src of [list, one]) assert.match(src, /export const revalidate = 1800;/);
+  for (const src of [list, one]) assert.match(src, /export const revalidate = 600;/);
   // what is on them is a view each, the same one for a member with more in it (Dec 28, 2026, "gated")
   const views = [read(`${DIR}_views/SubnetList.tsx`), read(`${DIR}_views/SubnetOne.tsx`)];
   for (const src of views) {
@@ -200,7 +200,7 @@ test("no cached function reads through another one: Next skips the Data Cache in
 test("a build never waits on the chain for a subnet's page: none is made at build, and a failed read there would stop the deploy", () => {
   const page = read("app/(swarm)/swarm/subnets/[slug]/page.tsx");
   assert.match(page, /export function generateStaticParams\(\): \{ slug: string \}\[\] \{\s*return \[\];\s*\}/);
-  assert.match(page, /export const revalidate = 1800;/);
+  assert.match(page, /export const revalidate = 600;/);
 });
 
 // ---------- what to know (Dec 27, 2026)

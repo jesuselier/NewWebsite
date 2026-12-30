@@ -67,7 +67,7 @@ function archiveRpc(budgetMs: number): Rpc {
 
 const all = <T>(jobs: (() => Promise<T>)[]): Promise<T[]> => Promise.all(jobs.map((j) => j()));
 
-// ---------- 1H, 4H and 1D: every half hour (10 minutes until Dec 28, 2026: the page's revalidate, which Next lowers to the
+// ---------- 1H, 4H and 1D: every 10 minutes (the page's revalidate, which Next lowers to the
 // shortest entry its render reads, app/(swarm)/swarm/hub/page.tsx), about 13 POSTs (2 to 11 s cold, the four price
 // calls at once). The flows add three of them and no round trip: the netuid list goes with the anchors' times, the
 // head's per-subnet maps and the 1D anchor's and 7-day block's maps (one POST, two calls) with the price calls, and
@@ -97,7 +97,7 @@ const recentCached = cached(
     return sized("btrecent", { data, asOf: built.asOf });
   },
   ["hub-bt-recent-v9"],
-  { revalidate: 1800, tags: ["hub-bt-recent"] },
+  { revalidate: 600, tags: ["hub-bt-recent"] },
 );
 
 // ---------- Identities: once an hour from the public node (lite fallback), 3 to 4 POSTs, 1 s apart.
@@ -121,7 +121,7 @@ export const getSubnetRecent = cache((): Promise<SourceResult<SubnetRecent>> => 
 /** Every subnet's checked logo URL and links, by netuid (the screener's logos, the subnet chart's links). */
 export const getSubnetIdentities = cache((): Promise<SourceResult<Identities>> => settle("bittensor", "Bittensor chain", () => identityCached(), "bt-identity"));
 
-// ---------- Subnet shorts (Dec 16, 2026): every half hour, the page's own window (page.tsx: Next lowers the page's
+// ---------- Subnet shorts (Dec 16, 2026): every 10 minutes, the page's own window (page.tsx: Next lowers the page's
 // revalidate to the shortest entry its render reads, so this one may not be shorter), from the public node with the
 // lite fallback, head state only: 3 POSTs (the head and runtime version; the header, the plain Lending items and the
 // Positions keys; the Positions values, the cap counters, market_v2 per subnet, position and quote per short), 37 calls
@@ -139,7 +139,7 @@ const shortsCached = cached(
     return sized("btshorts", { data, asOf: data.ts });
   },
   ["hub-bt-shorts-v2"],
-  { revalidate: 1800, tags: ["hub-bt-shorts"] },
+  { revalidate: 600, tags: ["hub-bt-shorts"] },
 );
 
 /** Every open short on the chain (Subnet shorts), once per page render; its time is the read block's. */

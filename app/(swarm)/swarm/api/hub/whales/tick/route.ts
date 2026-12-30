@@ -10,8 +10,8 @@ import { factsTick } from "@/lib/hub/sources-subnet-facts";
 import { getAccounts, getRepos } from "@/lib/hub/sources-subnet-pages";
 import { growBook } from "@/lib/hub/sources-trades";
 
-// Called every half hour by .github/workflows/whale-alerts.yml (Dec 28, 2026), or by a visit when that did not come
-// (lib/hub/clock.ts): makes the members' numbers again before
+// Called every twelve minutes by Vercel's clock (vercel.json; GitHub's until Dec 30, 2026), or by a visit when that did
+// not come (lib/hub/clock.ts): makes the members' numbers again, of new readings, before
 // anyone asks for them (lib/hub/ready.ts), tells Swarm's Discord about new moves over $100,000 (lib/hub/whaleAlerts.ts) and
 // the members' phones about what they hold (lib/hub/bagAlerts.ts), and reads twice a day when each team last changed its
 // code (lib/hub/sources-code.ts) and posted on X (lib/hub/sources-posts.ts), and each time what they posted (sources-news.ts). Then
@@ -19,14 +19,14 @@ import { growBook } from "@/lib/hub/sources-trades";
 // Anyone may call it: it takes nothing, says nothing but how it went, and a second call finds nothing left to do.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 180;
 
 const HEAD = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
 export async function GET(): Promise<Response> {
-  const until = Date.now() + 45_000;
+  const until = Date.now() + 100_000;
   try {
-    await windClock();
+    const last = await windClock("whales/tick");
     const desk = await deskTick();
     // the teams' code and posts last: none of the rest waits for GitHub or X
     const code = getRepos().then((repos) => codeTick(repos, until)).catch(() => 0);
@@ -36,7 +36,7 @@ export async function GET(): Promise<Response> {
     const news = posts.then(async () => newsTick(await teams, until)).catch(() => 0);
     // the subnets' trades since the last time (lib/hub/sources-trades.ts), once this is answered
     after(() => Promise.all([growBook(until + 8_000), newsLooks()]));
-    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code, ...(newsOn() ? { posts: await posts, news: await news } : { posts: "off", news: "off" }), feed: feedState(), signals: await signalsState() }, { headers: HEAD });
+    return Response.json({ last, alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code, ...(newsOn() ? { posts: await posts, news: await news } : { posts: "off", news: "off" }), feed: feedState(), signals: await signalsState() }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);
     return Response.json({ alerts: "failed" }, { status: 503, headers: HEAD });

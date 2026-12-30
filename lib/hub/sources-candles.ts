@@ -14,14 +14,14 @@ import { DAY, packPrice, packVol, seedPoints, sinceAfter, unpackPrice, unpackVol
 // The subnet pages' readings (Dec 26, 2026, lib/hub/subnetCandles.ts): the committed seed, then every hour since it, then
 // Trending's readings of the last day (about every 10 minutes, already in the Data Cache), then the snapshot's price now.
 //
-//   hub-sub-since-v1    everything since the seed in one entry (packed as the seed is), one for every half hour of the
-//                       clock: what a page reads, so 144 pages cost one lookup each, not one an hour of history. The
-//                       first page of a half hour finds none, and what it gathers can take 15 s; whoever waits for a
-//                       page takes the half hour's before it, from the store (Dec 30, 2026)
+//   hub-sub-since-v1    everything since the seed in one entry (packed as the seed is), one for every ten minutes of the
+//                       clock (half an hour until Dec 30, 2026): what a page reads, so 144 pages cost one lookup each, not one an hour of history. The
+//                       first page after that finds none, and what it gathers can take 15 s; whoever waits for a
+//                       page takes the one before it, from the store (Dec 30, 2026)
 //   hub-sub-hour-v1     every subnet's price and traded counter at ONE block, a multiple of 300: kept for good (a
 //                       finalized block never changes), about 5 KB
 //   hub-sub-day-v1      24 of those hours together, once all are read: kept for good, about 60 KB
-//   hub-hl-tao-1h-v2    TAO's hourly dollar candles over the last 92 days (Hyperliquid), half an hour, about 75 KB (v2,
+//   hub-hl-tao-1h-v2    TAO's hourly dollar candles over the last 92 days (Hyperliquid), ten minutes, about 75 KB (v2,
 //                       Dec 28, 2026: with the high and the low, for the price page's chart)
 //
 // A new hour is read from the public node while it still has the block (about 50 minutes), else from the archive, in
@@ -156,8 +156,10 @@ async function gather(head: number): Promise<Since> {
   return out;
 }
 
-const SLOT_MS = 1_800_000;
-// what this instance has for the half hour now, gathered or looked up
+const SLOT_MS = 600_000;
+/** The last ones gathered are not old yet: the clock comes round every twelve minutes (vercel.json). */
+const SLOTS = 2;
+// what this instance has for the ten minutes now, gathered or looked up
 let stash: { slot: number; since: Since } | null = null;
 let gathering: Promise<Since> | null = null;
 const sinceCached = cached(
@@ -169,18 +171,18 @@ const sinceCached = cached(
   { revalidate: 3600, tags: ["hub-sub-since"] },
 );
 
-/** The last ones gathered, for whoever cannot wait for this half hour's (Dec 30, 2026). */
+/** The last ones gathered, for whoever cannot wait for these ten minutes' (Dec 30, 2026). */
 const LAST = "since";
 async function lastSince(slot: number): Promise<Since | null> {
   // this server's own, unless it slept since
-  if (stash && slot - stash.slot <= 1) return stash.since;
+  if (stash && slot - stash.slot <= SLOTS) return stash.since;
   const [kept] = await takeReady([LAST]);
   if (!kept && !stash) return null;
-  if (!kept || kept.at < (slot - 1) * SLOT_MS) gaveOld();
+  if (!kept || kept.at < (slot - SLOTS) * SLOT_MS) gaveOld();
   return kept ? sinceAfter(JSON.parse(kept.body) as Since, seed.t.at(-1) ?? 0) : stash!.since;
 }
 
-/** This half hour's readings from the nodes, once at a time, and kept for the other pages and servers. */
+/** These ten minutes' readings from the nodes, once at a time, and kept for the other pages and servers. */
 const gatherNow = (head: number, slot: number): Promise<Since> =>
   (gathering ??= gather(head)
     .then(async (since) => {
@@ -221,7 +223,7 @@ const rateCached = cached(
     return sized("taohour", { data: rows, asOf: now });
   },
   ["hub-hl-tao-1h-v2"],
-  { revalidate: 1800, tags: ["hub-hl-tao-1h"] },
+  { revalidate: 600, tags: ["hub-hl-tao-1h"] },
 );
 
 /** TAO's hourly dollar candles of the last 92 days, oldest first (empty: not read), once per page render. */
@@ -251,7 +253,7 @@ export type CandleBook = {
 export const getCandleBook = cache(async (): Promise<CandleBook> => {
   // the screener's own three readings (1H, 4H and 1D back, one archive read for all): what a new deploy has at once. The
   // archive hands over the hours a few at a time, and until the one from a day ago was in, every "24 hours" stood empty
-  // and the subnet list said "0 up 0 down" (Dec 29, 2026). Added here, not in the half hour's entry, which may be older.
+  // and the subnet list said "0 up 0 down" (Dec 29, 2026). Added here, not in the ten minutes' entry, which may be older.
   // It is asked for beside the rest and waited for only so long: the screener gives the whole book 20 seconds.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const recentSoon = Promise.race([

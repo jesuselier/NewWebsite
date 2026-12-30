@@ -18,9 +18,9 @@ export function useNows(view: TermView): { usd: number | null; unit: "usd" | "ta
   return { usd, unit, at, live: (r) => ({ px: r.px === null ? null : (fresh?.prices.get(r.n) ?? r.px), usd, unit, at }) };
 }
 
-const KEEP_MS = 600_000;
+const KEEP_MS = 300_000;
 const got = new Map<number, { at: number; read: Promise<ChartData>; /** Once it is there: shown at once, not a moment later. */ data?: ChartData }>();
-/** One chart's candles, asked once in ten minutes whichever tiles show them. */
+/** One chart's candles, asked once in five minutes whichever tiles show them. */
 function chart(n: number): Promise<ChartData> {
   const was = got.get(n);
   if (was && Date.now() - was.at < KEEP_MS) return was.read;

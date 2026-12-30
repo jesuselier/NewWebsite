@@ -11,7 +11,7 @@ process.env.KV_REST_API_URL = "https://store.test";
 process.env.KV_REST_API_TOKEN = "t";
 register("./hub-node-hooks.mjs", import.meta.url);
 
-/** A store that answers GET and SET, and can be made to fail. */
+/** A store that answers MGET and SET, and can be made to fail. */
 const kept = new Map();
 let down = false;
 const asked = [];
@@ -19,7 +19,7 @@ globalThis.fetch = async (url, init) => {
   if (down) throw new Error("no store");
   const commands = JSON.parse(init.body);
   asked.push(...commands);
-  return Response.json(commands.map(([c, k, v]) => ({ result: c === "GET" ? (kept.get(k) ?? null) : (kept.set(k, v), "OK") })));
+  return Response.json(commands.map(([c, k, ...v]) => ({ result: c === "MGET" ? [k, ...v].map((x) => kept.get(x) ?? null) : (kept.set(k, v[0]), "OK") })));
 };
 const { putReady, takeReady } = await import("../lib/hub/ready.ts");
 
@@ -30,6 +30,7 @@ test("what one server made, the next one hands out: the text and when it was mad
   assert.deepEqual([set[0], set[1], set[3], set[4]], ["SET", "smart:local:ready:desk:whales", "EX", 172_800]);
   assert.ok(set[2].length < body.length / 4, "packed");
   assert.deepEqual(await takeReady(["desk:whales", "desk:terminal"]), [{ at: 1_798_000_000_000, body }, null]);
+  assert.deepEqual(asked.slice(1), [["MGET", "smart:local:ready:desk:whales", "smart:local:ready:desk:terminal"]], "one command for both: the store counts each");
 });
 
 test("without the store a page is slower, never wrong: nothing is thrown", async () => {
@@ -48,7 +49,7 @@ test("without the store a page is slower, never wrong: nothing is thrown", async
 
 test("an old answer is handed out and a new one made after it, never while somebody waits", () => {
   const desk = read("lib/hub/sources-desk.ts");
-  assert.match(desk, /if \(!last\) return again\(page\);\n {2}if \(old\(last\)\) after\(\(\) => again\(page\)\);\n {2}return last;/);
+  assert.match(desk, /if \(!last\) return again\(page, true\);\n {2}if \(old\(last\)\) after\(\(\) => again\(page\)\);\n {2}return last;/);
   const facts = read("lib/hub/sources-subnet-facts.ts");
   assert.match(facts, /const \[ready\] = await takeReady\(\[readyFacts\(netuid\)\]\);/);
   // the pages a member opens ask for the last reading first

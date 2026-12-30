@@ -34,44 +34,46 @@ const MIN = 60 * SEC;
 const HOUR = 60 * MIN;
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
-/** Each source's cache window (how old its data can be at render), Dec 28, 2026. */
-const WINDOWS = { marks: 30 * MIN, tao: 30 * MIN, bittensor: 30 * MIN, bthist: HOUR, sentiment: HOUR, btroot: HOUR, btnet: 24 * HOUR };
+/** Each source's cache window (how old its data can be at render), Dec 15, 2026. */
+const WINDOWS = { marks: 10 * MIN, tao: 10 * MIN, bittensor: 10 * MIN, bthist: HOUR, sentiment: HOUR, btroot: HOUR, btnet: 24 * HOUR };
 
 test("one age-note threshold per cached source, several times its cache window", () => {
   // TAO's funding history (funding, Dec 14, 2026) went with the TAO perp panel on Dec 15, 2026, and the whale read
   // (whales) once neither the Whale tracker nor the TAO perp panel was left to read it (release candidate rel7)
   assert.deepEqual(Object.keys(AGE_NOTE_AFTER).sort(), ["bittensor", "bthist", "btnet", "btroot", "marks", "sentiment", "tao"]);
-  assert.deepEqual(AGE_NOTE_AFTER, { marks: 90 * MIN, tao: 90 * MIN, bittensor: 90 * MIN, bthist: 3 * HOUR, sentiment: 3 * HOUR, btroot: 3 * HOUR, btnet: 26 * HOUR });
-  // the marks, tao and the chain are read every half hour since Dec 28, 2026 (the page's revalidate), the archive, sentiment and the root metagraph every hour
+  // the marks 30 minutes since Dec 15, 2026 (10 when they were read every minute)
+  assert.deepEqual(AGE_NOTE_AFTER, { marks: 30 * MIN, tao: 30 * MIN, bittensor: 30 * MIN, bthist: 3 * HOUR, sentiment: 3 * HOUR, btroot: 3 * HOUR, btnet: 26 * HOUR });
+  // the marks, tao and the chain are read every 10 minutes since Dec 15, 2026 (the page's revalidate; the marks every
+  // minute and tao and the chain every 5 minutes before), the archive, sentiment and the root metagraph every hour
   for (const [id, window] of Object.entries(WINDOWS)) {
     if (id === "btnet") continue;
     assert.ok(AGE_NOTE_AFTER[id] >= 3 * window, `${id}: the note waits for at least three missed reads`);
   }
 });
 
-test("no age note in normal running on a half hour page: the data's cache window plus the copy's time on screen stays under every threshold", () => {
+test("no age note in normal running on a 10 minute page: the data's cache window plus the copy's time on screen stays under every threshold", () => {
   // the longest a copy stays on screen in normal running: the revalidate, the margin before the ask, the regeneration
   // the ask may wait for, and a render as long as the page's maxDuration (60 s)
   const onScreen = REFRESH_EVERY_MS + STALE_MARGIN_MS + REGEN_WAIT_MS + 60 * SEC;
-  assert.equal(onScreen, 1_885 * SEC);
+  assert.equal(onScreen, 685 * SEC);
   for (const [id, window] of Object.entries(WINDOWS)) {
     assert.ok(window + onScreen < AGE_NOTE_AFTER[id], `${id}: ${(window + onScreen) / MIN} min in normal running, note after ${AGE_NOTE_AFTER[id] / MIN} min`);
   }
-  // step by step: data up to its window old at render, a copy loaded at once and kept 29 minutes, then 31.4 minutes
+  // step by step: data up to its window old at render, a copy loaded at once and kept 9 minutes, then 11.4 minutes
   const rendered = 1_796_000_000_000;
   for (const [id, window] of Object.entries(WINDOWS)) {
     for (const atRender of [0, window]) {
       const asOf = rendered - atRender;
       assert.equal(showAgeNote(id, asOf, rendered, rendered + SEC, rendered), false, `${id} at render`);
-      assert.equal(showAgeNote(id, asOf, rendered, rendered + SEC, rendered + 29 * MIN), false, `${id}, a copy 29 minutes old`);
+      assert.equal(showAgeNote(id, asOf, rendered, rendered + SEC, rendered + 9 * MIN), false, `${id}, a copy 9 minutes old`);
       assert.equal(showAgeNote(id, asOf, rendered, rendered + SEC, rendered + onScreen), false, `${id}, a copy at its longest on screen`);
     }
   }
   // a source that really fails keeps its last entry with its own time: the note still shows, at render when the
   // source was already behind then, else once the threshold passes on screen
-  assert.equal(showAgeNote("tao", rendered - 91 * MIN, rendered, rendered + SEC, rendered), true);
-  assert.equal(showAgeNote("marks", rendered - 85 * MIN, rendered, rendered + SEC, rendered + 4 * MIN), false);
-  assert.equal(showAgeNote("marks", rendered - 85 * MIN, rendered, rendered + SEC, rendered + 5 * MIN), true);
+  assert.equal(showAgeNote("tao", rendered - 31 * MIN, rendered, rendered + SEC, rendered), true);
+  assert.equal(showAgeNote("marks", rendered - 25 * MIN, rendered, rendered + SEC, rendered + 4 * MIN), false);
+  assert.equal(showAgeNote("marks", rendered - 25 * MIN, rendered, rendered + SEC, rendered + 5 * MIN), true);
   assert.equal(showAgeNote("sentiment", rendered - 3 * HOUR, rendered, rendered + SEC, rendered), true);
 });
 
@@ -102,12 +104,12 @@ test("the age note: absolute in the server HTML and at hydration, relative after
 
 test("the note shows for data that was old at render at once, and for an old CDN copy only after the catch-up window", () => {
   const rendered = 1_796_000_000_000;
-  // the source itself is behind: old at render, so the note is in the server HTML and stays (the marks'
-  // note comes at 90 minutes)
-  assert.equal(showAgeNote("marks", rendered - 100 * MIN, rendered, rendered, rendered), true);
-  // a copy rendered 100 minutes ago with fresh data then: loaded now, its data is 101 minutes old, but a newer copy is
+  // the source itself is behind: old at render, so the note is in the server HTML and stays (40 minutes since the
+  // marks' note moved to 30 minutes, Dec 15, 2026; 20 when it was 10)
+  assert.equal(showAgeNote("marks", rendered - 40 * MIN, rendered, rendered, rendered), true);
+  // a copy rendered 40 minutes ago with fresh data then: loaded now, its data is 41 minutes old, but a newer copy is
   // on its way, so no note for CATCH_UP_MS (it would only flash)
-  const loaded = rendered + 100 * MIN;
+  const loaded = rendered + 40 * MIN;
   assert.equal(showAgeNote("marks", rendered - MIN, rendered, loaded, loaded + 2 * SEC), false);
   assert.equal(showAgeNote("marks", rendered - MIN, rendered, loaded, loaded + CATCH_UP_MS - 1), false);
   assert.equal(showAgeNote("marks", rendered - MIN, rendered, loaded, loaded + CATCH_UP_MS), true);
@@ -129,11 +131,11 @@ test("the Bittensor section's TAO price: a recent mark, else the oracle, else th
 
 test("refresh plan: an old copy is asked again 1.5 s after load, then a few seconds apart until a recent copy arrives", () => {
   const loaded = 1_796_000_000_000;
-  const rendered = loaded - 40 * MIN;
+  const rendered = loaded - 20 * MIN;
   assert.equal(FIRST_ASK_MS, 1_500);
   assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: rendered, lastAskAt: null, retries: 0 }), FIRST_ASK_MS);
   assert.equal(nextAskIn({ now: loaded + 5 * SEC, loadedAt: loaded, renderedAt: rendered, lastAskAt: null, retries: 0 }), 0, "overdue: at once");
-  // after each ask that left the old copy on screen: 3, 5, 10, 15, 20, 30 s, then every half hour (REFRESH_EVERY_MS)
+  // after each ask that left the old copy on screen: 3, 5, 10, 15, 20, 30 s, then every 10 minutes (REFRESH_EVERY_MS)
   assert.deepEqual([...RETRY_GAPS_MS], [3_000, 5_000, 10_000, 15_000, 20_000, 30_000]);
   let at = loaded + FIRST_ASK_MS;
   const gaps = [];
@@ -146,36 +148,36 @@ test("refresh plan: an old copy is asked again 1.5 s after load, then a few seco
   // these asks refresh at once, even while the CDN is regenerating
   assert.equal(catchingUp({ now: loaded + FIRST_ASK_MS, loadedAt: loaded, renderedAt: rendered, lastAskAt: null }), true);
   assert.equal(catchingUp({ now: loaded + 10 * SEC, loadedAt: loaded, renderedAt: rendered, lastAskAt: loaded + FIRST_ASK_MS }), true);
-  // a copy between 30 and 31 minutes old at load (past the page's revalidate, under RECENT_COPY_MS): one quick ask,
-  // then the half hour rhythm
+  // a copy between 10 and 11 minutes old at load (past the page's revalidate, under RECENT_COPY_MS): one quick ask,
+  // then the 10 minute rhythm (1 and 2 minutes when the page's revalidate was 60 s)
   const r2 = loaded - REFRESH_EVERY_MS - 30 * SEC;
   assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: r2, lastAskAt: null, retries: 0 }), FIRST_ASK_MS);
   assert.equal(catchingUp({ now: loaded + FIRST_ASK_MS, loadedAt: loaded, renderedAt: r2, lastAskAt: null }), true);
   assert.equal(catchingUp({ now: loaded + 20 * SEC, loadedAt: loaded, renderedAt: r2, lastAskAt: loaded + FIRST_ASK_MS }), false);
-  // a copy 90 s old at load is a current copy now: no quick ask, the first when it turns half an hour old
+  // a copy 90 s old at load is a current copy now: no quick ask, the first when it turns 10 minutes old
   const r3 = loaded - 90 * SEC;
   assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: r3, lastAskAt: null, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS - 90 * SEC);
   assert.equal(catchingUp({ now: loaded + FIRST_ASK_MS, loadedAt: loaded, renderedAt: r3, lastAskAt: null }), false);
 });
 
-test("refresh plan: about once every half hour while visible, 15 s after the copy turns half an hour old, 15 s to 1,825 s apart", () => {
+test("refresh plan: about once every 10 minutes while visible, 15 s after the copy turns 10 minutes old, 15 s to 625 s apart", () => {
   const loaded = 1_796_000_000_000;
   assert.equal(STALE_MARGIN_MS, 15 * SEC);
-  // a copy rendered 10 s before load: first ask when it turns 1,815 s old (revalidate counts from the store, the
-  // render's end, about 8 s after renderedAt on Vercel and 13 s on next start: 1,815 s is past it either way)
-  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null, retries: 0 }), 1_805 * SEC);
-  assert.equal(catchingUp({ now: loaded + 1_805 * SEC, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null }), false, "a normal ask waits for a regenerating CDN");
-  // a new copy (rendered 8 s after the ask) arrived: the next ask when it turns 1,815 s old
-  const ask = loaded + 1_805 * SEC;
+  // a copy rendered 10 s before load: first ask when it turns 615 s old (revalidate counts from the store, the
+  // render's end, about 8 s after renderedAt on Vercel and 13 s on next start: 615 s is past it either way)
+  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null, retries: 0 }), 605 * SEC);
+  assert.equal(catchingUp({ now: loaded + 605 * SEC, loadedAt: loaded, renderedAt: loaded - 10 * SEC, lastAskAt: null }), false, "a normal ask waits for a regenerating CDN");
+  // a new copy (rendered 8 s after the ask) arrived: the next ask when it turns 615 s old
+  const ask = loaded + 605 * SEC;
   const fresh = ask + 8 * SEC;
-  assert.equal(nextAskIn({ now: ask + 12 * SEC, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), fresh + 1_815 * SEC - (ask + 12 * SEC));
-  // the ask brought the same copy back (the CDN was slow): asked again MIN_GAP_MS later, not half an hour later
+  assert.equal(nextAskIn({ now: ask + 12 * SEC, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), fresh + 615 * SEC - (ask + 12 * SEC));
+  // the ask brought the same copy back (the CDN was slow): asked again MIN_GAP_MS later, not 10 minutes later
   const same = loaded - 10 * SEC;
   assert.equal(nextAskIn({ now: ask + 11 * SEC, loadedAt: loaded, renderedAt: same, lastAskAt: ask, retries: 0 }), MIN_GAP_MS - 11 * SEC);
-  // a browser clock far behind the server's (renderedAt looks in the future): 1,815 s after load, then at most 1,825 s
-  // between asks (the half hour, the margin and the regeneration wait)
-  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded + 60 * MIN, lastAskAt: null, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS);
-  assert.equal(nextAskIn({ now: ask, loadedAt: loaded, renderedAt: loaded + 60 * MIN, lastAskAt: ask, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS + REGEN_WAIT_MS);
+  // a browser clock far behind the server's (renderedAt looks in the future): 615 s after load, then at most 625 s
+  // between asks (the 10 minutes, the margin and the regeneration wait)
+  assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded + 30 * MIN, lastAskAt: null, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS);
+  assert.equal(nextAskIn({ now: ask, loadedAt: loaded, renderedAt: loaded + 30 * MIN, lastAskAt: ask, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS + REGEN_WAIT_MS);
   // 5 minutes behind: never later than that cap either
   assert.equal(nextAskIn({ now: loaded, loadedAt: loaded, renderedAt: loaded + 5 * MIN, lastAskAt: null, retries: 0 }), REFRESH_EVERY_MS + STALE_MARGIN_MS);
   assert.ok(nextAskIn({ now: ask, loadedAt: loaded, renderedAt: loaded + 5 * MIN, lastAskAt: ask, retries: 0 }) <= REFRESH_EVERY_MS + STALE_MARGIN_MS + REGEN_WAIT_MS);
@@ -195,17 +197,17 @@ test("refresh plan: about once every half hour while visible, 15 s after the cop
       cycle.push(t);
     }
     const gaps = cycle.slice(1).map((x, i) => x - cycle[i]);
-    assert.ok(gaps.every((g) => g >= 1_815 * SEC && g <= 1_825 * SEC), `about 1,815 s apart: ${gaps}`);
+    assert.ok(gaps.every((g) => g >= 615 * SEC && g <= 625 * SEC), `about 615 s apart: ${gaps}`);
   }
-  // back after 31 or 60 minutes away (no timer ran while hidden): at once; after 5 minutes away, not yet due
-  assert.equal(nextAskIn({ now: ask + 31 * MIN, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), 0);
-  assert.equal(nextAskIn({ now: ask + 60 * MIN, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), 0);
+  // back after 11 or 20 minutes away (no timer ran while hidden): at once; after 5 minutes away, not yet due
+  assert.equal(nextAskIn({ now: ask + 11 * MIN, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), 0);
+  assert.equal(nextAskIn({ now: ask + 20 * MIN, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }), 0);
   assert.ok(nextAskIn({ now: ask + 5 * MIN, loadedAt: loaded, renderedAt: fresh, lastAskAt: ask, retries: 0 }) > 4 * MIN);
   // never negative, and the copy thresholds are what the page's ISR window implies: old past the revalidate, still
   // old a minute after it (as 60 s and 120 s were for revalidate 60)
   assert.equal(OLD_COPY_MS, REFRESH_EVERY_MS);
   assert.equal(RECENT_COPY_MS, REFRESH_EVERY_MS + MIN);
-  assert.equal(RECENT_COPY_MS, 31 * MIN);
+  assert.equal(RECENT_COPY_MS, 11 * MIN);
 });
 
 test("the CDN still holding the copy on screen (its Age): no download, asked again later", () => {

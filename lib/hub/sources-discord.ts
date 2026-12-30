@@ -34,9 +34,9 @@ const feedCached = cached(
     return sized("discord-announce", { posts, asOf });
   },
   ["hub-discord-announce-v1"],
-  // half an hour, the page's revalidate (10 minutes until Dec 28, 2026): the page reads it in its render, and Next lowers the
-  // page's revalidate to the shortest entry the render reads (tests/hub-cadence.test.mjs)
-  { revalidate: 1800, tags: ["hub-discord"] },
+  // 10 minutes, as the page is made again: the page reads it in its render, and Next lowers the
+  // page's own time to the shortest entry the render reads (tests/hub-cadence.test.mjs)
+  { revalidate: 600, tags: ["hub-discord"] },
 );
 
 // keyed by the user id (its argument): one entry per signature, read once a day; an unknown user (404) is kept as null

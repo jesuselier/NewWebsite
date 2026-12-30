@@ -3,13 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-const EVERY_MS = 30 * 60_000;
+const EVERY_MS = 10 * 60_000;
 /** When a copy made of old readings asks for the next one, in seconds: the first time starts it, the second mostly has it. */
 const SOON_S = [6, 10, 20, 45];
 
 /**
  * A members' page left open asks for its own newer copy (Jesus, Dec 28, 2026: "it should be often enough people can use
- * the info like a trading terminal"): when it is half an hour old, and at once when the tab comes back to it older than
+ * the info like a trading terminal"): when it is ten minutes old, and at once when the tab comes back to it older than
  * that. The prices and the trades between two copies are live already (livePoll.ts, tapeStore.ts). `at`: when the
  * page's numbers were read. `soon`: it was made at once, of old readings (lib/hub/cached.ts quickly), and new ones are
  * being read.
