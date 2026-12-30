@@ -12,6 +12,7 @@ import EditBar from "../_components/EditBar";
 import TerminalDesk from "../_components/TerminalDesk";
 import "../../trending/_components/trending.css";
 import "../../portfolio/_components/portfolio.css";
+import "../../portfolio/_components/worth.css";
 import "../_components/terminal.css";
 
 // The members' terminal (Dec 28, 2026). joinswarm.ai/terminal shows members this, and everyone else terminal/page.tsx.

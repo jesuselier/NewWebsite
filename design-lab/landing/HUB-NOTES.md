@@ -9417,3 +9417,15 @@ Jesus: "optimizations for site recommend", then "ok go for it" to the first four
 - **Outage line.** The live prices are asked for by the page's own first script (`deskAsk.ts` liveScript, taken by `livePoll.ts`), not after all the code has run, and html[data-still] keeps the line's room (`_member/StillRoom.tsx`): from the first paint when this browser saw the chain stand still in the past day, else as soon as the answer says so. Every page with live prices passes `live` to `GammaBarTop`.
 - **Found on the way.** A subnet too new for a chart left an empty box 484 px tall under its open row; the note is 96 px now.
 - Checked: every page on a phone and a computer, each kind of button pressed, no page error and nothing wider than the screen; scrolling holds 60 pictures a second on all of them.
+
+## Dec 30, 2026: Whale Watch, and a whale like a portfolio
+
+Jesus: "whale tracker I reckon needs to be updated to be more sleek", "easier to get to what the whales are holding, showcase it in an easy to understand manner / pull it up like their portfolio".
+
+- The page is a list and, beside it, the wallet that was tapped (`WhalePort.tsx`); the biggest one is there from the start. On a phone, and on every other page, the same thing is the window (`Sheet.tsx`). Its data is `useWhale.ts`.
+- A wallet has what a Portfolio has: worth in subnets, profit and its line over 24 hours, 7 or 30 days, holdings (share, profit since it was bought, more or less than before) and its trades. It is the Portfolio's own engine: `useTheirBags` in `useBags.ts`. No 90 days: a quarter of a busy wallet is minutes of asking the chain.
+- Of somebody else's wallet nothing is kept in the browser (`past.ts` writes only `myWallets()`), and as before no address is sent to us.
+- Its TAO is said apart and left out of the profit; coins that never were a five hundredth of it keep today's price and are not counted in its open profit.
+- The answer has every holding now (key `hub-bt-whales-v8`): it was cut at 40, and the biggest wallet, with a hundred, came out $800K short.
+- One row of choices for the list (Biggest, Adding, Selling, Moves, Starred) and one search. The three totals are a line of text. "How to read this" is gone; why a wallet is a likely team is said at its name.
+- What the page and the window share with the Portfolio is in `portfolio/_components/worth.css`.

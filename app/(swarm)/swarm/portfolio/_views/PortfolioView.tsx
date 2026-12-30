@@ -12,6 +12,7 @@ import "../../trending/_components/trending.css";
 import "../../terminal/_components/terminal.css";
 import Portfolio from "../_components/Portfolio";
 import "../_components/portfolio.css";
+import "../_components/worth.css";
 import SiteFoot from "../../_member/SiteFoot";
 
 // The members' Portfolio (Dec 28, 2026), the first page they see. joinswarm.ai/portfolio shows members this, and everyone

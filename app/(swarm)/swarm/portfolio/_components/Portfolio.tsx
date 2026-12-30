@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { bestWorst } from "@/lib/hub/bags";
 import { num, utcClock, utcDay } from "@/lib/hub/format";
 import type { TermView } from "@/lib/hub/terminal";
@@ -27,7 +27,7 @@ import { useAny } from "./Tiles";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
 import { useBags, type Bag } from "./useBags";
 import Wallets from "./Wallets";
-import WorthNow, { Hide, walletsWord } from "./WorthNow";
+import WorthNow, { Hide, Made, toneOf, walletsWord } from "./WorthNow";
 
 const UNITS = [
   { key: "usd", label: "USD" },
@@ -97,15 +97,6 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
       <Peek desk={{ view, whales }} />
     </div>
   );
-}
-
-const toneOf = (words: string): "up" | "dn" | "tm-flat" => (words.startsWith("+") ? "up" : words.startsWith("-") ? "dn" : "tm-flat");
-
-/** What was made in all: only once every entry behind it is known, for half of them would be a wrong number. Those that nobody can know are counted out. */
-function Made({ m, of, seeking, signed, children }: { m: { gain: number; known: number; of: number }; of: string; seeking: boolean; signed: (x: number) => string; children: ReactNode }) {
-  const part = `${m.known} of ${m.of} ${of}s`;
-  if (m.known < m.of && (seeking || !m.known)) return <><i className="wh-flat">{seeking ? "Reading" : "Not known"}</i>{seeking ? <small>{part}</small> : null}</>;
-  return <><b className={toneOf(signed(m.gain))}>{signed(m.gain)}</b><small>{m.known < m.of ? part : children}</small></>;
 }
 
 /** `span`: said under a gain that is over the chosen range, not since it was bought. */

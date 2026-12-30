@@ -39,7 +39,7 @@ test("what it holds now and what changed, the most worth first, its TAO apart", 
 });
 
 test("the address stays in the browser: the chain's own public nodes are asked, no route of ours", () => {
-  const use = read(`${A}whales/_components/useLook.ts`), box = read(`${A}_member/WalletLook.tsx`), ask = read(`${A}_member/walletAsk.ts`), sheet = read(`${A}whales/_components/Sheet.tsx`);
+  const use = read(`${A}whales/_components/useLook.ts`), box = read(`${A}_member/WalletLook.tsx`), ask = read(`${A}_member/walletAsk.ts`), sheet = ["Sheet.tsx", "WhalePort.tsx", "useWhale.ts"].map((f) => read(`${A}whales/_components/${f}`)).join("\n");
   assert.deepEqual([...(use + box + ask + sheet).matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ['"/swarm/api/hub/whales/names"'], "the whole list of names, never one wallet");
   for (const src of [use, box, ask, sheet]) assert.ok(!/searchParams|URLSearchParams|sendBeacon|history\.(?:push|replace)State|localStorage|sessionStorage/.test(src));
   assert.match(use, /bytesOf\(w\) !== null/);

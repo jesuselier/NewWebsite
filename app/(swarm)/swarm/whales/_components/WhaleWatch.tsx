@@ -1,22 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { NetRow } from "@/lib/hub/terminal";
 import { SPANS, flowOf, totalOf, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import Peek from "../../_member/Peek";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
+import { useNarrow } from "../../terminal/_components/store";
 import { Change, usePrices } from "./bits";
 import { useFollowed } from "./follow";
 import Moves from "./Moves";
 import Sheet, { type Look } from "./Sheet";
 import StarredShifts from "./StarredShifts";
 import WhaleList, { StarredList } from "./WhaleList";
+import WhalePort from "./WhalePort";
 
-const WHOSE = [
-  { key: "all", label: "All wallets" },
+const SHOWS = [
+  { key: "worth", label: "Biggest" },
+  { key: "added", label: "Adding" },
+  { key: "sold", label: "Selling" },
+  { key: "moves", label: "Moves" },
   { key: "mine", label: "Starred" },
 ] as const;
+type Show = (typeof SHOWS)[number]["key"];
 const UNITS = [
   { key: "usd", label: "USD" },
   { key: "tao", label: "TAO" },
@@ -37,56 +43,78 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
   return (
     <dl className="wh-sums">
       {cards.map((c) => <div key={c.key}><dt>{c.label}</dt><dd>{amount(c.worth)}</dd><dd><Change tao={c.by} amount={amount} /></dd></div>)}
-      <div className="wh-both"><dt>Moves over $100,000</dt><dd><Change tao={side(true)} amount={amount} none="None added" /></dd><dd><Change tao={side(false)} amount={amount} none="None sold" /></dd></div>
+      <div><dt>Moves over $100,000</dt><dd><Change tao={side(true)} amount={amount} none="None added" /></dd><dd><Change tao={side(false)} amount={amount} none="None sold" /></dd></div>
     </dl>
   );
 }
 
-/** Whale watch: the moves, then the biggest wallets; or the same of the wallets the member starred. The live trades are beside Trending (Jesus, Dec 28, 2026: "Live trades
-    should be by the trending tab"). */
+/**
+ * Whale watch: the wallets on the left, the one that was tapped on the right as its owner would see it, its subnets, its
+ * profit and its trades (Jesus, Dec 30, 2026: "needs to be updated to be more sleek" / "easier to get to what the whales are
+ * holding" / "pull it up like their portfolio"). The biggest one is there from the start. On a phone, and for a subnet, the window.
+ * The live trades are beside Trending (Dec 28, 2026: "Live trades should be by the trending tab").
+ */
 export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows: readonly NetRow[]; base: string }) {
-  const [whose, setWhose] = useState<(typeof WHOSE)[number]["key"]>("all");
-  const starred = useFollowed().length > 0;
+  const [show, setShow] = useState<Show>("worth");
+  const [find, setFind] = useState("");
   const [span, setSpan] = useState<SpanKey>("1d");
   const [look, setLook] = useState<Look | null>(null);
+  const narrow = useNarrow();
+  const [picked, setPicked] = useState(() => biggest(view));
+  const pane = useRef<HTMLElement>(null);
+  const starred = useFollowed().length > 0;
   const unit = useUnit(view.taoUsd !== null);
-  const onWallet = (w: string) => setLook({ w });
-  const onNet = (n: number) => setLook({ n });
+  const on = narrow ? null : picked;
+  const onLook = (next: Look | null) => {
+    if (narrow || !next?.w || next.n !== undefined) return setLook(next);
+    setLook(null);
+    setPicked(next.w);
+    pane.current?.scrollTo(0, 0);
+  };
+  const onWallet = (w: string) => onLook({ w });
+  const onNet = (n: number) => onLook({ n });
+  const q = find.trim();
   return (
     <>
-      <div className="wh-picks">
-        <Pick label="Which wallets" value={whose} options={WHOSE} onPick={setWhose} />
-        <Pick label="How far back" value={span} options={SPANS} onPick={setSpan} />
-        {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
+      <div className="wh-over">
+        <Totals view={view} span={span} />
+        <div className="wh-picks">
+          <Pick label="How far back" value={span} options={SHORT} onPick={setSpan} />
+          {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
+        </div>
       </div>
-      {whose === "mine" ? (
-        <>
-          <section className="wh-card wh-big wh-whales" aria-labelledby="wh-s">
-            <h2 id="wh-s">Starred wallets</h2>
-            <StarredList view={view} span={span} onWhale={onWallet} />
-          </section>
-          {starred ? (
-            <section className="wh-card wh-big" aria-labelledby="wh-c">
-              <h2 id="wh-c">What changed</h2>
-              <StarredShifts view={view} span={span} onWallet={onWallet} onNet={onNet} />
-            </section>
-          ) : null}
-        </>
-      ) : (
-        <>
-          <Totals view={view} span={span} />
-          <section className="wh-card wh-big" aria-labelledby="wh-m">
-            <h2 id="wh-m">Moves over $100,000</h2>
-            <Moves view={view} span={span} whole onWallet={onWallet} onNet={onNet} />
-          </section>
-          <section className="wh-card wh-big" aria-labelledby="wh-b">
-            <h2 id="wh-b">Biggest wallets</h2>
-            <WhaleList view={view} span={span} whole onWhale={onWallet} />
-          </section>
-        </>
-      )}
-      <Sheet view={view} rows={rows} look={look} base={base} onLook={setLook} />
+      <div className="wh-two">
+        <section className="wh-card wh-left" aria-label="Wallets">
+          <Pick wide label="Which wallets" value={show} options={SHOWS} onPick={(next) => { setFind(""); setShow(next); }} />
+          <label className="sg-find">
+            <span className="sr-only">Find a wallet by name or address</span>
+            <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or address" autoComplete="off" spellCheck={false} />
+          </label>
+          {!q && show === "moves" ? (
+            <>
+              <h2>Moves over $100,000</h2>
+              <Moves view={view} span={span} rows={20} whole on={on} onWallet={onWallet} onNet={onNet} />
+            </>
+          ) : !q && show === "mine" ? (
+            <>
+              <div className="wh-whales"><StarredList view={view} span={span} on={on} onWhale={onWallet} /></div>
+              {starred ? <><h2>What changed</h2><StarredShifts view={view} span={span} onWallet={onWallet} onNet={onNet} /></> : null}
+            </>
+          ) : (
+            <WhaleList view={view} span={span} by={show === "added" || show === "sold" ? show : "worth"} find={q} on={on} onWhale={onWallet} />
+          )}
+        </section>
+        {on ? <section ref={pane} className="wh-card wh-pane" aria-label="The wallet"><WhalePort key={on} w={on} page={view} rows={rows} onNet={(n) => onLook({ w: on, n })} /></section> : null}
+      </div>
+      <Sheet view={view} rows={rows} look={look} base={base} onLook={onLook} />
       <Peek />
     </>
   );
 }
+
+const SHORT = SPANS.map((s) => ({ key: s.key, label: s.short }));
+/** By the page's own prices, once: the one on the right doesn't change places with every block. */
+const biggest = (view: WhaleView): string | null => view.whales.reduce<{ w: string; v: number } | null>((best, x) => {
+  const v = totalOf(x, (n) => view.price[n] ?? 0);
+  return best && best.v >= v ? best : { w: x.w, v };
+}, null)?.w ?? null;

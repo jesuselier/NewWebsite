@@ -10,7 +10,7 @@ import { useUnit } from "../../subnets/_components/unit";
 const MINUTE = 60_000;
 /** Every price now: the page's own until the live feed brings newer ones. `at` is that price's time to the minute: it
  * chooses the hour's reading and the candle, and a row whose own numbers stand still is not drawn again for it. */
-export function useNows(view: TermView): { usd: number | null; unit: "usd" | "tao"; at: number; live: (r: TermRow) => Live } {
+export function useNows(view: Pick<TermView, "at" | "taoUsd">): { usd: number | null; unit: "usd" | "tao"; at: number; live: (r: Pick<TermRow, "n" | "px">) => Live } {
   const chain = useLiveChain();
   const fresh = chain && chain.t > view.at ? chain : null;
   const usd = useLiveTao(view.at) ?? view.taoUsd;

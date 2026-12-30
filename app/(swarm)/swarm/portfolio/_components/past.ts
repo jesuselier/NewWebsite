@@ -7,10 +7,12 @@ import { accountKey, bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/
 import { EVENTS_KEY, actOf, bytesOfHex, rawOfAddress, type TapeCodes } from "@/lib/hub/tape";
 import { NO_BOOK, aheadOf, doneOf, gridOf, lineOf, nextActs, nextFulls, nextLooks, standing, thin, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
 import { readAccounts, readWallet } from "../../terminal/_components/wallet";
+import { myWallets } from "./store";
 
 // What the member's wallets hold now, held before and traded (Dec 28 and 29, 2026), read by their own browser from
 // Bittensor's public nodes: the addresses go nowhere else. The past never changes, so what was read once is kept in the
-// browser, and a visit reads only what is new.
+// browser, and a visit reads only what is new. Of anybody else's wallet (a whale's, whales/_components/WhalePort.tsx) nothing
+// is kept: it is known until the page closes, and what is kept of the member's own stays as it is.
 const NOW_KEY = "swarm-bags-now";
 const BOOK_KEY = "swarm-bags-acts";
 /** How often a wallet is asked whether anything happened (200 bytes), and every how many times all it holds is read again. */
@@ -72,7 +74,8 @@ function follow(key: string): () => void {
             bad.delete(w);
             const r = short({ t: Date.now(), x: got.signed, f: got.free, h: holdingsOf(got.free, got.stakes) });
             const now = new Map(heldNow().now).set(w, r);
-            keep(NOW_KEY, Object.fromEntries(names.flatMap((x) => (now.has(x) ? [[x, [now.get(x)]]] : []))));
+            const mine = myWallets();
+            if (mine.includes(w)) keep(NOW_KEY, Object.fromEntries(mine.flatMap((x) => (now.has(x) ? [[x, [now.get(x)]]] : []))));
             say({ now, failed: bad.size > 0 });
           },
           () => {
@@ -315,14 +318,14 @@ let shownAt = 0;
 /** Shows and keeps what was read. */
 function show(more: Partial<Told> = {}): void {
   shownAt = Date.now();
-  const names = new Set([...wants.values()].flatMap((x) => x.wallets));
-  if (names.size) keep(BOOK_KEY, Object.fromEntries([...reading].filter(([w]) => names.has(w)).map(([w, k]) => [w, thin(k)])));
+  const mine = myWallets();
+  if ([...wants.values()].some((x) => x.wallets.some((w) => mine.includes(w)))) keep(BOOK_KEY, Object.fromEntries([...reading].filter(([w]) => mine.includes(w)).map(([w, k]) => [w, thin(k)])));
   tell({ books: new Map(reading), ...more });
 }
 /** What another tab has read is shown here too. */
 const other = (e: StorageEvent) => {
   if (e.key !== BOOK_KEY || here) return;
-  reading = fromStore();
+  reading = new Map([...reading, ...fromStore()]);
   tell({ books: new Map(reading), failed: false });
 };
 const listen = (l: () => void) => {

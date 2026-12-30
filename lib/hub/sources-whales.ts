@@ -138,13 +138,14 @@ const walletsCached = cached(
     const top = topWhales(by, price, WHALES, (w) => HOUSE.has(w));
     const address = new Map<string, string>();
     const of = (raw: string) => address.get(raw) ?? address.set(raw, addressFrom(raw)).get(raw)!;
-    const whales = whaleRows(top, by, then, price, 5).map(({ raw, holds }): Whale => ({ w: of(raw), holds: holds.slice(0, 40) }));
+    // all of them: the biggest holds a hundred, and without the last sixty its total was $800K short (Dec 30, 2026)
+    const whales = whaleRows(top, by, then, price, 5).map(({ raw, holds }): Whale => ({ w: of(raw), holds }));
     // an exchange's own wallets move for its customers, all day long
     const min = MOVE_USD / usd;
     const moved = then.map((t) => (t ? movesOf(by, t, price, min).filter((m) => !HOUSE.has(m[0])).slice(0, 250) : null));
     const moves = moved.map((list) => list?.map(([w, n, d]): Move => [of(w), n, d]) ?? null);
     const big = new Set(top);
-    const movers = whaleRows([...new Set(moved.flatMap((list) => list ?? []).map((m) => m[0]))].filter((w) => !big.has(w)), by, then, price, 5).map(({ raw, holds }): Whale => ({ w: of(raw), holds: holds.slice(0, 20) }));
+    const movers = whaleRows([...new Set(moved.flatMap((list) => list ?? []).map((m) => m[0]))].filter((w) => !big.has(w)), by, then, price, 5).map(({ raw, holds }): Whale => ({ w: of(raw), holds }));
     const held = then.map((t) => groupOf(own, by, t, price));
     const team = teamMoves(new Map([...teams].map(([n, t]) => [n, [...t].map(rawFrom)])), by, then);
     const all = [...new Set([...whales.map((x) => x.w), ...moves.flatMap((m) => m ?? []).map((m) => m[0])])];
@@ -164,7 +165,7 @@ const walletsCached = cached(
     const at = Date.now();
     return sized("btwhales", { data: { at, codes, whales, movers, moves, teams: held, team, names, acts }, asOf: at });
   },
-  ["hub-bt-whales-v7"],
+  ["hub-bt-whales-v8"],
   { revalidate: 1200, tags: ["hub-bt-whales"] },
 );
 

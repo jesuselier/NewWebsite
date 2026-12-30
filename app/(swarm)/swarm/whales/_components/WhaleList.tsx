@@ -19,14 +19,15 @@ const SORTS = [
 ] as const;
 type Sort = (typeof SORTS)[number]["key"];
 
-/** The wallets with the most in subnet tokens: how much, what they did lately, in which subnets. `whole`: whale watch, with
-    a search, and a view of its own for the starred ones. */
-function WhaleList({ view, span, rows = 20, whole, onWhale }: { view: WhaleView; span: SpanKey; rows?: number; whole?: boolean; onWhale: (w: string) => void }) {
+type ListProps = { view: WhaleView; span: SpanKey; rows?: number; /** Whale watch: it has the order and the search over the list. */ by?: Exclude<Sort, "mine">; find?: string; /** The wallet shown beside the list. */ on?: string | null; onWhale: (w: string) => void };
+/** The wallets with the most in subnet tokens: how much, what they did lately, and the three subnets that are the most of it. */
+function WhaleList({ view, span, rows = 20, by, find = "", on, onWhale }: ListProps) {
   const { price, amount } = usePrices(view);
-  const [sort, setSort] = useState<Sort>("worth");
-  const [find, setFind] = useState("");
+  const [mine, setSort] = useState<Sort>("worth");
   const [open, setOpen] = useState(false);
   const labels = useLabels();
+  const sort = by ?? mine;
+  /** Among the biggest: what a search for one says. Else its place in the order that was chosen. */
   const place = new Map(view.whales.map((x, i) => [x.w, i + 1]));
   const q = find.trim().toLowerCase();
   const worth = (x: Whale) => totalOf(x, price);
@@ -34,36 +35,28 @@ function WhaleList({ view, span, rows = 20, whole, onWhale }: { view: WhaleView;
   const list = view.whales
     .filter((x) => (q ? `${x.w} ${labels[x.w] ?? ""} ${view.who[x.w]?.name ?? ""} ${KIND_TAG[view.who[x.w]?.kind ?? "whale"]}`.toLowerCase().includes(q) : true))
     .map((x) => ({ x, tao: worth(x), by: flow(x) }))
-    .filter((r) => (sort === "added" ? (r.by ?? 0) > 1 : sort === "sold" ? (r.by ?? 0) < -1 : true))
+    .filter((r) => (q ? true : sort === "added" ? (r.by ?? 0) > 1 : sort === "sold" ? (r.by ?? 0) < -1 : true))
     .sort((a, b) => (sort === "added" ? b.by! - a.by! : sort === "sold" ? a.by! - b.by! : b.tao - a.tao));
   const shown = open || q ? list : list.slice(0, rows);
   // an address that is not among them can be opened and starred all the same
   const other = !list.length && isWallet(find) && bytesOf(find.trim()) ? find.trim() : null;
   return (
     <div className="wh-whales">
-      <div className="wh-bar">
-        <Pick label="Order" value={sort} options={whole ? SORTS.slice(0, 3) : SORTS} onPick={setSort} />
-        {whole ? (
-          <label className="sg-find">
-            <span className="sr-only">Find a wallet by name or address</span>
-            <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or address" autoComplete="off" spellCheck={false} />
-          </label>
-        ) : null}
-      </div>
+      {by ? null : <div className="wh-bar"><Pick label="Order" value={sort} options={SORTS} onPick={setSort} /></div>}
       {sort === "mine" ? (
         <StarredList view={view} span={span} onWhale={onWhale} />
       ) : shown.length || other ? (
         <Rows span={span}>
-          {other ? <Row w={other} x={null} view={view} price={price} onWhale={onWhale}><strong>Open</strong></Row> : null}
-          {shown.map(({ x, tao, by }) => (
-            <Row key={x.w} w={x.w} x={x} n={place.get(x.w)} view={view} price={price} onWhale={onWhale}>
+          {other ? <Row w={other} x={null} view={view} price={price} on={on} onWhale={onWhale}><strong>Open</strong></Row> : null}
+          {shown.map(({ x, tao, by }, i) => (
+            <Row key={x.w} w={x.w} x={x} n={q ? place.get(x.w) : i + 1} view={view} price={price} on={on} onWhale={onWhale}>
               <span className="wh-by"><Change tao={by} amount={amount} /></span>
               <strong>{amount(tao)}</strong>
             </Row>
           ))}
         </Rows>
       ) : (
-        <p className="wh-none">No wallet matches.</p>
+        <p className="wh-none">{q ? "No wallet matches." : sort === "added" ? "Nobody added in this time." : "Nobody sold in this time."}</p>
       )}
       {sort !== "mine" && list.length > shown.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(true)}>Show all {list.length}</button> : null}
     </div>
@@ -79,13 +72,13 @@ function Rows({ span, children }: { span: SpanKey; children: ReactNode }) {
   );
 }
 /** One wallet: a tap opens what it holds, and its star is beside it. */
-function Row({ w, x, n, view, price, onWhale, children }: { w: string; x: Whale | null; n?: number; view: WhaleView; price: (n: number) => number; onWhale: (w: string) => void; children: ReactNode }) {
+function Row({ w, x, n, view, price, on, onWhale, children }: { w: string; x: Whale | null; n?: number; view: WhaleView; price: (n: number) => number; on?: string | null; onWhale: (w: string) => void; children: ReactNode }) {
   const label = useLabels()[w];
   return (
-    <li>
-      <button type="button" onClick={() => onWhale(w)}>
+    <li data-on={w === on || undefined}>
+      <button type="button" aria-pressed={on === undefined || on === null ? undefined : w === on} onClick={() => onWhale(w)}>
         <span className="wh-n">{n}</span>
-        <Owner w={w} who={view.who[w]} />
+        <Owner w={w} who={view.who[w]} short />
         {x ? <Tops x={x} view={view} price={price} /> : <span className="wh-tops" />}
         {children}
       </button>
@@ -95,7 +88,7 @@ function Row({ w, x, n, view, price, onWhale, children }: { w: string; x: Whale 
 }
 
 /** The wallets the member starred, whichever they are, the most worth first. */
-export function StarredList({ view: page, span, onWhale }: { view: WhaleView; span: SpanKey; onWhale: (w: string) => void }) {
+export function StarredList({ view: page, span, on, onWhale }: { view: WhaleView; span: SpanKey; on?: string | null; onWhale: (w: string) => void }) {
   const list = useStarred(page);
   const names = useNames(list.some((s) => page.who[s.w] === undefined));
   const { price, amount } = usePrices(page);
@@ -104,7 +97,7 @@ export function StarredList({ view: page, span, onWhale }: { view: WhaleView; sp
   return (
     <Rows span={span}>
       {list.map(({ w, x, wait }) => (
-        <Row key={w} w={w} x={x} view={view} price={price} onWhale={onWhale}>
+        <Row key={w} w={w} x={x} view={view} price={price} on={on} onWhale={onWhale}>
           <span className="wh-by">{wait ? <i className="wh-flat">Reading</i> : <Change tao={x && flowOf(x, span, price)} amount={amount} />}</span>
           <strong>{x ? amount(totalOf(x, price)) : ""}</strong>
         </Row>
@@ -113,13 +106,18 @@ export function StarredList({ view: page, span, onWhale }: { view: WhaleView; sp
   );
 }
 
-/** A wallet's three biggest subnets, as logos. */
+/** What it holds, at a glance: its two biggest subnets with how much of it each is, and how many more there are. */
 function Tops({ x, view, price }: { x: Whale; view: WhaleView; price: (n: number) => number }) {
-  const all = x.holds.map((h) => ({ n: h[0], v: h[1] * price(h[0]) })).filter((h) => h.v >= 5).sort((a, b) => b.v - a.v);
+  const all = x.holds.map((h) => ({ n: h[0], v: h[1] * price(h[0]) })).sort((a, b) => b.v - a.v);
+  const sum = all.reduce((s, h) => s + h.v, 0);
+  const held = all.filter((h) => h.v >= 5);
   return (
     <span className="wh-tops">
-      {all.slice(0, 3).map((h) => <Logo key={h.n} netuid={h.n} name={view.nets[h.n]?.name ?? `Subnet ${h.n}`} logo={view.nets[h.n]?.logo ?? null} size={32} />)}
-      {all.length > 3 ? <i>+{all.length - 3}</i> : null}
+      {held.slice(0, 2).map((h) => {
+        const name = view.nets[h.n]?.name ?? `Subnet ${h.n}`;
+        return <span key={h.n}><Logo netuid={h.n} name={name} logo={view.nets[h.n]?.logo ?? null} size={24} /><b>{name}</b><i>{Math.max(1, Math.round((h.v / sum) * 100))}%</i></span>;
+      })}
+      {held.length > 2 ? <i>+{held.length - 2}</i> : null}
     </span>
   );
 }

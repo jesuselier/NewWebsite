@@ -107,8 +107,8 @@ export type Worth = {
   /** Each token's own part, over what it began with and what was put into it. */
   each: Map<number, { gain: number; by: number | null }>;
 };
-/** The tokens that never came to a hundredth of a TAO, nor to a thousandth of the whole: `px` their price in TAO, about. */
-export function crumbsOf(held: readonly ReadonlyMap<number, number>[], px: (n: number) => number): ReadonlySet<number> {
+/** The tokens that never came to `least` TAO (a hundredth), nor to `part` of the whole (a thousandth): `px` their price in TAO, about. */
+export function crumbsOf(held: readonly ReadonlyMap<number, number>[], px: (n: number) => number, least = 0.01, part = 1 / 1000): ReadonlySet<number> {
   const most = new Map<number, number>();
   let whole = 0;
   for (const h of held) {
@@ -120,7 +120,7 @@ export function crumbsOf(held: readonly ReadonlyMap<number, number>[], px: (n: n
     }
     whole = Math.max(whole, sum);
   }
-  return new Set([...most].filter(([n, v]) => n !== 0 && v < 0.01 && v < whole / 1000).map(([n]) => n));
+  return new Set([...most].filter(([n, v]) => n !== 0 && v < least && v < whole * part).map(([n]) => n));
 }
 /**
  * `held`: what was held at each moment of `grid`; `price`: a token's price at one of them; `put`: what was put into each
