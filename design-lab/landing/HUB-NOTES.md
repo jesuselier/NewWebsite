@@ -9247,3 +9247,17 @@ Subnet 46's Discord link lacks its "invite" (discord.com/BJ7DkeUmFm): read as th
   transform, still under reduced motion).
 - `tests/hub-front.test.mjs` holds that both folders carry only what the script draws. Never put a picture of a members' page in
   `public/`, a share card or a note here.
+
+## Dec 30, 2026: Scores, the Hub's screener and Trending on phones
+
+Measured on a production build, 440 by 956, the processor slowed 4 times: lab numbers, no real iPhone.
+
+- Scores: "Show all" drew 139 large cards at once (1.1 s from tap to screen). Twenty come with the tap and the rest right behind
+  them (0.17 s); a pick redraws one row; a card is laid out when it comes near (`content-visibility`).
+- Scores on a phone: the bar with Compare stood behind the bottom tab bar and could not be tapped. It stands over it now.
+- Screener: each live answer redrew all 146 rows, 136 of them out of sight. Those wait, and are drawn with the newest numbers
+  when they come in (`unseen` in ScreenerTable.tsx).
+- Trending on a phone was 711 px wide: a rule of Whale watch reached its currency switch. Fixed at 440, 390 and 360.
+- Venice: one number formatter for each number of decimals, kept, in place of about 900 made anew.
+- Left for later, largest first: the Hub is 1.69 MB of HTML; its charts are laid out in two or three widths at the start; the
+  subnet window's code loads up front on Whale Watch and Trending.

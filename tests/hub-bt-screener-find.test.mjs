@@ -347,3 +347,12 @@ test("the server's table: 10 rows on screen, the rest behind Show all, the field
   assert.match(html, /<caption class="sr-only">Bittensor subnets, sorted by Market cap, high to low<\/caption>/);
   assert.ok(!/[\u2013\u2014]/.test(html), "no en or em dash");
 });
+
+test("a row out of sight is not redrawn by a live answer, and its week is drawn after it comes in (Dec 30, 2026)", () => {
+  const src = read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx");
+  assert.match(src, /if \(!now\.seen && !now\.open && !was\.open && was\.fold === now\.fold\) return true;/);
+  assert.match(src, /every\(\(k\) => k === "seen" \|\| Object\.is\(was\[k\], now\[k\]\)\)/);
+  assert.match(src, /\}, unseen\);/);
+  assert.match(src, /seen=\{fold\[i\] === "" \|\| \(all && fold\[i\] === "r-more"\)\}/);
+  assert.match(src, /const weeks = useDeferredValue\(more\);/);
+});

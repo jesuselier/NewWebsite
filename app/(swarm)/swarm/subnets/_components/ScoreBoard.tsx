@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { ON_TOP, SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
 import Logo from "./Logo";
 import { Ahead, Meter, ToneKey } from "./Mark";
@@ -11,6 +11,9 @@ import Term from "./Term";
 
 /** The page opens on this many, next to each other. */
 const FIRST = 5;
+/** Of every score, this many come in with the tap and the rest right behind them (Dec 30, 2026: all 139 at once kept a phone waiting
+    for over a second). */
+const NEXT = 20;
 /** Column heads short enough for a row of ten; which end is the good one, so a first tap puts the best on top. */
 const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], posts: ["Social score", 1], code: ["Code updates", 1], flow: ["Token inflows", -1], pool: ["Liquidity a year", -1], removal: ["Removal risk", -1] } as const;
 const COLS = SCORE_PARTS.map((p, i) => ({ i, key: p.key, head: HEADS[p.key][0], dir: HEADS[p.key][1] }));
@@ -18,14 +21,56 @@ const COLS = SCORE_PARTS.map((p, i) => ({ i, key: p.key, head: HEADS[p.key][0], 
 /** A team that went silent on X is a red flag: its words are red too, and it never leads a column. */
 const silent = (key: string, tone?: string): boolean => key === "posts" && tone === "risk";
 
+type Col = (typeof COLS)[number];
+
+/** One subnet's score and answers. Drawn again only when something of its own changes, so a pick redraws one row. `tops`: the
+    words that lead each column, `won`: whether its score leads. */
+const Line = memo(function Line({ r, cols, base, taoUsd, tops, won, on, onPick }: { r: BoardRow; cols: readonly Col[]; base: string; taoUsd: number | null; tops: readonly (string | null)[] | null; won: boolean; on: boolean; onPick: (n: number) => void }) {
+  const { say } = useSay(taoUsd);
+  return (
+    <tr data-v={r.verdict} data-on={on || undefined}>
+      <th scope="row">
+        <a href={`${base}/${r.slug}`}>
+          <Logo netuid={r.n} name={r.name} logo={r.logo} size={40} />
+          <span><b>{r.name}</b><Under tag={r.tag}>SN{r.n}</Under></span>
+        </a>
+      </th>
+      <td className="sb-s" data-won={won ? "yes" : undefined}>
+        {won ? <Ahead /> : null}
+        <ScoreChip score={r.score} verdict={r.verdict} />
+        <span>{VERDICTS[r.verdict]}{r.why ? <em>{r.why}</em> : null}</span>
+      </td>
+      {cols.map((c) => {
+        const cell = r.cells[c.i];
+        const hot = silent(c.key, cell.tone);
+        const top = !hot && !!tops && tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
+        return (
+          <td key={c.key} className="sb-c" data-won={top ? "yes" : undefined}>
+            <span className="sb-l"><Term label={c.head}>{SCORE_PARTS[c.i].rule}</Term></span>
+            <b data-hot={hot || undefined}>{top ? <Ahead /> : null}{say(cell.w)}</b>
+            <Meter tone={cell.tone} level={cell.level} />
+          </td>
+        );
+      })}
+      <td className="sb-p">
+        <button type="button" aria-pressed={on} onClick={() => onPick(r.n)}>
+          <span className="sr-only">{on ? `Take ${r.name} out` : `Compare ${r.name}`}</span>
+          <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d={on ? "M3.5 8.5 6.6 11.6 12.5 5" : "M8 3v10M3 8h10"} /></svg>
+        </button>
+      </td>
+    </tr>
+  );
+});
+
 /** The five best subnets next to each other, the winner of each column checked; behind them every score, and any few picked
     ones side by side. */
 export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; base: string; taoUsd: number | null }) {
   const { say } = useSay(taoUsd);
   // a column nobody has an answer in yet is not shown
-  const cols = COLS.filter((c) => !ON_TOP.includes(c.key) || rows.some((r) => r.cells[c.i].x !== null));
+  const cols = useMemo(() => COLS.filter((c) => !ON_TOP.includes(c.key) || rows.some((r) => r.cells[c.i].x !== null)), [rows]);
   const [by, setBy] = useState<{ col: number; flip: boolean }>({ col: -1, flip: false });
   const [all, setAll] = useState(false);
+  const rest = useDeferredValue(all);
   const [picks, setPicks] = useState<readonly number[]>([]);
   const [only, setOnly] = useState(false);
   const alone = only && picks.length > 1;
@@ -42,7 +87,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
   }, [rows, by, alone, picks]);
   const few = !all && !alone;
   // a high-risk subnet never stands in the top by score, however many points it has
-  const shown = few ? (by.col === -1 && !by.flip ? list.filter((r) => r.verdict !== "high") : list).slice(0, FIRST) : list;
+  const shown = few ? (by.col === -1 && !by.flip ? list.filter((r) => r.verdict !== "high") : list).slice(0, FIRST) : alone || rest ? list : list.slice(0, NEXT);
   const beside = alone || few;
   // a few next to each other: in every column the best is lit up, unless they all read the same
   const best = (col: number): string | null => {
@@ -53,12 +98,10 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
     const words = new Set(known.map((r) => say(r.cells[c.i].w)));
     return top && words.size > 1 ? say(top.cells[c.i].w) : null;
   };
-  const tops = COLS.map((_, i) => best(i));
+  const tops = beside ? COLS.map((_, i) => best(i)) : null;
   const high = beside && new Set(shown.map((r) => r.score)).size > 1 ? Math.max(...shown.map((r) => r.score)) : null;
   const order = (col: number) => setBy((was) => ({ col, flip: was.col === col ? !was.flip : false }));
-  const toggle = (n: number) => {
-    setPicks((was) => (was.includes(n) ? was.filter((x) => x !== n) : [...was, n]));
-  };
+  const toggle = useCallback((n: number) => setPicks((was) => (was.includes(n) ? was.filter((x) => x !== n) : [...was, n])), []);
   const sorted = (col: number) => {
     if (by.col !== col) return undefined;
     const dir = (COLS.find((x) => x.i === col)?.dir ?? -1) * (by.flip ? -1 : 1);
@@ -97,42 +140,7 @@ export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; b
           </tr>
         </thead>
         <tbody>
-          {shown.map((r) => {
-            const on = picks.includes(r.n);
-            return (
-              <tr key={r.n} data-v={r.verdict} data-on={on || undefined}>
-                <th scope="row">
-                  <a href={`${base}/${r.slug}`}>
-                    <Logo netuid={r.n} name={r.name} logo={r.logo} size={40} />
-                    <span><b>{r.name}</b><Under tag={r.tag}>SN{r.n}</Under></span>
-                  </a>
-                </th>
-                <td className="sb-s" data-won={r.score === high ? "yes" : undefined}>
-                  {r.score === high ? <Ahead /> : null}
-                  <ScoreChip score={r.score} verdict={r.verdict} />
-                  <span>{VERDICTS[r.verdict]}{r.why ? <em>{r.why}</em> : null}</span>
-                </td>
-                {cols.map((c) => {
-                  const cell = r.cells[c.i];
-                  const hot = silent(c.key, cell.tone);
-                  const top = !hot && tops[c.i] !== null && cell.x !== null && say(cell.w) === tops[c.i];
-                  return (
-                    <td key={c.key} className="sb-c" data-won={top ? "yes" : undefined}>
-                      <span className="sb-l"><Term label={c.head}>{SCORE_PARTS[c.i].rule}</Term></span>
-                      <b data-hot={hot || undefined}>{top ? <Ahead /> : null}{say(cell.w)}</b>
-                      <Meter tone={cell.tone} level={cell.level} />
-                    </td>
-                  );
-                })}
-                <td className="sb-p">
-                  <button type="button" aria-pressed={on} onClick={() => toggle(r.n)}>
-                    <span className="sr-only">{on ? `Take ${r.name} out` : `Compare ${r.name}`}</span>
-                    <svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d={on ? "M3.5 8.5 6.6 11.6 12.5 5" : "M8 3v10M3 8h10"} /></svg>
-                  </button>
-                </td>
-              </tr>
-            );
-          })}
+          {shown.map((r) => <Line key={r.n} r={r} cols={cols} base={base} taoUsd={taoUsd} tops={tops} won={r.score === high} on={picks.includes(r.n)} onPick={toggle} />)}
         </tbody>
       </table>
       {few && list.length > FIRST ? (

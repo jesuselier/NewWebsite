@@ -73,13 +73,13 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D), so a change (the sorted one, or 1D) is
  * always on screen. The top 10 by the chosen sort and direction first, at every width, the rest with "Show all" (Dec 16,
  * 2026; 30 before); without JavaScript every row shows in the default order.
- * 1H, 4H, 1D, Vol 24h, Vol/Cap and Root Prop read n/a only when the server has no archive read for them at all, 1W, 1M
+ * 1H, 4H, 1D, Vol 24H, Vol/Cap and Root Prop read n/a only when the server has no archive read for them at all, 1W, 1M
  * and Last 7 days only without the 30-day history: an old read still shows its numbers (the age of data never hides a
  * column). The change headers' hover titles name their comparison block and its time.
  * Live (lib/hub/live.ts): once the chain's live prices are from a newer block than the snapshot (`block`), each row's
  * Price, 1H to 1M, MCap and Vol/Cap follow them, measured from the server's own anchor prices; the rows keep the order
  * and Cap # of the page's last refresh (sorting the server's numbers), so no row moves under the reader's eyes.
- * Dec 14, 2026 (Jesus: "build them out"): Flow 1D τ after Vol 24h (stake in minus stake out, teal in, coral out, "new"
+ * Dec 14, 2026 (Jesus: "build them out"): Flow 1D τ after Vol 24H (stake in minus stake out, teal in, coral out, "new"
  * for a subnet under a day old; hidden when no subnet passed the server's pool check; a subnet left out by it has an
  * empty cell); a 1H or 4H column with no number on any row is hidden, never shown blank (`hide` from the server, and the same check on the live rows, bittensorScreener.ts
  * hiddenCols); and a τ or $ switch in the tools row at every width: in $ the amount columns read dollars at the page's
@@ -173,6 +173,10 @@ export default function ScreenerTable({
   // a sort on a column that is now hidden falls back to the default order (the choice returns with the column)
   const sort = hidden.includes(picked.key) ? SCR_DEFAULT_SORT : picked;
   const [all, setAll] = useState(false);
+  // the rows behind "Show all" get their week's candles right after they come in, in a render a tap can interrupt, and
+  // keep them from then on (Dec 30, 2026: on a phone the button took half a second to answer)
+  const [more, setMore] = useState(false);
+  const weeks = useDeferredValue(more);
   // the search field's text (empty on the server and at hydration); while it has any, the matches replace the fold
   const [find, setFind] = useState("");
   const findRef = useRef<HTMLInputElement>(null);
@@ -189,6 +193,7 @@ export default function ScreenerTable({
   // Attention Cycle at 1,440), so it is brought back into view with the rows above it, keeping its focus on screen
   const toggleAll = (btn: HTMLButtonElement) => {
     setAll(!all);
+    setMore(true);
     if (!all) return;
     requestAnimationFrame(() => {
       const r = btn.getBoundingClientRect();
@@ -402,7 +407,8 @@ export default function ScreenerTable({
                   cols={cols}
                   gone={gone}
                   rate={rate}
-                  week={all || fold[i] === ""}
+                  seen={fold[i] === "" || (all && fold[i] === "r-more")}
+                  week={weeks || fold[i] === ""}
                   fold={fold[i]}
                   open={open}
                   span={open ? span : 0}
@@ -432,10 +438,36 @@ type DetailProps = {
   base: string;
 };
 
+type RowProps = {
+  r: ScreenerItem;
+  cols: readonly (typeof SCR_COLUMNS)[number][];
+  gone: ColKey[];
+  rate: number | null;
+  /** On screen: neither behind "Show all" nor set aside by a search. */
+  seen: boolean;
+  /** Its Last 7 days is drawn. */
+  week: boolean;
+  fold: RowFold;
+  open: boolean;
+  /** The detail row's column span (0 while closed). */
+  span: number;
+  /** The detail's props while open (null while closed). */
+  detail: DetailProps | null;
+  onToggle: (netuid: number) => void;
+};
+
+/** Whether a row keeps what it last drew: out of sight and closed, whatever its numbers are now (it is drawn with the
+ * newest ones when it comes in), or nothing it draws has changed. */
+function unseen(was: RowProps, now: RowProps): boolean {
+  if (!now.seen && !now.open && !was.open && was.fold === now.fold) return true;
+  return (Object.keys(now) as (keyof RowProps)[]).every((k) => k === "seen" || Object.is(was[k], now[k]));
+}
+
 /**
  * One subnet's row, and its detail row under it while open. Memoized: its props keep their identity while the search's
  * text changes (the live row, the columns, the detail's props), so a key press redraws only the rows whose
- * `fold` changes. `fold` hides the row (and its detail) behind "Show all" or out of a search, with a class.
+ * `fold` changes. `fold` hides the row (and its detail) behind "Show all" or out of a search, with a class. A row out of
+ * sight is not redrawn at all (`unseen`): a live answer redraws the ten on screen, not all 146 of them.
  */
 const Row = memo(function Row({
   r,
@@ -448,21 +480,7 @@ const Row = memo(function Row({
   span,
   detail,
   onToggle,
-}: {
-  r: ScreenerItem;
-  cols: readonly (typeof SCR_COLUMNS)[number][];
-  gone: ColKey[];
-  rate: number | null;
-  /** Its Last 7 days is drawn: the row is on screen. */
-  week: boolean;
-  fold: RowFold;
-  open: boolean;
-  /** The detail row's column span (0 while closed). */
-  span: number;
-  /** The detail's props while open (null while closed). */
-  detail: DetailProps | null;
-  onToggle: (netuid: number) => void;
-}) {
+}: RowProps) {
   return (
     <Fragment>
       <tr className={`${fold}${open ? " scr-on" : ""}`.trim() || undefined}>
@@ -511,7 +529,7 @@ const Row = memo(function Row({
       ) : null}
     </Fragment>
   );
-});
+}, unseen);
 
 /** One number cell of a row, by column (the Subnet cell is the row's header, drawn above). `rate`: the TAO price in $
  * mode (the amount columns read dollars), null in τ mode. The exact value stays in TAO in <data value>. */

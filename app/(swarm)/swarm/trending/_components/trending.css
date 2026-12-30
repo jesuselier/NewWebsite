@@ -66,6 +66,8 @@ div.tr-row { cursor: default; }
 @media (max-width: 767px) {
   /* no box round the list: its rows are as wide as the phone */
   .trp .tr-two .wh-card { padding: 0; border-radius: 0; background: none; }
+  /* whales.css gives the second of its three choices a line of its own; here it is the currency, and it made the page wider than the phone */
+  .trp .wh-picks > :nth-child(2) { width: auto; } .trp .wh-picks > :nth-child(2) button { flex: none; }
 }
 /* what to show and the currency on one line */
 @media (max-width: 479px) { .trp .wh-picks { flex-wrap: nowrap; } .trp .wh-picks .sn-pick button { min-width: 44px; padding: 0 8px; } }

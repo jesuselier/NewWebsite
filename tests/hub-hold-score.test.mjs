@@ -238,3 +238,15 @@ test("the scoreboard: every reading in its colour with its words, the method pri
   assert.doesNotMatch(words, /[\u2013\u2014]|guarantee|undervalued|\bn\/a\b|will (rise|grow|go up)/i);
   for (const p of SCORE_PARTS) assert.ok(p.label.split(" ").length <= 5, p.label);
 });
+
+test("every score comes in without a wait: a first few rows with the tap, one row redrawn by a pick, far cards laid out later", () => {
+  const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
+  assert.match(board, /const Line = memo\(function Line\(/);
+  assert.match(board, /const rest = useDeferredValue\(all\);/);
+  assert.match(board, /alone \|\| rest \? list : list\.slice\(0, NEXT\);/);
+  assert.match(board, /const toggle = useCallback\(/);
+  const css = read("app/(swarm)/swarm/subnets/_components/subnets.css");
+  assert.match(css, /\.sb tbody tr \{ [^}]*content-visibility: auto; contain-intrinsic-height: auto 386px; \}/);
+  // Compare stands over the phone's tab bar, not behind it
+  assert.match(css, /\.sb-bar \{ position: sticky; bottom: calc\(var\(--tabbar, 0px\) \+ 16px\);/);
+});

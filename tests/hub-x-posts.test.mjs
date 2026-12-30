@@ -136,7 +136,7 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
 
 test("before the first reading nothing of it is on a page: no column, row or rule that only says Not known", () => {
   const dir = "app/(swarm)/swarm/subnets/";
-  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = COLS\.filter\(\(c\) => !ON_TOP\.includes\(c\.key\) \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\);/);
+  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = useMemo\(\(\) => COLS\.filter\(\(c\) => !ON_TOP\.includes\(c\.key\) \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\), \[rows\]\);/);
   assert.doesNotMatch(read(`${dir}_components/ScoreBoard.tsx`), /\{COLS\.map/);
   assert.match(read(`${dir}_components/SubnetFacts.tsx`), /filter\(\(p\) => !ON_TOP\.includes\(p\.key\) \|\| p\.x !== null\)/);
   assert.match(read(`${dir}_views/Scores.tsx`), /filter\(\(p, i\) => !ON_TOP\.includes\(p\.key\) \|\| rows\.some/);
