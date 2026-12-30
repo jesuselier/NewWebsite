@@ -24,8 +24,8 @@ export const FLOW_S = 600;
 
 /** `u` the Whop user id, `c` when Whop last said yes, `r` the last time it did not answer (all in seconds). */
 export type Session = { u: string; c: number; r?: number };
-/** A sign-in on its way: Whop's state, the PKCE verifier, the nonce, the page to come back to, and when it runs out. */
-export type Flow = { s: string; v: string; n: string; t: string; x: number };
+/** A sign-in on its way: Whop's state, the PKCE verifier, the nonce, the page to come back to, and when it runs out. `a`: nobody pressed the button, proxy.ts sent them. */
+export type Flow = { s: string; v: string; n: string; t: string; x: number; a?: 1 };
 
 type Env = Record<string, string | undefined>;
 
@@ -90,6 +90,8 @@ export function readSession(key: Buffer | null, token: string | undefined, nowS:
 
 /** Whop's last yes is a day old, and it was not asked in vain a moment ago. */
 export const recheckDue = (s: Session, nowS: number): boolean => s.u !== "preview" && nowS - s.c > RECHECK_S && !(s.r !== undefined && nowS - s.r < RETRY_S && nowS >= s.r);
+/** Whop said yes within the day: nothing that goes wrong now takes it back. */
+export const fresh = (s: Session | null, nowS: number): boolean => s !== null && nowS - s.c <= RECHECK_S;
 /** Without an answer from Whop: the last yes still counts for a few days. */
 export const stillGood = (s: Session, nowS: number): boolean => s.u === "preview" || nowS - s.c <= GRACE_S;
 
@@ -102,7 +104,7 @@ export function readFlow(key: Buffer | null, token: string | undefined, nowS: nu
   return f.x >= nowS ? (f as Flow) : null;
 }
 
-export const newFlow = (to: string, nowS: number): Flow => ({ s: randomBytes(24).toString("base64url"), v: randomBytes(48).toString("base64url"), n: randomBytes(16).toString("base64url"), t: to, x: nowS + FLOW_S });
+export const newFlow = (to: string, nowS: number, again = false): Flow => ({ ...(again && { a: 1 }), s: randomBytes(24).toString("base64url"), v: randomBytes(48).toString("base64url"), n: randomBytes(16).toString("base64url"), t: to, x: nowS + FLOW_S });
 
 /** PKCE's S256 challenge for a verifier. */
 export const challengeOf = (verifier: string): string => createHash("sha256").update(verifier).digest("base64url");

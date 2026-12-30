@@ -3,6 +3,7 @@ import type { Overview } from "@/lib/hub/sources-subnet-pages";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import KeepFresh from "../../_member/KeepFresh";
 import MembersOnly from "../../_member/MembersOnly";
+import SignedIn from "../../_member/SignedIn";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
@@ -52,6 +53,7 @@ export default function SubnetList({ view, links, renderedAt, member, soon }: { 
         )}
         <div className="sn-in">
           {member ? null : <MembersOnly show="subnets" links={links} back={links.subnets} renderedAt={renderedAt} />}
+          {member ? null : <SignedIn />}
           <SiteFoot links={links}>
             Prices from the Bittensor chain and Hyperliquid.
           </SiteFoot>

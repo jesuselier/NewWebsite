@@ -9337,3 +9337,20 @@ Jesus: "do an audit after finished for optimization and bug fixing then push all
 - **Clock and domains:** the two tick routes answer on every address (next.config.ts), for a cron follows no redirect.
 - Checked and fine: 31 pages at two sizes, the routes for members signed in and out, the sale's switch on Jan 1, dates over
   midnight, the month and the year, share pictures, links, two tabs at once, corrupt or blocked storage.
+
+## Dec 30, 2026: Signed in once is signed in
+
+Jesus: "Once I've signed in through whop it keeps asking me to sign in again"
+
+- **Once a day Whop is asked whether a member still is one, and only our API key asked.** At the sign-in a yes to the member's own
+  sign-in or to the key is enough. Where Whop tells the key no, the member was out again every day; the same after four days
+  without an answer, and after every new API key. proxy.ts now has Whop asked through their own sign-in there (`askAgain`). A
+  person who has approved the site before is sent straight back by Whop, so they see no sign-in and stay on their page. A
+  cancelled member gets a no there too and is out within a day, as before, and is told why.
+- **A sign-in screen older than the sign-in** (open in another tab, or behind the Back button) stayed as it was. It now opens the
+  page once it is looked at again (`SignedIn.tsx`).
+- **joinswarm.ai itself** showed its front page, with "Sign in with Whop", to a member who had been away for more than four days.
+- No circles: a sign-in without a yes takes an older cookie away. Run through with a stand-in for Whop: a day later, days later,
+  an earlier key, cancelled, Whop silent, a page left open over the day, four tabs, the Back button.
+- What a site can't change: the phone's Whop, Discord, X or Telegram app opens links in a browser of its own, with a sign-in of
+  its own.

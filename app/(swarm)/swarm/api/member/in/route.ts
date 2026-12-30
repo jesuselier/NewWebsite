@@ -6,7 +6,8 @@ import { authorizeUrl } from "@/lib/member/whop";
 
 // "Sign in with Whop" (Dec 28, 2026): sends the visitor to Whop's own sign-in page and remembers, in a signed cookie for
 // 10 minutes, which page they came from. Whop sends them back to ../back. On a preview without the Whop settings it opens
-// the member view straight away, so the pages can be looked at; production has no such way in.
+// the member view straight away, so the pages can be looked at; production has no such way in. `again`: proxy.ts sent them,
+// a member it needs Whop's word on, and no button was pressed.
 export const dynamic = "force-dynamic";
 
 export function GET(request: NextRequest): NextResponse {
@@ -20,7 +21,7 @@ export function GET(request: NextRequest): NextResponse {
     return res;
   }
   if (!key || !set) return go(request, `${home}#error-5`);
-  const flow = newFlow(to, nowS());
+  const flow = newFlow(to, nowS(), request.nextUrl.searchParams.get("again") === "1");
   const res = NextResponse.redirect(authorizeUrl({ clientId: set.clientId, redirectUri: backUrl(request), state: flow.s, nonce: flow.n, challenge: challengeOf(flow.v) }), 302);
   res.cookies.set(flowCookie(key, flow));
   res.headers.set("Cache-Control", "no-store");

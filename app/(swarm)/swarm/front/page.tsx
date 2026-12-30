@@ -4,6 +4,7 @@ import { hubLinks, signInHref } from "@/lib/hub/links";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import HiveArt from "../_member/HiveArt";
 import MembersOnly from "../_member/MembersOnly";
+import SignedIn from "../_member/SignedIn";
 import SiteFoot from "../_member/SiteFoot";
 import GammaBarTop from "../gamma/_components/GammaBarTop";
 import { Ring } from "../hub/_components/SaleCta";
@@ -130,6 +131,7 @@ export default function FrontPage() {
       </main>
       <OldAnchors hub={links.hub} />
       <SubnetLife />
+      <SignedIn to={links.portfolio} />
     </div>
   );
 }
