@@ -3,7 +3,7 @@ import { answerOnce } from "@/lib/hub/sameAnswer";
 import { getSignals } from "@/lib/hub/sources-signals";
 import { isMember } from "@/lib/member/request";
 
-// The Terminal's Signals tile (Dec 30, 2026): what is posted in the Swarm Discord's signals channel, and Bittensor's own
+// The Terminal's Signals tile (Dec 30, 2026): what is posted in the Swarm Discord's signals channels, and Bittensor's own
 // announcements (lib/hub/sources-signals.ts). For Swarm members only. GET only, not for search engines.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

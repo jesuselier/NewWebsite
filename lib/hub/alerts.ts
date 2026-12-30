@@ -39,9 +39,11 @@ export function levelNote(hit: readonly Level[], name: (n: number) => string, mo
 /** A signal this old is not news for a phone any more. */
 export const SIGNAL_LATE_MS = 3_600_000;
 const TEXT_MOST = 240;
-export function signalNote(signals: readonly Pick<SignalsView["signals"][number], "id" | "text">[]): Note | null {
+export function signalNote(signals: readonly Pick<SignalsView["signals"][number], "id" | "by" | "text">[]): Note | null {
   if (!signals.length) return null;
   const cut = (s: string) => (s.length > TEXT_MOST ? `${s.slice(0, TEXT_MOST - 3).trimEnd()}...` : s);
-  const words = signals.map((s) => s.text.replace(/\s+/g, " ").trim()).filter(Boolean);
-  return { title: signals.length > 1 ? `${signals.length} new signals` : "New signal", body: cut(words.join("\n")) || "Tap to see the picture.", tag: `s${signals[0].id}`, url: "/terminal" };
+  // of two people: each with a name before it
+  const two = signals.some((s) => s.by !== signals[0].by);
+  const words = signals.map((s) => [s.by, s.text.replace(/\s+/g, " ").trim()]).filter((x) => x[1]).map((x) => (two ? x.join(": ") : x[1]));
+  return { title: signals.length > 1 ? `${signals.length} new signals` : `New signal from ${signals[0].by}`, body: cut(words.join("\n")) || "Tap to see the picture.", tag: `s${signals[0].id}`, url: "/terminal" };
 }

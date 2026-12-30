@@ -43,7 +43,7 @@ const Prices = ({ list, name }: { list: readonly Level[]; name?: (n: number) => 
 );
 
 const ROWS: readonly [Kind, string, string?][] = [
-  ["signals", "Jesus\u2019s signals"],
+  ["signals", "Signals"],
   ["held", "What you hold", "Moves over 5% in an hour, whales over $100,000, removal risk"],
   ["starred", "Starred subnets", "The same, for your watchlist"],
 ];
