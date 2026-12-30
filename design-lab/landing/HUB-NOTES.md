@@ -9474,9 +9474,9 @@ Jesus: "a tracker next to your holdings that tracks how much extra you've earned
 
 ## Dec 30, 2026: a second signals channel
 
-Jesus asked for the second trader's channel in the Signals tab.
+Jesus asked for the second trader's channel in the Signals tab: Shizzy's, with the picture he sent.
 
 - `SIGNAL_LINKS` in `lib/hub/signals.ts` lists the channels, his own first. Posts of all of them are one list, the newest on top; each links to its own channel. Up to 30 posts of each.
-- In his own channel a person's post is his, with his picture. In any other it has the name Discord shows for whoever posted it: no name is in the code.
+- A person's post in a channel is that trader's own, with their name (`TRADERS`) and picture (`FACES` in `Signals.tsx`). A bot's keeps the bot's name.
 - A channel that does not answer keeps what it had, and the other goes on. `api/hub/whales/tick` says for each how many posts are up, or "refused": then the bot needs View Channel and Read Message History there.
 - The phone alert follows: "New signal from" and the name. Its switch is called Signals now.

@@ -1,21 +1,22 @@
 // The signals posted in the Swarm Discord, for the Terminal's Signals tile (Jesus, Dec 30, 2026: "there should be a spot
 // there where they can get alerts from my signals tab on discord automatically sent there once I publish them" / "it should
 // publish bittensor feed too there"). The bot that reads #bittensor-feed (discord.ts) reads his channel too: everything
-// posted in it shows, the newest on top, and what is changed or deleted there is changed or gone here. So is the second
-// trader's channel (Jesus, the same day), under the name Discord shows for whoever posts in it. Members only. Pure; the
-// reading is in sources-signals.ts.
+// posted in it shows, the newest on top, and what is changed or deleted there is changed or gone here. So is the
+// second trader's channel, Shizzy's (Jesus, the same day). Members only. Pure; the reading is in sources-signals.ts.
 import { BadData, channelName, namesFrom, snowflakeTime, userName } from "./discord.ts";
 import { blocksLines, parseBlocks } from "./discordText.ts";
 import type { Talk } from "./news.ts";
 
-/** The channels, by the link Discord's own Copy Link gives (discord.com/channels/server/channel): his own first. */
+/** Whose channels they are: a person's post in one is the trader's own, whatever Discord calls them. */
+export const TRADERS = ["Jesus Martinez", "Shizzy"] as const;
+/** Their channels, by the link Discord's own Copy Link gives (discord.com/channels/server/channel). */
 export const SIGNAL_LINKS: readonly string[] = ["https://discord.com/channels/1569540853716877322/1574455603969925120", "https://discord.com/channels/1569540853716877322/1574248293968384070"];
 /** Its number, out of that link. */
 export const channelOf = (link: string | null): string | null => /^https:\/\/discord\.com\/channels\/\d{5,22}\/(\d{5,22})$/.exec(link ?? "")?.[1] ?? null;
 
 export type Pic = { id: string; w: number; h: number; url: string };
-/** `by`: who posted it. `me`: a person did, and the channel is his own; a bot's keeps the bot's name. `ch`: which of SIGNAL_LINKS it is in, when not his own. `pics`: Discord's own signed links, which end after a day and never leave our server. */
-export type Signal = { id: string; at: number; by: string; me?: true; ch?: number; text: string; pics: Pic[] };
+/** `by`: who posted it. `who`: which of TRADERS that is; not there for a bot's, which keeps the bot's name. `ch`: which of SIGNAL_LINKS it is in, when not the first. `pics`: Discord's own signed links, which end after a day and never leave our server. */
+export type Signal = { id: string; at: number; by: string; who?: number; ch?: number; text: string; pics: Pic[] };
 /** What is kept: when Discord was last asked, the posts, and Bittensor's announcements. */
 export type SignalsBook = { at: number; signals: Signal[]; talks: Talk[] };
 /** What a member's browser gets: `url` is the post on Discord; a picture is its number and its size, asked for from our own route. */
@@ -33,7 +34,6 @@ export const MOST = 30;
 /** A signal is lit this long (Jesus, Dec 30, 2026: "give a little green color alert like a highlight or something once I do one"). */
 export const FRESH_MS = 600_000;
 export const isFresh = (at: number, now: number): boolean => now - at < FRESH_MS;
-const HIS_NAME = "Jesus Martinez";
 const KEEP_MS = 30 * 86_400_000;
 const PICS = 4;
 /** A larger picture stays on Discord. */
@@ -80,7 +80,7 @@ export function signalOf(m: Obj, ch = 0): Signal | null {
   const raw = [str(src.content), ...list(src.embeds).filter((e) => e.type === "rich").map(cardText)].filter(Boolean).join("\n");
   const text = raw ? blocksLines(parseBlocks(linesApart(raw), { user: (x) => users[x] ?? null, channel: (x) => channels[x] ?? null })).slice(0, TEXT_MOST) : "";
   const pics = picsOf(src);
-  const who = ch || m.webhook_id || obj(m.author)?.bot === true ? { by: userName(m.author) ?? "Swarm" } : { by: HIS_NAME, me: true as const };
+  const who = m.webhook_id || obj(m.author)?.bot === true ? { by: userName(m.author) ?? "Swarm" } : { by: TRADERS[ch], who: ch };
   return text || pics.length ? { id, at, ...who, ...(ch ? { ch } : {}), text, pics } : null;
 }
 
