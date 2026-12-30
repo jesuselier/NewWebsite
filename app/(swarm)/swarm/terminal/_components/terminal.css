@@ -420,7 +420,7 @@
   .tm-grid[data-big] .tm-head { cursor: auto; }
 }
 /* a narrow tile: whose numbers these are comes before its price, which is in the row above and in the chart */
-@container tile (max-width: 299px) { .tm-px, .tm-body .tm-score i { display: none; } .tm-table :is(th, td) { padding: 0 4px; } .tm-body .tt-l i { display: none; } .tm-body .tt-l b { flex: 0 1 auto; } }
+@container tile (max-width: 299px) { .tm-px, .tm-body .tm-score i { display: none; } .tm-table :is(th, td) { padding: 0 4px; } .tm-body .tt-l i { display: none; } .tm-body .tt-l b { display: block; flex: 0 1 auto; } }
 @container tile (max-width: 399px) { .tm-body .pf-tile .pf-total { font-size: 28px; } }
 /* three numbers cut off at the edge are two: the rest is there when the tile is wider, or has the window */
 @container tile (max-width: 279px) { .tm-table :is(th, td):nth-child(n + 4) { display: none; } .tm-table :is(th, td):nth-child(3) { padding-right: 12px; }
