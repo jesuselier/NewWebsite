@@ -5,7 +5,7 @@ import { useDesk } from "../../_member/useDesk";
 import Waiting from "../../_member/Waiting";
 import TrendBoard from "./TrendBoard";
 
-export default function TrendDesk({ base }: { base: string }) {
+export default function TrendDesk({ base, terminal }: { base: string; terminal: string }) {
   const { data, failed } = useDesk<TrendDeskPage>("trending");
-  return data ? <TrendBoard page={data} base={base} /> : <Waiting failed={failed} tall={[600, 600]} />;
+  return data ? <TrendBoard page={data} base={base} terminal={terminal} /> : <Waiting failed={failed} tall={[600, 600]} />;
 }

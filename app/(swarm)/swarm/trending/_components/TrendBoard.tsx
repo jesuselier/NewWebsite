@@ -7,7 +7,7 @@ import { setUnit, useUnit } from "../../subnets/_components/unit";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import type { NetView } from "../../whales/_components/SubnetCard";
 import Tape from "../../whales/_components/Tape";
-import { useNarrow } from "../../terminal/_components/store";
+import { openOn, useNarrow } from "../../terminal/_components/store";
 import { HotList, NewList, pagePrices } from "./TrendLists";
 
 const UNITS = [
@@ -22,12 +22,14 @@ const SIDES = [
 type Side = (typeof SIDES)[number]["key"];
 
 /** Trending, the live trades and the newest subnets, side by side; one at a time on a phone, where the trades are followed
-    only while they are the one shown. A tap opens the quick look. */
-export default function TrendBoard({ page, base }: { page: TrendDeskPage; base: string }) {
+    only while they are the one shown. A tap opens the subnet on the Terminal's chart (Jesus, Dec 29, 2026: "I click on a
+    trending subnet it should take me to it on the trader tab"), or the quick look when the member has no chart there. */
+export default function TrendBoard({ page, base, terminal }: { page: TrendDeskPage; base: string; terminal: string }) {
   const [side, setSide] = useState<Side>("hot");
   const [look, setLook] = useState<Look | null>(null);
   const unit = useUnit(page.taoUsd !== null);
   const narrow = useNarrow();
+  const go = (n: number) => (openOn(n) ? location.assign(terminal) : setLook({ n }));
   const view = useMemo((): NetView => ({
     ...pagePrices(page),
     nets: Object.fromEntries(page.rows.map((r) => [r.n, { name: r.name, slug: r.slug, logo: r.logo, tag: r.tag }])),
@@ -44,15 +46,15 @@ export default function TrendBoard({ page, base }: { page: TrendDeskPage; base: 
       <div className="tr-two" data-side={side}>
         <section className="wh-card tr-hot" aria-labelledby="tr-h">
           <div className="tr-head"><h2 id="tr-h">Trending</h2><i>1 hour</i></div>
-          <HotList page={page} base={base} onLook={(n) => setLook({ n })} />
+          <HotList page={page} base={base} onLook={go} />
         </section>
         <section className="wh-card tr-tape" aria-labelledby="tr-t">
           <h2 id="tr-t">Live trades</h2>
-          {page.codes === null ? <p className="wh-none">The chain didn&rsquo;t answer. Please try again in a minute.</p> : narrow && side !== "tape" ? null : <Tape view={{ ...view, codes: page.codes }} rows={20} onNet={(n) => setLook({ n })} />}
+          {page.codes === null ? <p className="wh-none">The chain didn&rsquo;t answer. Please try again in a minute.</p> : narrow && side !== "tape" ? null : <Tape view={{ ...view, codes: page.codes }} rows={20} onNet={go} />}
         </section>
         <section className="wh-card tr-new" aria-labelledby="tr-n">
           <div className="tr-head"><h2 id="tr-n">New subnets</h2><i>24 hours</i></div>
-          <NewList page={page} base={base} onLook={(n) => setLook({ n })} />
+          <NewList page={page} base={base} onLook={go} />
         </section>
       </div>
       <Sheet view={view} rows={page.rows} look={look} base={base} onLook={setLook} />

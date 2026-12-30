@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as W from "../lib/hub/walletBook.ts";
 import { heldAt, worthOver, addUp } from "../lib/hub/bags.ts";
-import { spaced } from "../lib/hub/chartTools.ts";
+import { heaps, spaced } from "../lib/hub/chartTools.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const near = (a, b, by = 1e-9) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
@@ -319,6 +319,30 @@ test("entries at the average cost, and what every sale made", () => {
   assert.deepEqual(W.lotsOf({ deeds: [], flows: [{ b: 100, t: T(100), n: 4, tokens: 50 }], since: 0, sinceBlock: 0 }, new Map(), () => 0, usd, () => 0.1).lots.get(4), { paid: 50, tao: 5, usd: 500 });
 });
 
+test("what each buy is up or down: together they are the closed and the open profit", () => {
+  const T = (b) => b * 12_000;
+  const deed = (b, buy, tokens, tao) => ({ b, t: T(b), n: 64, buy, tokens, tao });
+  const usd = (t) => (t < T(150) ? 100 : 200);
+  const run = (deeds, flows, held, px = 0.1) => W.lotsOf({ deeds, flows, since: 0, sinceBlock: 0 }, new Map(), (_, b) => held[b], usd, () => px);
+  const gain = (f, now) => f.backTao + f.left * now - f.tao;
+  // bought at 0.1 and at 0.2, half of it sold at 0.3, the rest is worth 0.4 each
+  const a = run([deed(160, false, 100, 30), deed(110, true, 100, 20), deed(100, true, 100, 10)], [], { 100: 0, 110: 100, 160: 200, 161: 100 });
+  assert.deepEqual(a.buys.map((f) => [f.b, f.tao, f.usd, f.backTao, f.backUsd, f.left]), [[100, 10, 1000, 15, 3000, 0.5], [110, 20, 2000, 15, 3000, 0.5]]);
+  near(gain(a.buys[0], 40) + gain(a.buys[1], 40), a.closed[0].tao + 40 - a.lots.get(64).tao, 1e-9);
+  // all of it sold: nothing is left, and the buys made what the sales did
+  const b = run([deed(170, false, 100, 25), deed(160, false, 100, 30), deed(110, true, 100, 20), deed(100, true, 100, 10)], [], { 100: 0, 110: 100, 160: 200, 170: 100, 171: 0 });
+  assert.deepEqual(b.buys.map((f) => f.left), [0, 0]);
+  near(gain(b.buys[0], 0) + gain(b.buys[1], 0), b.closed[0].tao + b.closed[1].tao, 1e-9);
+  // rewards belong to the buy that earned them: one made just now is not up by what an older one earned (0.4% a day is the most)
+  const day = 7200;
+  const c = run([deed(100 + 50 * day, true, 100, 10), deed(100, true, 100, 10)], [], { 100: 0, [100 + 50 * day]: 115, [101 + 50 * day]: 215 });
+  near(gain(c.buys[1], 21.5), 0, 1e-9);
+  near(gain(c.buys[0], 21.5), 1.5, 1e-9);
+  // sent to another wallet: neither a gain nor a loss
+  const d = run([deed(100, true, 100, 10)], [{ b: 160, t: T(160), n: 64, tokens: -50 }], { 100: 0, 160: 100, 161: 50 });
+  assert.deepEqual([d.buys[0].tao, d.buys[0].left, gain(d.buys[0], 5)], [5, 1, 0]);
+});
+
 test("a fresh trade is a step, not a slope: buying makes nothing by itself", () => {
   // what was wrong: 10 TAO became 100 tokens at the end of the week, and the line drew them as if they had come bit by bit
   const c = chain([{ b: 999_000, tao: -10, h: { 64: 100 } }], { x: 1, f: 20, h: {} });
@@ -339,13 +363,17 @@ test("a fresh trade is a step, not a slope: buying makes nothing by itself", () 
   assert.equal(W.putsOf(s, Infinity, grid, () => null, () => 0.1).filter((x) => x === null).length, 1);
 });
 
-test("marks: an entry up in green under its candle, a sell down in red over it, and never on top of each other", () => {
+test("marks: a buy is a B in a green circle under its candle, a sell an S in a red one over it, and never on top of each other", () => {
   // the newest trade stands at the right edge, where a box without its own width shrinks to nothing
   assert.match(read("app/(swarm)/swarm/subnets/_components/subnets.css"), /\.td-at \{[^}]*width: max-content;/);
   assert.deepEqual(spaced([{ buy: true, x: 10 }, { buy: true, x: 11 }, { buy: false, x: 11 }, { buy: true, x: 20 }], 2.5), [{ buy: true, x: 20 }, { buy: true, x: 11 }, { buy: false, x: 11 }]);
+  // pointed at, every trade is in one heap, those whose own mark was left out too, and a heap stands where a mark does
+  const [p, q, r, s] = [{ buy: true, x: 10 }, { buy: true, x: 11 }, { buy: false, x: 11.5 }, { buy: true, x: 20 }];
+  assert.deepEqual(heaps([p, q, r, s], 2.5), [{ at: s, on: [s] }, { at: r, on: [p, q, r] }]);
+  assert.deepEqual(heaps([], 2.5), []);
   const mark = read("app/(swarm)/swarm/subnets/_components/TradeMark.tsx");
   assert.match(mark, /buy \? "up" : "dn"/);
-  assert.match(mark, /buy \? "M7 1\.500 13 10\.500H1z" : "M7 10\.500 1 1\.500h12z"/);
+  assert.match(mark, /<circle cx="10" cy="10" r="10" \/><text[^>]*>\{buy \? "B" : "S"\}<\/text>/);
   const view = read("app/(swarm)/swarm/subnets/_components/CandleView.tsx");
   assert.match(mark, /You bought<\/span>.*You sold<\/span>/);
   for (const f of ["subnets/_components/CandleView.tsx", "portfolio/_components/WorthChart.tsx"]) assert.match(read(`app/(swarm)/swarm/${f}`), /<TradeKey \/>/, f);

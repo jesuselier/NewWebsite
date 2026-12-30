@@ -26,7 +26,7 @@ import { useNows } from "./live";
 type Post = NewsView["posts"][number];
 
 /** Whether its tile cuts a text short: how much fits is the tile's width. */
-function useCut(open: boolean): [RefObject<HTMLParagraphElement | null>, boolean] {
+export function useCut(open: boolean): [RefObject<HTMLParagraphElement | null>, boolean] {
   const [cut, setCut] = useState(false);
   const text = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -38,12 +38,12 @@ function useCut(open: boolean): [RefObject<HTMLParagraphElement | null>, boolean
   }, [open]);
   return [text, cut];
 }
-const More = ({ open, onTap }: { open: boolean; onTap: () => void }) => <button type="button" className="tn-more" onClick={onTap}>{open ? "Show less" : "Show more"}</button>;
+export const More = ({ open, onTap }: { open: boolean; onTap: () => void }) => <button type="button" className="tn-more" onClick={onTap}>{open ? "Show less" : "Show more"}</button>;
 
-/** An account's picture on X, through our own image route, so X hears nothing from a member; its subnet's logo when it has changed since. */
-function Face({ pic, row, name }: { pic: string; row: TermRow | null; name: string }) {
+/** An account's picture on X, through our own image route, so X hears nothing from a member; its subnet's logo, or Bittensor's, when it has changed since. */
+function Face({ pic, row }: { pic: string; row: TermRow | null }) {
   const [broken, setBroken] = useState(false);
-  if (!pic || broken) return <Logo netuid={row?.n ?? 0} name={row?.name ?? name} logo={row?.logo ?? null} size={24} />;
+  if (!pic || broken) return row ? <Logo netuid={row.n} name={row.name} logo={row.logo} size={24} /> : <TaoMark size={24} />;
   return <Image className="tn-face" src={faceUrl(pic)} alt="" width={24} height={24} onError={() => setBroken(true)} />;
 }
 
@@ -57,7 +57,7 @@ const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: 
   return (
     <li data-new={fresh || undefined}>
       <div className="tn-by">
-        <a href={accountUrl(handle)} target="_blank" rel="noopener noreferrer"><Face pic={pic} row={row} name={name} /><span><b>{name}</b><i>@{handle}</i></span></a>
+        <a href={accountUrl(handle)} target="_blank" rel="noopener noreferrer"><Face pic={pic} row={row} /><span><b>{name}</b><i>@{handle}</i></span></a>
         <a className="tn-at" href={postUrl(handle, p.id)} target="_blank" rel="noopener noreferrer">
           <time dateTime={new Date(p.at).toISOString()}>{age}</time>
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L1.8 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.3 4.7H5.5z" fill="currentColor" /></svg>
@@ -76,7 +76,7 @@ const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: 
 });
 
 /** What Bittensor announced on its Discord: its first line, then the rest. */
-const TalkRow = memo(function TalkRow({ t, age, fresh }: { t: Talk; age: string; fresh: boolean }) {
+export const TalkRow = memo(function TalkRow({ t, age, fresh }: { t: Talk; age: string; fresh: boolean }) {
   const [open, setOpen] = useState(false);
   const [text, cut] = useCut(open);
   const [head, ...rest] = t.text.split("\n");
@@ -115,7 +115,7 @@ type Item = { key: string; at: number } & ({ p: Post; net: number } | { t: Talk 
  * "I'd much rather a news flow than watchlist"): what the teams post on X, what Bittensor announces, the big trades and
  * the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
  */
-export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
+export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, quiet, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; /** Bittensor's announcements stand in a tile of their own (Signals). */ quiet: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
   const starred = useSubnets();
   const wallets = useFollowed();
   const { live } = useNows(view);
@@ -145,7 +145,7 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
       if (net !== undefined) items.push({ key: p.id, at: p.at, p, net });
     }
     // Bittensor's own are about no one subnet
-    if (!n && !stars) for (const t of data?.talks ?? []) items.push({ key: `d${t.id}`, at: t.at, t });
+    if (!n && !stars && !quiet) for (const t of data?.talks ?? []) items.push({ key: `d${t.id}`, at: t.at, t });
   }
   if (show !== "posts") for (const a of acts) if (mine(a.n)) items.push({ key: a.key, at: a.at, a });
   if (show === "all") for (const f of fresh) if (now - f.at < NEW_MS && mine(f.n)) items.push({ key: `n${f.n}`, at: f.at, a: { is: "new", key: `n${f.n}`, at: f.at, n: f.n } });

@@ -1,12 +1,16 @@
 import "server-only";
 import { asksOf, checksOf, goneOf, keepNews, newsView, queryOf, readNews, NEWS_MS, NO_NEWS, type Ask, type Faces, type NewsBook, type NewsPost, type NewsView } from "./news";
 import { putReady, takeReady } from "./ready";
+import { feedTick } from "./sources-feed";
 import { storeOpen, storeRun } from "./store";
 
 // The teams' own posts on X (Jesus, Dec 29, 2026; news.ts), from X's search, for every member at once. X charges for each
-// post it hands out and nothing for an answer without one, so the same few questions can be asked every three minutes
-// while somebody has the news open (api/hub/news) and every half hour when nobody does (api/hub/whales/tick). The key is
+// post it hands out and nothing for an answer without one, so the same few questions can be asked every NEWS_MS while
+// somebody has the news open (api/hub/news) and every half hour when nobody does (api/hub/whales/tick). The key is
 // the one sources-posts.ts uses, X_API_TOKEN, sent from the server only; without it there is no news and no tile for it.
+//
+// The store is a small one (500,000 commands a month), so a round without a post costs it two: whose turn it is, and
+// whether another server wrote since (STATE). What was read stays in this server's memory until then.
 
 const SEARCH = "https://api.x.com/2/tweets/search/recent";
 /** X's own page for sites that show a post: free, no key, and it does not know a post that was deleted. */
@@ -18,7 +22,16 @@ const LOOKS = 12;
 /** Never more posts than this in one month: at half a cent each, 25 dollars. */
 export const MONTH_MOST = 5_000;
 const TURN = "news:turn";
-const TURN_S = NEWS_MS / 1000 - 10;
+/** A little less than NEWS_MS: a browser that comes in time finds the turn free. */
+const TURN_MS = NEWS_MS - 2_000;
+/** After X said no to all of it, no key, credit or right, or too many questions: it is left alone for a while. */
+const NO_S = 15 * 60;
+/** `made`: when the kept news was last written; by month, how many posts were paid for. */
+const STATE = "news:state";
+const LOOKS_TURN = "news:looks";
+const LOOKS_S = 590;
+/** The question moves on at least this often, and what is in memory is read again: the accounts can have changed. */
+const OLD_MS = 10 * 60_000;
 const KEEP_S = 45 * 86_400;
 
 const key = (): string => (process.env.X_API_TOKEN ?? "").trim();
@@ -77,19 +90,46 @@ async function lookFor(p: NewsPost): Promise<{ id: string; status: number }> {
   }
 }
 
-/** Asks X what is new; how many posts came (0: none, or not this time). `teams`: each subnet and its account. Never throws. */
-export async function newsTick(teams: readonly (readonly [n: number, handle: string])[], until: number): Promise<number> {
+type Kept = { made: string; got: number; book: NewsBook; faces: Faces | null; view: NewsView };
+/** The news as this server read or wrote it last. */
+let kept: Kept | null = null;
+/** When the store last said whether that is still so, and when this server last wanted to ask X. */
+let sure = 0;
+let tried = 0;
+let looked = 0;
+const NOTHING: NewsView = { at: 0, posts: [], who: {} };
+
+const keep = (made: string, book: NewsBook, faces: Faces | null): Kept => (kept = { made, got: Date.now(), book, faces, view: faces ? newsView(book, faces) : NOTHING });
+/** Reads it again when another server wrote since; both or neither, so a store that did not answer never empties the list. */
+async function current(made: string): Promise<Kept | null> {
+  sure = Date.now();
+  if (kept?.faces && kept.made === made && sure - kept.got < OLD_MS) return kept;
+  const [news, faces] = await takeReady(["news", "faces"]);
+  if (!faces) return kept?.faces ? kept : null; // whose a post is comes with the accounts' own reading (sources-posts.ts), which is first
+  return keep(made, news ? (JSON.parse(news.body) as NewsBook) : NO_NEWS, JSON.parse(faces.body) as Faces);
+}
+async function write(book: NewsBook, faces: Faces): Promise<void> {
+  const now = Date.now();
+  await putReady([{ name: "news", at: now, body: JSON.stringify(book) }], KEEP_S);
+  await storeRun([["HSET", STATE, "made", now]]);
+  keep(String(now), book, faces);
+}
+const month = (): string => new Date().toISOString().slice(0, 7);
+
+/** Whether X can be asked again, as far as this server knows. */
+export const newsDue = (): boolean => newsOn() && Date.now() - tried >= TURN_MS;
+
+/** Asks X what is new, and tells Discord; how many posts came (0: none, or not this time). `teams`: each subnet, its account and its name. Never throws. */
+export async function newsTick(teams: readonly (readonly [n: number, handle: string, name?: string])[], until: number): Promise<number> {
   if (!newsOn() || !teams.length) return 0;
+  tried = Date.now();
   let fresh = 0;
   try {
-    const spentKey = `news:spent:${new Date().toISOString().slice(0, 7)}`;
-    const [mine, spent] = await storeRun([["SET", TURN, 1, "NX", "EX", TURN_S], ["GET", spentKey]]);
-    if (mine !== "OK") return 0;
-    // both or neither: a store that did not answer never empties the list
-    const [was, known] = await takeReady(["news", "faces"]);
-    if (!known) return 0; // whose a post is comes with the accounts' own reading (sources-posts.ts), which is first
-    const book = (was ? JSON.parse(was.body) : NO_NEWS) as NewsBook;
-    const faces = JSON.parse(known.body) as Faces;
+    const [mine, state] = await storeRun([["SET", TURN, 1, "NX", "PX", TURN_MS], ["HMGET", STATE, "made", month()]]);
+    const [made, spent] = state as [string | null, string | null];
+    const was = await current(made ?? "");
+    if (mine !== "OK" || !was?.faces) return 0;
+    const { book, faces } = was;
     const nets: NewsBook["nets"] = {};
     for (const [n, handle] of teams) (nets[handle.toLowerCase()] ??= []).push(n);
     const handles = Object.keys(nets).filter((h) => faces[h]);
@@ -119,31 +159,57 @@ export async function newsTick(teams: readonly (readonly [n: number, handle: str
       fresh = new Set(more.filter((p) => !had.has(p.id)).map((p) => p.id)).size;
       left = MONTH_MOST - Number(spent ?? 0) - fresh - other;
       // no credit, no right or too many questions: the next one would be told the same
-      if (all.some((r) => r.status === "rejected" && r.reason instanceof Refused && r.reason.status < 500)) break;
+      if (all.some((r) => r.status === "rejected" && r.reason instanceof Refused && r.reason.status < 500)) {
+        await storeRun([["EXPIRE", TURN, NO_S]]);
+        break;
+      }
     }
-    if (fresh + other) await storeRun([["INCRBY", spentKey, fresh + other], ["EXPIRE", spentKey, 40 * 86_400]]);
-    const looks = Date.now() < until ? goneOf(await Promise.all(checksOf(book.posts, Date.now(), LOOKS).map(lookFor))) : goneOf([]);
-    for (const id of looks.gone) gone.add(id);
+    if (fresh + other) await storeRun([["HINCRBY", STATE, month(), fresh + other]]);
     const now = Date.now();
     // the posts just read come second: they are the newer copy of the same number
-    const posts = keepNews(book.posts.map((p) => (looks.there.has(p.id) ? { ...p, ok: Math.floor(now / 1000) } : p)), more, gone, new Set(handles), now);
+    const posts = keepNews(book.posts, more, gone, new Set(handles), now);
     const next: NewsBook = { at: answered ? now : book.at, posts, read, nets };
-    await putReady([{ name: "news", at: now, body: JSON.stringify(next) }], KEEP_S);
-    held = { at: now, view: newsView(next, faces) };
+    const changed = fresh > 0 || posts.length !== book.posts.length || [...gone].some((id) => had.has(id)) || JSON.stringify(nets) !== JSON.stringify(book.nets);
+    if (changed || (answered && now - book.at >= OLD_MS)) await write(next, faces);
+    // nothing new: this server alone remembers up to when it asked
+    else if (kept) kept = { ...kept, book: { ...kept.book, read } };
+    if (kept?.faces) await feedTick(kept.book, kept.faces, new Map(teams.map(([n, , name]) => [n, name ?? `Subnet ${n}`])));
   } catch (e) {
     console.warn(`[hub] news: ${(e as Error)?.message}`);
   }
   return fresh;
 }
 
-/** What this server handed out last: the store is asked again after this long. */
+/** Looks whether X still has the posts it was not seen to have for half a day, a few at a time; how many it no longer has. Never throws. */
+export async function newsLooks(): Promise<number> {
+  if (!newsOn() || Date.now() - looked < LOOKS_S * 1000) return 0;
+  looked = Date.now();
+  try {
+    const [mine, state] = await storeRun([["SET", LOOKS_TURN, 1, "NX", "EX", LOOKS_S], ["HMGET", STATE, "made"]]);
+    const was = await current((state as [string | null])[0] ?? "");
+    if (mine !== "OK" || !was?.faces) return 0;
+    const due = checksOf(was.book.posts, Date.now(), LOOKS);
+    if (!due.length) return 0;
+    const { gone, there } = goneOf(await Promise.all(due.map(lookFor)));
+    // what came meanwhile stays
+    const { book, faces } = kept?.faces ? { book: kept.book, faces: kept.faces } : { book: was.book, faces: was.faces };
+    const now = Math.floor(Date.now() / 1000);
+    await write({ ...book, posts: book.posts.filter((p) => !gone.has(p.id)).map((p) => (there.has(p.id) ? { ...p, ok: now } : p)) }, faces);
+    return gone.size;
+  } catch (e) {
+    console.warn(`[hub] news: ${(e as Error)?.message}`);
+    return 0;
+  }
+}
+
+/** What is in memory is taken at its word for this long. */
 const HOLD_MS = 10_000;
-let held: { at: number; view: NewsView } | null = null;
 /** The news as it is kept. `at` 0: X has not been asked yet. */
 export async function getNews(): Promise<NewsView> {
-  if (held && Date.now() - held.at < HOLD_MS) return held.view;
-  const [news, faces] = await takeReady(["news", "faces"]);
-  const view = news && faces ? newsView(JSON.parse(news.body) as NewsBook, JSON.parse(faces.body) as Faces) : (held?.view ?? { at: 0, posts: [], who: {} });
-  held = { at: Date.now(), view };
-  return view;
+  if (!storeOpen) return NOTHING;
+  if (Date.now() - sure >= HOLD_MS) {
+    const made = await storeRun([["HGET", STATE, "made"]]).then(([x]) => String(x ?? ""), () => null);
+    if (made !== null) await current(made);
+  }
+  return kept?.view ?? NOTHING;
 }

@@ -194,3 +194,10 @@ export function spaced<T extends { buy: boolean; x: number }>(marks: readonly T[
   for (const m of [...marks].sort((a, b) => b.x - a.x)) if (!out.some((o) => o.buy === m.buy && o.x - m.x < least)) out.push(m);
   return out;
 }
+/** The same marks in heaps to point at, from the right: each heap stands where one of the marks that are drawn does, and every mark, drawn or left out, is in the nearest one. */
+export function heaps<T extends { buy: boolean; x: number }>(marks: readonly T[], least: number): { at: T; on: T[] }[] {
+  const out: { at: T; on: T[] }[] = [];
+  for (const m of spaced(marks, least)) if (!out.some((o) => Math.abs(o.at.x - m.x) < least)) out.push({ at: m, on: [] });
+  for (const m of marks) out.reduce((best, o) => (Math.abs(o.at.x - m.x) < Math.abs(best.at.x - m.x) ? o : best)).on.push(m);
+  return out;
+}

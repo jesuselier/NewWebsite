@@ -41,7 +41,7 @@ const ACCOUNTS: Record<number, [registeredAt: number, handle: string]> = {
   44: [3550319, "webuildautonomy"],
   45: [3633154, "alpharidge_ai"],
   46: [3919107, "thinkinstant"],
-  47: [9499920, "Optia_ai"],
+  47: [9499920, "fuse_ai"],
   48: [3856677, "QuantumSN48"],
   49: [6783158, "nepher_robotics"],
   50: [4763204, "SynthdataCo"],
@@ -120,6 +120,10 @@ const ACCOUNTS: Record<number, [registeredAt: number, handle: string]> = {
   140: [9746671, "Honmonosn140"],
   142: [9771191, "RADiantNet"],
 };
+
+/** Whose posts are about Bittensor and no one subnet (Jesus, Dec 30, 2026): const, who started it, and its foundation. The
+ * news has them as subnet 0's, beside what Bittensor announces on its Discord. */
+export const BITTENSOR_X = ["const_reborn", "opentensor"] as const;
 
 /** The account's name; null: not known, or the number has another project by now. */
 export function xHandle(netuid: number, registeredAt: number): string | null {

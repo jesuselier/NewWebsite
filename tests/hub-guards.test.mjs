@@ -251,6 +251,8 @@ const PURE = [
   "shorters",
   // Bittensor announcements (Dec 15, 2026): the selection and reads (fetch injected), and the markdown subset
   "discord", "discordText",
+  // the signals posted in the Swarm Discord (Dec 30, 2026): which posts, their words and pictures
+  "signals",
   // Exchanges I use (Dec 15, 2026): the three referral links, their labels and their Sources and method lines
   "exchanges",
   // the perps' logo files (Dec 16, 2026): the manifest scripts/refresh-coin-logos.mjs writes, data only

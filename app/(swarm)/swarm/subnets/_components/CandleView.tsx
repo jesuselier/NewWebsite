@@ -1,13 +1,14 @@
 "use client";
 
-import { memo, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { signedPct } from "@/lib/hub/format";
 import { DAY, HOUR, type SubCandle } from "@/lib/hub/subnetCandles";
-import { spaced, type Geo } from "@/lib/hub/chartTools";
+import { heaps, spaced, type Geo } from "@/lib/hub/chartTools";
 import { dateMarks } from "@/lib/hub/pastChart";
 import { axisTicks, monthYear } from "@/lib/hub/subnetView";
+import Frames from "./Frames";
 import Pick from "./Pick";
-import TradeMark, { TradeKey } from "./TradeMark";
+import TradeMark, { MARK_PX, TradeKey } from "./TradeMark";
 import { useRoam, type Roam } from "./useRoam";
 
 const ET = "America/New_York";
@@ -31,8 +32,9 @@ function stretch(t0: number, t1: number, step: number): string {
   return a === b && y0 === y1 ? `${b}, ${y1}` : `${a}${y0 === y1 ? "" : `, ${y0}`} to ${b}, ${y1}`;
 }
 
-/** The candles' share of the plot when the bars of what was traded take the rest. */
+/** The candles' share of the plot when the bars of what was traded take the rest, and how tall the tallest of those is. */
 const OVER_BARS = 80;
+const BARS = 18;
 
 /** One range: what a candle covers, the words for it, and a date under every so many candles (`every`). */
 export type ViewRange<K extends string> = { key: K; label: string; /** Its name on a small phone, where a chart's tools stand next to the ranges. */ short?: string; step: number; each: string; words: string; every: number };
@@ -56,8 +58,12 @@ type Props<K extends string> = {
   tools?: { over: (g: Geo) => ReactNode; under: (g: Geo, sel: number | null) => ReactNode; panes: number; bar: ReactNode; key: (sel: number | null) => ReactNode };
   /** The part of a longer chart in sight, for one that is dragged and zoomed (the Terminal's, useRoam.ts): `candles` are the ones in it. */
   roam?: Roam;
-  /** The member's own trades (the Portfolio's, lib/hub/walletBook.ts): when, and whether it was an entry. */
+  /** The member's own trades (the Portfolio's, lib/hub/walletBook.ts): when, and whether it was an entry; and the card about
+   * those at a mark, by their places in `marks`, that stands at `x` of a hundred. */
   marks?: readonly { t: number; buy: boolean }[];
+  card?: (on: readonly number[], x: number, low: boolean) => ReactNode;
+  /** The Terminal's: the time frame is one button (Frames.tsx), and the read-out says O, H, L, C. */
+  frames?: boolean;
 };
 
 const NONE: readonly SubCandle[] = [];
@@ -98,7 +104,7 @@ function Candle({ k, m: { slot, x, y, w, vmax } }: { k: SubCandle; m: Places }) 
   const i = slot(k[0]);
   // a body with no height is not drawn at all
   const tall = Math.max(0.1, Math.abs(y(k[1]) - y(k[4])));
-  const v = k[5] === null || !vmax ? 0 : (k[5] / vmax) * 15;
+  const v = k[5] === null || !vmax ? 0 : (k[5] / vmax) * BARS;
   return (
     <g className={k[4] >= k[1] ? "up" : "dn"}>
       <line className="cc-w" x1={`${x(i)}%`} x2={`${x(i)}%`} y1={`${y(k[2])}%`} y2={`${y(k[3])}%`} />
@@ -113,19 +119,44 @@ const Candles = memo(function Candles({ c, m }: { c: readonly SubCandle[]; m: Pl
   return <g className="cc-in">{c.map((k) => <Candle key={k[0]} k={k} m={m} />)}</g>;
 });
 
-type At = { buy: boolean; x: number; y: number };
+/** `i`: its candle, `k`: its trade. */
+type At = { buy: boolean; x: number; y: number; i: number; k: number };
 const NO_MARKS: readonly At[] = [];
+/** Marks nearer to each other than this, of a hundred, are one. */
+const LEAST = 3;
 /** Where the member got in and out: an entry under its candle, a sell over it. */
 const Marks = memo(function Marks({ on }: { on: readonly At[] }) {
-  return on.map((k) => <span key={`${k.buy}${k.x}`} className="td-at" data-buy={k.buy || undefined} style={{ left: `${k.x}%`, top: `${k.y}%` }}><TradeMark buy={k.buy} /></span>);
+  return on.map((k) => <span key={`${k.buy}${k.x}`} className="td-at" data-buy={k.buy || undefined} style={{ "--x": `${k.x}%`, "--y": `${k.y}%` } as CSSProperties}><TradeMark buy={k.buy} size={MARK_PX} /></span>);
 });
+
+/** The price at the height of the mouse, across the chart and beside it. On its own: a mouse moves many times a second, and nothing else changes with it. */
+function Level({ plot, price, y, p }: { plot: RefObject<HTMLDivElement | null>; price: (v: number) => number; y: { lo: number; hi: number }; p: (v: number) => string }) {
+  const [at, setAt] = useState<number | null>(null);
+  useEffect(() => {
+    const el = plot.current;
+    if (!el) return;
+    const move = (e: PointerEvent) => {
+      const box = el.getBoundingClientRect();
+      setAt(e.pointerType === "mouse" && !e.buttons ? Math.round(((e.clientY - box.top) / box.height) * 1000) / 10 : null);
+    };
+    const off = () => setAt(null);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", off);
+    return () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", off);
+    };
+  }, [plot]);
+  if (at === null || at < y.hi || at > y.lo) return null;
+  return <span className="cc-level" style={{ top: `${at}%` }} aria-hidden="true"><b>{p(price(at))}</b></span>;
+}
 
 /**
  * Candlesticks, for the subnets' chart (CandleChart.tsx) and TAO's (price/_components/TaoChart.tsx, Dec 28, 2026).
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks }: Props<K>) {
+export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks, card, frames }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   const plot = useRef<HTMLDivElement>(null);
   const spec = ranges.find((r) => r.key === range)!;
@@ -152,10 +183,13 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   // what lies over the candles does not change while one is pointed at
   const over = useMemo(() => (geo && tools ? tools.over(geo) : null), [geo, tools]);
 
-  const placed = useMemo((): readonly At[] => (marks?.length ? spaced(marks.flatMap(({ t, buy }) => {
-    const k = c.findLast((x) => x[0] <= t);
-    return k && t < k[0] + spec.step ? [{ buy, x: m.x(m.slot(k[0])), y: m.y(k[buy ? 3 : 2]) }] : [];
-  }), 2.5) : NO_MARKS), [marks, c, m, spec.step]);
+  const all = useMemo((): readonly At[] => (marks?.length ? marks.flatMap(({ t, buy }, k) => {
+    const i = c.findLastIndex((x) => x[0] <= t);
+    return i >= 0 && t < c[i][0] + spec.step ? [{ buy, i, k, x: m.x(m.slot(c[i][0])), y: m.y(c[i][buy ? 3 : 2]) }] : [];
+  }) : NO_MARKS), [marks, c, m, spec.step]);
+  const placed = useMemo(() => spaced(all, LEAST), [all]);
+  const heap = useMemo(() => (card ? heaps(all, LEAST) : []), [all, card]);
+  const on = sel ? heap.find((h) => h.at.i === at) : undefined;
 
   const find = (e: { clientX: number }) => {
     const box = plot.current?.getBoundingClientRect();
@@ -165,6 +199,9 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
     c.forEach((k, j) => {
       if (Math.abs(slot(k[0]) - i) < Math.abs(slot(c[best][0]) - i)) best = j;
     });
+    // on a mark it is the mark's candle, however narrow that one is
+    const p = ((e.clientX - box.left) / box.width) * 100;
+    for (const h of heap) if (Math.abs(h.at.x - p) <= (MARK_PX / 2 / box.width) * 100) best = h.at.i;
     setAt(best);
   };
   const clear = () => setAt(null);
@@ -184,7 +221,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   return (
     <div className="cc">
       <div className="cc-top">
-        <Pick label="How far back" value={roam && !roam.sized ? ("" as K) : range} options={ranges} onPick={pick} wide />
+        {frames ? <Frames value={range} options={ranges} onPick={pick} /> : <Pick label="How far back" value={roam && !roam.sized ? ("" as K) : range} options={ranges} onPick={pick} wide />}
         {aside}
       </div>
       {c.length ? (
@@ -196,11 +233,11 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                   <dt>{when(sel[0], spec.step)}</dt>
                   <dd className={dir(sel[4] / sel[1] - 1)}>{signedPct(sel[4] / sel[1] - 1)}</dd>
                 </div>
-                <div><dt>Opened</dt><dd>{p(sel[1])}</dd></div>
-                <div><dt>Highest</dt><dd>{p(sel[2])}</dd></div>
-                <div><dt>Lowest</dt><dd>{p(sel[3])}</dd></div>
-                <div><dt>{sel === now ? "Now" : "Closed"}</dt><dd>{p(sel[4])}</dd></div>
-                {vmax ? <div className="cc-tr"><dt>Traded</dt><dd>{sel[5] === null ? "Not known" : amount(sel[5])}</dd></div> : null}
+                <div><dt>{frames ? "O" : "Opened"}</dt><dd>{p(sel[1])}</dd></div>
+                <div><dt>{frames ? "H" : "Highest"}</dt><dd>{p(sel[2])}</dd></div>
+                <div><dt>{frames ? "L" : "Lowest"}</dt><dd>{p(sel[3])}</dd></div>
+                <div><dt>{frames ? "C" : sel === now ? "Now" : "Closed"}</dt><dd>{p(sel[4])}</dd></div>
+                {vmax ? <div className="cc-vo"><dt>Volume</dt><dd>{sel[5] === null ? "Not known" : amount(sel[5])}</dd></div> : null}
               </>
             ) : (
               <>
@@ -244,9 +281,10 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                   <line className="cc-cross" x1={`${x(slot(sel[0]))}%`} x2={`${x(slot(sel[0]))}%`} y1="0" y2="100%" />
                 </svg>
               ) : null}
-              {now ? <span className={`cc-glow ${dir(now[4] - now[1])}`} style={{ left: `${x(slot(now[0]))}%`, top: `${y(now[4])}%` }} /> : null}
+              <Level plot={plot} price={m.price} y={{ hi: 0, lo: vmax ? OVER_BARS : 100 }} p={p} />
               {over}
               {placed.length ? <Marks on={placed} /> : null}
+              {on && card ? card(on.on.map((x) => x.k), on.at.x, on.at.y < 50) : null}
               {roam && !roam.live ? (
                 <button type="button" className="cc-back" aria-label="Back to now" onPointerDown={(e) => e.stopPropagation()} onClick={roam.back}>
                   Now<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3.5 7.5 8 3 12.5M8 3.5 12.5 8 8 12.5" /></svg>
@@ -256,6 +294,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
             <div className="cc-y" aria-hidden="true">
               {ticks.map((t) => (now && Math.abs(y(t) - y(now[4])) < near ? null : <span key={t} style={{ top: `${y(t)}%` }}>{p(t)}</span>))}
               {now ? <b className={dir(now[4] - now[1])} style={{ top: `${y(now[4])}%` }}>{p(now[4])}</b> : null}
+              {vmax ? <i style={{ top: `${100 - BARS / 2}%` }}>Volume</i> : null}
             </div>
             {geo && tools ? tools.under(geo, sel ? at : null) : null}
             <div className="cc-x" aria-hidden="true">

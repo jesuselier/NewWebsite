@@ -1,36 +1,32 @@
 "use client";
 
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { NEWS_URL, NEXT_KEY, chartUrl, deskUrl, ownersUrl, tradesUrl } from "@/lib/hub/deskAsk";
-import { KINDS, MAX_TILES, STARTS, TABS, TILES, addTile, dropTile, isOne, layoutOf, lookAt, moveTile, setTile, settled, type Layout, type TermView, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
+import { NEWS_URL, NEXT_KEY, SIGNALS_URL, chartUrl, deskUrl, ownersUrl, tradesUrl } from "@/lib/hub/deskAsk";
+import { KINDS, MAX_TILES, START, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type Saved, type TileKind, type TileState } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useDesk } from "../../_member/useDesk";
 import Window from "../../_member/Window";
-import First from "../../portfolio/_components/First";
-import { useAny, useCoins } from "../../portfolio/_components/Tiles";
 import Wallets from "../../portfolio/_components/Wallets";
 import Pick from "../../subnets/_components/Pick";
+import { LinkSprite } from "../../subnets/_components/LinkIcons";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useSubnets } from "../../whales/_components/follow";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { followBlocks } from "../../whales/_components/tapeStore";
+import { UNITS } from "./bits";
 import EditTile, { Stars } from "./EditTile";
 import Grid from "./Grid";
 import Icon from "./Icon";
 import { warmChart } from "./live";
 import { useNews } from "./news";
-import { keepLayout, newsToScreens, ownToBags, ownToStars, showScreen, useNarrow, useReady, useSaved } from "./store";
+import { useSignals } from "./signals";
+import { backToOld, keepLayout, keptNow, moveIn, putBack, useNarrow, useReady, useSaved } from "./store";
 import Safe from "./Safe";
-import Screens from "./Screens";
 import { useSteady } from "./useSteady";
 import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
 import { WalletStars } from "./WatchWallets";
 
-const UNITS = [
-  { key: "usd", label: "USD" },
-  { key: "tao", label: "TAO" },
-] as const;
 /** Scrolls to a tile that is off the screen, once it is there. */
 const show = (id: string) => requestAnimationFrame(() => document.querySelector(`.tm-tile[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
 /** On a phone a list was scrolled down: the next tile starts right under its tab. */
@@ -39,38 +35,34 @@ const toTop = () => requestAnimationFrame(() => {
   if (top < 0) scrollBy({ top });
 });
 type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "wallets" } | { is: "hold"; by: boolean } | { is: "help" } | null;
-const OF_TREND: readonly TileKind[] = ["trending", "fresh", "feed", "alerts"];
+const OF_TREND: readonly TileKind[] = ["board", "trending", "fresh", "feed", "alerts"];
 const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile", help: "How to read this" } as const;
 
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
- * organize the different subnets, metrics they're looking at or for"): five screens of tiles, each one the member's own to
- * change, kept in this browser. What it shows is the same page for every member. On a computer the tiles fill the window,
- * and one can take all of it for a while; on a phone one shows at a time, its tab over it (Jesus, Dec 29, 2026: "people can
- * get the information they need on one screen").
+ * organize the different subnets, metrics they're looking at or for"): one screen of tiles, the member's own to change,
+ * kept in this browser. What it shows is the same page for every member. On a computer the tiles fill the window, and one
+ * can take all of it for a while; on a phone one shows at a time, its tab over it (Jesus, Dec 29, 2026: "people can get the
+ * information they need on one screen").
  */
-export default function Terminal({ view, whales, base, newsOn, help, foot }: { view: TermView; whales: WhaleView; base: string; newsOn: boolean; /** How to read this, and the line under the tiles. */ help: ReactNode; foot: string }) {
+export default function Terminal({ view, whales, base, help, foot }: { view: TermView; whales: WhaleView; base: string; /** How to read this, and the line under the tiles. */ help: ReactNode; foot: string }) {
   const saved = useSaved();
   const ready = useReady();
   const narrow = useNarrow();
   const unit = useUnit(view.taoUsd !== null);
   const [open, setOpen] = useState<Open>(null);
   const [look, setLook] = useState<Look | null>(null);
-  const [undo, setUndo] = useState<{ was: Layout | null; words: string } | null>(null);
-  /** The tile with the whole window (a computer), and the one each screen has open (a phone). */
+  const [undo, setUndo] = useState<{ was: Saved; words: string } | null>(null);
+  /** The tile with the whole window (a computer), and the one that is open (a phone). */
   const [full, setFull] = useState<string | null>(null);
-  const [tabs, setTabs] = useState<Partial<Record<string, string>>>({});
-  const screen = saved.on;
-  // the portfolio starts on the biggest thing in it
-  const coin = useFirstCoin(view, screen === "portfolio" && !saved.screens.portfolio);
-  const layout = useMemo(() => (coin === null ? layoutOf(saved, screen, newsOn) : lookAt(STARTS.portfolio, coin)), [saved, screen, coin, newsOn]);
-  /** Nothing in it yet: one question, not four empty tiles. */
-  const first = !useAny() && screen === "portfolio" && !saved.screens.portfolio;
+  const [at, setAt] = useState<string | null>(null);
+  const layout = saved.layout ?? START;
   const trend = useDesk<TrendPage>(layout.tiles.some((t) => OF_TREND.includes(t.kind)) ? "trending" : null);
   const news = useNews(layout.tiles.some((t) => t.kind === "news"));
+  const signals = useSignals(layout.tiles.some((t) => t.kind === "signals"));
   const big = !narrow && layout.tiles.some((t) => t.id === full) ? full : null;
   // a tile nothing was changed in stays the one it was, down to the object: it is not drawn again
-  const change = useCallback((next: Layout) => keepLayout(screen, settled(layout, next)), [screen, layout]);
+  const change = useCallback((next: Layout) => keepLayout(settled(layout, next)), [layout]);
   const close = useCallback(() => setOpen(null), []);
 
   // every subnet's price with each block, whichever tiles are up
@@ -89,21 +81,17 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     return () => removeEventListener("keydown", key);
   }, [big]);
 
-  // the next visit asks for what this screen reads before its code is there (DeskFirst.tsx)
-  const reads = [...new Set(layout.tiles.flatMap((t) => (OF_TREND.includes(t.kind) ? [deskUrl("trending")] : t.kind === "news" ? [NEWS_URL] : t.kind === "chart" ? [chartUrl(t.n ?? 0)] : (t.kind === "holders" || t.tab) && t.n ? [ownersUrl(t.n)] : t.kind === "tape" && t.n ? [tradesUrl(t.n)] : [])))].join(" ");
+  // the next visit asks for what the tiles read before its code is there (DeskFirst.tsx)
+  const reads = [...new Set(layout.tiles.flatMap((t) => (OF_TREND.includes(t.kind) ? [deskUrl("trending")] : t.kind === "news" ? [NEWS_URL] : t.kind === "signals" ? [SIGNALS_URL] : t.kind === "chart" ? [chartUrl(t.n ?? 0)] : (t.kind === "holders" || t.tab) && t.n ? [ownersUrl(t.n)] : t.kind === "tape" && t.n ? [tradesUrl(t.n)] : [])))].join(" ");
   useEffect(() => {
     try {
       localStorage.setItem(NEXT_KEY, JSON.stringify(reads ? reads.split(" ") : []));
     } catch {
-      // private mode: it asks for the first screen's
+      // private mode: it asks for the start's
     }
   }, [reads]);
   const kept = useSubnets();
-  useEffect(() => {
-    ownToStars();
-    ownToBags();
-    if (newsOn) newsToScreens();
-  }, [newsOn]);
+  useEffect(moveIn, []);
   // the charts of the watchlist are there before they are tapped
   const near = (kept?.length ? kept : view.rows.map((r) => r.n)).slice(0, 8).join();
   useEffect(() => {
@@ -111,16 +99,16 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     return () => clearTimeout(t);
   }, [near]);
 
-  // a phone never opens on an empty watchlist; a first star doesn't take it away from the chart
-  const [none] = useState(!kept?.length);
-  const tab = layout.tiles.find((t) => t.id === tabs[screen]) ?? layout.tiles.find((t) => !none || t.kind !== "list" || t.all || t.tab) ?? layout.tiles[0];
+  const chart = layout.tiles.find((t) => t.kind === "chart" && !t.pin);
+  // a phone opens on the chart, also when a tap on another page brought the member here
+  const tab = layout.tiles.find((t) => t.id === at) ?? chart ?? layout.tiles[0];
   /** Brings a tile up: its tab on a phone, its place on a computer. */
   const go = (id: string) => {
     if (!narrow) {
       if (big && big !== id) setFull(null);
       return show(id);
     }
-    setTabs((was) => ({ ...was, [screen]: id }));
+    setAt(id);
     toTop();
   };
   const add = (kind: TileKind) => {
@@ -129,19 +117,19 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     close();
     go(next.tiles[next.tiles.length - 1].id);
   };
-  const again = () => {
-    setUndo({ was: layout, words: "Back to the first layout" });
-    keepLayout(screen, null);
+  /** The start again, or the layout from before it. */
+  const turn = (words: string, to: () => void) => {
+    setUndo({ was: keptNow(), words });
+    to();
     setFull(null);
     close();
   };
   const drop = (t: TileState) => {
-    setUndo({ was: layout, words: `${titleOf(t, desk)} removed` });
+    setUndo({ was: keptNow(), words: `${titleOf(t, desk)} removed` });
     change(dropTile(layout, t.id));
     if (open?.is === "edit") close();
   };
   const lead = layout.tiles.find((t) => isOne(t.kind) && !t.pin);
-  const chart = layout.tiles.find((t) => t.kind === "chart" && !t.pin);
   // what the tiles call: the same functions all along, so a tile is drawn again for its own numbers only
   const set = useSteady((id: string, next: Partial<TileState>) => change(setTile(layout, id, next)));
   const focus = useSteady((n: number) => {
@@ -161,6 +149,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     whales,
     trend,
     news,
+    signals,
     base,
     narrow,
     big,
@@ -177,6 +166,7 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
     on: lead?.n,
     charts: layout.tiles.flatMap((t) => (t.kind === "chart" ? [t.n ?? 0] : [])),
     told: layout.tiles.some((t) => t.kind === "feed"),
+    posted: layout.tiles.some((t) => t.kind === "signals"),
   };
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;
   const packed = layout.tiles.length >= MAX_TILES;
@@ -184,23 +174,11 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
   const word = (t: TileState) => (layout.tiles.filter((x) => x.kind === t.kind).length > 1 ? titleOf(t, desk) : t.all ? "Subnets" : TABS[t.kind]);
   return (
     <div className="tm" data-on={ready || undefined}>
-      <div className="tm-top">
-        <Screens on={screen} onPick={(key) => { setUndo(null); setFull(null); showScreen(key); }} />
-        <div className="tm-tools">
-          {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
-          {first ? null : (
-            <div className="tm-do">
-              {layout.tiles.length > 1 ? <button type="button" className="btn-out tm-arrange" onClick={() => setOpen({ is: "order" })}>Arrange</button> : null}
-              {layout.tiles.length ? <button type="button" className="btn-out tm-add" onClick={() => setOpen({ is: "add" })}><Icon of="plus" size={20} /><span>Add a tile</span></button> : null}
-            </div>
-          )}
-        </div>
-      </div>
-      {layout.tiles.length && !first ? <Tabs tiles={layout.tiles} on={tab.id} word={word} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
+      <LinkSprite />
+      {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} unit={view.taoUsd === null ? null : unit} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
 
-      {first ? <div className="tm-first"><First onHand={() => hold(true)} /></div> : layout.tiles.length ? (
+      {layout.tiles.length ? (
         <Grid
-          key={screen}
           layout={narrow ? { v: 1, tiles: [tab] } : layout}
           narrow={narrow}
           big={big}
@@ -225,11 +203,22 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
         </div>
       )}
 
-      <p className="tm-foot"><span>{foot}</span><button type="button" onClick={() => setOpen({ is: "help" })}>How to read this</button></p>
+      <div className="tm-foot">
+        <p>{foot}</p>
+        {!narrow && !chart && view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
+        {layout.tiles.length > 1 ? <button type="button" className="tm-arrange" onClick={() => setOpen({ is: "order" })}>Arrange</button> : null}
+        {layout.tiles.length ? <button type="button" onClick={() => setOpen({ is: "add" })}>Add a tile</button> : null}
+        <button type="button" onClick={() => setOpen({ is: "help" })}>How to read this</button>
+      </div>
 
       <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
-        {open?.is === "add" ? <><header className="mw-top"><h2>Add a tile</h2></header>{packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}{saved.screens[screen] ? <button type="button" className="btn-out tm-drop" onClick={again}>Start this screen over</button> : null}</> : null}
+        {open?.is === "add" ? <>
+          <header className="mw-top"><h2>Add a tile</h2></header>
+          {packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}
+          {saved.old ? <button type="button" className="btn-out tm-drop" onClick={() => turn("Your old layout is back", backToOld)}>Back to my old layout</button> : null}
+          {saved.layout ? <button type="button" className="btn-out tm-drop" onClick={() => turn("Back to the first layout", () => keepLayout(null))}>Start this screen over</button> : null}
+        </> : null}
         {open?.is === "stars" ? <Stars rows={view.rows} /> : null}
         {open?.is === "wallets" ? <><header className="mw-top"><h2>Watchlist</h2></header><WalletStars view={whales} /></> : null}
         {open?.is === "hold" ? <Wallets rows={view.rows} by={open.by} /> : null}
@@ -238,17 +227,9 @@ export default function Terminal({ view, whales, base, newsOn, help, foot }: { v
       </Window>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
 
-      {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { keepLayout(screen, undo.was); setUndo(null); }}>Undo</button></p> : null}
+      {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { putBack(undo.was); setUndo(null); }}>Undo</button></p> : null}
     </div>
   );
-}
-
-/** The most valuable coin the member holds (0: only TAO), once their wallets were read, and the same one for as long as the page is open; null: not known, or not asked for. */
-function useFirstCoin(view: TermView, on: boolean): number | null {
-  const coins = useCoins(view, on);
-  const [is, setIs] = useState<number | null>(null);
-  if (is === null && coins?.length) setIs(coins.find((n) => n > 0) ?? 0);
-  return on ? is : null;
 }
 
 /** A computer's screen of tiles stands there at once, and each fills a moment later without holding up the page. */
@@ -256,8 +237,8 @@ function Soon({ children }: { children: ReactNode }) {
   return useDeferredValue(true, false) ? children : null;
 }
 
-/** One tile at a time on a phone: every tile's name in a row that stays under the bar, and the open one's own choices. */
-function Tabs({ tiles, on, word, onPick, onEdit }: { tiles: readonly TileState[]; on: string; word: (t: TileState) => string; onPick: (id: string) => void; onEdit: () => void }) {
+/** One tile at a time on a phone: every tile's name in a row that stays under the bar, what the prices are in, and the open one's own choices. */
+function Tabs({ tiles, on, word, unit, onPick, onEdit }: { tiles: readonly TileState[]; on: string; word: (t: TileState) => string; unit: "usd" | "tao" | null; onPick: (id: string) => void; onEdit: () => void }) {
   const row = useRef<HTMLDivElement>(null);
   // the open one is brought into the row, which a tap on a subnet can change too
   useEffect(() => {
@@ -267,8 +248,9 @@ function Tabs({ tiles, on, word, onPick, onEdit }: { tiles: readonly TileState[]
   return (
     <div className="tm-tabs">
       <div ref={row} role="group" aria-label="Tiles">
-        {tiles.map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}</button>)}
+        {[...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap")).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}</button>)}
       </div>
+      {unit ? <button type="button" className="tm-unit" onClick={() => setUnit(unit === "usd" ? "tao" : "usd")}><span className="sr-only">Prices in </span>{unit === "usd" ? "$" : "TAO"}</button> : null}
       <button type="button" className="tm-more" onClick={onEdit}><span className="sr-only">Change this tile</span><Icon of="edit" size={20} /></button>
     </div>
   );

@@ -60,10 +60,15 @@ export function Mark({ row, size }: { row: Pick<TermRow, "n" | "name" | "logo"> 
   return row && row.n > 0 ? <Logo key={row.n} netuid={row.n} name={row.name} logo={row.logo} size={size} /> : <TaoMark size={size} />;
 }
 
-/** One choice of a few in a title bar: the phone's or the computer's own menu. */
-export function Choose<T extends string>({ label, value, options, onPick }: { label: string; value: T; options: readonly { key: T; label: string }[]; onPick: (key: T) => void }) {
+export const UNITS = [
+  { key: "usd", label: "$" },
+  { key: "tao", label: "TAO" },
+] as const;
+
+/** One choice of a few in a title bar: the phone's or the computer's own menu. `name`: it is what the tile is called. */
+export function Choose<T extends string>({ label, name, value, options, onPick }: { label: string; name?: boolean; value: T; options: readonly { key: T; label: string }[]; onPick: (key: T) => void }) {
   return (
-    <label className="tm-choose">
+    <label className="tm-choose" data-name={name || undefined}>
       <span className="sr-only">{label}</span>
       <select value={value} onChange={(e) => onPick(e.target.value as T)}>
         {options.map((o) => <option key={o.key} value={o.key}>{o.label}</option>)}

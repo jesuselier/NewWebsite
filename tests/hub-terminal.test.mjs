@@ -16,18 +16,13 @@ const DAY = 86_400_000;
 
 // ---------- the layout
 
-test("every starting screen is a layout this version reads back the same, inside 12 columns, with no tile under its least size", () => {
-  for (const { key } of T.SCREENS) {
-    const l = T.STARTS[key];
-    assert.deepEqual(T.parseLayout(JSON.parse(JSON.stringify(l))), l, key);
-    for (const t of l.tiles) {
-      const s = T.TILES[t.kind];
-      assert.ok(t.w >= s.minW && t.w <= T.COLUMNS && t.h >= s.minH && t.h <= T.MAX_H, `${key} ${t.kind}`);
-      assert.ok(!t.sort || t.cols.includes(t.sort), `${key}: sorted by a column it shows`);
-    }
+test("the start is a layout this version reads back the same, inside 12 columns, with no tile under its least size", () => {
+  const l = T.START;
+  assert.deepEqual(T.parseLayout(JSON.parse(JSON.stringify(l))), l);
+  for (const t of l.tiles) {
+    const s = T.TILES[t.kind];
+    assert.ok(t.w >= s.minW && t.w <= T.COLUMNS && t.h >= s.minH && t.h <= T.MAX_H, t.kind);
   }
-  // no wallet and no pick of his is in what a member starts with
-  assert.ok(!T.SCREENS.some(({ key }) => T.STARTS[key].tiles.some((t) => t.addr || t.ns)));
 });
 
 /** Where the grid puts each tile (CSS grid, dense): the rows used, and the cells left empty. */
@@ -47,10 +42,10 @@ function packed({ tiles }) {
   return { rows, empty: rows * T.COLUMNS - taken.size };
 }
 
-test("one screen of the Terminal is all of it (Jesus, Dec 29, 2026): every start is ten rows with no hole, and the rows share the window's height", () => {
-  for (const { key } of T.SCREENS) assert.deepEqual(packed(T.STARTS[key]), { rows: T.FIT, empty: 0 }, key);
+test("one screen of the Terminal is all of it (Jesus, Dec 29, 2026): the start is ten rows with no hole, and the rows share the window's height", () => {
+  assert.deepEqual(packed(T.START), { rows: T.FIT, empty: 0 });
   const css = read("app/(swarm)/swarm/terminal/_components/terminal.css");
-  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - var\(--row\) - var\(--foot\) - 16px\); \}/);
+  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - var\(--foot\) - 12px\); \}/);
   // what is in a tile never makes it taller, or the rows would not fit
   assert.match(css, /\.tm-tile \{[^}]*container-type: size; \}/);
   // less room for a row only where a mouse points
@@ -64,41 +59,41 @@ test("one screen of the Terminal is all of it (Jesus, Dec 29, 2026): every start
   for (const w of Object.values(T.TABS)) assert.ok(w.length <= 9, w);
 });
 
-test("a screen kept from before that nobody arranged gets the new start with what was chosen in it; an arranged one is never touched", () => {
-  const was = { v: 1, tiles: [
-    { id: "t1", kind: "chart", w: 7, h: 6, n: 4, range: "1d", ind: ["ema21"] }, { id: "t2", kind: "list", w: 5, h: 6, cols: ["price", "h1", "d1", "vol"], sort: "vol" },
-    { id: "t3", kind: "tape", w: 4, h: 6, go: true, n: 4 }, { id: "t4", kind: "holders", w: 4, h: 6, n: 4 }, { id: "t5", kind: "trending", w: 4, h: 6 },
-  ] };
-  const kept = (trader) => T.parseSaved(JSON.stringify({ v: 1, on: "trader", screens: { trader } })).screens.trader;
-  const now = kept(was);
-  assert.deepEqual(now.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.STARTS.trader.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
-  const of = (kind) => now.tiles.find((t) => t.kind === kind);
-  assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("stats").n, of("tape").go, of("tape").n], [4, "1d", ["ema21"], 4, true, 4]);
-  // under the chart, where its owners were: the trades of the subnet it was on
-  const last = (l) => l.tiles.filter((t) => t.kind === "tape").at(-1);
-  assert.deepEqual(last(now), { ...last(T.STARTS.trader), n: 4 });
-  // its own numbers were the start's own, so it gets the new ones; its order was the member's
-  assert.deepEqual([of("list").cols, of("list").sort], [["price", "d1", "vol"], "vol"]);
-  assert.equal(new Set(now.tiles.map((t) => t.id)).size, now.tiles.length);
-  // and so does the start of the day before, whose numbers stay as they were
-  const day = kept({ v: 1, tiles: [["list", 3, 10], ["chart", 6, 6, 51], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 51], ["holders", 3, 4, 51]].map(([kind, w, h, n], i) => ({ id: `t${i + 1}`, kind, w, h, n })) });
-  assert.deepEqual(day.tiles.map((t) => [t.kind, t.n, t.go]), [["news", undefined, undefined], ["chart", 51, undefined], ["trending", undefined, undefined], ["tape", undefined, undefined], ["stats", 51, undefined], ["tape", 51, true], ["list", undefined, undefined]]);
-  // and the one with the tall watchlist, the order it was put in kept
-  const tall = kept({ v: 1, tiles: [["list", 3, 10], ["chart", 6, 6, 8], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 8], ["tape", 3, 4, 8, true]].map(([kind, w, h, n, go], i) => ({ id: `t${i + 1}`, kind, w, h, n, go, ...(i ? {} : { cols: ["price", "d1", "vol"], sort: "d1" }) })) });
-  assert.deepEqual(tall.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.STARTS.trader.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
-  assert.deepEqual([tall.tiles.at(-1).sort, tall.tiles[1].n, last(tall).n], ["d1", 8, 8]);
-  const own = { v: 1, tiles: was.tiles.map((t, i) => (i ? t : { ...t, w: 8 })) };
-  assert.deepEqual(kept(own), T.parseLayout(own));
+test("the five screens became one (Jesus, Dec 30, 2026: \"the tabs on terminal seem to repeat themselves?\"): what was chosen comes along, what was arranged can come back", () => {
+  const w = "5GaTCa1ZEBTjfiSq9965mvaDkc8YgWnsHzrdVXMmmzWDy3iJ";
+  const kept = (screens, on = "trader") => T.parseSaved(JSON.stringify({ v: 1, on, screens }));
+  const tiles = (rows) => ({ v: 1, tiles: rows.map(([kind, w, h, n, go], i) => ({ id: `t${i + 1}`, kind, w, h, n, go })) });
+  const last = tiles([["news", 3, 7], ["chart", 6, 6, 4], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 4], ["tape", 3, 4, 4, true], ["list", 3, 3]]);
+  Object.assign(last.tiles[1], { range: "1d", ind: ["ema21"] });
+  last.tiles[0].stars = true;
+  // nobody had arranged it: the new start, on the subnet, the range and the lines it had
+  const { layout, old, typed } = kept({ trader: last });
+  assert.deepEqual([old, typed], [undefined, undefined]);
+  assert.deepEqual(layout.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.START.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
+  const of = (kind) => layout.tiles.find((t) => t.kind === kind);
+  assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("tape").n, of("holders").n, of("news").stars], [4, "1d", ["ema21"], 4, 4, true]);
+  assert.deepEqual([kept({}), kept({ trader: { v: 7 } }), kept({ trader: tiles([["news", 3, 7], ["chart", 6, 6, 64], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 64], ["tape", 3, 4, 64, true], ["list", 3, 3]]) })], [T.FRESH, T.FRESH, T.FRESH], "nothing chosen: the start");
+  // an arranged one is there to go back to, and stays there
+  const own = tiles([["chart", 8, 6, 51], ["tape", 4, 6]]);
+  const saved = kept({ trader: own });
+  assert.deepEqual(saved.old, T.parseLayout(own));
+  assert.deepEqual(T.parseSaved(JSON.stringify(saved)), saved);
+  // wallets and subnets once typed into a tile, on whichever screen, are told: they become the portfolio's and stars
+  const more = kept({ own: { v: 1, tiles: [{ kind: "wallet", addr: w }, { kind: "wallet", addr: "javascript:alert(1)" }] }, holder: { v: 1, tiles: [{ kind: "list", ns: [51, 0, "9", 51] }] } }, "own");
+  assert.deepEqual(more, { v: 2, layout: null, typed: { addr: [w], ns: [51] } });
+  const store = read("app/(swarm)/swarm/terminal/_components/store.ts");
+  assert.match(store, /if \(typed\.addr\.length\) addWallets\(typed\.addr\);/);
+  assert.match(store, /if \(typed\.ns\.length\) addSubnets\(typed\.ns\);/);
+  // one row of names at the top: the site's own
+  const dir = "app/(swarm)/swarm/terminal/_components/";
+  assert.ok(!readdirSync(new URL(dir, root)).some((f) => f === "Screens.tsx" || f === "Strip.tsx"));
+  assert.doesNotMatch(read(`${dir}terminal.css`), /tm-top/);
 });
 
 test("a watchlist holds what the member starred, and nothing else unless it is told to (Jesus, Dec 29, 2026: \"I'm supposed to star things to add to my watchlist\")", () => {
-  const list = (key) => T.STARTS[key].tiles.filter((t) => t.kind === "list").map((t) => t.all === true);
-  assert.deepEqual([list("trader"), list("holder")], [[false], [true]], "every subnet by its score is the long term screen's");
-  assert.equal(T.addTile(T.STARTS.holder, "list").tiles.at(-1).all, false, "one that is added is a watchlist on every screen");
-  const kept = (key, tiles) => T.parseSaved(JSON.stringify({ v: 1, on: key, screens: { [key]: { v: 1, tiles } } })).screens[key].tiles.map((t) => t.all);
-  const l = { id: "a", kind: "list", w: 5, h: 7 };
-  assert.deepEqual([kept("trader", [l]), kept("holder", [l]), kept("holder", [{ ...l, all: false }]), kept("trader", [{ ...l, all: true }]), kept("trader", [{ ...l, all: 1 }])], [[undefined], [true], [false], [true], [undefined]]);
-  assert.deepEqual(kept("holder", [{ ...l, ns: [51] }]), [undefined], "its own picks become stars");
+  assert.equal(T.addTile(T.START, "list").tiles.at(-1).all, false);
+  const kept = (all) => T.parseLayout({ v: 1, tiles: [{ id: "a", kind: "list", w: 5, h: 7, all }] }).tiles[0].all;
+  assert.deepEqual([kept(undefined), kept(false), kept(true), kept(1)], [undefined, false, true, undefined]);
   const tiles = read("app/(swarm)/swarm/terminal/_components/Tiles.tsx");
   assert.match(tiles, /t\.all \? view\.rows : \(starred \?\? \[\]\)\.flatMap/);
   assert.match(tiles, /if \(!all\.length\) return <div className="tm-none-yet">/);
@@ -117,8 +112,8 @@ test("a kept layout is made safe: what is unknown is dropped, sizes are held, id
   ] });
   assert.deepEqual(got.tiles, [
     { id: "a", kind: "chart", w: 12, h: 4, n: 64, pin: true, range: "7d" },
-    { id: "t1", kind: "list", w: 5, h: 5, ns: [3, 51], cols: ["price", "d1"], sort: "d1", up: true },
-    { id: "t2", kind: "wallet", w: 5, h: 8, addr: "5GaTCa1ZEBTjfiSq9965mvaDkc8YgWnsHzrdVXMmmzWDy3iJ" },
+    { id: "t1", kind: "list", w: 5, h: 5, cols: ["price", "d1"], sort: "d1", up: true },
+    { id: "t2", kind: "wallet", w: 5, h: 8 },
     { id: "z", kind: "wallet", w: 5, h: 8 },
   ]);
   const many = T.parseLayout({ v: 1, tiles: Array.from({ length: 200 }, () => ({ kind: "tape" })) });
@@ -149,15 +144,15 @@ test("a subnet tapped: every tile of one subnet goes to it, and the trades told 
   assert.deepEqual(ns(T.lookAt(T.lookAt(l, 51), 0)), [0, 51, 64, undefined, 51, 8], "TAO's own trades are none: they stay on the subnet they had");
 });
 
-test("the trader's screen (Jesus, Dec 29, 2026): the loaded subnet's trades under its chart, its holders a tab of its rating", () => {
-  const [news, chart, , all, stats, trades, list] = T.STARTS.trader.tiles;
-  // "I'd much rather a news flow than watchlist tbh or make watchlist much smaller"
-  assert.deepEqual([news.kind, news.h, list.kind, list.h], ["news", 7, "list", 3]);
-  assert.deepEqual([chart.kind, all.kind, all.n, stats.kind, trades.kind, trades.go, trades.n], ["chart", "tape", undefined, "stats", "tape", true, chart.n]);
-  assert.deepEqual(T.lookAt(T.STARTS.trader, 51).tiles.map((t) => t.n), [undefined, 51, undefined, undefined, 51, 51, undefined]);
-  assert.ok(!T.STARTS.trader.tiles.some((t) => t.kind === "holders"));
+test("the start (Jesus, Dec 30, 2026, with FOMO's screen): the subnets, the chart with its trades beside it, buy and sell over whale moves over what is held", () => {
+  assert.deepEqual(T.START.tiles.map((t) => t.kind), ["board", "chart", "tape", "swap", "moves", "wallet", "holders", "news", "signals"]);
+  // everything of one subnet goes to the one that is tapped
+  assert.deepEqual(T.lookAt(T.START, 51).tiles.map((t) => t.n), [undefined, 51, 51, undefined, undefined, undefined, 51, undefined, undefined]);
+  // "u should be able to choose between trending, most holders, top subnets there"
+  assert.deepEqual(T.BOARDS.map((b) => b.label), ["Trending", "Holders", "Top", "Starred"]);
   const one = (o) => T.parseLayout({ v: 1, tiles: [{ id: "a", w: 3, h: 4, ...o }] }).tiles[0];
   assert.deepEqual([one({ kind: "stats", tab: "holders" }).tab, one({ kind: "stats", tab: "x" }).tab, one({ kind: "chart", tab: "holders" }).tab], ["holders", undefined, undefined]);
+  assert.deepEqual([one({ kind: "board", tab: "holders" }).tab, one({ kind: "board", tab: "top" }).tab, one({ kind: "board", tab: "stars" }).tab, one({ kind: "board", tab: "wallets" }).tab, one({ kind: "stats", tab: "top" }).tab], ["holders", "top", "stars", undefined, undefined]);
   // the watchlist's other side is the starred wallets
   assert.deepEqual([one({ kind: "list", tab: "wallets" }).tab, one({ kind: "list", tab: "holders" }).tab, one({ kind: "stats", tab: "wallets" }).tab], ["wallets", undefined, undefined]);
   assert.deepEqual([one({ kind: "tape", min: "1000" }).min, one({ kind: "tape", min: "100" }).min, one({ kind: "tape", min: 1000 }).min, one({ kind: "list", min: "1000" }).min], ["1000", undefined, undefined, undefined]);
@@ -166,21 +161,10 @@ test("the trader's screen (Jesus, Dec 29, 2026): the loaded subnet's trades unde
   assert.match(tiles, /\{ key: "rating", label: "Rating" \},\n {2}\{ key: "holders", label: "Holders" \},/);
 });
 
-test("the portfolio is the Terminal's fifth screen (Jesus, Dec 29, 2026: \"My own should be portfolio\"), and what a member had on My own stands under it", () => {
-  assert.deepEqual(T.SCREENS.map((s) => s.label), ["Trader", "Radar", "Whales", "Long term", "Portfolio"]);
-  assert.deepEqual(T.STARTS.portfolio.tiles.map((t) => t.kind), ["wallet", "chart", "alerts", "stats"]);
-  const w = "5GaTCa1ZEBTjfiSq9965mvaDkc8YgWnsHzrdVXMmmzWDy3iJ";
-  const kept = (tiles, on = "own") => T.parseSaved(JSON.stringify({ v: 1, on, screens: { own: { v: 1, tiles } } }));
-  assert.deepEqual(kept([]), { v: 1, on: "portfolio", screens: {} }, "an empty one is the new start");
-  const all = kept([{ id: "t1", kind: "movers", w: 4, h: 5 }, { id: "x", kind: "wallet", w: 4, h: 5 }, { id: "y", kind: "wallet", w: 4, h: 5, addr: w }]).screens.portfolio.tiles;
-  assert.deepEqual(all.map((t) => t.kind), ["wallet", "chart", "alerts", "stats", "movers", "wallet"]);
-  assert.equal(all.at(-1).addr, w, "a typed wallet is there until the browser has moved it to the portfolio");
-  assert.equal(new Set(all.map((t) => t.id)).size, all.length);
-  const store = read("app/(swarm)/swarm/terminal/_components/store.ts");
-  assert.match(store, /addWallets\(own\);/);
-  // no row of coins over the tiles any more ("kinda odd to have there when the other tabs exist")
-  assert.ok(!readdirSync(new URL("app/(swarm)/swarm/terminal/_components/", root)).includes("Strip.tsx"));
-  assert.doesNotMatch(read("app/(swarm)/swarm/terminal/_components/terminal.css"), /tm-strip/);
+test("buying and selling is a picture of it for now (Jesus, Dec 30, 2026: \"buy/sell you can have a coming soon teaser\"): nothing in it can be pressed or typed in", () => {
+  const swap = read("app/(swarm)/swarm/terminal/_components/Swap.tsx");
+  assert.match(swap, /<\/span>Coming soon<\/p>/);
+  assert.ok(!/<(button|input|a|form)\b|onClick|"use client"/.test(swap));
 });
 
 test("the activity feed: one list, the newest on top; an order split into many is one line; a followed wallet's trades all count", () => {
@@ -195,11 +179,10 @@ test("the activity feed: one list, the newest on top; an order split into many i
   assert.deepEqual([3_000, 40_000, 65_000, 3 * 3_600_000, 47 * 3_600_000, 3 * DAY].map(since), ["Now", "36s", "1m", "3h", "47h", "3d"]);
 });
 
-test("what the browser kept: broken text starts afresh, one broken screen costs only itself", () => {
-  for (const bad of [null, "", "{", "[]", "7", '{"v":9}']) assert.deepEqual(T.parseSaved(bad), T.FRESH);
-  const l = { v: 1, tiles: [{ id: "a", kind: "tape", w: 4, h: 5 }] };
-  assert.deepEqual(T.parseSaved(JSON.stringify({ v: 1, on: "whales", screens: { trader: l, whales: { v: 7 }, other: l } })), { v: 1, on: "whales", screens: { trader: l } });
-  assert.equal(T.parseSaved(JSON.stringify({ v: 1, on: "nope", screens: {} })).on, "trader");
+test("what the browser kept: broken text starts afresh, a broken layout is the start", () => {
+  for (const bad of [null, "", "{", "[]", "7", '{"v":9}', '{"v":2}', '{"v":2,"layout":{"v":7},"old":4}']) assert.deepEqual(T.parseSaved(bad), T.FRESH);
+  const layout = { v: 1, tiles: [{ id: "a", kind: "tape", w: 4, h: 5 }] };
+  assert.deepEqual(T.parseSaved(JSON.stringify({ v: 2, layout, old: layout, other: 1 })), { v: 2, layout, old: layout });
 });
 
 test("add, move, size, take away, and a tapped subnet goes to every chart that is not pinned", () => {
@@ -341,15 +324,23 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   assert.ok(!/<details|ga-foot|Swarm hub/.test(view), "nothing under the tiles but one line");
   const css = read(`${dir}_components/terminal.css`);
   assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
-  assert.match(css, /:is\(\.tm-tile:hover, \.tm-tile:focus-within, \[data-full\]\) \.tm-acts \{ opacity: 1; \}/, "a tile's buttons are there for the keyboard too");
+  assert.match(css, /:is\(\.tm-head:hover, \.tm-head:has\(:focus-visible\), \[data-full\]\) \.tm-acts \{ opacity: 1; pointer-events: auto; \}/, "a tile's buttons are there for the keyboard too");
+  assert.match(css, /\.tm-acts \{ position: absolute; z-index: 3; top: 100%;[^}]*opacity: 0; pointer-events: none;/, "and never over what is in its title bar");
+  // what moves opens on the chart, from here and from Trending ("If I'm on radar and I click on a trending subnet it should take me to it on the trader tab")
+  for (const l of ["<HotList", "<NewList", "<Feed", "<News"]) assert.match(tiles, new RegExp(`return ${l} [^\\n]*=\\{desk\\.focus\\}|^ +${l} [^\\n]*=\\{desk\\.focus\\}`, "m"), l);
+  const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");
+  assert.match(board, /const go = \(n: number\) => \(openOn\(n\) \? location\.assign\(terminal\) : setLook\(\{ n \}\)\);/);
+  assert.ok(!/on(?:Look|Net)=\{\(n\) =>/.test(board), "every list there goes the same way");
+  // the rating's candles do not fade in: they are shown by the tile's height, and the fade started over at every price ("the chart seems to be spazzing out")
+  assert.match(css, /^\.tm-stats \.cc-in \{ animation: none; \}/m);
   // the empty tiles before the numbers are the member's own screen
-  assert.match(read(`${dir}_components/TerminalDesk.tsx`), /layoutOf\(saved, saved\.on, news\)/);
+  assert.match(read(`${dir}_components/TerminalDesk.tsx`), /saved\.layout \?\? START/);
 });
 
 // ---------- what is drawn again, and when (Dec 29, 2026; Jesus: "less laggy and update more consistently")
 
 test("a tap changes the tiles it is about and leaves the others the same objects, so they are not drawn again", () => {
-  const was = T.STARTS.watch ?? T.STARTS[T.SCREENS[0].key];
+  const was = T.START;
   const one = was.tiles.find((t) => T.isOne(t.kind));
   const next = T.settled(was, T.lookAt(was, (one.n ?? 0) + 1));
   assert.ok(next.tiles.some((t, i) => t !== was.tiles[i]), "the chart went to the other subnet");

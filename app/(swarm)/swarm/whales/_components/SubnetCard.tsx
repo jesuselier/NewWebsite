@@ -11,11 +11,12 @@ import type { TopTen } from "@/lib/hub/subnetWallets";
 import type { NetRow } from "@/lib/hub/terminal";
 import type { WhaleView } from "@/lib/hub/whales";
 import TopTenList from "../../_member/TopTenList";
-import { useLiveChain } from "../../hub/_components/liveData";
+import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
 import { RangeBar, Sides } from "../../subnets/_components/DayBars";
 import { ScoreChip } from "../../subnets/_components/Score";
 import Term from "../../subnets/_components/Term";
+import MarkCard from "../../portfolio/_components/MarkCard";
 import { useMarks } from "../../portfolio/_components/useBags";
 import { useChart, warmChart } from "../../terminal/_components/live";
 import { Change, Net, NetStar, Owner, usePrices } from "./bits";
@@ -85,18 +86,18 @@ export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row
       ) : null}
       {extra?.under}
       {row?.side ? <div className="dy"><Sides bought={row.side[0]} sold={row.side[1]} amount={amount} /></div> : null}
-      <Candles n={n} name={view.nets[n]?.name ?? `Subnet ${n}`} now={now} unit={unit} from={view.at} prices={view.price} />
+      <Candles n={n} name={view.nets[n]?.name ?? `Subnet ${n}`} now={now} unit={unit} usd={view.taoUsd} from={view.at} prices={view.price} />
       <Ten n={n} mark={[]} view={view} onWhale={onWhale} />
     </>
   );
 }
 
 /** `bare`: the candles alone, on the range `first`, in a tile that has said the rest. */
-export function Candles({ n, name, now, unit, from, prices, first = "7d", bare }: { n: number; name: string; now: number; unit: "usd" | "tao"; from: number; prices: NetView["price"]; first?: string; bare?: boolean }) {
+export function Candles({ n, name, now, unit, usd, from, prices, first = "7d", bare }: { n: number; name: string; now: number; unit: "usd" | "tao"; /** What TAO was worth when the page was made. */ usd: number | null; from: number; prices: NetView["price"]; first?: string; bare?: boolean }) {
   const data = useChart(n);
   // the member's own trades of it, when this browser knows their wallet
-  const marks = useMarks(n, useCallback((k: number) => (k === 0 ? 1 : (prices[k] ?? 0)), [prices]));
   const chain = useLiveChain();
+  const { trades, b } = useMarks(n, useCallback((k: number) => (k === 0 ? 1 : (prices[k] ?? 0)), [prices]), { now: chain?.prices.get(n) ?? prices[n] ?? null, usd: useLiveTao() ?? usd, unit });
   const [pick, setPick] = useState(first);
   const at = Math.max(chain?.t ?? 0, from);
   const ranges = typeof data === "object" ? data.ranges : [];
@@ -120,7 +121,8 @@ export function Candles({ n, name, now, unit, from, prices, first = "7d", bare }
           p={(v) => priceText(v, unit, true)}
           full={(v) => priceText(v, unit)}
           amount={(v) => amountText(v, unit)}
-          marks={marks}
+          marks={trades}
+          card={(on, x, low) => <MarkCard one on={on.map((i) => trades[i])} x={x} low={low} b={b} />}
         />
         </>
       )}

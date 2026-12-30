@@ -15,7 +15,7 @@ const TAGS: Record<number, string> = {
   26: "AI agents", 27: "Private messaging", 28: "AI inference", 29: "Inference tuning", 30: "Lending risk", 31: "AI memory",
   32: "AI detection", 34: "AI routing", 35: "Live teaching", 36: "GPU rental", 37: "AI safety", 38: "Language models",
   39: "Trading app", 40: "Model compression", 41: "Prediction markets", 42: "3D print design", 43: "Route planning", 44: "AI agents",
-  45: "Market research", 46: "AI inference", 47: "AI visibility", 48: "Quantum computing", 49: "Robotics", 50: "Price forecasts",
+  45: "Market research", 46: "AI inference", 47: "Private AI", 48: "Quantum computing", 49: "Robotics", 50: "Price forecasts",
   51: "GPU rental", 52: "Training data", 53: "AI inference", 54: "Fraud testing", 55: "Genetic data", 56: "Model training",
   57: "AI agents", 58: "Robot AI", 60: "Code security", 61: "Cybersecurity", 62: "Coding agents", 63: "Code breaking",
   64: "AI inference", 65: "Model compression", 66: "Chat with AI", 67: "Deep research", 68: "Drug discovery", 69: "Media placement",

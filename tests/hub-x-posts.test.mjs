@@ -114,20 +114,20 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
     const faces = JSON.parse((await takeReady(["faces"]))[0].body);
     assert.deepEqual([Object.keys(faces).length, faces.team_7.slice(0, 4)], [116, ["17", "The team_7", "team_7", "12/a-B_c_normal.jpg"]]);
     assert.equal(await postTick(names, Date.now() + 9_000), 0, "nothing is due");
-    // a new team is due, but this half day's turn is taken
-    assert.equal(await postTick([...names, "another"], Date.now() + 9_000), 0);
-    assert.equal(asked.length, 2);
-    // the next turn, and X refuses: what was known stays
-    kept.delete("smart:local:posts:turn");
+    // one that was just added is asked about at once, and alone
+    assert.equal(await postTick([...names, "another"], Date.now() + 9_000), 1);
+    assert.equal(asked.length, 3);
+    assert.equal(new URL(asked[2]).searchParams.get("usernames"), "another");
+    // another one, and X refuses: what was known stays
     answer = 402;
-    assert.equal(await postTick([...names, "another"], Date.now() + 9_000), 0);
-    assert.equal(await postTick([...names, "another"], Date.now() + 9_000), 0);
-    assert.equal(asked.length, 3, "refused once, not asked again until the next turn");
-    assert.equal(Object.keys(JSON.parse((await takeReady(["posts"]))[0].body)).length, 116);
+    assert.equal(await postTick([...names, "another", "last"], Date.now() + 9_000), 0);
+    assert.equal(await postTick([...names, "another", "last"], Date.now() + 9_000), 0);
+    assert.equal(asked.length, 4, "refused once, not asked again until the next turn");
+    assert.equal(Object.keys(JSON.parse((await takeReady(["posts"]))[0].body)).length, 117);
     delete process.env.X_API_TOKEN;
     kept.clear();
     assert.equal(await postTick(names, Date.now() + 9_000), 0, "without a key nobody is asked");
-    assert.equal(asked.length, 3);
+    assert.equal(asked.length, 4);
   } finally {
     console.warn = warn;
   }

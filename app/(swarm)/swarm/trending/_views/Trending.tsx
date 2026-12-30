@@ -27,7 +27,7 @@ export default function Trending({ links }: { links: HubLinks }) {
           <MemberTabs links={links} here="trending" />
         </header>
         <div className="sn-in">
-          <TrendDesk base={links.subnets} />
+          <TrendDesk base={links.subnets} terminal={links.terminal} />
           <details className="hr">
             <summary>How to read this</summary>
             <dl className="sf-why">

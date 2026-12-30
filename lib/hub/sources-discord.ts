@@ -23,7 +23,7 @@ import { sized } from "./sources";
 // (with its posts' own dates), and with none the page gets no posts and leaves the panel out. Nothing here ever throws
 // into the page or the build.
 
-function token(): string | undefined {
+export function token(): string | undefined {
   return process.env.DISCORD_BOT_TOKEN || undefined;
 }
 
@@ -47,18 +47,18 @@ const userCached = cached(
 );
 
 /** The Bittensor announcements panel's posts, newest first (5 at most); [] without the token or when Discord fails. */
-export function getAnnouncements(): Promise<Announcement[]> {
+export function getAnnouncements(feed: () => Promise<RawPost[]> = async () => (await feedCached()).posts): Promise<Announcement[]> {
   return loadAnnouncements({
     token: token(),
-    readFeed: async () => (await feedCached()).posts,
+    readFeed: feed,
     readUser: async (id) => (await userCached(id)).name,
     onError: (message) => console.error(`[hub] discord: ${message}`),
   });
 }
 
 const TALK_MS = 30 * 86_400_000;
-/** The same posts of the past month, as the Terminal's News tile lists them. */
-export async function getTalks(): Promise<Talk[]> {
+/** The same posts of the past month, as the Terminal's News tile lists them. `feed`: read in another way than the kept one. */
+export async function getTalks(feed?: () => Promise<RawPost[]>): Promise<Talk[]> {
   const since = Date.now() - TALK_MS;
-  return (await getAnnouncements()).filter((a) => a.ts >= since).map((a) => ({ id: a.id, at: a.ts, text: `${a.headline}\n${blocksLines(a.body)}`.trim(), url: a.url }));
+  return (await getAnnouncements(feed)).filter((a) => a.ts >= since).map((a) => ({ id: a.id, at: a.ts, text: `${a.headline}\n${blocksLines(a.body)}`.trim(), url: a.url }));
 }
