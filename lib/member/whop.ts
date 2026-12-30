@@ -1,6 +1,7 @@
-// Swarm members only (Dec 28, 2026): the three questions this site asks Whop, on the server only. Whop's own docs:
+// Swarm members only (Dec 28, 2026): the questions this site asks Whop, on the server only. Whop's own docs:
 // docs.whop.com/developer/guides/oauth ("Sign in with Whop") and docs.whop.com/api-reference/users/check-user-access.
-// Nothing but the member's Whop user id is kept: not their name, their email or any token.
+// Nothing but the member's Whop user id is kept: not their name, their email or any token. Their username is asked for
+// when they open Affiliate (Dec 30, 2026), shown to them in their own link, and kept nowhere.
 
 export const WHOP_API = "https://api.whop.com";
 const VERSION = "2026-12-23";
@@ -112,6 +113,22 @@ export async function memberNow(p: { user: string; token: string; products: read
   if (own === "yes") return "yes";
   const ours = await hasAccess(p.user, p.products, p.apiKey, get);
   return ours === "yes" || ours === "no" ? ours : own === "no" ? "no" : ours;
+}
+
+/** A member's Whop username (docs.whop.com/api-reference/users/retrieve-user), or null when Whop does not say. */
+export async function usernameOf(user: string, apiKey: string, get: Fetch = fetch): Promise<string | null> {
+  try {
+    const res = await get(`${WHOP_API}/api/v1/users/${encodeURIComponent(user)}`, { ...opts(6_000), headers: { Authorization: `Bearer ${apiKey}`, "Api-Version-Date": VERSION } });
+    if (!res.ok) {
+      console.error(`[member] whop user: ${res.status}`);
+      return null;
+    }
+    const { username } = (await res.json()) as { username?: unknown };
+    return typeof username === "string" ? username : null;
+  } catch (error) {
+    console.error(`[member] whop user: ${(error as Error)?.message}`);
+    return null;
+  }
 }
 
 /** Does Whop take our API key? Asked about a user there is none of, so the answer holds nobody's data. */

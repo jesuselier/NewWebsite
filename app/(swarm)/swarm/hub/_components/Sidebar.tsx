@@ -49,6 +49,7 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <a href={links.whales}>Whale watch</a>
         <a href={links.crypto}>Crypto</a>
         <a href={`${links.subnets}/scores`}>Trade or hold</a>
+        <a href={links.affiliate}>Affiliate</a>
       </nav>
       <nav className="pg" aria-label="Swarm pages">
         <a className="pg-price" href={links.home}>

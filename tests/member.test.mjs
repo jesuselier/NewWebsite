@@ -105,7 +105,7 @@ test("the pages' addresses: which have a member version, and a sign-in only come
 test("proxy.ts: runs for a member's cookie on the member addresses only, and the secret address is nobody's to ask for", async () => {
   const src = read("proxy.ts");
   const sources = [...src.matchAll(/source: "([^"]+)", has: \[\{ type: "cookie", key: "([^"]+)" \}\]/g)];
-  assert.deepEqual(sources.map((m) => m[1]).sort(), ["/", "/crypto", "/hub", "/portfolio", "/subnets/:path*", "/swarm/crypto", "/swarm/hub", "/swarm/portfolio", "/swarm/subnets/:path*", "/swarm/terminal", "/swarm/trending", "/swarm/whales", "/terminal", "/trending", "/whales"]);
+  assert.deepEqual(sources.map((m) => m[1]).sort(), ["/", "/affiliate", "/crypto", "/hub", "/portfolio", "/subnets/:path*", "/swarm/affiliate", "/swarm/crypto", "/swarm/hub", "/swarm/portfolio", "/swarm/subnets/:path*", "/swarm/terminal", "/swarm/trending", "/swarm/whales", "/terminal", "/trending", "/whales"]);
   for (const [, , key] of sources) assert.equal(key, S.MEMBER_COOKIE);
   assert.match(src, /matcher: \[\s*"\/swarm\/m\/:path\*",/);
   assert.match(src, /if \(\/\^\\\/swarm\\\/m\(\?:\\\/\|\$\)\/i\.test\(decoded\(pathname\)\)\) return NextResponse\.rewrite\(new URL\("\/swarm\/page-not-found", request\.url\)\);/);
@@ -221,7 +221,7 @@ test("the API key: found in whatever was pasted, and its check never tells any p
 
 test("the sign-in's routes: nothing cached, sign out by a form only, the reasons in plain words", () => {
   const R = "app/(swarm)/swarm/api/member/";
-  assert.deepEqual(readdirSync(new URL(R, root)).sort(), ["back", "check", "in", "out"]);
+  assert.deepEqual(readdirSync(new URL(R, root)).sort(), ["back", "check", "in", "link", "out"]);
   for (const r of ["in", "back", "out"]) assert.match(read(`${R}${r}/route.ts`), /"Cache-Control", "no-store"/, r);
   assert.match(read(`${R}out/route.ts`), /export function POST\(/);
   assert.doesNotMatch(read(`${R}out/route.ts`), /export (?:async )?function GET/);

@@ -15,8 +15,11 @@ export const lockedPage = (): string => hubLinks(process.env.VERCEL_ENV).hub;
 export const nowS = (): number => Math.floor(Date.now() / 1000);
 
 /** Is this request a member's? For a data route that answers members only. The daily question to Whop is proxy.ts's. */
-export function isMember(request: NextRequest): boolean {
+export const isMember = (request: NextRequest): boolean => memberId(request) !== null;
+
+/** The signed-in member's Whop user id ("preview" on a preview without Whop), or null for anyone else. */
+export function memberId(request: NextRequest): string | null {
   const t = nowS();
   const s = readSession(memberKey(process.env), request.cookies.get(MEMBER_COOKIE)?.value, t);
-  return s !== null && stillGood(s, t);
+  return s !== null && stillGood(s, t) ? s.u : null;
 }
