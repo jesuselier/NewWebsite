@@ -442,7 +442,7 @@ test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of tho
   // the marks are the hub's, drawn once, and no gold
   const css = read(`${HUB}page-tabs.css`);
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet, \.mb-tabs \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
+  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.fp, \.tb, \.tb-sheet, \.mb-tabs \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
 });
 
 test("the panels' list is the row under the switch alone: the sidebar no longer repeats it (Dec 29, 2026)", () => {

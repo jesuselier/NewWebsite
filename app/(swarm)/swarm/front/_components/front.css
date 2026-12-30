@@ -1,5 +1,5 @@
-/* The front page (front/page.tsx): the swarm, what Swarm is and how to get in, the Terminal itself, then the other
-   members' pages a picture each, as screens that go on under the card's edge. */
+/* The front page (front/page.tsx): the swarm, what Swarm is and how to get in, then what the members' pages are for, a
+   drawing each on the page's own black. */
 .fp-door { --u: 1.1px; position: relative; display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: calc(212 * var(--u)) var(--pad) 0; text-align: center; }
 .fp-door h1 { max-width: 960px; margin: 0; font: 800 72px/1 var(--swarm-font-display); letter-spacing: -.03em; color: var(--swarm-text); text-wrap: balance; }
 .fp-door > p { margin: 16px 0 0; font: 400 20px/1.4 var(--swarm-font-body); color: #C7C7CC; }
@@ -8,14 +8,18 @@
 .fp-in .ring rect { rx: 34px; }
 .fp-sign { display: flex; align-items: center; justify-content: center; background: var(--ctl); color: var(--swarm-text); text-decoration: none; transition: background-color .16s ease; }
 .fp-sign:focus-visible, .fp a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
-.fp-screen { display: block; width: 100%; max-width: 1240px; margin-top: 48px; border-radius: 16px; }
-.fp-screen img { display: block; width: 100%; height: auto; border-radius: 16px; background: var(--card); box-shadow: 0 0 0 1px var(--line); }
 
-.fp-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 64px 0 0; padding: 0; list-style: none; }
-.fp-shots a { display: block; overflow: hidden; height: 100%; padding: 32px 32px 0; border-radius: 24px; background: var(--card); color: var(--swarm-text); text-decoration: none; }
+.fp-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; padding: 0; list-style: none; }
+.fp-shots a { display: block; overflow: hidden; height: 100%; border: 1px solid var(--line); border-radius: 24px; background: #0B0B0D; color: var(--swarm-text); text-decoration: none; }
 .fp-shots h2, .fp-free h2 { margin: 0; font: 800 28px/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
-.fp-shots p { margin: 8px 0 0; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.fp-shots img { display: block; width: 100%; height: auto; margin-top: 24px; border-radius: 16px 16px 0 0; background: var(--ink); box-shadow: 0 0 0 1px var(--line); }
+.fp-shots h2 { padding: 32px 32px 0; }
+.fp-shots p { margin: 8px 0 0; padding: 0 32px; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.fp-shots img { display: block; width: 100%; height: auto; margin-top: 16px; }
+/* the Terminal's candles run by: the drawing is 1280 wide and ends as it starts */
+.fp-wide { grid-column: 1 / -1; }
+.fp-wide i { display: block; width: calc(100% + 1280px); height: 400px; background: url("/brand/swarm/front/terminal.webp") 0 0 / 1280px 400px repeat-x; animation: fp-run 64s linear infinite; }
+@keyframes fp-run { to { transform: translateX(-1280px); } }
+@media (prefers-reduced-motion: reduce) { .fp-wide i { animation: none; } }
 
 .fp-free { margin-top: 64px; }
 .fp-free ul { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; margin: 24px 0 0; padding: 0; list-style: none; }
@@ -29,7 +33,9 @@
 @media (max-width: 767px) {
   .fp-door { --u: .85px; } .fp-door h1 { max-width: 360px; font-size: 34px; line-height: 1.05; } .fp-door > p { margin-top: 12px; font-size: 17px; }
   .fp-in { flex-direction: column; align-items: center; gap: 12px; width: 100%; } .fp-in .btn-gold, .fp-sign { width: 100%; max-width: 360px; }
-  .fp-screen { margin-top: 32px; max-width: 480px; } .fp-shots { grid-template-columns: minmax(0, 1fr); margin-top: 48px; } .fp-shots a { padding: 24px 16px 0; border-radius: 16px; }
-  .fp-shots h2, .fp-free h2 { font-size: 20px; } .fp-shots img { margin-top: 16px; } .fp-free { margin-top: 48px; }
+  .fp-shots { grid-template-columns: minmax(0, 1fr); margin-top: 32px; } .fp-shots a { border-radius: 16px; } .fp-shots h2 { padding: 24px 16px 0; } .fp-shots p { padding: 0 16px; }
+  .fp-wide i { width: calc(100% + 640px); height: 260px; background-image: url("/brand/swarm/front/terminal-phone.webp"); background-size: 640px 260px; animation-name: fp-run-s; animation-duration: 32s; }
+  .fp-shots h2, .fp-free h2 { font-size: 20px; } .fp-shots img { margin-top: 8px; } .fp-free { margin-top: 48px; }
   .fp-free ul { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 16px; } .fp-free a { padding: 16px; }
 }
+@keyframes fp-run-s { to { transform: translateX(-640px); } }

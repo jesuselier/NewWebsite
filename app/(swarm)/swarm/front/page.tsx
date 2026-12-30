@@ -18,9 +18,9 @@ import "./_components/front.css";
 // The front page, joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/front on Vercel preview deployments (Jesus, Dec
 // 30, 2026: "Ultimate Bittensor Trading Terminal / something like that for base site / with the features of the site in a
 // easy to understand well designed manner"; Dec 29: "putting the join swarm whop login on just joinswarm.ai instead / and
-// putting the price one on a side tab joinswarm.ai/bittensor"). What it is, how to get in, then the members' pages in
-// pictures, as they were on the day in SHOTS_FROM: no number of a member's page is on it, and it asks no server for
-// anything. A signed-in member never sees it (proxy.ts). Made anew once a day, for the year-end price's last day.
+// putting the price one on a side tab joinswarm.ai/bittensor"). What it is, how to get in, then what each of the
+// members' pages is for, a drawing each and never the page itself ("don't leak the exact screenshots of the features on
+// swarm so competitors can't easily copy it"; scripts/build-feature-art.mjs). It asks no server for anything. A signed-in member never sees it (proxy.ts). Made anew once a day, for the year-end price's last day.
 export const revalidate = 86400;
 
 const TITLE = "The Ultimate Bittensor Trading Terminal | Swarm";
@@ -57,8 +57,8 @@ function now() {
   return Date.now();
 }
 
-/** The members' pages a picture each, cut from the pages themselves (Dec 30, 2026). */
-const SHOTS = [
+/** What the members' pages are for: the swarm's cells lit in its shape, nothing of the page. */
+const FEATURES = [
   { file: "portfolio", to: "portfolio", name: "Portfolio", line: "Every buy and sell, and what it made" },
   { file: "whales", to: "whales", name: "Whale Watch", line: "The big wallets, and what they trade" },
   { file: "trending", to: "trending", name: "Trending", line: "Subnets on the move, newest on top" },
@@ -90,25 +90,23 @@ export default function FrontPage() {
             </a>
             <a className="fp-sign" href={signInHref(links.portfolio)} rel="nofollow">Sign in with Whop</a>
           </div>
-          <a className="fp-screen" href={links.terminal}>
-            <picture>
-              <source media="(max-width: 767px)" srcSet="/brand/swarm/front/terminal-phone.webp" width={880} height={1240} />
-              {/* A finished picture with its size set: next/image would add nothing but a loader. */}
-              <img src="/brand/swarm/front/terminal.webp" alt="Swarm's Terminal: a subnet's candle chart with its trades, the teams' news, trending subnets and a portfolio on one screen" width={2160} height={1350} fetchPriority="high" decoding="async" />
-            </picture>
-          </a>
         </header>
         <div className="sn-in">
           <ul className="fp-shots">
-            {SHOTS.map((s) => (
+            <li className="fp-wide">
+              <a href={links.terminal}>
+                <h2>Terminal</h2>
+                <p>Charts, trades and news, arranged your way</p>
+                <i aria-hidden="true" />
+              </a>
+            </li>
+            {FEATURES.map((s) => (
               <li key={s.file}>
                 <a href={links[s.to]}>
                   <h2>{s.name}</h2>
                   <p>{s.line}</p>
-                  <picture>
-                    <source media="(max-width: 767px)" srcSet={`/brand/swarm/front/${s.file}-phone.webp`} width={880} height={760} />
-                    <img src={`/brand/swarm/front/${s.file}.webp`} alt="" width={1232} height={760} loading="lazy" decoding="async" />
-                  </picture>
+                  {/* A finished picture with its size set: next/image would add nothing but a loader. */}
+                  <img src={`/brand/swarm/front/${s.file}.webp`} alt="" width={1232} height={680} loading="lazy" decoding="async" />
                 </a>
               </li>
             ))}

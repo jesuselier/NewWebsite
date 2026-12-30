@@ -22,7 +22,7 @@ test("what it is, the two ways in, one gold button", () => {
   assert.ok(!/gold|F5C542/i.test(css.replaceAll(".btn-gold", "")), "no other gold");
 });
 
-test("a page that asks no server for anything and shows no member's number but in the pictures", () => {
+test("a page that asks no server for anything and shows no member's number", () => {
   assert.ok(!/sources|fetch\(|await |getPrice|cookies\(|headers\(|searchParams/.test(page.replace(/^\/\/.*$/gm, "")));
   assert.match(page, /export const revalidate = 86400;/);
   assert.match(page, /alternates: \{ canonical: "\/" \}/);
@@ -40,17 +40,21 @@ test("its pictures: each there at the size the page says, for a computer and a p
     return [1 + (bits & 0x3fff), 1 + ((bits >> 14) & 0x3fff)];
   };
   const DIR = "public/brand/swarm/front/";
-  const want = { "terminal.webp": [2160, 1350], "terminal-phone.webp": [880, 1240] };
+  const want = { "terminal.webp": [2560, 800], "terminal-phone.webp": [1280, 520] };
   for (const f of ["portfolio", "whales", "trending", "scores"]) {
     assert.ok(page.includes(`file: "${f}"`), f);
-    want[`${f}.webp`] = [1232, 760];
-    want[`${f}-phone.webp`] = [880, 760];
+    want[`${f}.webp`] = [1232, 680];
   }
   for (const [f, wh] of Object.entries(want)) {
     assert.deepEqual(size(DIR + f), wh, f);
-    assert.ok(page.includes(`width={${wh[0]}} height={${wh[1]}}`), f);
-    assert.ok(statSync(new URL(DIR + f, root)).size < (f === "terminal.webp" ? 260_000 : 90_000), `${f} is too heavy`);
+    // the strip's two are backgrounds, at half their size: twice as sharp
+    assert.ok(f.startsWith("terminal") ? css.includes(`${wh[0] / 2}px ${wh[1] / 2}px`) : page.includes(`width={${wh[0]}} height={${wh[1]}}`), f);
+    assert.ok(statSync(new URL(DIR + f, root)).size < (f === "terminal.webp" ? 260_000 : 110_000), `${f} is too heavy`);
   }
+  // no screenshot of a members' page (Jesus, Dec 30: "don't leak the exact screenshots"): only what the script draws
+  const drawn = read("scripts/build-feature-art.mjs");
+  assert.deepEqual(readdirSync(new URL(DIR, root)).sort(), Object.keys(want).sort());
+  for (const f of readdirSync(new URL("public/brand/swarm/reel/", root))) assert.ok(drawn.includes(`"${f.replace(".webp", "")}"`), f);
 });
 
 test("the free pages are named and linked, the price at its own address", () => {

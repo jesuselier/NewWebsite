@@ -9236,3 +9236,14 @@ Subnet 46's Discord link lacks its "invite" (discord.com/BJ7DkeUmFm): read as th
 - A subnet whose wallets nobody has read yet: the page does not wait for the chain, says "Reading the chain" there, and fills in after about 10 s. Its score is worked out alone, not with all the others.
 - `Opening.tsx`: a tap on a subnet, from any list, shows its logo and name where the page is going to have them. With a mouse the page is asked for at the press (Chrome and Edge). Links in view are never asked for ahead: a page made costs about 25 write units.
 - Safari on an iPhone was not tried: there was only Chromium.
+
+## Dec 30, 2026: Drawings in place of screenshots on the front page and the sign-in page
+
+- Jesus: "maybe don't leak the exact screenshots of the features on swarm so competitors can't easily copy it". No page open to
+  everyone shows a members' page any more. `scripts/build-feature-art.mjs` draws the swarm's own cells lit in the shape of what each
+  page is for (candles, a rising line, a whale, arrows, a score ring, a coin, posts, a signal): no name, no number, no layout.
+  Run it with `NODE_PATH=$(npm root -g) node scripts/build-feature-art.mjs`; it writes `public/brand/swarm/{front,reel}`.
+- The Terminal's candles are of no market: a wave that ends where it starts, so the strip runs round without a seam (one
+  transform, still under reduced motion).
+- `tests/hub-front.test.mjs` holds that both folders carry only what the script draws. Never put a picture of a members' page in
+  `public/`, a share card or a note here.
