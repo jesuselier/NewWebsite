@@ -9261,3 +9261,15 @@ Measured on a production build, 440 by 956, the processor slowed 4 times: lab nu
 - Venice: one number formatter for each number of decimals, kept, in place of about 900 made anew.
 - Left for later, largest first: the Hub is 1.69 MB of HTML; its charts are laid out in two or three widths at the start; the
   subnet window's code loads up front on Whale Watch and Trending.
+
+## Dec 30, 2026: No "?" on the Terminal
+
+Jesus: "take off the ? how to read this". The button at the top right, its link in the phone's Edit list and the window both
+opened are gone; Edit stands alone there. The other pages keep theirs.
+
+## Dec 30, 2026: Join Swarm goes straight to Whop
+
+Jesus: "the join swarm button should just take them straight to the whop". Every Join Swarm button on the site links
+/swarm/api/join, which sends the visitor on to Swarm's page on Whop (`lib/hub/joinWhop.ts`): the early bird until Jan 1, 2027,
+12:00 AM ET, Swarm Monthly from then on. ?a= and utm_* come along. The CDN keeps the answer for up to an hour, never past
+that instant. The pitch page, /join, and the checkout on it are as they were; members' affiliate links still open it.

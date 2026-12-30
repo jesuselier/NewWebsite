@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 // The Terminal's Edit button is in the page's bar, which the server draws, and what it does is in the Terminal
 // (Jesus, Dec 30, 2026: "it should be modular, maybe the top right have an edit button where people can edit what they
 // want on the terminal"): this is what they share.
-export type Ask = "edit" | "add" | "over" | "help";
+export type Ask = "edit" | "add" | "over";
 let on = false;
 let answer: ((a: Ask) => void) | null = null;
 const listeners = new Set<() => void>();

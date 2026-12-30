@@ -1,15 +1,15 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 import { START, type TermView } from "@/lib/hub/terminal";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useDesk } from "../../_member/useDesk";
 import { useNarrow, useReady, useSaved } from "./store";
 import Terminal from "./Terminal";
 
-export default function TerminalDesk({ base, help }: { base: string; help: ReactNode }) {
+export default function TerminalDesk({ base }: { base: string }) {
   const { data, failed } = useDesk<{ view: TermView; whales: WhaleView }>("terminal");
-  return data ? <Terminal view={data.view} whales={data.whales} base={base} help={help} /> : <Frame failed={failed} />;
+  return data ? <Terminal view={data.view} whales={data.whales} base={base} /> : <Frame failed={failed} />;
 }
 
 /** The member's own layout before its numbers are there: every tile where it will be, so nothing moves when they come. */

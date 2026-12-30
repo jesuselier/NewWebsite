@@ -37,9 +37,9 @@ const toTop = () => requestAnimationFrame(() => {
   const top = (document.querySelector(".tm-grid")?.getBoundingClientRect().top ?? 0) - (document.querySelector(".tm-tabs")?.getBoundingClientRect().bottom ?? 0);
   if (top < 0) scrollBy({ top });
 });
-type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "wallets" } | { is: "hold"; by: boolean } | { is: "help" } | null;
+type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "wallets" } | { is: "hold"; by: boolean } | null;
 const OF_TREND: readonly TileKind[] = ["board", "trending", "fresh", "feed", "alerts"];
-const WINDOWS = { add: "Add a tile", order: "Edit", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile", help: "How to read this" } as const;
+const WINDOWS = { add: "Add a tile", order: "Edit", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile" } as const;
 
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
@@ -48,7 +48,7 @@ const WINDOWS = { add: "Add a tile", order: "Edit", stars: "Watchlist", wallets:
  * can take all of it for a while; on a phone one shows at a time, its tab over it (Jesus, Dec 29, 2026: "people can get the
  * information they need on one screen").
  */
-export default function Terminal({ view, whales, base, help }: { view: TermView; whales: WhaleView; base: string; /** How to read this. */ help: ReactNode }) {
+export default function Terminal({ view, whales, base }: { view: TermView; whales: WhaleView; base: string }) {
   const saved = useSaved();
   const ready = useReady();
   const narrow = useNarrow();
@@ -238,12 +238,10 @@ export default function Terminal({ view, whales, base, help }: { view: TermView;
         {open?.is === "stars" ? <Stars rows={view.rows} /> : null}
         {open?.is === "wallets" ? <><header className="mw-top"><h2>Watchlist</h2></header><WalletStars view={whales} /></> : null}
         {open?.is === "hold" ? <Wallets rows={view.rows} by={open.by} /> : null}
-        {open?.is === "help" ? <><header className="mw-top"><h2>How to read this</h2></header>{help}</> : null}
         {open?.is === "order" ? (
           <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} onEdit={edit}>
             <button type="button" className="btn-out tm-drop" onClick={() => setOpen({ is: "add" })}><Icon of="plus" size={20} />Add a tile</button>
             {saved.layout ? <button type="button" className="btn-out tm-drop" onClick={over}>Start over</button> : null}
-            <button type="button" className="tm-link" onClick={() => setOpen({ is: "help" })}>How to read this</button>
           </Order>
         ) : null}
       </Window>

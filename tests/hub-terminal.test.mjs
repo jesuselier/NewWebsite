@@ -332,7 +332,9 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   assert.ok(!/<details|ga-foot|Swarm Hub|DISCLAIMER|<Finder/.test(view), "nothing under the tiles (Jesus, Dec 30, 2026), and no search: the subnet's name is one");
   assert.match(view, /tools=\{<EditBar \/>\}/, "Edit at the top right");
   const bar = read(`${dir}_components/EditBar.tsx`);
-  for (const to of ["edit", "add", "over", "help"]) assert.ok(bar.includes(`ask("${to}")`), to);
+  for (const to of ["edit", "add", "over"]) assert.ok(bar.includes(`ask("${to}")`), to);
+  // Jesus, Dec 30, 2026: "take off the ? how to read this"
+  for (const f of ["_views/TerminalView.tsx", "_components/EditBar.tsx", "_components/Terminal.tsx", "_components/TerminalDesk.tsx"]) assert.doesNotMatch(read(`${dir}${f}`), /How to read this|"help"|help=/, f);
   assert.match(read(`${dir}_components/Grid.tsx`), /\{veil \? <div className="tm-veil" onPointerDown=\{take\(t\.id\)\}>/, "while editing the whole tile is a hand");
   const css = read(`${dir}_components/terminal.css`);
   assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
