@@ -406,7 +406,9 @@ test("every Data Cache entry goes through cached() (lib/hub/cached.ts), so its k
   const helper = read("lib/hub/cached.ts");
   assert.ok(helper.startsWith('import "server-only";'));
   // the function's text is pinned to its key parts before unstable_cache reads it
-  assert.match(helper, /Object\.defineProperty\(cb, "toString", \{ value: \(\) => `hub-cache:\$\{keyParts\.join\(","\)\}`/);
+  assert.ok(helper.includes('const key = `hub-cache:${keyParts.join(",")}`;'));
+  for (const fn of ["read", "none"]) assert.ok(helper.includes(`Object.defineProperty(${fn}, "toString", { value: () => key, configurable: true });`), fn);
+  assert.match(helper, /const fresh = unstable_cache\(read as/);
   const users = files.filter((f) => f !== "lib/hub/cached.ts" && /\bunstable_cache\s*\(/.test(read(f).replace(/\/\/.*$/gm, "")));
   assert.deepEqual(users, []);
   const callers = files.filter((f) => /= cached\(/.test(read(f)));

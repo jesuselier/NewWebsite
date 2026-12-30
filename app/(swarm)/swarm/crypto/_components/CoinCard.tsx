@@ -8,6 +8,7 @@ import { compactUsd, signedPct, usdPrice } from "@/lib/hub/format";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { amountText } from "@/lib/hub/subnetView";
+import { whileSeen } from "../../_member/whileSeen";
 import CandleView from "../../subnets/_components/CandleView";
 import { Meter } from "../../subnets/_components/Mark";
 import { Ring } from "../../subnets/_components/Score";
@@ -106,12 +107,12 @@ function Candles({ row, now, at }: { row: CoinRow; now: number; at: number }) {
   const [pick, setPick] = useState<CoinRange>("90d");
   useEffect(() => {
     let on = true;
-    const read = () => chartOf(row.s).then((d) => on && setData(d), () => on && setData((was) => (typeof was === "object" ? was : "failed")));
-    void read();
-    const t = setInterval(() => document.visibilityState === "visible" && read(), 60_000);
+    const stop = whileSeen(() => {
+      chartOf(row.s).then((d) => on && setData(d), () => on && setData((was) => (typeof was === "object" ? was : "failed")));
+    }, 60_000);
     return () => {
       on = false;
-      clearInterval(t);
+      stop();
     };
   }, [row.s]);
   const ranges = useMemo(() => (typeof data === "object" ? COIN_RANGES.filter((r) => data[r.key].length) : []), [data]);

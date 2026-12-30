@@ -51,7 +51,7 @@ export async function dropDevice(endpoint: string): Promise<void> {
 }
 
 export type BagsRun = "off" | "busy" | "first" | `sent ${number}`;
-/** Twice an hour (api/hub/whales/tick): each device is told what is new about the coins it asked for. */
+/** With the clock (api/hub/whales/tick): each device is told what is new about the coins it asked for. */
 export async function bagAlerts({ view, whales }: { view: TermView; whales: WhaleView }, trend: TrendPage | null): Promise<BagsRun> {
   if (!storeOpen) return "off";
   const [free, all, raw] = await storeRun([["SET", LOCK, 1, "NX", "EX", 120], ["HGETALL", SUBS], ["GET", TOLD]]);

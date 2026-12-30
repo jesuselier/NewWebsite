@@ -61,8 +61,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm/subnets/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
       // nor whale watch's and the terminal's (Dec 28, 2026), which are for Swarm members
       { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SITE_HOST, destination: "https://www.joinswarm.ai/:page", permanent: false },
-      // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
-      { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for. Not the two
+      // that Vercel's clock asks for (vercel.json): it goes to an address of its own choosing and follows no redirect.
+      { source: "/swarm/api/:path((?!hub/(?:news|whales)/tick$).*)", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs), nor the BTCC ad bubble's logo
       // files beside them (public/swarm/coins/btcc-v1, lib/hub/charts/bubbleAd.ts).
       { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },

@@ -14,31 +14,52 @@ import { cache } from "react";
  */
 export const cached: typeof unstable_cache = (cb, keyParts, options) => {
   if (!keyParts || !keyParts.length) throw new Error("cached: key parts are required (they are the entry's key)");
-  Object.defineProperty(cb, "toString", { value: () => `hub-cache:${keyParts.join(",")}`, configurable: true });
-  const fresh = unstable_cache(cb, keyParts, options);
+  const key = `hub-cache:${keyParts.join(",")}`;
+  const every = typeof options?.revalidate === "number" ? options.revalidate : null;
+  const idOf = (args: unknown[]) => `${keyParts.join(",")} ${JSON.stringify(args)}`;
+  // what is read again for somebody who has time is remembered here: Next hands him the entry before it
+  const read = (...args: Parameters<typeof cb>) => {
+    const job = cb(...args);
+    if (rush.getStore()?.wait && every !== null && every <= SOON_S) {
+      for (const [id, { at }] of runs) if (Date.now() - at >= READING_MS) runs.delete(id);
+      runs.set(idOf(args), { at: Date.now(), job });
+    }
+    return job;
+  };
+  Object.defineProperty(read, "toString", { value: () => key, configurable: true });
+  const fresh = unstable_cache(read as unknown as typeof cb, keyParts, options);
   // the same entry whatever its age; a throw is never kept, so a missing one stays missing
   const none = async (): Promise<never> => Promise.reject(new Error("cached: no entry yet"));
-  Object.defineProperty(none, "toString", { value: () => cb.toString(), configurable: true });
+  Object.defineProperty(none, "toString", { value: () => key, configurable: true });
   const last = unstable_cache(none as unknown as typeof cb, keyParts, { ...options, revalidate: ANY_AGE_S });
   const quick = async (...args: Parameters<typeof cb>) => {
-    if (!hurried() || typeof options?.revalidate !== "number") return fresh(...args);
+    if (every !== null && rush.getStore()?.wait) {
+      const got = await fresh(...args);
+      const run = runs.get(idOf(args));
+      return run && Date.now() - run.at < READING_MS ? run.job.catch(() => got) : got;
+    }
+    if (!hurried() || every === null) return fresh(...args);
     const was = await last(...args).then((v: unknown) => ({ v }), () => null);
     if (!was) return fresh(...args);
     const asOf = (was.v as { asOf?: unknown } | null)?.asOf;
-    if (options.revalidate <= 1800 && typeof asOf === "number" && Date.now() - asOf > OLD_MS) gaveOld();
-    afterwards(`${keyParts.join(",")} ${JSON.stringify(args)}`, () => fresh(...args));
+    if (every <= PRICES_S && typeof asOf === "number" && Date.now() - asOf > OLD_MS) gaveOld();
+    afterwards(idOf(args), () => fresh(...args));
     return was.v;
   };
   return quick as unknown as typeof cb;
 };
 
-/** Prices (what is read every half hour) older than this are old. */
-const OLD_MS = 40 * 60_000;
+/** What is read this often, in seconds, are prices, and older than OLD_MS they are old. */
+const PRICES_S = 1_200;
+const OLD_MS = 25 * 60_000;
+/** What is read this often is worth waiting for (patiently). */
+const SOON_S = 3_600;
 /** Two years: Vercel gives an entry past its time the age of one. */
 const ANY_AGE_S = 63_072_000;
 
-/** `on`: somebody is waiting for what is being made, so it takes the last readings, whatever their age. `old`: they were old. */
-type Hurry = { on: boolean; old: boolean };
+/** `on`: somebody is waiting for what is being made, so it takes the last readings, whatever their age. `old`: they were
+ * old. `wait`: nobody is, so it takes the new ones, once they are there. */
+type Hurry = { on: boolean; old: boolean; wait?: boolean };
 const page = cache((): Hurry => ({ on: false, old: false }));
 const rush = new AsyncLocalStorage<Hurry>();
 const hurry = (): Hurry => rush.getStore() ?? page();
@@ -70,8 +91,17 @@ export async function inHurry<T>(run: () => Promise<T>): Promise<{ got: T; old: 
   return { got: await rush.run(state, run), old: state.old };
 }
 
+/** Readings made for whoever has time, by entry and arguments. */
+const runs = new Map<string, { at: number; job: Promise<unknown> }>();
+/**
+ * For an answer nobody is waiting for (the clock's, or the next one after a visit): in a route Next hands out an entry
+ * past its time and reads it again beside that, so an answer made then was of the readings before, up to an hour old,
+ * and looked new (Dec 30, 2026). Here it is made of the new ones; one that does not come leaves the one before it.
+ */
+export const patiently = <T>(run: () => Promise<T>): Promise<T> => rush.run({ on: false, old: false, wait: true }, run);
+
 const moment = unstable_cache(async () => 0, ["hub-moment-v1"], { revalidate: 5 });
-/** Was the page made of old readings? Then it is kept for five seconds, not for half an hour (Next takes the shortest
+/** Was the page made of old readings? Then it is kept for five seconds, not for ten minutes (Next takes the shortest
  * entry a page has read), and asks for the next copy itself (_member/KeepFresh.tsx). To be asked once it has read everything. */
 export async function forNow(): Promise<boolean> {
   if (!page().old) return false;

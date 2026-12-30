@@ -108,6 +108,7 @@ test("X is asked every NEWS_MS at most, only for what is new, and never past the
       return Response.json(JSON.parse(init.body).map(([c, k, ...v]) => {
         told.push([c, k, ...v.map((x) => String(x).slice(0, 20))].join(" "));
         if (c === "GET") return { result: kept.get(k) ?? null };
+        if (c === "MGET") return { result: [k, ...v].map((x) => kept.get(x) ?? null) };
         if (c === "HGET") return { result: hash.get(v[0]) ?? null };
         if (c === "HMGET") return { result: v.map((f) => hash.get(f) ?? null) };
         if (c === "HSET") return hash.set(v[0], String(v[1])), { result: 1 };

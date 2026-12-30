@@ -18,7 +18,7 @@ const face = ["1", "Chutes", "Chutes_ai", "2041904385530425344/fzMNWtZv_bigger.p
 
 test("only what is new is told, the oldest first, so the newest stands at the bottom (Jesus, Dec 30, 2026: \"only put new ones\")", () => {
   const now = Date.now();
-  // half a day: a night in which nobody had the site open and GitHub's clock came late loses nothing
+  // half a day: a night in which nobody had the site open and the clock came late loses nothing
   assert.deepEqual(N.feedOf([post(3, "a", 1000), post(2, "a", 11 * H), post(1, "a", 12 * H + 1000)], now).map((p) => p.id), ["2", "3"]);
 });
 
@@ -220,14 +220,11 @@ test("the day's top posts are told once, in #bittensor-feed, and X is asked once
   }
 });
 
-test("the tick says only how it went, and its workflow holds no secret", () => {
+test("the tick says only how it went, and Vercel's clock asks for it every minute", () => {
   const route = read("app/(swarm)/swarm/api/hub/news/tick/route.ts");
-  assert.match(route, /Response\.json\(\{ news, feed: feedState\(\), day: dayState\(\) \}, \{ headers: HEAD \}\)/);
+  assert.match(route, /Response\.json\(\{ last, news, feed: feedState\(\), day: dayState\(\) \}, \{ headers: HEAD \}\)/);
   assert.doesNotMatch(route, /request|getNews/);
-  const flow = read(".github/workflows/subnet-feed.yml");
-  assert.ok(!/secret|token|webhook/i.test(flow.replace(/^\s*#.*$/gm, "")));
-  assert.match(flow, /permissions: \{\}/);
+  // two commands of the store a minute, not five: this server's own copy of the accounts, and X not asked twice
+  assert.match(route, /newsDue\(\) \? await accountsNow\(\)/);
   assert.match(read("lib/hub/sources-feed.ts"), /^import "server-only";/);
-  // GitHub's clock comes hours late: whoever has the site open keeps it going (lib/hub/clock.ts)
-  assert.match(read("lib/hub/clock.ts"), /\["news\/tick", "clock:news", 280\]/);
 });

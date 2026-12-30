@@ -5,7 +5,7 @@ import { storeOpen, storeRun } from "./store";
 // Answers ready to hand out (Jesus, Dec 28, 2026: "Terminal takes too long to load" / "When I clicked on reax in all
 // subnets it took forever to load"). A server that just woke up knows nothing, and asking the chain takes 2 to 25 seconds;
 // here is the last answer any server made, which takes a twentieth of one. Whoever makes a newer one puts it here:
-// api/hub/whales/tick twice an hour, and a server that handed out an old one, after it answered.
+// api/hub/whales/tick by the clock, and a server that handed out an old one, after it answered.
 
 export type Ready = { /** When it was made, ms. */ at: number; body: string };
 const KEEP_S = 2 * 86_400;
@@ -15,7 +15,8 @@ export async function takeReady(names: readonly string[]): Promise<(Ready | null
   const none = names.map(() => null);
   if (!storeOpen || !names.length) return none;
   try {
-    const got = await storeRun(names.map((n) => ["GET", `ready:${n}`]));
+    // one command for all of them: the store counts each
+    const [got] = (await storeRun([["MGET", ...names.map((n) => `ready:${n}`)]])) as [unknown[]];
     return got.map((raw) => {
       if (typeof raw !== "string") return null;
       const cut = raw.indexOf(" ");

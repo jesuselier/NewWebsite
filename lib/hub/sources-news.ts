@@ -6,7 +6,7 @@ import { storeOpen, storeRun } from "./store";
 
 // The teams' own posts on X (Jesus, Dec 29, 2026; news.ts), from X's search, for every member at once. X charges for each
 // post it hands out and nothing for an answer without one, so the same few questions can be asked every NEWS_MS while
-// somebody has the news open (api/hub/news) and every half hour when nobody does (api/hub/whales/tick). The key is
+// somebody has the news open (api/hub/news) and every minute when nobody does (api/hub/news/tick, vercel.json). The key is
 // the one sources-posts.ts uses, X_API_TOKEN, sent from the server only; without it there is no news and no tile for it.
 //
 // The store is a small one (500,000 commands a month), so a round without a post costs it two: whose turn it is, and

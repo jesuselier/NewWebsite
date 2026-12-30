@@ -9294,3 +9294,46 @@ Jesus: "optimize the website as a whole, make sure loading times are crisp for m
   it, on a phone as the finger lands (Chrome and Edge; Safari does nothing). Prefetched, never prerendered: that would run the page.
 - From tab to tab with the app already on the phone: painted in 0.2 to 0.4 s, the numbers there by 0.2 to 0.4 s, on that same
   slowed phone.
+
+## Dec 30, 2026: On Vercel Pro
+
+Jesus: "You can upgrade the site to take advantage of the fact I have vercel pro" / "Remember the main thing is the terminal".
+
+- Timers are Vercel's own (`vercel.json`, crons), the live site only: `news/tick` every minute (what the teams post on X, to
+  Discord), `whales/tick` every 12 minutes (the members' numbers made ready, whale moves, phone notifications). GitHub's clock
+  came five times in two days and never for the posts; its two workflows are gone. A visit still asks for a turn that is
+  overdue (`clock.ts`). Each tick says how many seconds ago the one before it was (`last`): that is how to see they come.
+- Numbers are read every 10 minutes, not every 30: the chain, the marks, TAO, the candles, and the Hub, price and subnet
+  pages. Whale wallets every 20 (one read is 11 MB from a public node). An open Terminal asks for new numbers every 5
+  minutes, not 10; prices, trades and news have their own quicker way, as before.
+- 12 minutes, not 10: a reading is stored up to a minute into a round, so a round every 10 would find it a little too new
+  every second time and the numbers would be 20 minutes old.
+- A bug this turned up: in a route Next hands out an entry past its time and reads the new one beside it, so the answers the
+  clock made were of the readings of the round before, and looked new. `patiently` (cached.ts) waits for the new ones; a page
+  somebody waits for still takes what is there (`quickly`, `inHurry`).
+- What it costs, at the most, around the clock: the Hub's page 176 write units of 8 KB each time, $3 a month; price and
+  subnets $2; the Data Cache $2; the ticks' run time $2. Every minute instead of every 10 would be ten times the first three.
+- The store (Upstash, free: 500,000 commands a month, each one in a pipeline counts): the ticks take 210,000 to 270,000, an open
+  Terminal about 320 an hour for each warm server, so there is room for one server with a Terminal open day and night, not for
+  three. X is therefore asked every 30 seconds while the news is open, not every 20 (`NEWS_MS`). `takeReady` asks for all its
+  names in one command, and the accounts and the clock are kept in memory between rounds.
+
+## Dec 30, 2026: Audit of the members' pages, the server side and the free pages
+
+Jesus: "do an audit after finished for optimization and bug fixing then push all changes live"
+
+- **Amounts typed with a comma** (Buy and sell, coins added by hand): "0,5" was read as 5 and "1,25" as 125; many phones' number keys
+  have only a comma. One reader for both (`typed`, format.ts).
+- **Back after a while:** the charts, their minutes, a subnet's ten biggest wallets and a coin's candles are asked for at once when somebody comes back to the
+  tab (`whileSeen`), not up to a minute later: the chart's price tag still said last night's price. A 1-minute chart left open
+  for days reads one day back, not all of them. Trades missed while away are asked for again when the first try failed.
+- **Undo after Clear** put one chart's lines on another when the currency or the subnet had changed in between.
+- **Portfolio:** a wallet that could not be read is said to be missing from the total, and phone notifications keep the coins they had.
+- **A subnet that is no longer traded** but still saved in a layout: its tiles say so.
+- **Escape while a tile is carried** puts it back and does not end the editing.
+- **The clock:** Discord refusing the whale post no longer stops the rest of the round. Every round makes the answers of new
+  readings, also when a visit made one a moment before (phones were told of readings ten minutes old). The trades' lock lasts as
+  long as the work it guards. A subnet's share picture does not wait for the chain.
+- **Clock and domains:** the two tick routes answer on every address (next.config.ts), for a cron follows no redirect.
+- Checked and fine: 31 pages at two sizes, the routes for members signed in and out, the sale's switch on Jan 1, dates over
+  midnight, the month and the year, share pictures, links, two tabs at once, corrupt or blocked storage.

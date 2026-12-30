@@ -27,6 +27,7 @@ export default function WorthNow({ b, side }: { b: Bagful; side?: ReactNode }) {
       </div>
       <p className="pf-by">
         {shown ? <>{sure ? <b className={shown.made >= 0 ? "up" : "dn"}>{signed(shown.made)}</b> : null}<i>{utcDay(shown.t)}, {utcClock(shown.t)}</i></>
+          : b.out ? <i role="status">Without {b.out < b.wallets.length ? `${b.out} of ${b.wallets.length} wallets` : b.out > 1 ? "your wallets" : "your wallet"}: the chain didn&rsquo;t answer</i>
           // what it made waits for every trade in the range: half of them would be a wrong number
           : drawn && !sure ? <><i role="status">{slow ?? "Finding your trades"}</i><s aria-hidden="true"><u style={{ width: `${done}%` }} /></s></>
           : drawn ? <><b className={w.gain >= 0 ? "up" : "dn"}>{signed(w.gain)}</b><Pct by={w.by} none="" /><i>{spec.label}</i>{moved ? <i>{money(Math.abs(w.moved))} {w.moved > 0 ? "added" : "taken out"}</i> : null}</> : <i>&nbsp;</i>}

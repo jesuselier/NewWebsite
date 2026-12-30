@@ -80,7 +80,8 @@ test("the past day is for members, comes from our server alone, and is read by o
   assert.match(route, /if \(book\.more\) after\(\(\) => growBook\(began \+ 50_000\)\);/);
   const source = read("lib/hub/sources-trades.ts");
   assert.ok(source.startsWith('import "server-only";'));
-  assert.match(source, /\["SET", LOCK, 1, "NX", "EX", 60\]/);
+  // the lock outlives the work: after the clock's work became longer than a minute, a second server could begin beside it
+  assert.match(source, /\["SET", LOCK, 1, "NX", "EX", Math\.max\(60, Math\.ceil\(\(until - Date\.now\(\)\) \/ 1_000\) \+ 10\)\]/);
   // the archive takes 50 calls a request
   assert.match(source, /\[ns\.slice\(0, 50\), ns\.slice\(50\)\]/);
   assert.match(source, /const PART = 100;/);

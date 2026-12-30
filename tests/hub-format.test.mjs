@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   NA, ageText, compact, compactAmount, compactUsd, direction, num, price, protectionDays, share,
-  sig, signedCompactUsd, signedPct, usdPrice, utcClock, utcDay, utcTime,
+  sig, signedCompactUsd, signedPct, typed, usdPrice, utcClock, utcDay, utcTime,
 } from "../lib/hub/format.ts";
 
 const DASHES = /[–—]/;
@@ -14,6 +14,12 @@ test("num groups thousands and keeps a minus only when the rounded value is not 
   assert.equal(num(-0.004, 2), "0.00");
   assert.equal(num(0), "0");
   assert.equal(num(1234567890), "1,234,567,890");
+});
+
+test("typed: an amount with a comma is what the person meant, not ten or a hundred times that", () => {
+  for (const [text, x] of [["0,5", 0.5], ["1,25", 1.25], ["1.25", 1.25], ["0,125", 0.125], [",5", 0.5], ["1,000", 1000], ["12,345.67", 12345.67], ["1.234,5", 1234.5], ["1,234,567", 1234567], ["1 000", 1000], ["1,", 1], ["", 0], [".", 0], ["-3", 0], ["1.2.3", 0], ["abc", 0]]) assert.equal(typed(text), x, text);
+  // what this site writes into a field itself comes back as it was
+  for (const [x, d] of [[0.00012, 5], [17.8795, 4], [1250, 0], [9999.5, 2], [1234567, 0]]) assert.equal(typed(num(x, d)), Number(x.toFixed(d)));
 });
 
 test("usdPrice: no decimals from $1,000, two from $1, four significant digits under $1", () => {

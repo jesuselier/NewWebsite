@@ -339,10 +339,10 @@ test("B2 review: the ALL table says new, never n/a, before 200 days of ratios, a
   assert.ok(!/; new before/.test(taoBtcTable(rangePoints(days, stats, "1Y"), "1Y").caption));
 });
 
-test("B2 review: the age note follows whichever read turns old first, TAO's candles at 90 minutes or BTC's closes at 3 hours", () => {
+test("B2 review: the age note follows whichever read turns old first, TAO's candles at 30 minutes or BTC's closes at 3 hours", () => {
   const { taoBtcAge } = taoBtcMod;
   assert.equal(typeof taoBtcAge, "function");
-  assert.equal(AGE_NOTE_AFTER.tao, 90 * 60_000);
+  assert.equal(AGE_NOTE_AFTER.tao, 30 * 60_000);
   assert.equal(AGE_NOTE_AFTER.sentiment, 3 * 3_600_000);
   const T = Date.parse("2026-12-14T12:00:00Z");
   // both fresh, BTC read an hour before TAO: TAO's read turns old first (13:30 before 14:00)

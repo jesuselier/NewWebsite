@@ -3,10 +3,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ARCHIVE_HTTP, BURNS_HTTP, KEY, rpcBody, subnetKey, u16le, uintLE } from "@/lib/hub/burnsLive";
 import { taoBarsUrl } from "@/lib/hub/deskAsk";
-import { needs, PRICE_CALL, ratesOf, taoOfRao, VOLUME, type Head, type Need, type Read } from "@/lib/hub/fineCandles";
+import { fineBack, needs, PRICE_CALL, ratesOf, taoOfRao, VOLUME, type Head, type Need, type Read } from "@/lib/hub/fineCandles";
 import type { LiveData } from "@/lib/hub/live";
 import { MINUTE, startOf } from "@/lib/hub/subnetCandles";
 import { joinBars, type Bar } from "@/lib/hub/taoPrice";
+import { whileSeen } from "../../_member/whileSeen";
 import { readLive, subscribeLive } from "../../hub/_components/liveStore";
 
 // The blocks behind a chart of minutes or half hours (Dec 30, 2026; lib/hub/fineCandles.ts says which and why), read by
@@ -131,7 +132,8 @@ async function run(l: Line): Promise<void> {
   l.busy = true;
   try {
     const head = await headNow();
-    l.from = Math.min(l.from, Math.max(l.first, startOf(head.t, l.step) - l.span));
+    // no further back than the chart itself goes: one left open for days does not read all of them
+    l.from = Math.max(Math.min(l.from, Math.max(l.first, startOf(head.t, l.step) - l.span)), startOf(head.t, l.step) - fineBack(l.step));
     const asked = new Set<number>();
     for (;;) {
       const left = needs(l.reads, head, l.step, l.from, l.near).filter((x) => !asked.has(x.b) && (l.tries.get(x.b) ?? 0) < TRIES).slice(0, ROUND);
@@ -254,23 +256,21 @@ export function useTaoBars(step: number, day: boolean): typeof NO_BARS {
     if (!step) return;
     let on = true;
     const ask = () => {
-      if (document.visibilityState !== "visible") return;
       Promise.all([barsOf("1m"), more ? barsOf(more) : []]).then(
         ([now, old]) => on && setGot((was) => ({ sets: new Map(was.sets).set(step, joined(now, old, step)), failed: false })),
         () => {
           if (!on) return;
           setGot((was) => ({ ...was, failed: true }));
           clearTimeout(again);
-          again = window.setTimeout(ask, 8_000);
+          again = window.setTimeout(() => document.visibilityState === "visible" && ask(), 8_000);
         },
       );
     };
     let again = 0;
-    ask();
-    const t = setInterval(ask, SOON);
+    const stop = whileSeen(ask, SOON);
     return () => {
       on = false;
-      clearInterval(t);
+      stop();
       clearTimeout(again);
     };
   }, [step, more]);

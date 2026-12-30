@@ -55,23 +55,24 @@ test("E1: the all-blank case: a 1H or 4H with no number on any subnet is hidden,
   assert.deepEqual(hiddenCols([]), ["h1", "h4"], "no rows at all: nothing to show in either");
 });
 
-test("E1: the server hides a column whose anchor will not fit its label within 35 minutes", () => {
+test("E1: the server hides a column whose anchor will not fit its label within 15 minutes", () => {
   const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, month: null });
   const at = (min) => recent.headTs + min * 60_000;
   // the 1H's prices ten minutes apart since the anchor, as a page has them (hourAnchors)
   const anchorTs = { h1: at(-60), h4: at(-240), hour: [at(-50), at(-40), at(-30), at(-20), at(-10)] };
-  // 35 minutes since Dec 28, 2026 (15 before): the page's next refresh comes about 31 minutes after its render, so the
-  // look ahead covers a copy's whole time on screen
-  assert.equal(LAPSE_AHEAD_MS, 35 * 60_000);
+  // 15 minutes (35 while the page was made every half hour, Dec 28 to 30, 2026): the page's next refresh comes about 11
+  // minutes after its render, so the look ahead covers a copy's whole time on screen
+  assert.equal(LAPSE_AHEAD_MS, 15 * 60_000);
   assert.deepEqual(hiddenCols(items, anchorTs, at(5)), []);
-  // the last of them 10 minutes before the read: a 1H for 90 minutes less that, so it shows up to 44 minutes on
-  assert.deepEqual(hiddenCols(items, anchorTs, at(44)), []);
-  assert.deepEqual(hiddenCols(items, anchorTs, at(46)), ["h1"]);
-  // the anchor alone (no later prices): an hour and 35 minutes back before the next refresh, so it hides
-  assert.deepEqual(hiddenCols(items, { ...anchorTs, hour: undefined }, at(5)), ["h1"]);
+  // the last of them 10 minutes before the read: a 1H for 90 minutes less that, so it shows up to 64 minutes on
+  assert.deepEqual(hiddenCols(items, anchorTs, at(64)), []);
+  assert.deepEqual(hiddenCols(items, anchorTs, at(66)), ["h1"]);
+  // the anchor alone (no later prices): from 16 minutes on it would be over an hour and a half back before the next refresh
+  assert.deepEqual(hiddenCols(items, { ...anchorTs, hour: undefined }, at(14)), []);
+  assert.deepEqual(hiddenCols(items, { ...anchorTs, hour: undefined }, at(16)), ["h1"]);
   // 4H has 2 hours of room
-  assert.deepEqual(hiddenCols(items, anchorTs, at(80)), ["h1"]);
-  assert.deepEqual(hiddenCols(items, anchorTs, at(86)), ["h1", "h4"]);
+  assert.deepEqual(hiddenCols(items, anchorTs, at(104)), ["h1"]);
+  assert.deepEqual(hiddenCols(items, anchorTs, at(106)), ["h1", "h4"]);
   // no times (the browser's live rows): only the all-blank rule
   assert.deepEqual(hiddenCols(items, {}, at(600)), []);
 });

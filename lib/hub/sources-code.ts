@@ -4,7 +4,7 @@ import { cached } from "./cached";
 import { readFeed, type CodeSeen } from "./codeFeed";
 import { putReady, takeReady } from "./ready";
 
-// When each subnet's code was last worked on (Dec 28, 2026; codeFeed.ts). GitHub is asked by the half-hourly tick only
+// When each subnet's code was last worked on (Dec 28, 2026; codeFeed.ts). GitHub is asked by the clock's tick only
 // (api/hub/whales/tick), twice a day for each project, a few at a time; a page reads what the tick put in the store and
 // never waits for GitHub, or makes a request to it.
 

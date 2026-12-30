@@ -7,7 +7,7 @@ import { storeOpen, storeRun } from "./store";
 import { dueOf, facesDue, newerPosts, readPosts, type PostBook } from "./xPosts";
 
 // When each team last posted on X (Dec 28, 2026; xPosts.ts), from X's own API: one request names the newest post of up to
-// 100 accounts. X charges for each account it answers about, so only the half-hourly tick asks (api/hub/whales/tick), at
+// 100 accounts. X charges for each account it answers about, so only the clock's tick asks (api/hub/whales/tick), at
 // most twice a day, and only about accounts whose answer could have changed (dueOf). The key is X_API_TOKEN in Vercel's
 // settings (an app's Bearer token), sent in a header from the server and never to a browser; without it nothing is asked,
 // and no team is called quiet.

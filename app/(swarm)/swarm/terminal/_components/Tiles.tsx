@@ -130,7 +130,7 @@ export function TileHead({ t, desk }: Props) {
 function Scope({ t, desk }: Props) {
   const row = rowOf(desk, t.n) ?? rowOf(desk, desk.on);
   const [one, all] = t.kind === "tape" ? ["trades", "All trades"] : ["whales", TILES.moves.name];
-  if (!row) return <h2>{all}</h2>;
+  if (!row) return <h2>{t.n ? `Subnet ${t.n} ${one}` : all}</h2>;
   return <Choose name label="Which subnets" value={t.n ? "one" : "all"} options={[{ key: "one", label: `${row.name} ${one}` }, { key: "all", label: all }]} onPick={(k) => desk.set(t.id, k === "one" ? { go: true, n: row.n } : { go: undefined, n: undefined })} />;
 }
 
@@ -183,6 +183,8 @@ function Faces({ t, desk, wide }: Props & { wide?: boolean }) {
 }
 
 const NO_MARK: string[] = [];
+/** One that was removed since it was picked, or whose trading has not begun. */
+const NOT_THERE = "This subnet isn\u2019t trading now. Pick another one.";
 const Holders = ({ n, desk }: { n: number; desk: Desk }) => <Ten key={n} bare n={n} mark={NO_MARK} view={desk.whales} onWhale={desk.wallet} />;
 export function TileBody({ t, desk }: Props) {
   const { view, whales, narrow } = desk;
@@ -192,7 +194,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "signals") return <Signals {...desk.signals} rows={narrow ? 15 : 40} />;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
-  if (t.kind === "holders") return t.n ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
+  if (t.kind === "holders") return !t.n ? <p className="tm-note">Tap a subnet to see who owns it.</p> : rowOf(desk, t.n) ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">{NOT_THERE}</p>;
   if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.focus} />;
   if (t.kind === "news") return <News key={t.n ?? 0} view={view} whales={whales} fresh={desk.trend.data?.fresh} {...desk.news} n={t.n} stars={t.stars} posts={desk.told} quiet={desk.posted} rows={narrow ? 15 : 40} onNet={desk.focus} onStars={desk.stars} />;
   if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
@@ -252,6 +254,7 @@ function ChartTile({ t, desk }: Props) {
   const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);
   const { trades, b } = useMarks(n, about, { now: n === 0 ? 1 : now, usd, unit });
   const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: trip.lead ?? NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
+  if (n > 0 && !row) return <p className="tm-note">{NOT_THERE}</p>;
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
   if (n > 0 && !data.since) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;

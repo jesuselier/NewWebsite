@@ -20,6 +20,15 @@ export function num(x: number | null | undefined, decimals = 0): string {
   return neg && /[1-9]/.test(out) ? `-${out}` : out;
 }
 
+/** An amount as somebody typed it, 0 for none: "1,000.5" and "1.000,5" are one thing, and "0,5" is a half, for many phones' number keys have a comma and no point. "1,250" is read as a thousand and more, as this site writes it. */
+export function typed(text: string): number {
+  const x = text.replace(/\s/g, "");
+  const [comma, point] = [x.lastIndexOf(","), x.lastIndexOf(".")];
+  const plain = comma > point && point >= 0 ? x.replaceAll(".", "").replace(",", ".") : point >= 0 || /^[1-9]\d{0,2}(,\d{3})+$/.test(x) ? x.replaceAll(",", "") : x.replace(",", ".");
+  const n = Number(plain);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
 /** n significant digits, never in exponent form: 0.0013921 -> "0.001392", 0.11101 -> "0.1110". */
 export function sig(x: number | null | undefined, digits = 4): string {
   if (!ok(x)) return NA;

@@ -603,7 +603,7 @@ test("endpoint: our own origin only, cached 5 s at the CDN, its reads in the ins
   assert.match(read("app/(swarm)/swarm/hub/_components/HubClient.tsx"), /useEffect\(\(\) => startLivePoll\(\), \[\]\);/);
   // the main site never serves it: next.config.ts sends /swarm/api/* there back to joinswarm.ai
   const config = read("next.config.ts");
-  assert.match(config, /source: "\/swarm\/api\/:path\*"/);
+  assert.match(config, /source: "\/swarm\/api\/:path\(\(\?!hub\/\(\?:news\|whales\)\/tick\$\)\.\*\)", has: SITE_HOST/);
   assert.ok(existsSync(new URL("app/(swarm)/swarm/api/hub/live/route.ts", root)));
   assert.ok(LIVE_PATH.startsWith("/swarm/api/"));
 });

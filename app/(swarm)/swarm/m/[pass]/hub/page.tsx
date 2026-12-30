@@ -5,8 +5,8 @@ import HubPage from "../../../hub/HubPage";
 
 // Reached only through proxy.ts, for a signed-in Swarm member (Dec 28, 2026). `pass` is the part of the address nobody
 // outside knows; any other one is a page that does not exist.
-// Made at build and kept half an hour (HubPage.tsx has why), so a member never waits for the chain.
-export const revalidate = 1800;
+// Made at build and kept ten minutes (HubPage.tsx has why), so a member never waits for the chain.
+export const revalidate = 600;
 export const maxDuration = 60;
 
 export const metadata: Metadata = { title: "Swarm Data Hub", robots: { index: false, follow: false } };

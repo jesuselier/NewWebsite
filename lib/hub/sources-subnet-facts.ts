@@ -267,7 +267,7 @@ async function chainFacts(netuid: number, top: HolderRow | null): Promise<FactsR
 const FACTS_FRESH_MS = 2 * 3_600_000;
 const FACTS_LOT = 6;
 
-/** Twice an hour (api/hub/whales/tick): the oldest readings made again until `until`, so that a member who opens a subnet never
+/** With the clock (api/hub/whales/tick): the oldest readings made again until `until`, so that a member who opens a subnet never
  * waits for the chain. Says how many it made. */
 export async function factsTick(until: number): Promise<number> {
   const [[list], held] = await Promise.all([takeReady([READY]), getHolders()]);

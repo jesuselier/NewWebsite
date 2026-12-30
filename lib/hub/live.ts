@@ -1,5 +1,5 @@
 // The hub's live numbers (Jesus, Dec 7, 2026: "they should always have data, it can update live as it updates in the
-// market"). The page is the ISR copy, refreshed about every half hour (HubClient.tsx; once a minute until Dec 15,
+// market"). The page is the ISR copy, refreshed about every ten minutes (HubClient.tsx; once a minute until Dec 15,
 // 2026); between those refreshes the browser asks our own live endpoint (LIVE_PATH, app/(swarm)/swarm/api/hub/live)
 // every LIVE_POLL_MS while the tab is visible, for the fast numbers only: Hyperliquid's mid of every perp and every
 // subnet's alpha price at the chain's newest finalized block. The Terminal and Trending hear each block's prices from the

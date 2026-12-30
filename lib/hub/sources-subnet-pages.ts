@@ -88,6 +88,25 @@ export async function getAccounts(): Promise<[n: number, handle: string, name: s
   });
   return [...BITTENSOR_X.map((handle): [number, string, string] => [0, handle, "Bittensor"]), ...teams];
 }
+/** The same as this server read them last, for who asks every few seconds: once in ten minutes, and never none after some. */
+let accounts: { at: number; all: ReturnType<typeof getAccounts> } | null = null;
+export function accountsNow(): ReturnType<typeof getAccounts> {
+  if (accounts && Date.now() - accounts.at < 600_000) return accounts.all;
+  const was = accounts?.all;
+  const all = getAccounts().then(
+    (got) => {
+      if (got.length) return got;
+      accounts = null;
+      return was ?? [];
+    },
+    (e: unknown) => {
+      accounts = null;
+      return was ?? Promise.reject(e);
+    },
+  );
+  accounts = { at: Date.now(), all };
+  return all;
+}
 
 const nameOf = (r: SubnetRow): string => storyOf(r.netuid, r.registeredAt)?.name ?? r.name;
 /** `{ tag }` when it has one, so a list's row says nothing where there is nothing to say. */

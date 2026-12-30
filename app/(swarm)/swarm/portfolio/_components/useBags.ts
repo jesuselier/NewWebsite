@@ -145,11 +145,13 @@ export function useBags(view: TermView, codes: TapeCodes) {
   const closed = { gain: sold.reduce((s, c) => s + (unit === "usd" ? c.usd : c.tao), 0), known: sold.length, of: sold.length + (book?.blind ?? []).filter((d) => d.t >= now - spec.span).length };
   const left = past.busy === null ? (f: Fate) => ((is.get(f.n) ?? 0) - (added.get(f.n) ?? 0)) * f.left * (px(f.n) ?? NaN) * rate : null;
   const trades = (story?.deeds ?? NO_DEEDS).map((d) => ({ ...tradeOf(d, unit, priceAt, book, left), row: byN.get(d.n) ?? null }));
-  /** Not one of the wallets was read yet. */
-  const waiting = wallets.some((x) => !heldNow.has(x)) && !own.length;
+  /** How many wallets this browser has never read: the total is without them. */
+  const out = wallets.filter((x) => !heldNow.has(x)).length;
+  /** Nothing is shown yet. When the chain doesn't answer, what is known is, and what the total is without is said beside it. */
+  const waiting = out > 0 && (!lost || (out === wallets.length && !own.length));
   /** Something is still being read that a number waits for. */
   const seeking = past.busy !== null || past.deeper;
-  return { wallets, unit, rate, usd, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, trades, money, signed, waiting, lost, past };
+  return { wallets, unit, rate, usd, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, trades, money, signed, waiting, out, lost, past };
 }
 export type Bagful = ReturnType<typeof useBags>;
 export type Bag = Bagful["rows"][number];

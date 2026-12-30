@@ -3,14 +3,14 @@
 import { useEffect, useState } from "react";
 import { ask as askFor, deskUrl, keepDesk, lastDesk, type DeskPage } from "@/lib/hub/deskAsk";
 
-const EVERY_MS = 10 * 60_000;
+const EVERY_MS = 5 * 60_000;
 /** After an answer that did not come. */
 const AGAIN_MS = 20_000;
 /** After an old answer (X-Made: when it was made): the server makes a newer one right after it hands one out. */
 const SOON_MS = 15_000;
 
 /**
- * A members' page's numbers (api/hub/desk): asked when it opens, every ten minutes while it is looked at, and at once when
+ * A members' page's numbers (api/hub/desk): asked when it opens, every five minutes while it is looked at, and at once when
  * the tab comes back to older ones (Jesus, Dec 28, 2026: "it should be often enough people can use the info like a trading
  * terminal"). Prices and trades between two answers are live already (livePoll.ts, tapeStore.ts). The last answer stays
  * up while the next is on its way or does not come. The page itself asks first (DeskFirst.tsx), before this has loaded.

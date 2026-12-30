@@ -8,7 +8,7 @@ import { register } from "node:module";
 import { packPrice, packVol, sinceAfter, unpackPrice, unpackVol } from "../lib/hub/subnetCandles.ts";
 
 register("./hub-node-hooks.mjs", import.meta.url);
-const { afterwards, cached, gaveOld, hurried, inHurry, within } = await import("../lib/hub/cached.ts");
+const { afterwards, cached, gaveOld, hurried, inHurry, patiently, within } = await import("../lib/hub/cached.ts");
 const { entryKey } = await import("./hub-node-stubs.mjs");
 const stub = globalThis.__hubStub;
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -28,7 +28,7 @@ function reading(key, revalidate, kept) {
 }
 
 test("a page somebody waits for gets the last reading at once; it is read again when the page is on its way, once", async () => {
-  const of = reading("tap-1", 1800, { data: "kept", asOf: Date.now() - 35 * 60_000 });
+  const of = reading("tap-1", 600, { data: "kept", asOf: Date.now() - 20 * 60_000 });
   const pages = await Promise.all([1, 2, 3].map(() => inHurry(of.ask)));
   assert.deepEqual(pages.map((p) => [p.got.data, p.old]), [["kept", false], ["kept", false], ["kept", false]]);
   assert.equal(of.reads, 0, "nothing was read while they waited");
@@ -39,22 +39,47 @@ test("a page somebody waits for gets the last reading at once; it is read again 
 });
 
 test("nobody waiting, the page is made of new readings, as before; and with nothing kept there is only the new one", async () => {
-  const of = reading("tap-2", 1800, { data: "kept", asOf: 0 });
+  const of = reading("tap-2", 600, { data: "kept", asOf: 0 });
   assert.equal((await of.ask()).data, "new 1");
-  const none = reading("tap-3", 1800);
+  const none = reading("tap-3", 600);
   assert.equal((await inHurry(none.ask)).got.data, "new 1");
   stub.afters.length = 0;
 });
 
-test("made of prices over forty minutes old, an answer says so", async () => {
+test("made of prices over twenty-five minutes old, an answer says so", async () => {
   const at = (min) => ({ data: "kept", asOf: Date.now() - min * 60_000 });
-  assert.equal((await inHurry(reading("tap-4", 1800, at(41)).ask)).old, true);
+  assert.equal((await inHurry(reading("tap-4", 600, at(26)).ask)).old, true);
   // what is read once an hour or once a day may be that old
-  assert.equal((await inHurry(reading("tap-5", 3600, at(41)).ask)).old, false);
+  assert.equal((await inHurry(reading("tap-5", 3600, at(26)).ask)).old, false);
   assert.equal((await inHurry(async () => gaveOld())).old, true);
   // said for one answer, never for the next
   assert.equal((await inHurry(async () => 1)).old, false);
   stub.afters.length = 0;
+});
+
+test("nobody waiting, an answer in a route is made of the new readings, not of the ones Next hands out before them", async () => {
+  // Next, asked by a route for an entry past its time: the one it has, and a new one read beside that
+  const next = globalThis.__hubStub;
+  const of = reading("tap-6", 600, { data: "kept", asOf: 0 });
+  next.route = true;
+  try {
+    assert.equal((await of.ask()).data, "kept", "what Next does by itself");
+    next.old.add(entryKey(["tap-6"], []));
+    assert.equal((await patiently(of.ask)).data, "new 2");
+    // a second reader of the same round gets the same one
+    assert.equal((await patiently(of.ask)).data, "new 2");
+    assert.equal(of.reads, 2);
+    // a reading that fails leaves the one before it
+    const down = cached(async () => Promise.reject(new Error("no node")), ["tap-7"], { revalidate: 600 });
+    next.store.set(entryKey(["tap-7"], []), { data: "kept" });
+    next.old.add(entryKey(["tap-7"], []));
+    assert.equal((await patiently(down)).data, "kept");
+  } finally {
+    next.route = false;
+  }
+  const desk = read("lib/hub/sources-desk.ts");
+  assert.match(desk, /const run = \(asked \? make\(page\) : patiently\(\(\) => make\(page\)\)\)/);
+  assert.match(desk, /patiently\(whalesNow\)/);
 });
 
 test("what is done afterwards takes its time, and what fails there breaks nothing", async () => {
@@ -80,7 +105,7 @@ test("what is done afterwards takes its time, and what fails there breaks nothin
   assert.equal(await within(1_000, Promise.resolve("here"), "late"), "here");
 });
 
-test("the half hour's candles: the first page of a new one takes the last ones gathered, never the fifteen seconds", () => {
+test("the candles' ten minutes: the first page of a new one takes the last ones gathered, never the fifteen seconds", () => {
   const src = read("lib/hub/sources-candles.ts");
   assert.match(src, /const last = hurried\(\) \? await lastSince\(slot\) : null;\n {2}if \(!last\) return gatherNow\(head, slot\);\n {2}afterwards\(`candles \$\{slot\}`, \(\) => gatherNow\(head, slot\)\);\n {2}return last;/);
   // whoever gathers keeps them for the servers that come after
@@ -119,7 +144,7 @@ test("a subnet nobody has opened: the page does not wait for the chain, says so,
   assert.match(free, /\n {2}await forNow\(\);\n/);
   assert.doesNotMatch(free, /soon=/);
   // the terminal's chart, made of old candles, is not kept for ten minutes
-  assert.match(read(`${W}api/hub/chart/[n]/route.ts`), /json\(200, chart, old \? 30 : 600\)/);
+  assert.match(read(`${W}api/hub/chart/[n]/route.ts`), /json\(200, chart, old \? 30 : 300\)/);
 });
 
 test("a tap on a subnet is answered at once, from every list", () => {

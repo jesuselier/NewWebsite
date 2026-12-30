@@ -127,16 +127,21 @@ export default function Grid({ layout, narrow, big, veil, onLayout, title, bare,
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", off);
-      removeEventListener("keydown", key);
+      removeEventListener("keydown", key, true);
       drop(back);
     };
     const up = () => end(false);
     const off = () => end(true);
-    const key = (k: globalThis.KeyboardEvent) => k.key === "Escape" && end(true);
+    // before Terminal.tsx hears it: this one puts the tile back, and does not end the editing
+    const key = (k: globalThis.KeyboardEvent) => {
+      if (k.key !== "Escape") return;
+      k.preventDefault();
+      end(true);
+    };
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
     addEventListener("pointercancel", off);
-    addEventListener("keydown", key);
+    addEventListener("keydown", key, true);
   };
 
   const size = (t: TileState, w: number, h: number) => {

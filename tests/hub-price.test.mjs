@@ -168,9 +168,9 @@ test("the art's ways round: in front of the camera, sorted from the back, whole 
 });
 
 // ---------- the page
-test("the page: free, at /bittensor since Dec 30, 2026, ISR at 1800 s, one h1, one gold button, no cadence and no advice", () => {
+test("the page: free, at /bittensor since Dec 30, 2026, ISR at 600 s, one h1, one gold button, no cadence and no advice", () => {
   const page = read(`${P}page.tsx`);
-  assert.match(page, /^export const revalidate = 1800;$/m);
+  assert.match(page, /^export const revalidate = 600;$/m);
   const title = page.match(/const TITLE = "([^"]+)";/)[1];
   const description = page.match(/const DESCRIPTION =\s*"([^"]+)";/)[1];
   assert.ok(title.length <= 60 && title.startsWith("Bittensor Price Today"), `${title.length}`);

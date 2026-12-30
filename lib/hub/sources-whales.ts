@@ -13,7 +13,7 @@ import { KEPT_WHOLE, MOVE_USD, SPANS, WHALES, bigRows, foldStakes, groupOf, move
 //   hub-bt-stakes-day-v3   who held what at a past block: one call to the archive node a block (11 MB, about 15 s),
 //                          about 250 KB kept. The day's is a new block every 2 hours, the week's and month's once a day
 //   hub-bt-whales-v6       everybody's stakes now (one call to the public node, 8 s) against those three, the 150 wallets
-//                          with the most in subnets, their public names and who may act for them: about 90 KB, every 30 minutes
+//                          with the most in subnets, their public names and who may act for them: about 90 KB, every 20 minutes
 // They are read one after the other, never one inside the other (a cached function called in another skips the Data
 // Cache): the past days and the prices go in by the side, as they are not part of what an entry is.
 
@@ -165,7 +165,7 @@ const walletsCached = cached(
     return sized("btwhales", { data: { at, codes, whales, movers, moves, teams: held, team, names, acts }, asOf: at });
   },
   ["hub-bt-whales-v7"],
-  { revalidate: 1800, tags: ["hub-bt-whales"] },
+  { revalidate: 1200, tags: ["hub-bt-whales"] },
 );
 
 /** The teams' own wallets by subnet: sources-subnet-facts.ts getTeams. */

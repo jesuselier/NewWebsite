@@ -158,7 +158,7 @@ test("archive read: the decoded Dec 2 fixture converts the same way (root left o
 // hourly root read's own key
 test("keys: hub-bittensor-v3 (10 minutes since Dec 15, 2026, the page's revalidate) and hub-bt-root-v1 (hourly); v2 is gone", () => {
   const src = readFileSync(new URL("../lib/hub/sources.ts", import.meta.url), "utf8");
-  assert.match(src, /\["hub-bittensor-v3"\],\s*\{ revalidate: 1800, tags: \["hub-bittensor"\] \}/);
+  assert.match(src, /\["hub-bittensor-v3"\],\s*\{ revalidate: 600, tags: \["hub-bittensor"\] \}/);
   assert.match(src, /\["hub-bt-root-v1"\],\s*\{ revalidate: 3600, tags: \["hub-bt-root"\] \}/);
   assert.ok(!/hub-bittensor-v2"/.test(src));
   assert.match(src, /hub-bittensor-v3 {12}chain snapshot/);

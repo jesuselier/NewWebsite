@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { bagAlerts, type BagsRun } from "./bagAlerts";
+import { patiently } from "./cached";
 import type { CoinsView } from "./coins";
 import { DESK, type DeskPage } from "./deskAsk";
 import { putReady, takeReady, type Ready } from "./ready";
@@ -12,16 +13,15 @@ import { whaleAlerts, type AlertsRun } from "./whaleAlerts";
 import type { WhaleView } from "./whales";
 
 // The numbers of the members' terminal and of whale watch, as one answer to the browser (Dec 28, 2026; api/hub/desk). They
-// are not in the pages themselves: a saved page is a write of about 65 KB (terminal) or 40 KB (whale watch) against the
-// hosting plan's 200,000 units a month every time it is made again, and every ten minutes, around the clock, the two
-// would have taken half of it. An answer costs no write; each server keeps the text it sent, and the store keeps it for
-// the servers that come after (ready.ts), so nobody waits for the chain.
+// are not in the pages themselves: a saved page is a write of about 65 KB (terminal) or 40 KB (whale watch) that
+// the hosting plan counts every time it is made again, and an answer costs none; each server keeps the text it sent, and
+// the store keeps it for the servers that come after (ready.ts), so nobody waits for the chain.
 
 export type TerminalDesk = { view: TermView; whales: WhaleView };
 export type WhalesDesk = { whales: WhaleView; rows: NetRow[] };
 
 /** An answer older than this is handed out all the same, and a newer one made right after. */
-const FRESH_MS = 600_000;
+const FRESH_MS = 300_000;
 const readyDesk = (page: DeskPage) => `desk${DESK}:${page}`;
 const kept = new Map<DeskPage, Ready>();
 const making = new Map<DeskPage, Promise<Ready | null>>();
@@ -56,10 +56,11 @@ async function make(page: DeskPage): Promise<Ready | null> {
   await putReady([{ name: readyDesk(page), ...next }]);
   return next;
 }
-function again(page: DeskPage): Promise<Ready | null> {
+/** `asked`: somebody waits for it. When nobody does, it is made of new readings, not of the ones the answer before it had. */
+function again(page: DeskPage, asked = false): Promise<Ready | null> {
   const on = making.get(page);
   if (on) return on;
-  const run = make(page)
+  const run = (asked ? make(page) : patiently(() => make(page)))
     .catch((e: unknown) => {
       console.warn(`[hub] ${page}: ${(e as Error)?.message}`);
       return null;
@@ -76,16 +77,24 @@ export async function deskText(page: DeskPage): Promise<Ready | null> {
     const [ready] = await takeReady([readyDesk(page)]);
     if (ready && ready.at > (last?.at ?? 0)) kept.set(page, (last = ready));
   }
-  if (!last) return again(page);
+  if (!last) return again(page, true);
   if (old(last)) after(() => again(page));
   return last;
 }
 
-/** Twice an hour (api/hub/whales/tick): the answers made again when they are old, Discord told what is new, and the members' phones what happened to what they hold. */
-export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain"; bags: BagsRun | "failed" }> {
+/** When this server last did the clock's work: a call right after it finds little left to do. */
+let ticked = 0;
+/**
+ * With the clock (api/hub/whales/tick): the answers made again of new readings, Discord told what is new, and the members' phones what happened to what they hold.
+ * Whether an answer was made a moment ago does not count: a visit makes one of the readings that are there, which can be ten
+ * minutes old, and the phones were then told of those.
+ */
+export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain" | "failed"; bags: BagsRun | "failed" }> {
   const pages = ["terminal", "whales", "trending", "crypto"] as const;
   const have = await takeReady(pages.map(readyDesk));
-  const [view, ...done] = await Promise.all([whalesNow(), ...pages.map((p, i) => (old(have[i]) ? again(p) : null))]);
+  const all = Date.now() - ticked >= FRESH_MS;
+  ticked = Date.now();
+  const [view, ...done] = await Promise.all([patiently(whalesNow), ...pages.map((p, i) => (all || old(have[i]) ? again(p) : null))]);
   const text = (i: number): string | null => (done[i] ?? have[i])?.body ?? null;
   const [term, trend] = [text(0), text(2)];
   // one that fails must not stop the other
@@ -94,6 +103,7 @@ export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "
     view ? whaleAlerts(view) : ("no answer from the chain" as const),
   ]);
   if (bags.status === "rejected") console.warn(`[hub] bags: ${(bags.reason as Error)?.message} ${String((bags.reason as Error)?.cause ?? "")}`);
-  if (alerts.status === "rejected") throw alerts.reason;
-  return { desks: done.filter(Boolean).length, alerts: alerts.value, bags: bags.status === "fulfilled" ? bags.value : "failed" };
+  // nor may it stop what comes after (the teams' posts, their code, the trades): the move is told next time, for only what Discord took counts as told
+  if (alerts.status === "rejected") console.warn(`[hub] whales: ${(alerts.reason as Error)?.message}`);
+  return { desks: done.filter(Boolean).length, alerts: alerts.status === "fulfilled" ? alerts.value : "failed", bags: bags.status === "fulfilled" ? bags.value : "failed" };
 }
