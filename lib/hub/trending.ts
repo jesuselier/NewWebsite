@@ -5,8 +5,11 @@
 //
 // The rule, one function for the server's readings and the browser's live prices (stepTrend), so the two can never
 // disagree:
-// - A move starts at the first reading where the change over the window passes 5% either way. Its time is that
-//   reading's.
+// - A move is on the list from the first reading where the change over the window passes 5% either way. Its time is when
+//   the price itself got that far from the one it is measured from (movedAt): the change also passes 5% while the price
+//   stands still, when the price of an hour ago becomes a lower one. Fuse stood on top with "2 min ago" and 11% while
+//   nobody had traded it for 23 minutes (Jesus, Dec 30, 2026: "i don't understand how fuse got into trending 2 mins ago if
+//   it has nothing on the fuse trades section"): two sells an hour before had just become the price it was measured from.
 // - While it lasts, its size is the largest change reached. It ends once the change is back under TREND_REARM (3%), so a
 //   price that hovers around 5% is one move, not one every few minutes; or when the price passes 5% the other way, which
 //   is a new move.
@@ -35,11 +38,11 @@ export const TREND_ROWS = 10;
 export const TREND_ROWS_PHONE = 8;
 
 /**
- * A subnet's newest move: when it started (ms: the first reading past 5%), its largest change (a fraction, signed), and
+ * A subnet's newest move: when it started (ms: the first reading whose price is past 5%), its largest change (a fraction, signed), and
  * whether it still lasts. `from`: the browser's reading before was over TREND_GAP_MS older (the page was just opened, or
  * the tab was away), so all that is known is that it started after `from`.
  */
-export type TrendMove = { netuid: number; at: number; ch: number; on: boolean; from?: number };
+export type TrendMove = { netuid: number; at: number; ch: number; on: boolean; from?: number; /** The reading it was found at, when that is later than its start. */ by?: number };
 export type TrendMoves = Record<TrendKey, TrendMove[]>;
 
 /** Every subnet's price at one block. */
@@ -134,11 +137,29 @@ export function sortMoves(moves: TrendMove[]): TrendMove[] {
 }
 
 /**
+ * When the price got to where it is: the first of the readings in a row, up to now, that are past 5% from the price the
+ * change `ch` is measured from (`then`), the same way. `later`: the readings between that one and now, oldest first.
+ * Null: none of them is, so it is now that it passed.
+ */
+export function movedAt(then: number, ch: number, later: readonly (readonly [t: number, price: number | null | undefined])[]): number | null {
+  let at: number | null = null;
+  for (let k = later.length - 1; k >= 0; k--) {
+    const [t, p] = later[k];
+    if (!p) continue;
+    const c = priceChange(p, then);
+    if (Math.abs(c) <= TREND_MIN || c > 0 !== ch > 0) break;
+    at = t;
+  }
+  return at;
+}
+
+/**
  * The moves after one more reading at `t`: `changes` is each subnet's change over the window at that reading (a subnet
  * without one keeps the move it has). Moves that started over TREND_KEEP_MS before `t` leave. The same array when
- * nothing changed. `prev`: the live price's reading before, for a new move's `from`.
+ * nothing changed. `prev`: the live price's reading before, for a new move's `from`. `began`: when a new move's price got
+ * there (movedAt); null: just now.
  */
-export function stepTrend(moves: TrendMove[], changes: Iterable<readonly [netuid: number, ch: number]>, t: number, prev?: number): TrendMove[] {
+export function stepTrend(moves: TrendMove[], changes: Iterable<readonly [netuid: number, ch: number]>, t: number, prev?: number, began?: (netuid: number, ch: number) => number | null): TrendMove[] {
   const since = prev !== undefined && t - prev > TREND_GAP_MS ? { from: prev } : {};
   const by = new Map<number, TrendMove>();
   for (const m of moves) if (m.at > t - TREND_KEEP_MS) by.set(m.netuid, m);
@@ -150,7 +171,12 @@ export function stepTrend(moves: TrendMove[], changes: Iterable<readonly [netuid
     const going = m !== undefined && m.on && m.ch > 0 === ch > 0;
     let next = m;
     if (going) next = size < TREND_REARM ? { ...m, on: false } : size > Math.abs(m.ch) ? { ...m, ch } : m;
-    else if (size > TREND_MIN) next = { netuid, at: t, ch, on: true, ...since };
+    else if (size > TREND_MIN) {
+      const was = began?.(netuid, ch) ?? t;
+      // the price has not moved since the last one of the same way: that one goes on
+      if (m && m.ch > 0 === ch > 0 && was <= m.at) next = { ...m, on: true, ch: size > Math.abs(m.ch) ? ch : m.ch };
+      else next = was < t ? { netuid, at: was, ch, on: true, by: t } : { netuid, at: t, ch, on: true, ...since };
+    }
     else if (m && m.on) next = { ...m, on: false };
     if (next && next !== m) {
       by.set(netuid, next);
@@ -192,7 +218,8 @@ export function trendMoves(readings: TrendReading[], registeredAt: ReadonlyMap<n
         const then = maps[j].get(netuid);
         if (now !== undefined && then !== undefined && now > 0 && then > 0) changes.push([netuid, priceChange(now, then)]);
       }
-      moves = stepTrend(moves, changes, rs[i].ts);
+      const base = j;
+      moves = stepTrend(moves, changes, rs[i].ts, undefined, (netuid, ch) => movedAt(maps[base].get(netuid)!, ch, rs.slice(base + 1, i).map((r, k) => [r.ts, maps[base + 1 + k].get(netuid)] as const)));
     }
     out[span.key] = moves;
   }
@@ -210,7 +237,7 @@ export function mergeTrend(served: TrendMove[], servedAt: number, seen: TrendMov
     const s = by.get(c.netuid);
     // one move, seen by both: the earlier time, the larger size
     if (s && s.on && c.on && s.ch > 0 === c.ch > 0) by.set(c.netuid, { ...(c.at < s.at ? c : s), ch: Math.abs(c.ch) > Math.abs(s.ch) ? c.ch : s.ch });
-    else if (c.at > servedAt) by.set(c.netuid, c);
+    else if ((c.by ?? c.at) > servedAt) by.set(c.netuid, c);
   }
   return sortMoves([...by.values()]);
 }

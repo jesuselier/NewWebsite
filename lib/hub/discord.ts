@@ -148,7 +148,7 @@ export function selectAnnouncements(messages: unknown): RawPost[] {
 }
 
 /** What a read needs of fetch (the global fetch fits). */
-export type Fetcher = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; method?: "POST"; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+export type Fetcher = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; method?: "POST" | "DELETE"; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export class DiscordHttp extends Error {
   status: number;
@@ -182,12 +182,21 @@ export async function readChannel(fetcher: Fetcher, token: string, channel: stri
 /** The feed channel's, as announcements. */
 export const readFeed = async (fetcher: Fetcher, token: string, timeoutMs = FEED_TIMEOUT_MS): Promise<RawPost[]> => selectAnnouncements(await readChannel(fetcher, token, FEED_CHANNEL, timeoutMs));
 
-/** Posts a message as the bot. `once`: Discord makes no second message of the same number for some minutes. Nobody is pinged. Throws on any failure. */
-export async function sendMessage(fetcher: Fetcher, token: string, channel: string, content: string, once: string, timeoutMs = FEED_TIMEOUT_MS): Promise<void> {
+/** Posts a message as the bot, and says its number. `once`: Discord makes no second message of the same number for some minutes. Nobody is pinged. Throws on any failure. */
+export async function sendMessage(fetcher: Fetcher, token: string, channel: string, message: { content: string } | { embeds: readonly object[] }, once: string, timeoutMs = FEED_TIMEOUT_MS): Promise<string> {
   if (!token) throw new Error("discord: no bot token");
-  const body = JSON.stringify({ content, nonce: once, enforce_nonce: true, allowed_mentions: { parse: [] } });
+  const body = JSON.stringify({ ...message, nonce: once, enforce_nonce: true, allowed_mentions: { parse: [] } });
   const res = await fetcher(`${DISCORD_API}/channels/${channel}/messages`, { method: "POST", headers: { ...headers(token), "content-type": "application/json" }, body, signal: AbortSignal.timeout(timeoutMs) });
   if (!res.ok) throw new DiscordHttp("message", res.status);
+  // it is up, whatever the answer looks like
+  return str(obj(await res.json().catch(() => null))?.id) ?? "";
+}
+
+/** Takes down one of the bot's own messages; one that is gone already is fine. Throws on any other failure. */
+export async function dropMessage(fetcher: Fetcher, token: string, channel: string, id: string, timeoutMs = FEED_TIMEOUT_MS): Promise<void> {
+  if (!SNOWFLAKE.test(id)) return;
+  const res = await fetcher(`${DISCORD_API}/channels/${channel}/messages/${id}`, { method: "DELETE", headers: headers(token), signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok && res.status !== 404) throw new DiscordHttp("message", res.status);
 }
 
 /** A user's shown name (GET /users/{id}), null for an unknown user (404). Throws on any other failure. */

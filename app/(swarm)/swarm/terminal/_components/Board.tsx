@@ -56,7 +56,7 @@ const NumLine = memo(function NumLine({ num, by, ...row }: NumRow) {
   return <Row {...row} head={<b>{num}</b>} foot={<Pct by={by} none={noChange(row.r, "d1")} />} />;
 });
 const MoveLine = memo(function MoveLine({ ch, when, ...row }: Omit<RowProps, "head" | "foot"> & { ch: number | null; when: string }) {
-  return <Row {...row} head={<Pct by={ch} />} foot={when} />;
+  return <Row {...row} head={<Pct by={ch} />} foot={<>{when.replace(/ ago$/, "")}{when.endsWith(" ago") ? <span className="bd-ago"> ago</span> : null}</>} />;
 });
 
 /** What every row says of its subnet, at the prices now. */

@@ -7,6 +7,9 @@
   .side > .mem-nav { display: block; margin: 12px 0 4px; }
   .mem-nav a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px; color: var(--swarm-text); font: 600 16px/1.2 var(--swarm-font-body); text-decoration: none; }
   .mem-nav a:is(:hover, [aria-current]) { background: var(--swarm-surface-raised); }
+  /* the Terminal, filled in, as at the top of the other pages (page-tabs.css) */
+  .mem-nav .side-term, .mem-nav .side-term:hover { gap: 8px; height: 44px; margin-bottom: 8px; border-radius: 999px; background: #F5F5F7; color: #0B0B0D; }
+  .side-term::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--term-mark) center / contain no-repeat; }
   .side > .pg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
   .pg a {
     display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 10px; border: 1px solid var(--swarm-line); border-radius: 13px;

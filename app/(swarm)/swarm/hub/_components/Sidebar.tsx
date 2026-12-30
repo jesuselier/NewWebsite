@@ -42,10 +42,10 @@ export default function Sidebar({ links }: { links: HubLinks }) {
       <QuickFind base={links.subnets} />
       <MoreButton />
       <nav className="mem-nav" aria-label="Members' pages">
+        <a className="side-term" href={links.terminal}>Terminal</a>
         <a href={links.portfolio}>Portfolio</a>
         <a href="#top" aria-current="page">Hub</a>
         <a href={links.trending}>Trending</a>
-        <a href={links.terminal}>Terminal</a>
         <a href={links.whales}>Whale watch</a>
         <a href={links.crypto}>Crypto</a>
         <a href={`${links.subnets}/scores`}>Trade or hold</a>

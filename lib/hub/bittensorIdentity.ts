@@ -67,6 +67,8 @@ export function discordUrl(input: string): string | null {
   const { hostname, pathname } = new URL(href);
   const host = hostname.toLowerCase().replace(/^www\./, "");
   if (host === "discord.gg") return /^\/[\w-]{2,40}\/?$/.test(pathname) ? href : null;
+  // an invitation written without its "invite" (subnet 46's, Dec 30, 2026)
+  if (host === "discord.com" && /^\/(?=[\w-]*[A-Z\d])[\w-]{8,12}\/?$/.test(pathname)) return Object.assign(new URL(href), { hostname: "discord.gg" }).href;
   return host === "discord.com" && /^\/(?:invite\/[\w-]{2,40}|channels\/\d{17,20}(?:\/\d{17,20}){0,2})\/?$/.test(pathname) ? href : null;
 }
 

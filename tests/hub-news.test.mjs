@@ -296,3 +296,26 @@ test("the news has announcements and trades whether there is a key for X or not,
   assert.match(tile, /View on Discord/);
   assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && known\.has\(o\.w\)\)/);
 });
+
+// ---------- one subnet's own news on its page (Jesus, Dec 30, 2026: "the latest news for each subnet should be on its subnet page")
+
+test("a subnet's page has its own account's last three posts, and asks X for nothing", () => {
+  const p = (id, by, more) => ({ id, by, at: Number(id), text: `post ${id}`, ok: 9, ...more });
+  const book = { at: 9, posts: [p("9", "a"), p("8", "b"), p("7", "a", { links: [["x.y", "https://x.y"]] }), p("6", "a"), p("5", "a"), p("4", "gone")], read: {}, nets: { a: [64, 65], b: [3], gone: [7] } };
+  const faces = { a: ["7", "Chutes", "Chutes_ai", "", 9], b: ["8", "B", "Bee", "", 9] };
+  assert.deepEqual(N.netNews(book, faces, 64), { handle: "Chutes_ai", posts: [{ id: "9", at: 9, text: "post 9" }, { id: "7", at: 7, text: "post 7", links: [["x.y", "https://x.y"]] }, { id: "6", at: 6, text: "post 6" }] });
+  assert.equal(N.netNews(book, faces, 65).posts.length, 3, "an account of two subnets shows on both");
+  assert.deepEqual([N.netNews(book, faces, 7), N.netNews(book, faces, 1)], [{ handle: "", posts: [] }, { handle: "", posts: [] }]);
+  const route = read(`${W}api/hub/news/[n]/route.ts`);
+  assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
+  assert.doesNotMatch(route, /newsTick|newsDue/);
+  // a store that did not answer is not a team without posts: the page keeps the ones it came with
+  assert.match(route, /if \(!news\) return Response\.json\(\{ error: "not now" \}, \{ status: 503, headers: HEAD \}\);/);
+  assert.match(read("lib/hub/sources-news.ts"), /return now\?\.faces \? netNews\(now\.book, now\.faces, n\) : null;/);
+  // X counts a post once a UTC day, and so does the month's budget, however often the day's list is tried again
+  assert.match(read("lib/hub/sources-news.ts"), /\["SET", `news:likes:\$\{today\}`, 1, "NX", "EX", 90_000\]\]\);\s*if \(first === "OK"\) await storeRun\(\[\["HINCRBY", STATE, month\(\), again\]\]\);/);
+  const pages = read("lib/hub/sources-subnet-pages.ts");
+  assert.doesNotMatch(pages.slice(pages.indexOf("export const getSubnetPage"), pages.indexOf("export const getMemberSubnetPage")), /getNetNews/, "the free page holds none of it");
+  assert.match(read(`${W}subnets/_views/SubnetOne.tsx`), /\{member \? <LatestNews n=\{view\.n\} first=\{member\.news\} \/> : null\}/);
+  assert.doesNotMatch(read(`${W}subnets/_components/LatestNews.tsx`), /<img|<script|dangerously|twimg|api\.x\.com|widgets/);
+});

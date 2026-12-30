@@ -326,11 +326,12 @@
 .fr b { flex: 0 0 32px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); } .fr i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 .fr button[aria-checked="true"] { background: var(--on); } .fr button[aria-checked="true"] :is(b, i) { color: var(--ink); }
 @media (hover: hover) { .fr button:not([aria-checked="true"]):hover { background: var(--ctl); } }
-/* the member's own trades: an entry stands under its candle, a sell over it, and neither leaves the chart */
-.td { flex: none; overflow: visible; } .td.up { fill: var(--up); } .td.dn { fill: var(--dn); } .td text { fill: var(--ink); font: 800 13px/1 var(--swarm-font-body); }
-.td-at { position: absolute; top: max(24px, var(--y)); left: var(--x); display: flex; width: max-content; translate: -50% calc(-100% - 2px); pointer-events: none; } .td-at[data-buy] { top: min(100% - 24px, var(--y)); translate: -50% 2px; }
+/* the member's own trades: an entry stands under its candle, a sell over it, and neither leaves the chart, however many stand in a stack (--n) */
+.td { flex: none; overflow: visible; } .td.up { fill: var(--up); } .td.dn { fill: var(--dn); } .td text { fill: var(--ink); font: 800 13px/1 var(--swarm-font-body); } .td[data-on] { scale: 1.2; }
+.td-at { position: absolute; top: clamp(0px, var(--y) + 1px - var(--above) * 24px, 100% - var(--all) * 24px); left: var(--x); display: flex; flex-direction: column; gap: 2px; align-items: center; width: max-content; translate: -50% 0; pointer-events: none; }
+.td-at small { display: grid; place-items: center; height: 22px; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .td-at circle { stroke: var(--card); stroke-width: 2; paint-order: stroke; }
-/* what was bought and sold at the mark pointed at: over the half of the chart it is not in, and never past the chart's edges */
+/* what was bought or sold at the circle pointed at: over the half of the chart it is not in, and never past the chart's edges */
 .td-tip { position: absolute; z-index: 3; top: 0; left: clamp(var(--in, 0px), calc(var(--x) - 152px), calc(100% - 304px)); width: min(304px, 100% - var(--in, 0px)); padding: 4px 16px; border-radius: 12px; background: var(--card-2); pointer-events: none; font-variant-numeric: tabular-nums; }
 .td-tip[data-low] { top: auto; bottom: 0; }
 .td-tip p { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; margin: 0; padding: 8px 0; }
@@ -338,7 +339,6 @@
 .td-tip p > b { overflow: hidden; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; }
 .td-tip i { grid-area: 2 / 2; display: flex; align-items: center; gap: 8px; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text); white-space: nowrap; }
 .td-tip strong { grid-area: 1 / 3; font: 600 15px/1.3 var(--swarm-font-body); text-align: right; } .td-tip u { grid-area: 2 / 3; font: 600 13px/1.3 var(--swarm-font-body); text-align: right; text-decoration: none; } .td-tip :is(strong, u) b { font: inherit; }
-.td-tip small { display: block; padding: 0 0 8px 44px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* one coin's own chart: the amount and the price are the big line */
 .td-tip[data-one] i { font: 600 15px/1.3 var(--swarm-font-body); } .td-tip[data-one] time { grid-area: 1 / 3; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
 .td-key { display: flex; gap: 16px; margin: 8px 0 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .td-key span { display: flex; align-items: center; gap: 8px; }
@@ -440,6 +440,27 @@
   .so { padding: 16px; border-radius: 16px; gap: 0 16px; }
   .so-word strong { font-size: 20px; } .so-word em { font-size: 15px; }
   .sf-why { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+
+/* Latest news: the team's own posts, when on the left and what they say beside it. */
+.nn { margin-top: var(--sec); }
+.nn header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.nn h2 { margin: 0; font: 800 var(--h2)/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.nn header a, .nn-at { display: flex; align-items: center; gap: 8px; min-height: 44px; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; font-variant-numeric: tabular-nums; }
+.nn ol { margin: 16px 0 0; padding: 8px 32px; border-radius: 24px; background: var(--card); list-style: none; }
+.nn li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 16px; padding: 12px 0; border-top: 1px solid var(--line); }
+.nn li:first-child { border-top: 0; }
+.nn-at { align-self: start; }
+.nn p { max-width: 72ch; margin: 0; padding: 8px 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text); white-space: pre-line; overflow-wrap: anywhere; }
+.nn p[data-shut] { display: -webkit-box; overflow: hidden; padding: 0; margin: 8px 0 0; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+.nn p a { font-weight: 600; color: inherit; }
+.nn li button { min-height: 44px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: 12px; background: none; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nn :is(a, button):focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
+@media (hover: hover) { .nn header a:hover, .nn-at:hover, .nn li button:hover { color: var(--swarm-text); } }
+@media (max-width: 767px) {
+  .nn ol { padding: 4px 16px; border-radius: 16px; }
+  .nn li { grid-template-columns: minmax(0, 1fr); padding: 8px 0 12px; }
+  .nn p[data-shut] { margin: 0; -webkit-line-clamp: 5; line-clamp: 5; }
 }
 
 /* ---------- the biggest wallets: whose, how much is locked, the price if the rest is sold; and the team's unlocks ---------- */
@@ -637,7 +658,7 @@
 .sb [aria-sort] button::after { content: ""; display: inline-block; width: 9px; height: 9px; margin-left: 8px; background: currentColor; clip-path: polygon(0 20%, 100% 20%, 50% 90%); }
 .sb [aria-sort="ascending"] button::after { rotate: 180deg; }
 .sb tbody :is(th, td) { border-top: 1px solid var(--line); }
-.sb tbody th { width: 17%; padding: 0; text-align: left; }
+.sb tbody th { width: 14%; padding: 0; text-align: left; }
 .sb tbody th a { display: flex; align-items: center; gap: 12px; min-height: 88px; padding: 0 12px 0 0; color: var(--swarm-text); text-decoration: none; }
 .sb tbody th a > span { min-width: 0; }
 .sb tbody th b { display: block; overflow: hidden; max-width: 160px; font: 600 17px/1.2 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
@@ -648,7 +669,7 @@
 .sb-s .ah { margin-right: 8px; vertical-align: middle; }
 .sb-s > span { display: block; margin-top: 4px; font: 600 15px/1.25 var(--swarm-font-body); color: var(--swarm-text); }
 .sb-s em { display: block; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
-.sb-c { width: 9%; padding: 0 12px 0 0; }
+.sb-c { width: 7.4%; padding: 0 12px 0 0; }
 .sb-l { display: none; }
 .sb-c b { display: flex; align-items: center; gap: 8px; width: fit-content; height: 32px; margin-bottom: 4px; font: 600 17px/1 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; }
 .sb-c .mt { height: 6px; } .sb-c .mt i { height: 100%; }
@@ -686,7 +707,6 @@
   .sb-s[data-won] { grid-column-start: 6; } .sb-s[data-won] > span:not(.sr-only) { max-width: 72px; }
   .sb tbody tr:has(.sb-s[data-won]) th { grid-column-end: 6; }
   .sb-p { position: absolute; top: 16px; right: 16px; width: auto; }
-  /* three rows of three */
   .sb-c { grid-column: span 4; align-self: end; width: auto; padding: 0; }
   .sb-l { display: block; margin-bottom: 4px; font: 400 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 }
@@ -694,6 +714,14 @@
 /* the row under the pointer, to read a number on its own line */
 @media (hover: hover) and (pointer: fine) and (min-width: 1024px) {
   :is(.sf-list li, .vs-g tbody tr):hover { background: rgb(255 255 255 / .05); box-shadow: -12px 0 rgb(255 255 255 / .05), 12px 0 rgb(255 255 255 / .05); }
+}
+/* ten readings in one row */
+@media (min-width: 1400px) {
+  .sb-c b { gap: 4px; font-size: 15px; }
+  .sb-c[data-won] b { padding-right: 8px; }
+  .sb-c .mt { min-width: 56px; }
+  .sb tbody th b { max-width: 120px; }
+  .sb-s em { max-width: 112px; white-space: normal; }
 }
 @media (hover: hover) and (pointer: fine) and (min-width: 1400px) {
   .sb tbody tr:hover > * { background: rgb(255 255 255 / .05); }

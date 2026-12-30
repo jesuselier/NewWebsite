@@ -9,6 +9,7 @@ import { getPosts } from "./sources-posts";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
+import { getNetNews } from "./sources-news";
 import { getBigWallets, namedWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
@@ -30,7 +31,8 @@ import { sidesOf, timesUsual, usualDay, usualWords } from "./marketDay";
 import { tagOf } from "./subnetTags";
 import { trendMoves, type TrendReading } from "./trending";
 import { newest, type TrendPage, type TrendRow } from "./trendPage";
-import { repoOf, type CodeSeen } from "./codeFeed";
+import type { NetNews } from "./news";
+import { daysCode, repoOf, type CodeSeen } from "./codeFeed";
 import { flagsOf, linkRow, whaleSums } from "./glance";
 import { BITTENSOR_X, xHandle, xUrl } from "./subnetX";
 import { daysQuiet } from "./xPosts";
@@ -111,7 +113,7 @@ const inflows = new Map<string, number>();
 
 /** Every subnet's score, by number (lib/hub/holdScore.ts); the ones that have not opened trading have none. */
 export const getScores = cache(async (): Promise<{ by: Map<number, Score>; through: string }> => {
-  const [got, recent, raw, money, posts] = await Promise.all([read(), getSubnetRecent(), getScoreRaw(), getRevenue(), getPosts()]);
+  const [got, recent, raw, money, posts, code] = await Promise.all([read(), getSubnetRecent(), getScoreRaw(), getRevenue(), getPosts(), getCode()]);
   const by = new Map<number, Score>();
   if (!got) return { by, through: money.through };
   const line = got.rows.filter((r) => r.deregRank !== null).length;
@@ -126,7 +128,7 @@ export const getScores = cache(async (): Promise<{ by: Map<number, Score>; throu
     const first = points[0];
     const from = opensOf(points, got.book.at)["90d"] ?? (first && got.book.at - first[0] >= YOUNG_DAYS * DAY ? first[1] : null);
     const change = from && r.priceTao && got.book.taoUsd !== null ? (r.priceTao * got.book.taoUsd) / from - 1 : null;
-    const s = scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
+    const s = scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), code: daysCode(code[repoIn(linksOf(r, got.ids[r.netuid])) ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
     if (s) by.set(r.netuid, s);
   }
   return { by, through: money.through };
@@ -270,6 +272,8 @@ export type MemberSubnetView = SubnetPageView & {
   /** The ten biggest, one by one. */
   top: TopRow[];
   unlock: Unlock | null;
+  /** Its team's last posts. */
+  news: NetNews | null;
 };
 
 /** One subnet's readings that both versions of its page start from. */
@@ -334,9 +338,9 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   };
 });
 
-/** The members' page: the same, then its score, its readings and its biggest wallets. */
+/** The members' page: the same, then its score, its readings, its latest news and its biggest wallets. */
 export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberSubnetView | null> => {
-  const [got, page, shorts, scores, all] = await Promise.all([subnetBase(netuid), getSubnetPage(netuid), getShorts(), getScores(), getScoreRaw()]);
+  const [got, page, shorts, scores, all, news] = await Promise.all([subnetBase(netuid), getSubnetPage(netuid), getShorts(), getScores(), getScoreRaw(), getNetNews(netuid).catch(() => null)]);
   if (!got || !page) return null;
   const { rows, r, flows, holders } = got;
   const raw = r.started ? await getSubnetFacts(netuid, holders) : null;
@@ -357,7 +361,7 @@ export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberS
   const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
   const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
   const top = raw?.top && pool ? topRows(raw.top, raw.held, pool, called, page.name) : [];
-  return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null };
+  return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null, news };
 });
 
 export type SubnetPairView = { a: Side; b: Side; moves: Moves; size: ReturnType<typeof compareRows>["size"]; know: ReturnType<typeof compareRows>["know"]; taoUsd: number | null };

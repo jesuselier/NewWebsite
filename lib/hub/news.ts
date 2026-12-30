@@ -71,7 +71,7 @@ const plain = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">
 function shorter(s: string): string {
   if (s.length <= TEXT_MOST) return s;
   const cut = s.slice(0, TEXT_MOST);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), TEXT_MOST - 100)).trimEnd()}\u2026`;
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), TEXT_MOST - 100)).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}\u2026`;
 }
 
 /** One page of a search: its posts, the older versions of edited ones, and the next page. Throws when it is not such an answer. */
@@ -164,12 +164,95 @@ export function newsView(book: NewsBook, faces: Faces): NewsView {
   return { at: book.at, posts: posts.map(({ id, by, at, text, links }) => ({ id, by, at, text, ...(links ? { links } : {}) })), who };
 }
 
-/** What is told in Discord's #subnet-feed: the posts of the past three hours, the oldest first. Older ones are no news there. */
-const FEED_MS = 3 * 3600_000;
+/** One subnet's own news, for its page (Jesus, Dec 30, 2026: "the latest news for each subnet should be on its subnet page"). */
+export type NetNews = { /** Its account as it is written; "" when it has none that posted. */ handle: string; posts: Omit<NewsPost, "ok" | "by">[] };
+const NET_MOST = 3;
+export function netNews(book: NewsBook, faces: Faces, n: number): NetNews {
+  const posts = book.posts.filter((p) => faces[p.by] && book.nets[p.by]?.includes(n)).slice(0, NET_MOST);
+  return { handle: posts.length ? faces[posts[0].by][2] : "", posts: posts.map(({ id, at, text, links }) => ({ id, at, text, ...(links ? { links } : {}) })) };
+}
+
+// ---------- what is told in Discord (sources-feed.ts)
+
+/** In #subnet-feed: what was not told yet, the oldest first, so the newest is the one at the bottom, where Discord opens.
+ * Older than this is no news there (Jesus, Dec 30, 2026: "only put new ones"); it is long enough for a night in which
+ * nobody had the site open and GitHub's clock came late. */
+const FEED_MS = 12 * 3600_000;
 export const feedOf = (posts: readonly NewsPost[], now: number): NewsPost[] => posts.filter((p) => now - p.at < FEED_MS).reverse();
-/** One post there: whose it is, and the way to it on X, of which Discord itself makes the words, the picture and the video. */
-export const feedText = (post: Pick<NewsPost, "id" | "by">, handle: string, nets: readonly (readonly [n: number, name: string])[]): string =>
-  `${nets.map(([n, name]) => `**${name.replace(/[*_~`|\\<>@]/g, "")}**${n ? ` SN${n}` : ""}`).join(", ")}\n${postUrl(handle, post.id)}`;
+
+export type Nets = readonly (readonly [n: number, name: string])[];
+/** A message for Discord: words, or a card (its `embed`). */
+export type Card = { author?: { name: string; url?: string; icon_url?: string }; title?: string; description?: string; fields?: { name: string; value: string }[]; timestamp?: string };
+export type Told = { content: string } | { embeds: [Card] };
+
+/** Words as Discord shows them: none of their signs makes them bold, a quote, a heading or a mention. */
+const calm = (s: string): string => s.replace(/[\\*_~`|[\]<>]/g, "\\$&").replace(/^(?=#{1,3} |-# )/gm, "\\");
+/** Never through the middle of an emoji: Discord takes no half ones. */
+const cutTo = (s: string, most: number): string => (s.length <= most ? s : `${s.slice(0, Math.max(s.lastIndexOf(" ", most - 1), most - 60)).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}\u2026`);
+const tag = (nets: Nets, bold: (s: string) => string): string => nets.map(([n, name]) => `${bold(name)}${n ? ` SN${n}` : ""}`).join(", ");
+/** A post's words, its links by where they go; the address of its own picture or video stays out, as it does on X. */
+function wordsOf(post: Pick<NewsPost, "text" | "links">, most: number, link: boolean): string {
+  const text = cutTo(post.text.replace(/https:\/\/t\.co\/(\w{1,20})/g, (all, id: string) => (/^pic\.(?:x|twitter)\.com\//.test(post.links?.[id] ?? "") ? "" : all)).trim(), most);
+  return partsOf(text, post.links)
+    .map((p) => (typeof p === "string" ? calm(p) : /^https:\/\/t\.co\//.test(p[1]) ? (link ? `[${calm(p[0])}](${p[1]})` : calm(p[0])) : calm(p[0])))
+    .join("");
+}
+/** One post in #subnet-feed: whose it is, what it says and the way to it on X (Jesus, Dec 30, 2026: "I don't actually see the
+ * post at glance though just the link"). `plain`: in words alone, for a channel where the bot may not make cards. */
+export function feedText(post: Pick<NewsPost, "id" | "by" | "at" | "text" | "links">, face: Face | undefined, nets: Nets, plain = false): Told {
+  const url = postUrl(face?.[2] ?? post.by, post.id);
+  const words = wordsOf(post, 700, true);
+  if (plain) return { content: `${tag(nets, (s) => `**${calm(s)}**`)} [Open on X](<${url}>)\n${words.replace(/\]\((https:[^)]+)\)/g, "](<$1>)").replace(/^/gm, "> ")}` };
+  const name = tag(nets, (s) => s);
+  return { embeds: [{ author: { name: name.slice(0, 250), url, ...(face?.[3] ? { icon_url: faceUrl(face[3]) } : {}) }, description: `${words}\n\n[Open on X](${url})`.trim(), timestamp: new Date(post.at).toISOString() }] };
+}
+
+// The day's most liked posts, in #bittensor-feed ("maybe on bittensor feed you can put a daily summary of the top ones of the day")
+const DAY_TOP = 5;
+/** From this hour of the day on in New York. X counts a post once a UTC day, and here the day in UTC is still the same. */
+const DAY_HOUR = 18;
+/** Until this hour of the next day it can still be told, when nobody was there in the evening. */
+const LATE_HOUR = 12;
+/** The day in New York whose top posts are due, "2026-12-30", and up to when its posts count; null when none is. */
+export function dayDue(now: number): { day: string; until: number } | null {
+  const inNewYork = (t: number): string[] => new Date(t).toLocaleString("sv-SE", { timeZone: "America/New_York" }).split(" ");
+  const [day, clock] = inNewYork(now);
+  const [h, min] = clock.split(":").map(Number);
+  // from six to six however late it is told, so a post is in one day's list and never in two
+  const until = now - (((h + 24 - DAY_HOUR) % 24) * 60 + min) * 60_000;
+  if (h >= DAY_HOUR) return { day, until };
+  return h < LATE_HOUR ? { day: inNewYork(until)[0], until } : null;
+}
+/** That day's posts, the ones to ask X about: a hundred at most, as many as it takes at once. */
+export const dayPosts = (posts: readonly NewsPost[], until: number): NewsPost[] => posts.filter((p) => p.at <= until && until - p.at < DAY).slice(0, 100);
+/** How often each post was liked, from X's answer. Throws when it is not such an answer. */
+export function readLikes(json: unknown): Map<string, number> {
+  const { data } = (json ?? {}) as { data?: unknown };
+  if (!Array.isArray(data)) throw new Error("news: not a list of posts");
+  return new Map((data as { id?: unknown; public_metrics?: { like_count?: unknown } }[]).flatMap((p) => (typeof p?.id === "string" && typeof p.public_metrics?.like_count === "number" ? [[p.id, p.public_metrics.like_count] as const] : [])));
+}
+/** The most liked, the first first, one of each team; fewer than three are no list. */
+export function dayTop(posts: readonly NewsPost[], likes: ReadonlyMap<string, number>): { post: NewsPost; likes: number }[] {
+  const seen = new Set<string>();
+  const top = posts
+    .map((post) => ({ post, likes: likes.get(post.id) ?? 0 }))
+    .filter((x) => x.likes > 0)
+    .sort((a, b) => b.likes - a.likes || b.post.at - a.post.at)
+    .filter((x) => !seen.has(x.post.by) && seen.add(x.post.by))
+    .slice(0, DAY_TOP);
+  return top.length >= 3 ? top : [];
+}
+export function dayText(top: readonly { post: NewsPost; likes: number }[], day: string, faces: Faces, netsOf: (by: string) => Nets, plain = false): Told {
+  const title = `Top subnet posts, ${new Date(`${day}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })}`;
+  const rows = top.map(({ post, likes }, i) => ({
+    name: `${i + 1}. ${tag(netsOf(post.by), plain ? calm : (s) => s)}`.slice(0, 250),
+    words: wordsOf({ ...post, text: post.text.replace(/\s+/g, " ") }, 160, false),
+    likes: `${likes.toLocaleString("en-US")} like${likes === 1 ? "" : "s"} on X`,
+    url: postUrl(faces[post.by]?.[2] ?? post.by, post.id),
+  }));
+  if (plain) return { content: `**${title}**\n${rows.map((r) => `**${r.name}** [${r.likes}](<${r.url}>)\n> ${r.words}`).join("\n")}` };
+  return { embeds: [{ title, fields: rows.map((r) => ({ name: r.name, value: `${r.words}\n[${r.likes}](${r.url})` })) }] };
+}
 
 /** X is asked this often while a member has the news open (Jesus, Dec 30, 2026: "ideally we get the posts as they go live"):
  * its search knows a post some 12 seconds after it was made, and an answer without one costs nothing. */

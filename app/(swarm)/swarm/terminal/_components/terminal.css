@@ -32,10 +32,8 @@
 .tm-name svg:last-of-type { flex: none; color: var(--swarm-text-muted); }
 .tm-px { display: flex; flex: none; align-items: baseline; gap: 8px; font-variant-numeric: tabular-nums; }
 .tm-px b { font: 600 15px/1.3 var(--swarm-font-body); }
-.tm-acts { display: flex; flex: none; }
-.tm-acts button, .tm-order button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--swarm-text-muted); cursor: pointer; }
-.tm-acts button + button { margin-left: -4px; }
-@media (hover: hover) { :is(.tm-acts, .tm-order) button:hover:enabled, .tm-name:hover { background: var(--ctl); color: var(--swarm-text); } }
+.tm-big, .tm-order button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--swarm-text-muted); cursor: pointer; }
+@media (hover: hover) { :is(.tm-big, .tm-order button):hover:enabled, .tm-name:hover { background: var(--ctl); color: var(--swarm-text); } }
 .tm-choose select { height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; }
 .tm-choose select:hover { background: var(--ctl); color: var(--swarm-text); }
 .tm-choose option { background: var(--card-2); color: var(--swarm-text); }
@@ -396,6 +394,12 @@
 
 /* ---------- what is posted on Discord ---------- */
 .ts-mark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--on); color: var(--ink); }
+.ts-him { display: block; flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.ts li[data-hot] { margin: 0 -12px; padding: 4px 12px 12px; border-top-color: transparent; border-radius: 12px; background: color-mix(in srgb, var(--up) 20%, transparent); }
+.ts li[data-hot] .tn-by i { color: var(--up); } .ts li[data-hot] + li { border-top-color: transparent; }
+.ts-dot { display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; background: var(--up); vertical-align: middle; }
+@media (prefers-reduced-motion: no-preference) { .tm-tile:has(.ts li[data-just]) { animation: ts-lit 1.2s ease 3; } }
+@keyframes ts-lit { from, to { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 2px var(--up); } }
 .ts-pics { display: grid; gap: 4px; margin-top: 8px; } .ts-pics[data-many] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ts-pics a { display: block; overflow: hidden; border-radius: 12px; } .ts-pics img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: cover; }
 
@@ -407,9 +411,8 @@
   .tmv { --col: 100%; --pad: 16px; --ga-h: 56px; --foot: 44px; }
   .tmv .ga-bar .hub-go { display: none; }
   .tmv .ga-bar .mb-tabs { gap: 0; margin: 0 0 0 8px; padding: 0; background: none; }
-  .tmv .ga-bar .mb-tabs a { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
-  .tmv .ga-bar .mb-tabs a:hover { color: var(--swarm-text); }
-  .tmv .ga-bar .mb-tabs a[aria-current] { background: var(--ctl); color: var(--swarm-text); }
+  .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
+  .tmv .ga-bar .mb-tabs a:not(.pt-term):hover { color: var(--swarm-text); }
   .tm-tabs { display: none; }
   .tm-foot { min-height: var(--foot); }
   .tm-grid { grid-auto-rows: minmax(44px, 1fr); min-height: calc(100vh - var(--ga-h) - var(--foot) - 12px); min-height: calc(100dvh - var(--ga-h) - var(--foot) - 12px); }
@@ -420,31 +423,29 @@
   .tm-grid[data-big] .tm-head { cursor: auto; }
 }
 /* a narrow tile: whose numbers these are comes before its price, which is in the row above and in the chart */
+@container tile (max-width: 227px) { .bd-ago { display: none; } }
 @container tile (max-width: 299px) { .tm-px, .tm-body .tm-score i { display: none; } .tm-table :is(th, td) { padding: 0 4px; } .tm-body .tt-l i { display: none; } .tm-body .tt-l b { display: block; flex: 0 1 auto; } }
 @container tile (max-width: 399px) { .tm-body .pf-tile .pf-total { font-size: 28px; } }
 /* three numbers cut off at the edge are two: the rest is there when the tile is wider, or has the window */
 @container tile (max-width: 279px) { .tm-table :is(th, td):nth-child(n + 4) { display: none; } .tm-table :is(th, td):nth-child(3) { padding-right: 12px; }
   .tm-body .tr-in { grid-template-columns: minmax(0, 1fr) auto; } .tm-body .tr-in > span + span:not(.tr-so) { display: none; } .tm-body .tr-in > .tr-so { grid-column: 2; } }
 
-/* a small window: the narrow tiles are a quarter of it, not a sixth */
-@media (min-width: 1024px) and (max-width: 1279px) { .tm-tile[data-slim]:not([data-full]) { grid-column: span 3; } .tm-tile[data-slim][data-kind="wallet"]:not([data-full]) { grid-row: span max(var(--h), 6); } }
+/* a small window: the narrow tiles are a quarter of it, not a sixth, and the chart is half */
+@media (min-width: 1024px) and (max-width: 1279px) { .tm-tile:is([data-kind="chart"], [data-kind="wallet"]):not([data-full]) { grid-column: span max(var(--w), 6); } .tm-tile[data-kind="news"]:not([data-full]) { grid-row: span min(var(--h), 6); }
+  .tm-tile[data-slim]:not([data-full]) { grid-column: span 3; } .tm-tile[data-slim][data-kind="wallet"]:not([data-full]) { grid-row: span max(var(--h), 6); } }
 
 /* a mouse needs less room than a finger: more rows of everything */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .tmv { --foot: 28px; }
   .tm-foot button { min-height: 28px; }
-  /* what a tile can be told is there when the mouse is over it, or the keyboard in it */
-  /* it drops from the title bar, so it is never over what is in there */
-  .tm-acts { position: absolute; z-index: 3; top: 100%; right: 4px; border-radius: 8px; background: var(--card-2); opacity: 0; pointer-events: none; transition: opacity .16s ease .16s; } :is(.tm-head:hover, .tm-head:has(:focus-visible), [data-full]) .tm-acts { opacity: 1; pointer-events: auto; }
-  [data-full] .tm-acts { position: static; background: none; }
-  .tmv .ga-bar .mb-tabs a { height: 36px; }
-  .tm-head { position: relative; min-height: 44px; padding: 0 4px 0 12px; }
+  .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 36px; }
+  .tm-head { min-height: 44px; padding: 0 4px 0 12px; }
   .wh .tm-head h2 { font-size: 15px; }
   .tm-name { min-height: 36px; } .tm-name:focus-visible { outline-offset: -2px; }
   .bd-way { gap: 0; } .bd-way button { height: 32px; padding: 0 8px; font-size: 13px; } .bd-row { min-height: 44px; padding: 4px; }
   .tm-strip { margin-bottom: 8px; } .tm-strip > div { padding: 2px 8px 2px 0; }
   .tm-name .sn-logo, .tm-name .wh-tao { width: 24px !important; height: 24px !important; }
-  .tm-acts button { width: 36px; height: 36px; border-radius: 8px; }
+  .tm-big { flex: none; width: 32px; height: 32px; border-radius: 8px; }
   .tm-choose select { height: 36px; } .tm-choose[data-name] select { font-size: 15px; }
   .tm-head .lk { grid-template-columns: repeat(4, 32px); } .tm-head .lk a { height: 32px; border-radius: 8px; } .tm-head .lk svg { width: 16px; height: 16px; }
   .tm-head .sn-pick button { min-width: 32px; min-height: 28px; padding: 0 8px; font-size: 13px; }

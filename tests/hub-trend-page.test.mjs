@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { NEW_LEAST, ageOf, justIn, moving, newest } from "../lib/hub/trendPage.ts";
 import { HOUR, dayShape, unpackShape } from "../lib/hub/subnetCandles.ts";
+import { hourMoved } from "../lib/hub/terminal.ts";
 import { stepTrend } from "../lib/hub/trending.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -21,6 +22,19 @@ test("trending is one list, the newest move on top: the past hour's change while
   // no price to say so: as it was read
   assert.deepEqual(moving(moves, () => null).map((x) => x.ch), moves.map((m) => m.ch));
   assert.deepEqual(moving([{ netuid: 9, at: NOW - 5 * HOUR, ch: 0.2, on: false }], () => 0.09).map((x) => x.ch), [0.2], "one that is over keeps its own");
+});
+
+test("the browser dates a move by the hour's own prices, as the server does", () => {
+  const STEP = 600_000;
+  // an hour before the page was read the price was 0.9, and 1 from the third reading on
+  const r = { hour: [0.9, 0.9, 1, 1, 1, 1, 1] };
+  const view = { at: NOW, taoHour: [] };
+  assert.equal(hourMoved(r, 1 / 0.9 - 1, NOW, view), NOW - 4 * STEP);
+  // twenty minutes later it is measured from the third one: nothing moved since
+  assert.equal(hourMoved(r, 0.06, NOW + 2 * STEP, view), null);
+  assert.equal(hourMoved({ hour: [0.9, 0.9, null, 1, 1, 1, 0.92] }, 0.1, NOW, view), null, "it was back in between: it has just passed");
+  assert.equal(hourMoved({ hour: [] }, 0.1, NOW, view), null);
+  assert.match(read("app/(swarm)/swarm/trending/_components/useTrend.ts"), /stepTrend\(cur\.moves, hour, t, cur\.t, \(n, ch\) => hourMoved\(rows\.get\(n\)!, ch, t, page\)\)/);
 });
 
 test("trending says Trending and nothing around the list (Jesus, Dec 29, 2026: \"a waste of text\")", () => {

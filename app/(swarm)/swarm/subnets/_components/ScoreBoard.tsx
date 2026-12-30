@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
+import { ON_TOP, SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
 import Logo from "./Logo";
 import { Ahead, Meter, ToneKey } from "./Mark";
 import { useSay } from "./say";
@@ -12,7 +12,7 @@ import Term from "./Term";
 /** The page opens on this many, next to each other. */
 const FIRST = 5;
 /** Column heads short enough for a row of ten; which end is the good one, so a first tap puts the best on top. */
-const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], posts: ["Last X post", 1], flow: ["Token inflows", -1], pool: ["Liquidity a year", -1], removal: ["Removal risk", -1] } as const;
+const HEADS = { revenue: ["Revenue a year", -1], price: ["90-day price", -1], inflation: ["Inflation a year", 1], team: ["Team locked", -1], holders: ["Biggest whale sells", 1], posts: ["Social score", 1], code: ["Code updates", 1], flow: ["Token inflows", -1], pool: ["Liquidity a year", -1], removal: ["Removal risk", -1] } as const;
 const COLS = SCORE_PARTS.map((p, i) => ({ i, key: p.key, head: HEADS[p.key][0], dir: HEADS[p.key][1] }));
 
 /** A team that went silent on X is a red flag: its words are red too, and it never leads a column. */
@@ -23,7 +23,7 @@ const silent = (key: string, tone?: string): boolean => key === "posts" && tone 
 export default function ScoreBoard({ rows, base, taoUsd }: { rows: BoardRow[]; base: string; taoUsd: number | null }) {
   const { say } = useSay(taoUsd);
   // a column nobody has an answer in yet is not shown
-  const cols = COLS.filter((c) => c.key !== "posts" || rows.some((r) => r.cells[c.i].x !== null));
+  const cols = COLS.filter((c) => !ON_TOP.includes(c.key) || rows.some((r) => r.cells[c.i].x !== null));
   const [by, setBy] = useState<{ col: number; flip: boolean }>({ col: -1, flip: false });
   const [all, setAll] = useState(false);
   const [picks, setPicks] = useState<readonly number[]>([]);

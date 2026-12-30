@@ -1,4 +1,4 @@
-import { HOLD_FROM, MIXED_FROM, SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
+import { HOLD_FROM, MIXED_FROM, ON_TOP, SCORE_PARTS, VERDICTS, type BoardRow } from "@/lib/hub/holdScore";
 import type { HubLinks } from "@/lib/hub/links";
 import { REVENUE_URL } from "@/lib/hub/revenue";
 import KeepFresh from "../../_member/KeepFresh";
@@ -15,7 +15,7 @@ import SiteFoot from "../../_member/SiteFoot";
 
 // Trade or hold (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you should trade vs a long term
 // hold coin", "easily compare subnets scores, next to each other the different metrics"): every subnet's score and its
-// nine readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
+// readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
 export default function Scores({ rows, through, taoUsd, links, at }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number }) {
   return (
     <div className="gam sn">
@@ -32,8 +32,8 @@ export default function Scores({ rows, through, taoUsd, links, at }: { rows: Boa
           <details className="hr so-how">
             <summary>How the score works</summary>
             <dl className="sf-why">
-              {SCORE_PARTS.filter((p, i) => p.key !== "posts" || rows.some((r) => r.cells[i].x !== null)).map((p) => (
-                <div key={p.key}><dt>{p.label}: up to {p.max} points</dt><dd>{p.rule}</dd></div>
+              {SCORE_PARTS.filter((p, i) => !ON_TOP.includes(p.key) || rows.some((r) => r.cells[i].x !== null)).map((p) => (
+                <div key={p.key}><dt>{p.label}: {p.off === undefined ? `up to ${p.max}` : p.off ? `+${p.max} to ${p.off}` : `+${p.max}`} points</dt><dd>{p.rule}</dd></div>
               ))}
               <div><dt>{VERDICTS.hold}</dt><dd>{HOLD_FROM} points or more, and down less than 40% in 90 days.</dd></div>
               <div><dt>{VERDICTS.mixed}</dt><dd>{MIXED_FROM} to {HOLD_FROM - 1} points.</dd></div>

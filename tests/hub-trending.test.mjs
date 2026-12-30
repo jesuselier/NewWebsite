@@ -26,6 +26,7 @@ import {
   hourBlocks,
   mergeTrend,
   moveAge,
+  movedAt,
   packHour,
   sortMoves,
   stepTrend,
@@ -118,6 +119,29 @@ test("the newest move is on top; at the same time the larger one first; a day la
   assert.deepEqual(stepTrend(m, [], 2 * HOUR + TREND_KEEP_MS), []);
 });
 
+test("a move's time is when the price moved, not when an hour ago became a lower price (Fuse, Dec 30, 2026)", () => {
+  // sold down 10% at reading 7, bought back at 10, then nobody trades: its change over an hour passes 5% at 13, with no trade
+  const s = series([...flat(7), 0.9, 0.9, 0.9, 1, 1, 1, 1, 1]);
+  const [m] = trendMoves(s, reg()).h1;
+  assert.deepEqual({ ...m, ch: Number(m.ch.toFixed(4)) }, { netuid: 7, at: 100 * MIN, ch: 0.1111, on: true, by: 130 * MIN });
+  assert.equal(moveAge(m.at, 132 * MIN, m.from), "32 min ago");
+  // it had moved the other way before: the fall is the older move, whatever was found first
+  assert.equal(trendMoves(s.slice(0, 8), reg()).h1[0].at, 70 * MIN);
+  // readings of that stretch: back to the first one in a row past 5% the same way; a gap is stepped over
+  assert.equal(movedAt(100, 0.1, [[1, 111], [2, 101], [3, 107], [4, null], [5, 109]]), 3);
+  assert.equal(movedAt(100, 0.1, [[1, 111], [2, 104]]), null, "it has just passed");
+  assert.equal(movedAt(100, -0.1, [[1, 111], [2, 91]]), 2);
+  assert.equal(movedAt(100, 0.1, []), null);
+  // a move that ended and is found again without the price having moved since is the same one, with its largest change
+  const old = [{ netuid: 7, at: 50, ch: 0.12, on: false }];
+  assert.deepEqual(stepTrend(old, [[7, 0.06]], 90, 80, () => 50), [{ netuid: 7, at: 50, ch: 0.12, on: true }]);
+  assert.deepEqual(stepTrend(old, [[7, 0.06]], 90, 80, () => 60), [{ netuid: 7, at: 60, ch: 0.06, on: true, by: 90 }]);
+  assert.deepEqual(stepTrend(old, [[7, 0.06]], 90, 80, () => null), [{ netuid: 7, at: 90, ch: 0.06, on: true }]);
+  // one the browser found after the server's newest reading stays when the page's next copy comes, however old its time is
+  assert.equal(mergeTrend([], 85, [{ netuid: 7, at: 60, ch: 0.06, on: true, by: 90 }]).length, 1);
+  assert.equal(mergeTrend([], 95, [{ netuid: 7, at: 60, ch: 0.06, on: true, by: 90 }]).length, 0);
+});
+
 test("a price from before a subnet's registration is never used; a subnet not on the list never shows", () => {
   const s = series([...flat(7), 2]);
   assert.equal(trendMoves(s, reg(7, 1000)).h1.length, 1);
@@ -148,8 +172,8 @@ test("the real day: every move checks out against the prices, none is missed, th
   assert.equal(moves.h4.length, 29);
   // the top of each list, with the numbers as the table writes them
   const row = (m) => `SN${m.netuid} ${(m.ch * 100).toFixed(2)} ${new Date(m.at).toISOString().slice(5, 16)}`;
-  assert.deepEqual(moves.h1.slice(0, 4).map(row), ["SN132 5.26 12-21T20:43", "SN140 10.68 12-21T20:34", "SN78 -8.53 12-21T20:04", "SN133 -7.32 12-21T19:54"]);
-  assert.deepEqual(moves.h4.slice(0, 2).map(row), ["SN141 -5.47 12-21T20:34", "SN132 7.39 12-21T20:24"]);
+  assert.deepEqual(moves.h1.slice(0, 4).map(row), ["SN140 10.68 12-21T20:34", "SN132 5.26 12-21T20:24", "SN78 -8.53 12-21T20:04", "SN133 -7.32 12-21T19:54"]);
+  assert.deepEqual(moves.h4.slice(0, 2).map(row), ["SN132 7.39 12-21T20:24", "SN139 -7.48 12-21T20:04"]);
   const byTs = new Map(READINGS.map((r) => [r.ts, new Map(r.prices)]));
   for (const { key, ms } of TREND_SPANS) {
     const list = moves[key];
@@ -176,11 +200,17 @@ test("the real day: every move checks out against the prices, none is missed, th
         continue;
       }
       assert.ok(past.length > 0, `SN${netuid} ${key}: listed, and never moved`);
-      // it passed 5% at the move's time, never before in the same move, and its largest change is one of the readings'
-      const start = all.find(([t]) => t === m.at);
+      // it was found at a reading past 5%, and at the move's time the price was already that far from the one it is measured from
+      const found = m.by ?? m.at;
+      const start = all.find(([t]) => t === found);
       assert.ok(start && Math.abs(start[1]) > TREND_MIN && start[1] > 0 === m.ch > 0, `SN${netuid} ${key}: its start`);
-      assert.ok(all.some(([t, c]) => t >= m.at && Math.abs(c - m.ch) < 1e-9), `SN${netuid} ${key}: its size`);
-      assert.ok(past.every(([t, c]) => t < m.at || Math.abs(c) <= Math.abs(m.ch) + 1e-9), `SN${netuid} ${key}: the largest`);
+      const then = byTs.get(found).get(netuid) / (1 + start[1]);
+      for (const r of READINGS.filter((x) => x.ts >= m.at && x.ts <= found && byTs.get(x.ts).get(netuid))) {
+        const c = byTs.get(r.ts).get(netuid) / then - 1;
+        assert.ok(Math.abs(c) > TREND_MIN && c > 0 === m.ch > 0, `SN${netuid} ${key}: there since its time`);
+      }
+      assert.ok(all.some(([t, c]) => t >= found && Math.abs(c - m.ch) < 1e-9), `SN${netuid} ${key}: its size`);
+      assert.ok(past.every(([t, c]) => t < found || Math.abs(c) <= Math.abs(m.ch) + 1e-9), `SN${netuid} ${key}: the largest`);
     }
   }
 });
@@ -193,7 +223,8 @@ test("server and browser: the snapshot's prices through either path give the sam
     const ref = READINGS.slice(0, -1).reduce((a, r) => (Math.abs(r.ts - (head.ts - ms)) <= Math.abs(a.ts - (head.ts - ms)) ? r : a));
     const then = new Map(ref.prices);
     const changes = head.prices.filter(([n]) => REGISTERED.has(n) && ref.block >= REGISTERED.get(n) && then.get(n) > 0).map(([n, p]) => [n, p / then.get(n) - 1]);
-    assert.deepEqual(stepTrend(before[key], changes, head.ts), full[key], key);
+    const between = READINGS.filter((r) => r.ts > ref.ts && r.ts < head.ts).map((r) => [r.ts, new Map(r.prices)]);
+    assert.deepEqual(stepTrend(before[key], changes, head.ts, undefined, (n, ch) => movedAt(then.get(n), ch, between.map(([t, p]) => [t, p.get(n)]))), full[key], key);
   }
 });
 

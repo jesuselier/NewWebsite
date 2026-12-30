@@ -3,10 +3,11 @@
 // number, in green, orange or red (his words: "simplified so I can quickly glance at info", "color coded", "let the
 // progress bar or graphic explain it", "3 colors max"); the words wait behind a tap. Pure: worked out on the server from lib/hub/sources-subnet-facts.ts.
 // Every sale is priced by the chain's own pool formula (lib/hub/tradeCost.ts), checked against sim_swap_alpha_for_tao.
+import { CODE_MONTH, CODE_POINTS, CODE_SOME, CODE_WEEK, codePoints, codeWords, daysAgo } from "./codeFeed.ts";
 import { poolTone, poolWords, type Liquidity } from "./poolLiquidity.ts";
 import type { BigWallet, TopWallet } from "./subnetWallets.ts";
 import type { Pool } from "./tradeCost.ts";
-import { postTone, postWords, QUIET_FROM, SILENT_FROM } from "./xPosts.ts";
+import { ACTIVE_POINTS, GONE_FROM, GONE_POINTS, pointWords, postTone, postWords, QUIET_FROM, SILENT_FROM, SILENT_POINTS } from "./xPosts.ts";
 
 /** Everyone who holds one subnet's token: wallets with at least one, all they hold, the ten biggest's part, the top. */
 export type HolderRow = [netuid: number, wallets: number, held: number, top10: number, top: [wallet: string, tokens: number][]];
@@ -23,7 +24,7 @@ export type FactsRaw = {
   /** The team's wallets (lib/hub/subnetWallets.ts): all they hold, the part that is locked, and the part of that which is
    * unlocking bit by bit (the rest has no unlock date). */
   team: { total: number; locked: number; fades: number } | null;
-  /** The most any big wallet outside the team could sell right now. */
+  /** All that the biggest whale holds, one that could sell it all right now; 0: none of the ten biggest is one. */
   whale: number | null;
   /** The ten biggest wallets one by one, `name` as the chain has it; absent in readings made before Dec 28, 2026. */
   top?: TopWallet[];
@@ -90,7 +91,7 @@ export type Words = (string | { tao: number; px?: boolean })[];
 export type Tone = "good" | "mid" | "risk";
 /** One finding: a short label, one value, and a few words under the label where they help. `note` waits behind a tap. */
 export type Fact = {
-  key: "revenue" | "inflation" | "team" | "holders" | "top10" | "posts" | "flow" | "pool" | "new" | "miners" | "removal";
+  key: "revenue" | "inflation" | "team" | "holders" | "top10" | "posts" | "code" | "flow" | "pool" | "new" | "miners" | "removal";
   label: string;
   tone?: Tone;
   value: Words;
@@ -115,6 +116,8 @@ export function pct(x: number): string {
 export const lockedSoon = (total: number, locked: number, fades: number): number => (total > 0 ? Math.max(0, Math.min(1, (locked - fades / 2) / total)) : 0);
 /** The colours, one rule each: the tiles, the score and the comparison all wear the same one. */
 export const teamTone = (lock: number, fall: number | null): Tone => (lock >= 0.5 ? "good" : lock < 0.01 && fall !== null && fall >= 0.1 ? "risk" : "mid");
+/** What is left of the price if a whale with this many tokens sold them all. */
+export const fallWords = (whale: number, fall: number): string => (whale === 0 ? "None" : fall < 0.0005 ? "0%" : `-${pct(fall)}`);
 export const fallTone = (fall: number): Tone => (fall >= 0.2 ? "risk" : fall >= 0.1 ? "mid" : "good");
 /** Money leaving is a warning from half a percent of the token's market cap on. */
 export const flowTone = (tao: number, cap: number): Tone => (tao >= 0 ? "good" : tao > -0.005 * cap ? "mid" : "risk");
@@ -158,7 +161,7 @@ export type FactsInput = {
 };
 
 /** The money side of a subnet's score (lib/hub/holdScore.ts Score), in dollars a year and fractions. */
-export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; quiet: number | null; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
+export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; quiet: number | null; code: number | null; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
 
 /** Revenue, and the inflation it pays for. */
 function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
@@ -211,18 +214,15 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
   }
 
   const fall = pool && raw.whale !== null ? sale(pool, raw.whale).fall : null;
-  // whose that wallet is: the one outside the team that could sell the most
-  const most = raw.wallets.filter((w) => w.kind !== "team" && w.kind !== "chain").reduce<BigWallet | null>((m, w) => (m === null || w.total - w.locked > m.total - m.locked ? w : m), null);
-  const who = most ? { peer: "Another team", likely: "Likely the team", exchange: "Exchange", foundation: "Foundation", validator: "Validator", miner: "Top miner", chain: null, whale: null, team: null }[most.kind] : null;
   if (fall !== null)
     out.push({
       key: "holders",
       label: "If biggest whale sells",
       tone: fallTone(fall),
-      value: [fall < 0.0005 ? "0%" : `-${pct(fall)}`],
+      value: [fallWords(raw.whale!, fall)],
       size: fall,
-      ...(fall < 0.0005 ? {} : { sub: [who ? `${who}. Price falls to ` : "Price falls to ", { tao: price * (1 - fall), px: true }] }),
-      note: ["How far the price would fall if the biggest wallet outside the team sold all it can at once, worth ", { tao: raw.whale! * price }, ". Its locked tokens don't count, as it can't sell them."],
+      ...(fall < 0.0005 ? {} : { sub: ["Price falls to ", { tao: price * (1 - fall), px: true }] }),
+      note: raw.whale === 0 ? ["None of the ten biggest wallets is a whale that could sell it all: each one is the team's, one we know, or has tokens locked."] : ["How far the price would fall if the biggest whale sold everything at once, worth ", { tao: raw.whale! * price }, ". Only a wallet with nothing locked counts, and never the team's or one we know."],
     });
   else if (holders && holders[2] > 0) {
     const top = Math.min(1, holders[3] / holders[2]);
@@ -239,11 +239,24 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
   if (quiet !== null)
     out.push({
       key: "posts",
-      label: "Last X post",
+      label: "Social score",
       tone: postTone(quiet),
-      value: postWords(quiet),
+      value: [pointWords(quiet)],
+      sub: [postWords(quiet)],
       size: quiet,
-      note: [`When the team's own account last posted on X. Under ${QUIET_FROM} days is fine, and ${SILENT_FROM} days or more is a red flag.`],
+      note: [`When the team's own account last posted on X. Under ${QUIET_FROM} days adds ${ACTIVE_POINTS} points to the score. ${SILENT_FROM} days or more is a red flag and takes ${-SILENT_POINTS} off, ${GONE_FROM} or more takes ${-GONE_POINTS}.`],
+    });
+
+  const code = score?.code ?? null;
+  if (code !== null)
+    out.push({
+      key: "code",
+      label: "Code updates",
+      ...(codePoints(code) ? { tone: "good" as const } : {}),
+      value: [codeWords(code)],
+      sub: [daysAgo(code)],
+      size: code,
+      note: [`When the team last changed the public code it lists. Under ${CODE_WEEK} days adds ${CODE_POINTS} points to the score, under ${CODE_MONTH} adds ${CODE_SOME}. An older date takes nothing off, as teams also work where nobody can see.`],
     });
 
   const last = flow7d ?? flow1d;

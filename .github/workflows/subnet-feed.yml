@@ -14,4 +14,4 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
-      - run: curl --silent --show-error --fail --max-time 40 https://www.joinswarm.ai/swarm/api/hub/news/tick
+      - run: curl --silent --show-error --fail --max-time 65 https://www.joinswarm.ai/swarm/api/hub/news/tick

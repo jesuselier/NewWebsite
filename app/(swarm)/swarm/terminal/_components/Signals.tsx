@@ -4,23 +4,26 @@ import Image from "next/image";
 import { memo, useState } from "react";
 import { since } from "@/lib/hub/activity";
 import { SIGNALS_URL } from "@/lib/hub/deskAsk";
-import type { SignalsView } from "@/lib/hub/signals";
+import { isFresh, type SignalsView } from "@/lib/hub/signals";
 import { useNow } from "../../hub/_components/clock";
 import { DISCORD_MARK } from "../../subnets/_components/LinkIcons";
+import { useCut } from "../../subnets/_components/cut";
 import Icon from "./Icon";
-import { More, TalkRow, useCut } from "./News";
+import jesus from "./jesus.webp";
+import { More, TalkRow } from "./News";
 import type { Signals as State } from "./signals";
 
 type Signal = SignalsView["signals"][number];
 
-/** One post of the signals channel: its words as they are, and its pictures, each opening whole. */
-const SignalRow = memo(function SignalRow({ s, age, fresh, link }: { s: Signal; age: string; fresh: boolean; link: string | null }) {
+/** One post of the signals channel: its words as they are, and its pictures, each opening whole. A new one is lit green;
+ * `just`: it came in while the member was looking. */
+const SignalRow = memo(function SignalRow({ s, age, fresh, just, link }: { s: Signal; age: string; fresh: boolean; just: boolean; link: string | null }) {
   const [open, setOpen] = useState(false);
   const [text, cut] = useCut(open);
   return (
-    <li data-new={fresh || undefined}>
+    <li data-hot={fresh || undefined} data-just={(fresh && just) || undefined}>
       <div className="tn-by">
-        <span><span className="ts-mark"><Icon of="signals" size={16} /></span><span><b>{s.by}</b><i>Signal</i></span></span>
+        <span>{s.me ? <Image unoptimized className="ts-him" src={jesus} alt="" width={32} height={32} /> : <span className="ts-mark"><Icon of="signals" size={16} /></span>}<span><b>{s.by}</b><i>{fresh ? "New signal" : "Signal"}</i></span></span>
         <a className="tn-at" href={link ? `${link}/${s.id}` : undefined} target="_blank" rel="noopener noreferrer">
           <time dateTime={new Date(s.at).toISOString()}>{age}</time>
           <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d={DISCORD_MARK} fill="currentColor" /></svg>
@@ -50,7 +53,7 @@ export default function Signals({ data, failed, rows }: State & { rows: number }
   if (!all.length) return <div className="tm-none-yet"><Icon of="signals" size={32} /><p>The next signal shows up here</p></div>;
   return (
     <ul className="tm-feed tn ts">
-      {all.map(({ at, s, t }) => (s ? <SignalRow key={s.id} s={s} age={since(now - at)} fresh={at > opened} link={data.link} /> : <TalkRow key={t!.id} t={t!} age={since(now - at)} fresh={at > opened} />))}
+      {all.map(({ at, s, t }) => (s ? <SignalRow key={s.id} s={s} age={since(now - at)} fresh={isFresh(at, now)} just={at > opened} link={data.link} /> : <TalkRow key={t!.id} t={t!} age={since(now - at)} fresh={at > opened} />))}
     </ul>
   );
 }

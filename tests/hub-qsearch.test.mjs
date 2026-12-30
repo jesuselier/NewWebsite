@@ -395,8 +395,8 @@ test("the server's markup: a field and links that work without JavaScript, no su
 test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages with the hub among them, the free pages, the fun corner", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
-  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind base=\{links\.subnets\} \/>\s*<MoreButton \/>\s*<nav className="mem-nav" aria-label="Members' pages">\s*<a href=\{links\.portfolio\}>Portfolio<\/a>\s*<a href="#top" aria-current="page">Hub<\/a>/);
-  const order = ['href={links.trending}', 'href={links.terminal}', 'href={links.whales}', 'href={links.crypto}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.venice}', 'href={links.subnets}', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
+  assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind base=\{links\.subnets\} \/>\s*<MoreButton \/>\s*<nav className="mem-nav" aria-label="Members' pages">\s*<a className="side-term" href=\{links\.terminal\}>Terminal<\/a>\s*<a href=\{links\.portfolio\}>Portfolio<\/a>\s*<a href="#top" aria-current="page">Hub<\/a>/);
+  const order = ['href={links.trending}', 'href={links.whales}', 'href={links.crypto}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.venice}', 'href={links.subnets}', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
   assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join());
 });
 

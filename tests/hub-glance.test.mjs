@@ -41,6 +41,8 @@ test("Discord: an invitation or a channel, never a person's name", () => {
   assert.equal(discordUrl("discord.gg/abc"), "https://discord.gg/abc");
   assert.ok(discordUrl("https://discord.com/channels/799672011265015819/1161764867166961704"));
   assert.ok(discordUrl("https://discord.com/invite/bittensor"));
+  assert.equal(discordUrl("https://discord.com/BJ7DkeUmFm"), "https://discord.gg/BJ7DkeUmFm");
+  for (const page of ["download", "developers", "channels", "nitro"]) assert.equal(discordUrl(`https://discord.com/${page}`), null);
   for (const bad of ["", "someone", "someone#1234", "https://discord.com/users/1234", "https://discord.gg.evil.com/abc", "http://discord.gg/abc", "javascript:alert(1)", "https://example.com/discord.gg/abc"]) assert.equal(discordUrl(bad), null, bad);
   assert.equal(typeof buildIdentities, "function");
 });
