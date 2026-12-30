@@ -13,10 +13,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
-import { flowWindow, tao } from "../lib/hub/supply.ts";
+import { flowWindow, latestFlowWindow, tao } from "../lib/hub/supply.ts";
 import { layoutFlowDays, stakeFlowTiles, windowView } from "../lib/hub/charts/stakeFlow.ts";
 import { supplyTiles, supplyView } from "../lib/hub/charts/supply.ts";
-import { utcDay } from "../lib/hub/format.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
@@ -49,18 +48,16 @@ test("I1 the 90D window of Dec 14 (block 9,072,000 to 9,720,000): Root TAO +195,
   const line = w.days.filter((d) => d.root !== null);
   assert.equal(line.length, 89);
   assert.ok(Math.abs(line.reduce((s, d) => s + d.root, 0) - w.root) < 1e-6, "the tile is the line's days added up");
-  // the panel: the tile, How naming the day left out with its τ
-  const v = windowView("90D", net90(DAYS90, BLOCKS90), null, null);
+  // the panel: the tile
+  const v = windowView("90D", net90(DAYS90, BLOCKS90), null);
   assert.equal(v.ok, true);
   const tile = stakeFlowTiles(v, 150, 0.75).find((t) => t.short === "Root TAO");
   assert.deepEqual([tile.label, tile.value, tile.unit, tile.tone], ["Root TAO 90D", "+195,082", "τ", "up"]);
-  assert.equal(v.how.find((h) => h.term === "Root gaps").text, "1 day over 10,000 τ unbooked, left out: Sep 16 +168,020 τ");
-  assert.equal(v.how.find((h) => h.term === "Window").text, "block 9,072,000 to 9,720,000, 90 days");
   assert.ok(!JSON.stringify(v).includes("n/a"));
 });
 
 test("I1 the 30D and 90D chart's tooltip on a root gap day names root's change as left out, never n/a", () => {
-  const v = windowView("90D", net90(DAYS90, BLOCKS90), null, null);
+  const v = windowView("90D", net90(DAYS90, BLOCKS90), null);
   assert.equal(v.days[0].root, null, "root's line breaks on Sep 16");
   assert.equal(v.days[0].rootGap.toFixed(2), "168020.01");
   assert.ok(v.days.slice(1).every((d) => d.rootGap === undefined && d.root !== null));
@@ -93,35 +90,32 @@ test("I1 at the next day block (9,727,200) the window moves: Sep 16 leaves 90D, 
   };
   const days = [...DAYS90, next];
   const blocks = [...BLOCKS90.slice(1), 9_727_200];
-  const v = windowView("90D", net90(days, blocks), null, null);
+  const v = windowView("90D", net90(days, blocks), null);
   assert.equal(v.ok, true);
-  assert.equal(v.how.find((h) => h.term === "Window").text, "block 9,079,200 to 9,727,200, 90 days");
-  assert.equal(v.how.find((h) => h.term === "Root gaps").text, "0 days over 10,000 τ unbooked");
+  const nw = latestFlowWindow(blocks, days);
+  assert.deepEqual([nw.from.block, nw.to.block, nw.pairs, nw.rootGapDays], [9_079_200, 9_727_200, 90, []]);
   assert.equal(v.root, tao(BigInt(next.root) - BigInt(DAYS90[1].root)), "first to last block: no gap day in the window");
   assert.equal(v.root.toFixed(2), (195_081.58 + 1_234.5).toFixed(2));
   assert.ok(v.days.every((d) => d.root !== null && d.rootGap === undefined));
   // while 9,727,200 waits for the archive, the window a day earlier (Sep 16 in it, left out of the tile)
-  const waiting = windowView("90D", net90(DAYS90, blocks), null, null);
-  assert.equal(waiting.how.find((h) => h.term === "Newest day block").text, "9,727,200, not read yet");
+  const waiting = windowView("90D", net90(DAYS90, blocks), null);
+  assert.equal(latestFlowWindow(blocks, DAYS90).behind, 9_727_200);
   assert.equal(waiting.root.toFixed(2), "195081.58");
 });
 
-test("I1 two gap days are both left out and both named; a window that is not whole has no Root TAO", () => {
+test("I1 two gap days are both left out; a window that is not whole has no Root TAO", () => {
   // a second reconciliation: 20,000 τ onto root's pool at block 9,288,000 booked on neither counter
   const extra = BigInt(20_000) * T;
   const i0 = BLOCKS90.indexOf(9_288_000);
   const days = DAYS90.map((d, i) => (i < i0 ? d : { ...d, root: (BigInt(d.root) + extra).toString(), subnets: d.subnets.map((r) => (r[0] === 0 ? [0, null, r[2], r[3], (BigInt(r[4]) + extra).toString()] : r)) }));
-  const v = windowView("90D", net90(days, BLOCKS90), null, null);
+  const v = windowView("90D", net90(days, BLOCKS90), null);
   // that whole day is left out: its own change and the 20,000 τ
   const own = tao(BigInt(DAYS90[i0].root) - BigInt(DAYS90[i0 - 1].root));
   assert.ok(Math.abs(v.root - (195_081.582702811 - own)) < 1e-6, `${v.root}`);
   const pair = tao(BigInt(days[i0].root) - BigInt(days[i0 - 1].root));
   assert.ok(Math.abs(pair - (own + 20_000)) < 1e-6);
-  assert.equal(
-    v.how.find((h) => h.term === "Root gaps").text,
-    `2 days over 10,000 τ unbooked, left out: Sep 16 +168,020 τ, ${utcDay(days[i0].ts)} +${Math.round(pair).toLocaleString("en-US")} τ`,
-  );
-  const holed = windowView("90D", net90(DAYS90.filter((d) => d.block !== 9_504_000), BLOCKS90), null, null);
+  assert.deepEqual(latestFlowWindow(BLOCKS90, days).rootGapDays.map((g) => [g.ts, Math.round(g.tao)]), [[DAYS90[1].ts, 168_020], [days[i0].ts, Math.round(pair)]]);
+  const holed = windowView("90D", net90(DAYS90.filter((d) => d.block !== 9_504_000), BLOCKS90), null);
   assert.equal(holed.root, null);
   // no n/a tile (Dec 16, 2026): a tile without its number is left out
   assert.equal(stakeFlowTiles(holed, 150, 0.75).find((t) => t.short === "Root TAO"), undefined);

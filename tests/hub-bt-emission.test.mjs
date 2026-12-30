@@ -8,7 +8,6 @@ import {
   EMISSION_UNIT_TAO,
   compactEmission,
   emissionAnswer,
-  emissionHow,
   emissionInput,
   emissionLabel,
   emissionTail,
@@ -69,24 +68,8 @@ test("emission: the Dec 2 values (SN51 lium.io 14.24%, 512.5 TAO a day; SN8 last
   // no earner at all: n/a on the first two tiles
   const none = emissionTiles(emissionInput({ ...data, subnets: data.subnets.map((r) => ({ ...r, emissionShare: 0 })) }, null));
   assert.deepEqual([none.top, none.count, none.zero, none.total], [null, 0, 132, 132]);
-  // the svg's <desc> (never shown) from the same numbers; the chain's totals are in "How to read this", as data lines
+  // the svg's <desc> (never shown) from the same numbers
   assert.equal(emissionAnswer(input), "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 5 take 38.05%.");
-  const how = Object.fromEntries(emissionHow(input, data.network.paidToSubnetsPerBlockTao, "hyperliquid").map((h) => [h.dt, h.dd]));
-  // each TAO amount with its USD at the section's TAO price ($184.31 in these tests), and the price with its source
-  assert.deepEqual(how, {
-    "Per block": "0.50 TAO, $92.2",
-    "Per day": "3,600 TAO, $664K",
-    Earning: "104 of 132 subnets",
-    "TAO price": "$184.31, Hyperliquid",
-  });
-  for (const dd of Object.values(how)) {
-    assert.ok(dd.split(/\s+/).length <= 6 && !/[.!?]$/.test(dd), dd);
-    assert.ok(!/[–—]/.test(dd));
-  }
-  // the chain's oracle price is labelled so; no price: no USD on any line, and the price line reads n/a
-  assert.equal(emissionHow(input, 0.5, "oracle").at(-1).dd, "$184.31, chain oracle");
-  const bare = Object.fromEntries(emissionHow(emissionInput(data, null), data.network.paidToSubnetsPerBlockTao, null).map((h) => [h.dt, h.dd]));
-  assert.deepEqual(bare, { "Per block": "0.50 TAO", "Per day": "3,600 TAO", Earning: "104 of 132 subnets", "TAO price": "n/a" });
   const slim = compactEmission(input);
   // each bar's TAO a day to 6 significant digits: exactly the table's (a bar's USD and its row's USD agree at any price)
   assert.equal(slim.rows[0].taoPerDay, 512.481);
@@ -168,7 +151,7 @@ test("emission labels: \"13.85% · 499 τ · $80.4K\", middle dots, never a dash
   ]);
   // the client puts the unit line over the bars at the live TAO price, like the bars' own USD
   const live = read("app/(swarm)/swarm/hub/_components/charts/EmissionLive.tsx");
-  assert.match(live, /export function EmissionUnit\(props: Priced\) \{\n  const \{ input \} = useLiveInput\(props\);\n  return <p className="c-unit">\{emissionUnit\(input\.taoUsd\)\}<\/p>;/);
+  assert.match(live, /export function EmissionUnit\(props: Priced\) \{\n  const input = useLiveInput\(props\);\n  return <p className="c-unit">\{emissionUnit\(input\.taoUsd\)\}<\/p>;/);
   const tsx = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.match(tsx, /legend=\{input \? <EmissionUnit input=\{input\} at=\{usdAt\} \/> : undefined\}/);
   assert.ok(!/Daily TAO share/.test(tsx + live + read("lib/hub/charts/emission.ts")));

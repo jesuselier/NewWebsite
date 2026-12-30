@@ -24,7 +24,7 @@ import type { NetDay } from "./supply.ts";
  * SubtensorModule.RemovalMode as read on the chain (Dec 17, 2026: Burn at block 9,737,500 and at the head, a stored
  * value; v508 lib.rs TaoRemovalMode, default Burn): in Burn mode recycle_or_burn_tao lowers the balances' issuance and
  * TotalStake and adds to TotalTaoBurned, and leaves TotalIssuance, the supply line's TAO issued, as it is (Recycle
- * would lower it too). Supply and halving's How says so (lib/hub/charts/supply.ts burnHow), so the seed script reads it
+ * would lower it too). Supply and halving shows both numbers side by side, so the seed script reads it
  * at the head and refuses to run while it differs (scripts/build-netday-seed.mjs poolTaxCanary).
  */
 export const POOL_TAX_REMOVAL_MODE = "Burn";
@@ -165,7 +165,7 @@ export function taxedBlocks(start: number, end: number, rates: readonly PoolTaxR
 }
 
 /**
- * Supply and halving's Pool tax burn (the key's line and How). `bps`: the rate now (bps a year), POOL_TAX_RATES's at
+ * Supply and halving's Pool tax burn (the key's line). `bps`: the rate now (bps a year), POOL_TAX_RATES's at
  * the head, with `rateFrom` the first block it burns (its row's setAt + 1); when the rate Stake flow's 1D window read at
  * its ends is not the schedule's (`ratesOk` false: root set a rate no row holds yet), the rate read at the window's end
  * (`readAt`) instead, with `rateFrom` null, or null when the two ends read different rates. `first`: the tax's first

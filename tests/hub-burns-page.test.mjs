@@ -349,7 +349,7 @@ test("the 21 million answer holds only in Burn mode: POOL_TAX_REMOVAL_MODE is st
   assert.equal(
     POOL_TAX_REMOVAL_MODE,
     "Burn",
-    `lib/hub/poolBurn.ts POOL_TAX_REMOVAL_MODE is ${POOL_TAX_REMOVAL_MODE}: outside Burn mode burned TAO no longer counts as issued, so revisit "Is max supply now below 21 million?" in HowBurns.tsx (and supply.ts burnHow), then this pin`,
+    `lib/hub/poolBurn.ts POOL_TAX_REMOVAL_MODE is ${POOL_TAX_REMOVAL_MODE}: outside Burn mode burned TAO no longer counts as issued, so revisit "Is max supply now below 21 million?" in HowBurns.tsx (and poolBurn.ts), then this pin`,
   );
 });
 

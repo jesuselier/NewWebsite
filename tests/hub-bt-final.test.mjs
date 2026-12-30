@@ -1,7 +1,7 @@
 // The TAO hub's final review fixes (Dec 15, 2026), each guarded here against the merged tree it was found on (5b17239):
 // the TAO vs BTC phone tiles (V2) and the 200D avg's precision (V6), unavailable panels (V3), Supply's measured window
 // (V4, chain-2), the footer lines (MKT-2, chain-3), the Root Prop blank (chain-5, V16), the τ units (V5), the no-JS
-// switches (V10), TAO price's This month open (V15) and the subnet heatmap's Up tile and lists line (V16, V14). Numbers
+// switches (V10), TAO price's This month open (V15) and the subnet heatmap's Up tile (V16, V14). Numbers
 // are written out by hand; markup and CSS are read from source, as the other hub tests do. The TAO perp panel's own
 // fixes (V1, MKT-1) went with the panel (Dec 15, 2026: Jesus, "tao perp isn't useful"); hub-bt-perp-gone.test.mjs
 // checks that it is gone.
@@ -9,8 +9,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as taoBtc from "../lib/hub/charts/taoBtc.ts";
-import { signedTao, supplyHow, supplyTiles, supplyView } from "../lib/hub/charts/supply.ts";
-import { mintedBetween, netPlan } from "../lib/hub/supply.ts";
+import { signedTao, supplyTiles, supplyView } from "../lib/hub/charts/supply.ts";
+import { netPlan } from "../lib/hub/supply.ts";
 import * as screener from "../lib/hub/screener.ts";
 
 // read through the modules (not named imports), so each test below fails on its own on the tree before these fixes
@@ -60,7 +60,7 @@ test("V3: an unavailable panel is its title and its line (no empty body), and th
 
 // ---------- V4, chain-2: Supply's Net issued 30D is the measured window
 
-test("V4: Net issued 30D's tile is the window's measured TAO, the window line's number; Minted in window is the same window's", () => {
+test("V4: Net issued 30D's tile is the window's measured TAO, never scaled to 30 days", () => {
   // the 30D day block 29.25 days of block time back (the plan's first day block after H - 216,000)
   const head = 9_722_045;
   const plan = netPlan(head);
@@ -78,11 +78,6 @@ test("V4: Net issued 30D's tile is the window's measured TAO, the window line's 
   assert.equal(tile.value, signedTao(v.net30.deltaTao));
   assert.equal(tile.sub, `${Math.round(100_008 / 29.25).toLocaleString("en-US")} τ a day`);
   assert.deepEqual(tile.compact, { text: "+100K", under: 440 });
-  const how = supplyHow(v);
-  assert.ok(how.find((h) => h.term === "Net issued window").text.endsWith(`, ${tile.value} τ`));
-  assert.equal(v.minted30, mintedBetween(from, head));
-  assert.equal(how.find((h) => h.term === "Minted in window").text, `${Math.round(mintedBetween(from, head)).toLocaleString("en-US")} τ`);
-  assert.ok(!how.some((h) => h.term === "Minted over the same 30 days"));
 });
 
 // ---------- MKT-2, chain-3, chain-5: the footer
@@ -102,7 +97,6 @@ test("chain-5, V16: Root Prop is blank for a subnet the chain does not emit to, 
 
 test("V5: Cost 100 τ with its space, and TAO amounts as τ in Sum of prices' tooltip", () => {
   assert.match(read(`${HUB}/_components/SubnetDetail.tsx`), /key: `Cost \$\{COST_SIZE\}\\u00a0τ`/);
-  assert.match(read(`${HUB}/_components/Screener.tsx`), /term: `Cost \$\{COST_SIZE\} τ`/);
   assert.match(read("lib/hub/charts/sumPrices.ts"), /value: `\$\{sumText\(p\.sum as number\)\} τ`/);
 });
 
@@ -121,11 +115,10 @@ test("V15: TAO price's This month carries the open it is measured from", () => {
 
 // ---------- V16, V14: the subnet heatmap
 
-test("V16, V14: the subnet heatmap's Up tile keeps 'of 138' together; its lists line is labels and numbers", () => {
+test("V16, V14: the subnet heatmap's Up tile keeps 'of 138' together", () => {
   const src = read(`${HUB}/_components/charts/Heatmap.tsx`);
   const sub = src.slice(src.indexOf("export function SubnetHeatmapBody("));
   assert.ok(sub.length > 1000);
   assert.ok(sub.includes("{num(stats.up)} <TileUnit>{`of\\u00a0${num(stats.known)}`}</TileUnit>"));
-  assert.ok(sub.includes('{ term: "Gainers, Losers", text: `${MOVER_ROWS} each by ${win.label}, ${subnetMoverFloor(usd)} market cap or more` }'));
   assert.ok(!sub.includes("ordered at each minute's refresh"));
 });

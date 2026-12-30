@@ -3,8 +3,8 @@
 // CoinGecko's /coins/markets (tests/fixtures/hub/cg-markets-2026-12-17.json.gz: the 250 largest by market cap in US
 // dollars, fetched Dec 17, 2026 at 16:17:55 UTC with the request lib/hub/coingecko.ts makes): the parse, every coin the
 // rule leaves out and why, the pool of 100 real coins, its biggest gainers and losers, the tiles, the set each tier
-// draws (the 10 movers on phones too), the first packing at the hub's plot widths with the ad bubble, the logos, the How
-// to read this text with the answer's own counts, the legend's source note, when the browser asks and what each answer
+// draws (the 10 movers on phones too), the first packing at the hub's plot widths with the ad bubble, the logos,
+// the answer's own counts, the legend's source note, when the browser asks and what each answer
 // does (lib/hub/coinAsk.ts), and the page's side (the size switch, the field's data, the fallback to the perps).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -30,17 +30,11 @@ import {
   realCoins,
 } from "../lib/hub/coingecko.ts";
 import {
-  BUBBLE_AD_HOW,
   BUBBLE_TIERS,
-  COIN_AD_HOW,
-  COIN_DOWN_HOW,
   COIN_MOVER_WORDS,
   COIN_MOVERS,
   COIN_POOL,
-  bubbleHow,
   bubbleTier,
-  coinBubbleHow,
-  coinHow,
 } from "../lib/hub/charts/bubbleView.ts";
 import {
   bubbleAnswer,
@@ -473,49 +467,13 @@ test("coinMark for a coin: its file, else no image (the field shows its symbol a
 
 // ---------- the text
 
-const TEXTS = () => [
-  coinBubbleHow(FIELD.up, FIELD.down, FIELD.n),
-  coinBubbleHow(5, 0, 100),
-  coinBubbleHow(3, 1, 87),
-  coinBubbleHow(0, 0, 100),
-  ...coinHow(FIELD.asOf, FIELD.n).flatMap((x) => [x.term, x.text]),
-  COIN_AD_HOW,
-  COIN_DOWN_HOW,
-  COIN_MOVER_WORDS,
-];
-
-test("How to read this: CoinGecko and its time, the coins, the movers, what stays Hyperliquid's; site rules kept", () => {
-  const tail = "size by the 24H move, a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable; a floor, and only the largest ever at the cap; rim in the tiles' colour; drag or fling them, they float back";
-  assert.equal(
-    coinBubbleHow(FIELD.up, FIELD.down, FIELD.n),
-    `the 5 biggest gainers and the 5 biggest losers over 24H among the 100 coins, then the largest by market cap, 100 in all (45 on tablets, 30 on phones); ${tail}`,
-  );
-  // the answer's own counts, never fixed ones (Dec 17, 2026 review): a day with no coin down, a short side, a short pool
-  assert.equal(coinBubbleHow(5, 0, 100), `the 5 biggest gainers over 24H among the 100 coins, then the largest by market cap, 100 in all (45 on tablets, 30 on phones); ${tail}`);
-  assert.equal(coinBubbleHow(3, 1, 87), `the 3 biggest gainers and the biggest loser over 24H among the 87 coins, then the largest by market cap, 87 in all (45 on tablets, 30 on phones); ${tail}`);
-  assert.equal(coinBubbleHow(0, 0, 40), `the largest of the 40 coins by market cap, 40 in all (40 on tablets, 30 on phones); ${tail}`);
+test("the movers' counts are the answer's own: a day with no coin down, a short pool", () => {
+  // never fixed ones (Dec 17, 2026 review)
   const allUp = cgField(RAW.map((r) => ({ ...r, price_change_percentage_24h_in_currency: Math.abs(r.price_change_percentage_24h_in_currency ?? 1) + 0.5 })), ARRIVED);
   assert.deepEqual([allUp.up, allUp.down, allUp.n], [5, 0, 100]);
-  assert.ok(coinBubbleHow(allUp.up, allUp.down, allUp.n).startsWith("the 5 biggest gainers over 24H among the 100 coins"));
   const short = cgField(RAW.slice(0, 120), ARRIVED);
-  assert.ok(short.n < 100);
-  assert.ok(coinBubbleHow(short.up, short.down, short.n).includes(`among the ${short.n} coins`));
-  assert.ok(coinHow(short.asOf, short.n)[0].text.startsWith(`CoinGecko's ${short.n} largest`));
-  const how = coinHow(FIELD.asOf, FIELD.n);
-  assert.deepEqual(how.map((x) => x.term), ["Coins", "24H", "Logos", "Bubbles source"]);
-  assert.ok(how[0].text.startsWith("CoinGecko's 100 largest"));
-  assert.ok(how[3].text.startsWith("CoinGecko's public API") && how[3].text.includes("last at Dec 17, 11:16 AM ET"));
-  assert.ok(how[3].text.includes("the source above them stay Hyperliquid's perps"));
-  assert.ok(how[0].text.includes("stablecoins") && how[0].text.includes("wrapped, bridged or staked"));
-  // the perps' lines stay as they were for the perps' field
-  assert.ok(bubbleHow("mkt").includes("perps"));
-  assert.ok(BUBBLE_AD_HOW.includes("not a perp") && COIN_AD_HOW.includes("not a coin"));
-  for (const s of TEXTS()) {
-    assert.ok(!/[\u2013\u2014]/.test(s), `a dash: ${s}`);
-    assert.ok(!/\bn\/a\b|locked in|forever|for life|lifetime|coming soon/i.test(s), s);
-    // never the refresh cadence
-    assert.ok(!/\bevery\b|\d+\s*(?:s|sec|seconds?|min|minutes?)\b|refresh/i.test(s), `a cadence: ${s}`);
-  }
+  assert.ok(short.n < 100 && short.n === short.tiles.length);
+  assert.ok(!/[\u2013\u2014]/.test(COIN_MOVER_WORDS));
 });
 
 test("the field's summary names the coins and the movers", () => {
@@ -544,9 +502,6 @@ test("the page: CoinGecko only while Bubbles is shown, the tiles until it answer
   );
   assert.ok(hm.includes(': { tiles, many: "perps", by: by === "vol" ? "24H volume" : "open interest", scaleKey: `mkt|${by}`, must }'));
   assert.ok(hm.includes('const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${etClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);'));
-  // How to read this follows the view and states the answer's own counts
-  assert.ok(hm.includes("coinBubbleHow(coinField.up, coinField.down, coinField.n)") && hm.includes("coinHow(coinField.asOf, coinField.n)"));
-  assert.ok(/\.\.\.\(view === "bubbles"\s*\? coinField/.test(hm));
   // the size switch has no part in the coins' field: hidden and inert while they are on or on their way, its box kept
   // so nothing moves on a tap (Dec 17, 2026 review: removing it moved the View switch 190 px on desktop); the perps'
   // field and the tiles keep it working

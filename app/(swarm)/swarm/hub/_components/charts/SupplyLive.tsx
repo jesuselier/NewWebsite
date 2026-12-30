@@ -8,11 +8,9 @@ import {
   layoutSupplyUsd,
   supplyAnswer,
   supplyCap,
-  supplyHow,
   supplyTable,
   supplyTiles,
   supplyUsdAnswer,
-  supplyUsdHow,
   supplyUsdTable,
   supplyUsdTiles,
   type BurnKey as BurnKeyLine,
@@ -25,19 +23,19 @@ import { usdPrice } from "@/lib/hub/format";
 import { liveTaoUsd } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
 import ChartFigure from "./ChartFigure";
-import HowTo, { ChartMore } from "./HowTo";
+import { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
 import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 
 // Supply and halving, the client part (Dec 14, 2026; τ or $ since Dec 15, 2026): the tiles with the τ or $ switch on
-// their row, the key, the chart, How to read this and the table, in the order and with the classes of ChartPanel. The
+// their row, the key, the chart and the table, in the order and with the classes of ChartPanel. The
 // switch is the Bittensor section's one τ or $ choice (unitStore.ts, the screener's): without JavaScript, and until
 // hydration, τ (the $ button is hidden then, charts-bittensor.css). $ is offered only with a TAO price and the dollar
 // history (the server's, lib/hub/charts/supply.ts supplyUsd). Hyperliquid's live TAO mid (lib/hub/live.ts liveTaoUsd,
 // six significant digits, once newer than the server's price; `at` is when the server's was read, 0 for the chain's
-// oracle) moves Market cap, and in $ the schedule, the inflation tile and its How line. Every other number is the
+// oracle) moves Market cap, and in $ the schedule and the inflation tile. Every other number is the
 // snapshot's, the seed's or the archive's and never moves between refreshes.
 
 /** A live value's room: the served text's width, its digits as 0s. */
@@ -124,7 +122,6 @@ export default function SupplyChart({ view, usd, taoUsd, title, burnsHref }: Sup
   const cap = supplyCap(view.now.issuedTao, px);
   const servedCap = taoUsd ? supplyCap(view.now.issuedTao, taoUsd.px) : null;
   const layout = useCallback((w: number) => (unit === "usd" && dollars ? layoutSupplyUsd(view, dollars.usd, dollars.px, w) : layoutSupply(view, w)), [unit, dollars, view]);
-  const how = unit === "usd" && dollars ? supplyUsdHow(view, dollars.usd, dollars.px) : supplyHow(view);
   const table = unit === "usd" && dollars ? supplyUsdTable(view, dollars.usd, dollars.px) : supplyTable(view);
   const answer = unit === "usd" && dollars ? supplyUsdAnswer(dollars.usd, dollars.px) : supplyAnswer(view);
   // the pool tax burn in each unit's key (the $ one at the live TAO price), null without it
@@ -189,7 +186,7 @@ export default function SupplyChart({ view, usd, taoUsd, title, burnsHref }: Sup
         </div>
       </div>
       <ChartFigure id="sup-f" question={title} answer={answer} layout={layout} design="full" className="bt-ts bt-sup" />
-      <ChartMore how={<HowTo items={how} />} table={<TableView caption={table.caption} columns={table.columns} rows={table.rows} />} />
+      <ChartMore table={<TableView caption={table.caption} columns={table.columns} rows={table.rows} />} />
     </>
   );
 }

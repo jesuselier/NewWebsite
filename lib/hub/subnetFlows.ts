@@ -828,18 +828,6 @@ export function leftOutOf(flows: SubnetFlows | null | undefined, win: FlowWindow
   return Array.isArray(list) ? list : [];
 }
 
-/** The netuids a window counted although their pool missed (ascending; none for an entry without the list). */
-export function offOf(flows: SubnetFlows | null | undefined, win: FlowWindow): number[] {
-  const list = flows && flows.off ? flows.off[win] : undefined;
-  return Array.isArray(list) ? list : [];
-}
-
-/** The netuids with a Lending position on the books at a window's start or end (none for an entry without the list). */
-export function lendingOf(flows: SubnetFlows | null | undefined, win: FlowWindow): number[] {
-  const list = flows && flows.lending ? flows.lending[win] : undefined;
-  return Array.isArray(list) ? list : [];
-}
-
 /**
  * The screener's cells for one subnet: Vol (24h) in TAO, Vol/Cap (that volume over the snapshot's market cap in TAO, a
  * fraction), Root Prop (a fraction) and the TAO flow over 1D and 7D. `registeredAt` is the snapshot's registration

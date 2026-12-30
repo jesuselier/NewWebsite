@@ -38,7 +38,7 @@ function burnOf(d: BittensorData, ts: number, net: BtNet | null, recent: SubnetR
  * committed seed's and Net issued 30D is left out, never n/a). The dollar view values the minted TAO at each day's
  * close: the early seed's (MEXC, lib/hub/taoEarly.ts) and Hyperliquid's TAO daily candles (`tao`); without the
  * candles the $ button is disabled. Five tiles at most, the Market cap at the page's TAO price and then the live TAO
- * mid (charts/SupplyLive.tsx, which holds the τ or $ switch, so the tiles, key, How and table are rendered there).
+ * mid (charts/SupplyLive.tsx, which holds the τ or $ switch, so the tiles, key and table are rendered there).
  * Since Dec 17, 2026 the key carries runtime 508's pool tax burn (burnOf: 1D, since its start, its share of the TAO
  * minted, the rate), a line of the key because the panel already holds five tiles.
  */

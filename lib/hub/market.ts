@@ -63,8 +63,3 @@ export function marketCoins(marks: CoinMark[]): MarketCoin[] {
 export function perThousand(coin: string): string | null {
   return /^k[A-Z0-9]/.test(coin) ? coin.slice(1) : null;
 }
-
-/** The 1,000-unit perps among them (kPEPE, kBONK, ...), whose prices are per 1,000 of the token. */
-export function thousandPerps(coins: Pick<MarketCoin, "coin">[]): string[] {
-  return coins.map((c) => c.coin).filter((c) => perThousand(c) !== null);
-}

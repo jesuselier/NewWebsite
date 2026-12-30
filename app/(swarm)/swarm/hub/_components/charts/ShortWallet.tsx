@@ -13,7 +13,7 @@ import { hostRow, parseShortersAnswer, type OpenWallet, type ShortersAnswer } fr
  * a store read through useSyncExternalStore, as viewStore.ts), the row and owner wrappers, the detail's frame (the full
  * address, Copy, Close, Escape) and the one fetch of GET /swarm/api/hub/shorters (on the first open; asked again after
  * 12 s and 30 s when it does not answer, and once more after 30 s when its 30D part was missing). The breakdown itself
- * (tiles, holdings, open shorts, How to read this wallet) is a lazy chunk, ShortWalletDetail.tsx.
+ * (tiles, holdings, open shorts) is a lazy chunk, ShortWalletDetail.tsx.
  *
  * Without JavaScript, and in the server HTML, the owners are plain text: the button appears after hydration only (a
  * mounted flag), so nothing dead is focusable. That text sits in a span with the button's own box (.sh-wo: its gap and

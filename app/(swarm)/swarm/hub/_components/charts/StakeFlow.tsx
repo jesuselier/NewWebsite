@@ -15,7 +15,7 @@ import {
 import { liveTaoUsd } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
 import ChartFigure from "./ChartFigure";
-import HowTo, { ChartMore } from "./HowTo";
+import { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
 import StatTiles, { TileUnit } from "./StatTiles";
@@ -115,7 +115,7 @@ export default function StakeFlow({ views: wire, taoUsd, rootShare, title }: Sta
         className={daily ? "bt-ts bt-flow-days" : "bt-flow-bars"}
         focusStart={daily ? "last" : undefined}
       />
-      <ChartMore how={<HowTo items={v.how} />} table={<TableView caption={v.table.caption} columns={v.table.columns} rows={v.table.rows} />} />
+      <ChartMore table={<TableView caption={v.table.caption} columns={v.table.columns} rows={v.table.rows} />} />
     </>
   );
 }

@@ -3,13 +3,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pathCommands, pathPoints } from "./hub-path-points.mjs";
-import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, candleMode, closeAverages, highestClose, indexAtOrAfter, lastCross, movingAverage, parseCandles, rangeStats, sliceRange } from "../lib/hub/candles.ts";
+import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, candleMode, closeAverages, highestClose, indexAtOrAfter, movingAverage, parseCandles, rangeStats, sliceRange } from "../lib/hub/candles.ts";
 import {
   AVG_LABELS,
   AVG_RANGES,
   HALVING_LABEL,
   RANGE_WORDS,
-  averagesNow,
   layoutTaoPrice,
   recordTile,
   taoAnswer,
@@ -96,7 +95,7 @@ test("halving: the candle whose UTC day holds block 7,103,975 (Dec 15, 2025), dr
   assert.equal(indexAtOrAfter(candles, candles[0][0] - 1), -1);
   assert.equal(indexAtOrAfter(candles, candles.at(-1)[0] + DAY_MS), -1);
   assert.equal(indexAtOrAfter([], 5), -1);
-  // one word on its reference line (the date is in the tooltip and How to read this)
+  // one word on its reference line (the date is in the tooltip)
   assert.equal(HALVING_LABEL, "Halving");
   const label = (range, w = 1000) => layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w).nodes.find((n) => n.t === "text" && n.s === HALVING_LABEL);
   assert.ok(label("1Y"));
@@ -290,15 +289,6 @@ test("50D and 200D averages: the mean of the last N completed closes, null befor
   // without an open candle the last close counts
   const closed = closeAverages(completed, false);
   assert.equal(closed.d50.at(-1), d50[last]);
-  // the cross: 50D under 200D since Nov 26, 2026 in the fixture, as the How line says
-  const cross = lastCross(d50, d200, last + 1);
-  assert.equal(iso(candles[cross.i][0]), "2026-11-26");
-  assert.equal(cross.under, true);
-  assert.ok(d50[cross.i - 1] >= d200[cross.i - 1], "the day before, 50D was not under");
-  const now = averagesNow(candles, taoAverages(candles, true), true, markPx);
-  assert.equal(iso(now.cross.t), "2026-11-26");
-  assert.equal(signedPct(now.vs200, 1), "-20.5%");
-  assert.equal(averagesNow(candles, taoAverages(candles, true), true, null).vs200, null);
 });
 
 test("50D and 200D lines: drawn on 90D, 1Y and ALL only, never on 30D; solid paths, no key colour of a series", () => {
@@ -433,7 +423,4 @@ test("B2 review: TAO price keeps one row of five tiles from a 640 px panel body,
   assert.match(tsx, /label: "From record close",\n\s+short: "From record",/);
   // the record tile says its basis at every width: "close $731.62, Mar 7, 2024"
   assert.match(tsx, /sub: record \? `close \$\{usdPrice\(record\.close\)\}, \$\{utcDate\(record\.t\)\.replace\(\/ \/g, "\\u00a0"\)\}` : undefined,/);
-  // How never says n/a for the 50D: the line is left out until there is one
-  assert.match(tsx, /\.\.\.\(lines && avgNow && avgNow\.d50 !== null\n/);
-  assert.ok(!/avgNow\.d50 !== null \? usdPrice\(avgNow\.d50\) : "n\/a"/.test(tsx));
 });

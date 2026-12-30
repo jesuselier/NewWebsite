@@ -13,7 +13,6 @@ import {
   ratioText,
   satsText,
   taoBtcAnswer,
-  taoBtcHow,
   taoBtcSource,
   taoBtcStats,
   taoBtcTable,
@@ -26,7 +25,7 @@ import { direction, signedPct } from "@/lib/hub/format";
 import { liveTaoBtc, type PairNow } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
 import ChartFigure from "./ChartFigure";
-import HowTo, { ChartMore } from "./HowTo";
+import { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
 import SourceLine from "./SourceLine";
@@ -85,10 +84,9 @@ export default function TaoBtc(props: TaoBtcProps) {
   const layout = useCallback((w: number) => layoutTaoBtc(points, w, avg), [points, avg]);
   const answer = useMemo(() => taoBtcAnswer(points, stats, range), [points, stats, range]);
   const table = useMemo(() => taoBtcTable(points, range), [points, range]);
-  const how = useMemo(() => taoBtcHow(days, stats), [days, stats]);
   const now = stats.now;
   const ch24 = now && now.ch24 !== null && Number.isFinite(now.ch24) ? now.ch24 : null;
-  const w30 = stats.windows[30];
+  const w30 = stats.returns;
   const ratioRoom = served.now ? room(ratioText(served.now.r, 4)) : null;
   const vsRoom = served.vsAvg !== null ? room(signedPct(served.vsAvg, 2)) : null;
   const seg = <Seg label="Time range" options={RANGE_OPTIONS} value={range} onChange={onRange} />;
@@ -162,10 +160,7 @@ export default function TaoBtc(props: TaoBtcProps) {
       {/* phones: the range buttons under the chart, so the plot starts sooner (one of the two shows, by the panel's
           width: charts-bittensor.css) */}
       <div className="ctrls tb-ctl-under">{seg}</div>
-      <ChartMore
-        how={<HowTo items={how} />}
-        table={<TableView caption={table.caption} columns={table.columns} rows={table.rows} />}
-      />
+      <ChartMore table={<TableView caption={table.caption} columns={table.columns} rows={table.rows} />} />
     </>
   );
 }

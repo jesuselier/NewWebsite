@@ -17,8 +17,7 @@
 //   Shorts P&L     the open shorts' P&L if closed now (from the day block on that is past LENDING_LAUNCH_BLOCK: its
 //                  change, the open shorts' P&L now less the P&L of those open then)
 //   Amount change  the rest: alpha bought, sold or moved, rewards, TAO sent or received, collateral posted
-// Two snapshots cannot tell trades from transfers or rewards: only the total change is exact, and How to read this
-// says so.
+// Two snapshots cannot tell trades from transfers or rewards: only the total change is exact.
 //
 // Decoding the archive's answers: with the current runtime's codecs only when they give back every byte (decoded and
 // encoded again, the same bytes) and every stake row's coldkey is one asked for (spec 490 and 507 StakeInfo are the

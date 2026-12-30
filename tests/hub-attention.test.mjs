@@ -8,8 +8,8 @@
 // no decline, in any wording), and every number shown is on an explicit allowlist of vault figures, dates and ticks;
 // the cycle is five steps, arrows 1 to 5 and back to 1; the section reads nothing at run time (no marks read); the
 // AXS and GALA lows and highs equal an independent all-time low and high (CoinGecko, ac-coingecko-2026-12-04.json, a
-// real read used here only as a cross-check: it is not a hub source and the page never names it); the Law, the Meta
-// line and the tell are verbatim; the section's visible text runs are at most 6 words except the one blockquote; and
+// real read used here only as a cross-check: it is not a hub source and the page never names it); the Law
+// is verbatim; the section's visible text runs are at most 6 words except the one blockquote; and
 // the two charts lay out inside their width, no label over another, from 240 to 1000 px.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -23,16 +23,11 @@ import {
   CROSS_CHECKED_ON,
   CYCLE,
   CYCLE_ALT,
-  CYCLE_HOW,
   CYCLE_NEXT,
   FORECAST_UNIT,
   GROUPS,
-  INVALIDATION,
-  INVALIDATION_TELL,
   LAW_BY,
-  LAW_HOW,
   LOL_2020,
-  META_LINE,
   NEWZOO,
   RBLX,
   RUNS,
@@ -42,7 +37,6 @@ import {
   THE_LAW,
   TTWO_LOW,
   VAULT_VERIFIED,
-  boomHow,
   boomTable,
   boomTiles,
   computedMultiple,
@@ -53,7 +47,6 @@ import {
   multipleOf,
   multipleText,
   proofAnswer,
-  proofHow,
   proofTable,
   proofTiles,
   runUpRows,
@@ -78,11 +71,6 @@ const by = Object.fromEntries(RUNS.map((r) => [r.id, r]));
 // The canon, as written in attention-cycle-canon (SKILL.md "The Law" and "What would prove him wrong").
 const CANON_LAW =
   "Capital does not buy the best expression of a narrative. It buys the most levered one. And it does that at the exact moment the narrative has the most attention and the least remaining upside in its safe expression.";
-const CANON_INVALIDATION =
-  "If leverage unwinds out of equities and does not appear anywhere else, this is not a rotation, it is a deleveraging, and the thesis is wrong.";
-// the vault's falsification log and the canon's Meta line, as written
-const CANON_TELL = "FINRA margin debt falling while crypto volume also keeps falling, for two consecutive months.";
-const CANON_META = "The narrative peaked when the biggest company on earth put it in its name. The price peaked four weeks later.";
 
 // The vault's PERMANENT section (verified 2026-08-07), the lines the section uses, as written there:
 //   GALA | $0.0001347 (Dec 28, 2020) | $0.8248 (Nov 25, 2021) | 6,123x
@@ -167,7 +155,6 @@ function displayed() {
   }
   for (const [i, row] of proofTable().entries()) row.forEach((c, j) => add(`proof table ${i}.${j}`, c));
   for (const [i, row] of boomTable().entries()) row.forEach((c, j) => add(`boom table ${i}.${j}`, c));
-  for (const h of [...proofHow(), ...boomHow(), ...CYCLE_HOW, ...LAW_HOW]) add(`info ${h.term}`, `${h.term} ${h.text}`);
   const list = cycleList();
   for (const l of [...list.steps, list.next]) add(`list ${l.term}`, `${l.term} ${l.text}`);
   for (const s of CYCLE) add(`step ${s.n}`, `${s.label} ${s.ex}`);
@@ -296,7 +283,7 @@ test("the multiples: the vault's where it states one, else peak over start; a ro
   );
   // 210.00 / 52 = 4.0385
   assert.equal((210 / 52).toFixed(2), "4.04");
-  // the computed one says so wherever its source is shown: the tooltip and the table (the info lines too)
+  // the computed one says so wherever its source is shown: the tooltip and the table
   assert.deepEqual(
     runUpRows().map((r) => [r.key, r.note]),
     [
@@ -311,7 +298,6 @@ test("the multiples: the vault's where it states one, else peak over start; a ro
     proofTable().map((r) => r[4]),
     ["2.46x", "4.04x, computed", "290x", "1,333x", "6,123x"],
   );
-  assert.match(proofHow().find((h) => h.term === "Multiple").text, /; Unity 4\.04x is computed from its prices\./);
   // each surface prints the same multiple: tiles, chart rows and tips, the table
   const tiles = [...proofTiles("stock"), ...proofTiles("token")].map((t) => [t.label, t.value]);
   const rows = runUpRows().map((r) => [r.name, r.value]);
@@ -340,9 +326,7 @@ test("cross-check: the AXS and GALA lows and highs the thesis states are CoinGec
 test("no round trip (Jesus, Dec 4, 2026): no later price, no percent, no decline, in the data, the charts or the sources", () => {
   for (const { at, s } of displayed()) {
     if (at.startsWith("definition") && !/^definition (?:Pandemic boom|2021 proof|Multiple)/.test(at)) continue;
-    // the invalidation line is the canon's, verbatim ("falling" margin debt is its tell, not a price)
-    const t = at === "info Proves it wrong" ? s.replace(INVALIDATION_TELL, "") : s;
-    assert.ok(!NO_ROUND_TRIP.test(t), `${at}: "${s}"`);
+    assert.ok(!NO_ROUND_TRIP.test(s), `${at}: "${s}"`);
   }
   // the proof's tiles carry no chip: a multiple and its two prices, nothing else
   for (const g of GROUPS) {
@@ -394,7 +378,6 @@ test("the cycle: five steps, arrows 1 to 2 to 3 to 4 to 5 and back to 1, the lev
   assert.ok(words(CYCLE_NEXT.label) <= 6 && words(CYCLE_NEXT.ex) <= 6);
   assert.match(CYCLE_ALT, /^The Attention Cycle as a loop of five steps: /);
   assert.ok(CYCLE_ALT.includes(CYCLE.map((s) => s.label.toLowerCase()).join(", ")), "the alt names the five steps in order");
-  assert.match(CYCLE_HOW[0].text, /the cycle in five steps/);
   // the list view: the five steps, in order, numbered; the hand-off after the list, never a sixth step
   const list = cycleList();
   assert.deepEqual(
@@ -414,17 +397,9 @@ test("the cycle: five steps, arrows 1 to 2 to 3 to 4 to 5 and back to 1, the lev
   assert.ok(!/\.ac-node\.down/.test(read(CSS)), "no round trip colour left in the styles");
 });
 
-test("the canon: the Law verbatim, attributed; the invalidation condition in one info line; no banned words", () => {
+test("the canon: the Law verbatim, attributed; no banned words", () => {
   assert.equal(THE_LAW, CANON_LAW);
-  assert.equal(INVALIDATION, CANON_INVALIDATION);
-  assert.equal(INVALIDATION_TELL, CANON_TELL);
-  assert.equal(META_LINE, CANON_META);
-  assert.ok(LAW_HOW.some((h) => h.text.includes(`"${META_LINE}"`)), "the Meta line, quoted whole");
   assert.equal(`${LAW_BY.name}, ${LAW_BY.work}, ${LAW_BY.date}`, "Jesus Martinez, The Attention Cycle, Aug 7, 2026");
-  const wrong = CYCLE_HOW.filter((h) => h.text.includes(INVALIDATION));
-  assert.equal(wrong.length, 1, "one line carries what would prove it wrong");
-  assert.ok(!/\n/.test(wrong[0].text));
-  assert.ok(LAW_HOW.some((h) => /verbatim/i.test(h.text)));
   const texts = [read("lib/hub/attention.ts"), read(SECTION), read(CSS), ...LAYOUTS.map(read), ...CLIENTS.map(read)];
   for (const t of texts) {
     assert.ok(!/[\u2013\u2014]/.test(t), "no en or em dash");
@@ -437,18 +412,10 @@ test("the canon: the Law verbatim, attributed; the invalidation condition in one
   assert.ok(!/https?:\/\//.test(read(SECTION) + read("lib/hub/attention.ts")), "no URL in the section");
 });
 
-test("where each number comes from: the info lines name the thesis (Aug 7, 2026), Newzoo as reported there, and closes or peaks", () => {
-  const src = (how) => how.find((h) => h.term === "Source").text;
-  assert.equal(
-    src(proofHow()),
-    "Jesus Martinez, THE ATTENTION CYCLE, pinned X Article, Aug 7, 2026: the thesis's verified data. Each start and peak is as the thesis states it: Activision's Feb 2019 price and peak close, Unity's IPO price and peak, the tokens' 2020 lows and 2021 highs.",
-  );
-  assert.match(src(boomHow()), /^Jesus Martinez, THE ATTENTION CYCLE, pinned X Article, Aug 7, 2026: the thesis's verified data, and Newzoo's global games market forecasts as reported there\.$/);
+test("where each number comes from: the panels' labels name the thesis (Aug 7, 2026) and Newzoo, and closes or peaks", () => {
   assert.deepEqual(SRC_LABEL, { cycle: "Jesus Martinez, Aug 7, 2026", boom: "Thesis, Newzoo", proof: "Thesis" });
-  // the start that is not a low says so (Unity's IPO price), and why Roblox has no multiple (a listing reference)
-  const stocks = proofHow().find((h) => h.term === "Stocks").text;
-  assert.match(stocks, /Unity starts at its IPO price, not at a low\./);
-  assert.match(stocks, /Roblox has no multiple here: its \$45 start was its direct listing's reference price/);
+  // the start that is not a low says so (Unity's IPO price), and Roblox, whose start is a listing reference, has no multiple
+  assert.ok(!proofTable().some((r) => r[0] === RBLX.name));
   assert.deepEqual(
     proofTiles("stock").map((t) => [t.label, t.value, t.sub]),
     [
@@ -474,17 +441,7 @@ test("where each number comes from: the info lines name the thesis (Aug 7, 2026)
       ["Activision, Feb 2021", "2.46x", "Peak close $103.81"],
     ],
   );
-  // the boom's info: Take-Two with its date, League of Legends in the canon's guard words, Roblox's peak (no multiple)
-  const how = Object.fromEntries(boomHow().map((h) => [h.term, h.text]));
-  assert.match(how["2019, in a hole"], /Take-Two hit a two-year low of \$84\.41 in Feb 2019\./);
-  assert.match(how["2020, attention arrives"], /League of Legends Worlds 2020 set a record on Riot's own average minute audience metric, 23\.0M \(record at the time\)\./);
-  assert.match(how["2021, the boom"], /Roblox, which listed on Mar 10, 2021 at a \$45 reference, peaked at \$141\.60 on Nov 22, 2021\./);
-  assert.match(how["2021, the boom"], /4\.04x its \$52 IPO price \(computed from those two prices\)/);
   // the boom: steps 1 to 3 in order, 2019 (in a hole), 2020 (attention arrives), 2021 (the boom)
-  assert.deepEqual(
-    boomHow().map((h) => h.term),
-    ["Source", "2019, in a hole", "2020, attention arrives", "2021, the boom", "Chart"],
-  );
   assert.deepEqual(
     boomTable().map((r) => r[0]),
     ["Feb 2019", "Feb 12, 2019", "Feb 2019", "2019, mid-year", "2020, in five months", "2020", "Feb 12, 2021", "Nov 18, 2021", "Nov 22, 2021"],
@@ -767,15 +724,12 @@ test("shell: visible text runs are at most 6 words, except the one blockquote (t
 
 test("shell: the diagram's text equivalent, the disclosures and the keyboard", () => {
   const src = read(SECTION);
-  // an ordered list behind the list icon (a real summary button), the info disclosures, and both charts' table views
+  // an ordered list behind the list icon (a real summary button) and both charts' table views; no panel explains itself (Jesus, Dec 30, 2026)
   assert.match(
     src,
     /<details className="tv ac-list">\s*<summary className="p-tool" aria-label="Show as list"[^>]*>\s*<TableIcon \/>\s*<\/summary>\s*<div className="ac-lv">\s*<ol className="ac-ol">\s*\{list\.steps\.map\([\s\S]*?<\/ol>\s*\{\/\*[^*]*\*\/\}\s*<p className="ac-next">\s*<b>\{list\.next\.term\}<\/b> \{list\.next\.text\}\s*<\/p>/,
   );
-  assert.match(src, /how=\{<HowTo items=\{CYCLE_HOW\} \/>\}/);
-  assert.match(src, /how=\{<HowTo items=\{LAW_HOW\} \/>\}/);
-  assert.match(src, /how=\{<HowTo items=\{boomHow\(\)\} \/>\}/);
-  assert.match(src, /how=\{<HowTo items=\{proofHow\(\)\} \/>\}/);
+  assert.ok(!/<HowTo\b|\bhow=/.test(src));
   assert.equal(src.match(/<TableView\b/g).length, 2, "a table view for each chart");
   assert.match(src, /rows=\{boomTable\(\)\}/);
   assert.match(src, /rows=\{proofTable\(\)\}/);

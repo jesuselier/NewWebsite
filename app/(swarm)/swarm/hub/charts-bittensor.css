@@ -60,8 +60,8 @@
 .c-svg .tao-vol.on { fill: var(--viz-tick); }
 /* the USD or BTC switch (Dec 16, 2026: TAO vs BTC became TAO price's BTC view, charts/TaoView.tsx): in the header right
    after the title at every width, the hub's segmented control; where the header is too narrow for both (the smallest
-   phones) it wraps under the title. The header keeps the info and table icons' room with its padding at every width,
-   phones too (there the title's own margin keeps it, which would push the switch past the icons), and an age note goes
+   phones) it wraps under the title. The header keeps the table icon's room with its padding at every width,
+   phones too (there the title's own margin keeps it, which would push the switch past the icon), and an age note goes
    to the header's right end. Each view's box (.tao-v: .tao-p for USD, .tb-p for BTC, the two panels' classes before the
    merge) adds no box of its own, so the figure lays out as the panel's. */
 .tao-sw { display: flex; }
@@ -69,13 +69,13 @@
 .hub .bt-tao > .p-head { justify-content: flex-start; }
 .hub .bt-tao > .p-head > .p-meta { margin-left: auto; }
 @media (max-width: 640px) {
-  .hub .bt-tao > .p-head { padding-right: 112px; }
+  .hub .bt-tao > .p-head { padding-right: 58px; }
   .hub .bt-tao > .p-head > .p-title { margin-right: 0; }
 }
 /* the smallest phones (under 380 px): the switch's buttons as narrow as the section's other phone switches (9 px
    padding, still 44 px wide) and a 10 px gap after the title, so the switch stays on the title's row at 360 px (the fix
    review of Dec 16, 2026: it wrapped under the title below about 372 px, the header 46 px taller). From 340 px down it
-   wraps under the title, clear of the icons. */
+   wraps under the title, clear of the icon. */
 @media (max-width: 379px) {
   .hub .bt-tao > .p-head { column-gap: 10px; }
   .hub .bt-tao .tao-sw .seg button { min-width: 44px; padding: 0 9px; }
@@ -138,7 +138,7 @@
    cell is a button (logo or monogram, name, SN, a chevron) that opens the row's detail in a row under it. Changes are
    sign and colour only: up teal #35B4A7 (--viz-long), down the hub's coral text step (--viz-div-neg-3, as every down
    number on the hub: #C25E53 is under 4.5:1 for small text on the panel), 0.00% muted; the candles are --viz-up and
-   --viz-down. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .scr-more, .caret, .chg, .scr-off, .more) are
+   --viz-down. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .caret, .chg, .scr-off, .more) are
    in hub.css. */
 .scr-x { width: 100%; min-width: 1073px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
 /* rows trade places while somebody reads: the browser must not scroll after one of them */
@@ -684,8 +684,8 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
    Open, the rules in place under it at a footnote's size, each a short paragraph: its term, the number it leads with
    in ink, the rest muted, so it still reads as small print and scans by its numbers; three columns from a 1,100 px
    panel body, two from 640 px, one under it. Ink and muted only, no gold. A link to #shorts-limits lands its line
-   under the sticky bars, as a panel's head does. How to read this and the table view open under it with a rule
-   between, so their lists never run into its line or its rules (review, Dec 16) */
+   under the sticky bars, as a panel's head does. The table view opens under it with a rule between, so its rows never
+   run into its line or its rules (review, Dec 16) */
 .sh-lim { margin-top: 10px; }
 .sh-lim > summary {
   display: flex; align-items: center; width: fit-content; max-width: 100%; min-height: 32px;
@@ -844,6 +844,3 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
   .sh-wx tbody th { white-space: normal; }
   .sh-wx tbody th .sh-sn { white-space: nowrap; }
 }
-
-/* the wallet's own How to read this: the Subnet limits footnote's look, closed by default */
-.sh-wd .sh-lim { margin-top: 14px; }

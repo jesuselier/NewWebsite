@@ -20,8 +20,8 @@
 // NetworkRegisteredAt has a value at both blocks and it is the same value, and its pool is checked against the two
 // counters (lib/hub/subnetFlows.ts flowBetween, FLOW_CHECK_RAO): a day where more netuids miss than agree is a gap (a
 // runtime change, never shown as flow). In a day that stands, a netuid that misses still counts when its miss is at
-// most FLOW_OFF_PCT of its flow that day (`off`, named in How; Dec 16, 2026: shorts move a pool on neither counter,
-// subnetFlows.ts), else it is left out of that day (`failed`, named in How). Since the third fix round (Dec 16, 2026)
+// most FLOW_OFF_PCT of its flow that day (`off`; Dec 16, 2026: shorts move a pool on neither counter,
+// subnetFlows.ts), else it is left out of that day (`failed`). Since the third fix round (Dec 16, 2026)
 // the day blocks from SHORTS_FROM_BLOCK on hold the Lending books (hub-bt-net-day-v2; the blocks before keep v1, never
 // read again), and a day pair applies 1D and 7D's own rule (subnetFlows.ts classifyMiss, flowGuard): a subnet with a
 // position open at either day block counts whatever its miss (SN28's -800 τ day had been left out over a 64.8 τ miss
@@ -32,7 +32,7 @@
 // 0) is apart: its pool also grows by root claims booked on neither counter, and a day where that unbooked growth
 // passes ROOT_GAP_TAO (Sep 15 to 16, 2026: 172,163.8 TAO, a runtime reconciliation) is a gap on root's line, and the
 // window's Root TAO leaves that day out by the same rule (integration fixes, Dec 15, 2026: the 90D tile had counted
-// it, +363,102 TAO where the line and How left it out; +195,082 TAO without it). The flow counters were per-block counters reset every block until Jun 30, 2026: nothing before FLOWS_FROM_TS is ever
+// it, +363,102 TAO where the line left it out; +195,082 TAO without it). The flow counters were per-block counters reset every block until Jun 30, 2026: nothing before FLOWS_FROM_TS is ever
 // charted.
 //
 // Pure: data in, plain values out (rao as decimal strings in the entries, bigint sums, TAO numbers at the end); run-time
@@ -59,7 +59,7 @@ export const GENESIS_BLOCK = 1;
  * minted TAO into root's pool (migrate_fix_root_pot_shortfall). Not the only steps (review, Dec 15, 2026): from mid 2024
  * into 2026 the runtime ran migrate_init_total_issuance at every upgrade (subtensor's runtime Migrations: "so every
  * runtime upgrade tiny rounding errors ... are cleaned up"), so each upgrade recounted TotalIssuance; the archive shows
- * about +27,700 τ at runtime 297 to 298 and +58,400 τ at 298 to 301 (Aug 2025). Those are not marked (How says so).
+ * about +27,700 τ at runtime 297 to 298 and +58,400 τ at 298 to 301 (Aug 2025). Those are not marked.
  */
 export const SUPPLY_STEPS: readonly { before: number; after: number; kind: "recount" | "root mint" }[] = [
   { before: 2_848_978, after: 2_848_979, kind: "recount" },
@@ -544,8 +544,8 @@ export function seedPoints(): SupplyPoint[] {
 
 /**
  * The blocks the line wants up to `top` (the newest block the plan reads, head - NET_MARGIN, as netPlan): genesis,
- * every multiple of 216,000 from MONTHLY_FROM, and every step's two (review, Dec 15, 2026: with "below the head" How
- * read "46 of 47" for the 20 blocks after each new month, a block the plan does not read yet).
+ * every multiple of 216,000 from MONTHLY_FROM, and every step's two (review, Dec 15, 2026: with "below the head" the
+ * line wanted, for the 20 blocks after each new month, a block the plan does not read yet).
  */
 export function lineBlocks(top: number): { monthly: number[]; steps: number[] } {
   const monthly = [GENESIS_BLOCK];
@@ -602,42 +602,6 @@ export function supplyStepsAt(points: SupplyPoint[]): SupplyStepAt[] {
     if (before && after) out.push({ kind: s.kind, before, after, deltaTao: after.issuedTao - before.issuedTao });
   }
   return out;
-}
-
-/** A How line: a step in TotalIssuance that is not emission. */
-export type SupplyStep = { term: string; text: string };
-
-/**
- * The steps as How lines, to the tenth of a TAO: "Apr 29, 2024": "-943,052.4 τ, block 2,848,979, runtime 146
- * recount" (they replace the month-span lines of Dec 14: "May 2024: -743,400.7 τ, runtime 144 to 150" spanned the two
- * monthly points around the reset, a month of emission included).
- */
-export function supplySteps(points: SupplyPoint[]): SupplyStep[] {
-  return supplyStepsAt(points).map((s) => ({
-    term: fullDate(s.after.ts),
-    text: `${s.deltaTao < 0 ? "-" : "+"}${fmt(Math.abs(s.deltaTao), 1)} τ, block ${fmt(s.after.block, 0)}, ${s.after.spec !== null ? `runtime ${s.after.spec} ` : ""}${s.kind}`,
-  }));
-}
-
-/** 1,234,567.8 with `decimals` (no Intl: the server and the browser format alike). */
-function fmt(x: number, decimals: number): string {
-  const [i, f] = x.toFixed(decimals).split(".");
-  const g = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return f ? `${g}.${f}` : g;
-}
-
-/** The basket index's change since an entry: BetaIndexSnapshot stake_level now over then, minus 1 (null without both). */
-export function basketChange(now: { level: number } | null | undefined, then: NetDay | null | undefined): number | null {
-  if (!now || !then || !then.beta || !(now.level > 0)) return null;
-  const was = Number(BigInt(then.beta.bits)) / 2 ** 64;
-  return was > 0 ? now.level / was - 1 : null;
-}
-
-/** Root's pool and its share of all stake at an entry (null without both). */
-export function rootShareAt(d: NetDay | null | undefined): number | null {
-  if (!d || d.root === null || d.stake === null) return null;
-  const s = tao(d.stake);
-  return s > 0 ? tao(d.root) / s : null;
 }
 
 // ---------- Stake flow: day pairs and the 30D and 90D windows

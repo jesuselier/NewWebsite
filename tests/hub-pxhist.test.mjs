@@ -11,9 +11,9 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles } from "../lib/hub/candles.ts";
 import { DCA_RANGES, addMonths, dcaRangeOptions, dcaSeries, runDca, withEarly } from "../lib/hub/dca.ts";
-import { DCA_SOURCE, DCA_SOURCE_EARLY, dcaHow, dcaSource, dcaTable, dcaTiles, layoutDca } from "../lib/hub/charts/dca.ts";
+import { DCA_SOURCE, DCA_SOURCE_EARLY, dcaSource, dcaTable, dcaTiles, layoutDca } from "../lib/hub/charts/dca.ts";
 import { btcDays } from "../lib/hub/btcDaily.ts";
-import { TAO_BTC_RANGES, layoutTaoBtc, rangePoints, ratioDays, taoBtcAnswer, taoBtcHow, taoBtcSeries, taoBtcStats, taoBtcTable } from "../lib/hub/charts/taoBtc.ts";
+import { TAO_BTC_RANGES, layoutTaoBtc, rangePoints, ratioDays, taoBtcAnswer, taoBtcSeries, taoBtcStats, taoBtcTable } from "../lib/hub/charts/taoBtc.ts";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO } from "../lib/hub/taoEarly.ts";
 import { taoDec2 } from "./hub-bt-fixtures.mjs";
 
@@ -169,22 +169,12 @@ test("DCA: the 3M, 6M, 1Y and 2Y windows are exactly as before; ALL is the only 
   assert.equal(runDca(hl, now, { amount: 100, every: "week", range: "ALL" }).start, HL0);
 });
 
-test("DCA words on ALL: the source line, How's two price lines, the table caption and the tooltip say where the closes are from", () => {
+test("DCA words on ALL: the source line, the table caption and the tooltip say where the closes are from", () => {
   const r = runDca(joined, now, { amount: 100, every: "week", range: "ALL" });
   assert.equal(dcaSource(r), DCA_SOURCE_EARLY);
   assert.equal(DCA_SOURCE_EARLY, "MEXC spot, then Hyperliquid perp");
   assert.equal(dcaSource(null), DCA_SOURCE);
   for (const s of [DCA_SOURCE, DCA_SOURCE_EARLY]) assert.ok(words(s) <= 5 && !/[.!?]$/.test(s), s);
-  const how = dcaHow(r);
-  assert.deepEqual(how.map((h) => h.term), ["Schedule", "First buy", "Last buy", "Buy price", "Now", "Lump sum", "Fees", "Hyperliquid", "MEXC spot"]);
-  const by = Object.fromEntries(how.map((h) => [h.term, h.text]));
-  assert.equal(by.Schedule, "$100 every week, 1,370 days");
-  assert.equal(by["First buy"], "Mar 4, 2023 at $101.00");
-  assert.equal(by.Hyperliquid, "TAO perp daily closes from Feb 19, 2024");
-  assert.equal(by["MEXC spot"], "TAO/USDT daily closes to Feb 18, 2024");
-  for (const h of how) assert.ok(words(h.text) <= 8 && !/[–—]/.test(h.text), h.text);
-  // not on 1Y
-  assert.ok(!dcaHow(runDca(joined, now, { amount: 100, every: "week", range: "1Y" })).some((h) => /MEXC|Hyperliquid/.test(h.term)));
   for (const every of ["week", "day"]) {
     const c = dcaTable(runDca(joined, now, { amount: 100, every, range: "ALL" })).caption;
     assert.ok(c.endsWith("; MEXC spot closes to Feb 18, 2024, Hyperliquid's from Feb 19, 2024"), c);
@@ -294,26 +284,9 @@ test("TAO/BTC 200D average across the joint: the mean of the last 200 joined rat
   // before the seed the average started only on Sep 5, 2024 (Hyperliquid's 200th completed day)
   assert.equal(ratioDays(hlOnly)[198].avg, null);
   assert.equal(iso(ratioDays(hlOnly)[199].day), "2024-09-05");
-  // the high and low over every completed day are now the seed's, by hand
-  const hi = ratios.reduce((a, x) => (x.r > a.r ? x : a));
-  const lo = ratios.reduce((a, x) => (x.r < a.r ? x : a));
-  assert.equal(stats.high.day, hi.day);
-  assert.equal(stats.low.day, lo.day);
-  assert.equal(iso(hi.day), "2024-02-15");
-  assert.equal(iso(lo.day), "2023-05-15");
 });
 
-test("TAO/BTC words: ALL's span, How's two price lines, High and Low marked MEXC, the table caption; no dashes", () => {
-  const how = Object.fromEntries(taoBtcHow(days, stats).map((x) => [x.term, x.text]));
-  assert.equal(how.Hyperliquid, "TAO and BTC perps, UTC daily closes from Feb 19, 2024");
-  assert.equal(how["MEXC spot"], "TAO/USDT and BTC/USDT daily closes to Feb 18, 2024");
-  assert.equal(how.Prices, undefined);
-  assert.equal(how.High, "0.012916, Feb 15, 2024, MEXC");
-  assert.equal(how.Low, "0.0012473, May 15, 2023, MEXC");
-  assert.equal(how.Days, "1,369 since Mar 4, 2023");
-  for (const x of taoBtcHow(days, stats)) assert.ok(words(x.term) <= 3 && !/[–—]/.test(x.term + x.text), x.term);
-  // without the seed: the one Prices line, as before
-  assert.equal(Object.fromEntries(taoBtcHow(ratioDays(hlOnly), stats).map((x) => [x.term, x.text])).Prices, "Hyperliquid's TAO and BTC perpetuals, UTC daily closes");
+test("TAO/BTC words: ALL's span, the table caption; no dashes", () => {
   const t = taoBtcTable(rangePoints(days, stats, "ALL"), "ALL");
   assert.equal(
     t.caption,

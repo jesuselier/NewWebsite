@@ -44,12 +44,10 @@ import {
 import {
   WALLET_FOLD,
   WALLET_SHORTS_FOLD,
-  shortsHow,
   shortsRows,
   wallet30Rows,
   walletBar,
   walletDay,
-  walletHow,
   walletNowRows,
   walletShortRows,
   walletTao,
@@ -199,7 +197,7 @@ test("3 identity: Price move + Amount change + Shorts P&L = Change 30D for all 2
 
 // ---------- 4. The largest shorter, as the detail prints it
 
-test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shorts, How", () => {
+test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shorts", () => {
   const v = walletView(FX.answer, W1);
   assert.equal(walletDay(v), "Nov 16");
   const tiles = walletTiles(v);
@@ -264,17 +262,6 @@ test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shor
     ends: { text: "Dec 23, 2026" },
   });
   assert.deepEqual(sh.total, { value: "589.47", pnl: { text: "+3.72", tone: "up" }, collateral: "1,817.07" });
-  const how = walletHow(v);
-  assert.deepEqual(
-    how.map((h) => h.term),
-    ["Wallet", "Value", "Change 30D", "Price move", "Amount change", "Shorts P&L", "Deregistered", "New", "Under 0.01 τ"],
-  );
-  assert.equal(how[0].text, "The coldkey in full. Read at block 9,736,490 (Dec 16, 12:30 PM ET) and at block 9,520,499 (Nov 16, 12:22 PM ET), the day block 29 to 30 days back.");
-  assert.equal(
-    how[1].text,
-    "Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed. Beta basket and long positions are not counted. Dollars at the chain's own TAO price at each block: $190.50 then, $147.26 now.",
-  );
-  assert.equal(how[5].text, "The P&L column of its open shorts added up: the chain's quote for closing them now. Interest charged earlier is not in it.");
 });
 
 // ---------- 5. A new wallet
@@ -357,7 +344,7 @@ test("6 Root priced at 1 and never a price move; holdings under 0.01 τ are one 
   assert.equal(labelText(d30.rows.at(-1).label), "3 under 0.01 τ");
   // a wallet that dropped out of the answer
   assert.equal(walletView(SYN, "5Nope"), null);
-  // no 30D part: Value now and Shorts P&L, no 30D table, no 30D lines in How
+  // no 30D part: Value now and Shorts P&L, no 30D table
   const part = { ...SYN, complete: false, then: undefined, wallets: SYN.wallets.map((w) => ({ ...w, free: [null, w.free[1]] })) };
   const p = walletView(part, "5Syn");
   assert.ok(!p.has30 && p.change === null && p.priceMove === null && p.amountChange === null);
@@ -371,8 +358,6 @@ test("6 Root priced at 1 and never a price move; holdings under 0.01 τ are one 
   );
   assert.equal(walletTiles(p)[0].sub, "$17.4K");
   assert.equal(wallet30Rows(p, new Map()), null);
-  assert.deepEqual(walletHow(p).map((h) => h.term), ["Wallet", "Value", "Shorts P&L", "Under 0.01 τ"]);
-  assert.equal(walletHow(p)[0].text, "The coldkey in full. Read at block 9,736,490 (Dec 16, 12:30 PM ET).");
 });
 
 // ---------- 7. Decoding the archive's answers
@@ -465,7 +450,6 @@ test("8 a day block past the launch block reads the holders' shorts then; Shorts
   assert.ok(Math.abs(v.shortsPnl - (0.5 - 0.1)) < 1e-12);
   assert.ok(Math.abs(v.priceMove + v.amountChange + v.shortsPnl - v.change) < 1e-12);
   assert.ok(Math.abs(v.totalThen - (10 + 100 + 10 + 2 + 1.1)) < 1e-12, "the shorts' refund then counts in value then");
-  assert.match(walletHow(v).find((h) => h.term === "Shorts P&L").text, /less the same quote at the day block for the shorts open then/);
 });
 
 // ---------- 9. The head POST
@@ -732,8 +716,7 @@ test("14 the detail: owner buttons after hydration only, one hidden description,
   // the breakdown (the lazy chunk)
   assert.match(detail, /label="Holdings view"/);
   assert.match(detail, /className="sh-wbar" aria-hidden="true"/);
-  assert.match(detail, /<details className="sh-lim sh-whow">/);
-  assert.match(detail, /How to read this wallet/);
+  assert.ok(!/<details|How to read/.test(detail), "no fold of explanations (Jesus, Dec 30, 2026)");
   assert.match(table, /<OwnerButton w=\{r\.w\} text=\{r\.owner\} \/>/);
   assert.match(table, /<WalletRow key=\{r\.key\} w=\{r\.w\} n=\{r\.n\} more=\{more\}>/);
   assert.match(table, /<ShortWallets wallets=\{wallets\} rows=\{hosts\}>/);
@@ -742,7 +725,7 @@ test("14 the detail: owner buttons after hydration only, one hidden description,
 
 // ---------- 15. Copy
 
-test("15 copy: the new strings have no dash, no n/a, none of the banned phrases and no cadence; the panel's Owner line", () => {
+test("15 copy: the new strings have no dash, no n/a, none of the banned phrases and no cadence", () => {
   const strings = [];
   const add = (x) => {
     if (typeof x === "string") strings.push(x);
@@ -752,14 +735,12 @@ test("15 copy: the new strings have no dash, no n/a, none of the banned phrases 
   for (const a of [FX.answer, SYN]) {
     for (const w of a.wallets) {
       const v = walletView(a, w.k);
-      add([walletTiles(v), walletBar(v), walletNowRows(v, NAMES), wallet30Rows(v, NAMES), walletShortRows(v, NAMES), walletHow(v)]);
+      add([walletTiles(v), walletBar(v), walletNowRows(v, NAMES), wallet30Rows(v, NAMES), walletShortRows(v, NAMES)]);
     }
   }
   assert.ok(strings.length > 500);
   const jsx = (f) => [...read(f).matchAll(/>([^<>{}]+)</g), ...read(f).matchAll(/"([^"\n]*[A-Za-z][^"\n]*)"/g)].map((m) => m[1]);
   strings.push(...jsx(FILES.wallet), ...jsx(FILES.detail));
-  const owner = shortsHow(FX.built).find((h) => h.term === "Owner").text;
-  strings.push(owner);
   for (const s of strings) {
     assert.ok(!/[–—]/.test(s), s);
     assert.ok(!/\bn\/a\b/i.test(s), s);
@@ -767,15 +748,6 @@ test("15 copy: the new strings have no dash, no n/a, none of the banned phrases 
     assert.ok(!/\b\d+\s*(?:min|mins|minutes|seconds|s)\b(?! a block)|every (?:minute|hour|\d)|refresh/i.test(s) || /^[\w-]+$/.test(s), s);
     assert.ok(!/taostats/i.test(s), s);
   }
-  assert.equal(
-    owner,
-    "The coldkey that holds the short, its first and last 5 characters. The 10 holders with the most open short value open a breakdown of their wallet: what it holds now and how its value changed over 30 days.",
-  );
-  // fewer holders than 10: the line counts them; one holder
-  const two = { ...FX.built, shorts: FX.built.shorts.filter((s) => s.owner === W1 || s.owner === W2) };
-  assert.match(shortsHow(two).find((h) => h.term === "Owner").text, / The 2 holders with the most open short value open a breakdown/);
-  const one = { ...FX.built, shorts: FX.built.shorts.filter((s) => s.owner === W1) };
-  assert.match(shortsHow(one).find((h) => h.term === "Owner").text, / The holder opens a breakdown/);
 });
 
 // ---------- 16 to 20. Review fixes (Dec 16, 2026)
@@ -940,7 +912,6 @@ test("19 a wallet worth under 0.01 τ at the day block is New; wallet amounts ro
   const empty = walletView({ ...dust, wallets: [{ ...dust.wallets[0], free: [0, 20] }] }, "5Syn");
   assert.equal(walletTiles(empty)[1].sub, "Empty on Nov 17");
   assert.ok(!walletView({ ...dust, wallets: [{ ...dust.wallets[0], free: [0.01, 20] }] }, "5Syn").isNew);
-  assert.match(walletHow(v).find((h) => h.term === "New").text, /^A wallet that held nothing then, or under 0\.01 τ, shows New in place of a change\.$/);
   assert.equal(walletTao(999.995), "1,000");
   assert.equal(walletTao(999.994), "999.99");
   assert.equal(walletTao(-0.001), "0");

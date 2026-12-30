@@ -12,8 +12,8 @@
 import { compactAmount, direction, num, signedPct } from "../format.ts";
 import type { HistoryChange } from "../btHistory.ts";
 import type { BtShorts } from "../shorts.ts";
-import { SUBNET_STEPS, edgeWords, type HeatOptions, type HeatTile } from "./heatmap.ts";
-import { nameSn, nameSnText, type ShortsHowItem, type SubnetNames } from "./shorts.ts";
+import { SUBNET_STEPS, type HeatOptions, type HeatTile } from "./heatmap.ts";
+import { nameSn, nameSnText, type SubnetNames } from "./shorts.ts";
 
 /** One subnet as the server hands it to the figure (props travel twice, HTML and RSC: only what the tiles need). */
 export type ShortsMapItem = {
@@ -184,32 +184,4 @@ export function shortsMapAnswer(items: readonly ShortsMapItem[], side: MapSide):
       : `${num(order.length)} subnets with open longs sized by the TAO their longs lifted, ${num(total, 2)} TAO in all`;
   const most = side === "shorts" ? "most shorted" : "most longed";
   return `${what}, coloured by their ${MAP_WINDOW} price change: the ${most} is ${topName} at ${num(sizeOf(top, side), 2)} TAO; ${num(fell)} of ${num(known.length)} fell over ${MAP_WINDOW}.`;
-}
-
-/**
- * How to read the heatmap, for the panel's How list: what a tile's area and colour are, the Longs view's source when it
- * is offered (`longs`: the head block the longs were read at), and the phones' Other tile.
- */
-export function shortsMapHow(items: readonly ShortsMapItem[], longs: { block: number } | null): ShortsHowItem[] {
-  const sides = mapSides(items);
-  const out: ShortsHowItem[] = [
-    {
-      term: "Heatmap",
-      text: "One tile per shorted subnet, its area the TAO value of its open shorts (their Value added up; all of them together are Shorted value), so the largest tile is the most shorted subnet. A tile shows the subnet's number, its name and that TAO where they fit; the tooltip gives each one's.",
-    },
-    {
-      term: "Colour",
-      text: `The subnet's ${MAP_WINDOW} price change as the Subnet heatmap shows it at the page's last refresh: grey at 0.0%, coral down, teal up; lighter from ${edgeWords(MAP_STEPS)}. A short gains when the price falls.`,
-    },
-  ];
-  if (longs && sides.includes("longs")) {
-    const order = mapOrder(items, "longs");
-    const total = order.reduce((a, it) => a + it.longTao, 0);
-    out.push({
-      term: "Longs",
-      text: `Each subnet with open longs, by the TAO they lifted out of its pool: the chain's own total, at block ${num(longs.block)}. A buying long spends that TAO on the subnet's alpha at once. ${num(order.length)} ${order.length === 1 ? "subnet" : "subnets"}, ${num(total, 2)} τ in all.`,
-    });
-  }
-  out.push({ term: "Phones", text: `Tiles too small to see join one outlined Other tile, coloured by their ${MAP_WINDOW} change weighted by their TAO; their TAO added up shows on it where it fits, and in its tooltip. In Shorts it opens the table view.` });
-  return out;
 }

@@ -6,7 +6,7 @@
 // (tests/hub-bt-staking.test.mjs: root_share from get_subnet_emission_weights_v2, the runtime registration cost).
 // Pure: its only run-time import is the pure emit-to rule (the tests load it with Node's type stripping).
 import { emitsTo } from "./subnetFlows.ts";
-import type { BtGate, BtRegistration, BtRoles, BtRoot, BtStaking } from "./types";
+import type { BtGate, BtRoles, BtRoot, BtStaking } from "./types";
 
 export const BLOCKS_PER_DAY = 7200;
 /** A subnet registered within this many blocks of the snapshot (30 days of 12 s blocks) counts as new. */
@@ -185,11 +185,6 @@ export function lockCost(i: { last: bigint; min: bigint; lastReg: bigint; lockIn
   if (cost < i.min) cost = i.min;
   const floorBlocks = cost <= i.min ? 0 : perBlock > BigInt(0) ? Number((cost - i.min + perBlock - BigInt(1)) / perBlock) : null;
   return { cost, perBlock, interval, floorBlocks };
-}
-
-/** Blocks until the next subnet may register (NetworkRateLimit after the last registration), 0 when it may now. */
-export function windowBlocks(r: BtRegistration, block: number): number | null {
-  return r.nextWindowBlock === null ? null : Math.max(0, r.nextWindowBlock - block);
 }
 
 /**

@@ -1,17 +1,17 @@
 // Stake flow (Dec 14, 2026, PLAN 3.7, addendum "From P3"): is staked TAO moving into subnets, out of them, or onto root?
 // 1D and 7D from the screener's 10-minute archive read (hub-bt-recent-v9, lib/hub/subnetFlows.ts: each subnet's
 // SubnetTaoFlow over the window, the pool check a guard on the counters with runtime 508's pool tax added back, a subnet
-// whose pool a short moved counted and named, plus the window's chain flow and root change); 30D and 90D
+// whose pool a short moved counted, plus the window's chain flow and root change); 30D and 90D
 // from the archive's day blocks (hub-bt-net-day-v1, v2 with the Lending books from shorting on; the committed seed
 // first, lib/hub/netDaySeed.ts; lib/hub/supply.ts latestFlowWindow: the 30 or 90 day pairs ending at the newest day
 // block, a missing day a gap, never filled in; each day checked by 1D and 7D's own rule since Dec 16, 2026). The
 // views, the tiles' text, the two charts (the 8 largest inflows and outflows as diverging bars; daily bars of net
-// subnet flow with root's daily change as a line), the table and How to read this. Never gold: inflows in the long token, outflows in the short token, root in the first categorical token.
+// subnet flow with root's daily change as a line) and the table. Never gold: inflows in the long token, outflows in the short token, root in the first categorical token.
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out. No React, no DOM; run-time imports only
 // from the hub's pure modules by .ts path.
-import { num, share, signedAmount, signedCompactUsd, utcDay, etTime } from "../format.ts";
-import { FLOWS_FROM_TS, ROOT_GAP_TAO, latestFlowWindow, rootShareAt, tao, type BtNet, type FlowDay } from "../supply.ts";
-import { SHORTS_FROM_BLOCK, flowsOn, lendingOf, leftOutOf, offOf, type SubnetFlows, type WindowTaxSum } from "../subnetFlows.ts";
+import { num, share, signedAmount, signedCompactUsd, utcDay } from "../format.ts";
+import { FLOWS_FROM_TS, latestFlowWindow, type BtNet, type FlowDay } from "../supply.ts";
+import { flowsOn, type SubnetFlows } from "../subnetFlows.ts";
 import { axisNum, linTicks, linear, tickCountFor } from "../viz/scale.ts";
 import { barPath, fitText, linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
@@ -29,7 +29,7 @@ export type FlowTable = { caption: string; columns: { label: string; numeric?: b
 
 /**
  * One window, ready for the browser: totals (null when the window is not whole: the browser then never offers it,
- * charts/StakeFlow.tsx), the chart's data, the table and How to read this.
+ * charts/StakeFlow.tsx), the chart's data and the table.
  */
 export type StakeFlowView = {
   win: FlowWin;
@@ -50,11 +50,7 @@ export type StakeFlowView = {
   /** 30D and 90D: one entry a day pair, oldest first (a gap's values are null). */
   days: FlowDay[] | null;
   table: FlowTable;
-  how: { term: string; text: string }[];
 };
-
-/** The snapshot's totals the views need: root's pool and all stake now (TAO; null when unknown). */
-export type FlowRootNow = { rootTao: number; stakeTao: number | null } | null;
 
 /** "+7,656", "-11,205": a signed whole TAO amount. */
 export function signedTao(x: number): string {
@@ -76,82 +72,9 @@ export function topBars(flows: { netuid: number; tao: number }[], names: Map<num
 }
 
 /**
- * Root TAO from the first 30D day block to the snapshot, and root's share of stake now and then (How lines). Not the
- * 30D tile: that one ends at the last day block; this one runs to now, so it is named for it.
- */
-function rootLines(net: BtNet | null, root: FlowRootNow): { term: string; text: string }[] {
-  if (!root) return [];
-  const from = net && net.d30.length ? net.d30[0] : null;
-  const then = net && from !== null ? net.days.find((d) => d.block === from) : undefined;
-  const nowShare = root.stakeTao !== null && root.stakeTao > 0 ? root.rootTao / root.stakeTao : null;
-  const thenShare = rootShareAt(then);
-  const items: { term: string; text: string }[] = [];
-  if (from === null) return items;
-  items.push({ term: "Root TAO to now", text: then && then.root !== null ? `${signedTao(root.rootTao - tao(then.root))} τ since block ${num(from)}` : `n/a, block ${num(from)} not read yet` });
-  items.push({ term: "Root share", text: `${share(nowShare, 2)} now, ${share(thenShare, 2)} at block ${num(from)}` });
-  return items;
-}
-
-const FLOW_WORDS = { term: "Flow", text: "stake in minus stake out, τ; not price" };
-/** How's term for the subnets counted with no position open although their pool missed (subnetFlows.ts offCounts). */
-const OFF_SMALL = "Pool off, under 1 τ or 1% of flow";
-
-/**
- * Shorts (Lending pallet, live since Dec 15, 2026, block SHORTS_FROM_BLOCK): a short's lift and sale (and its close)
- * move its subnet's pool and book neither counter (subtensor v507), so that pool can miss the check while the subnet's
- * stake flow stays exact (lib/hub/subnetFlows.ts). Never counted as stake. Said only for a window that reaches shorting
- * and has a subnet whose pool missed.
- */
-const SHORTS_TEXT = "a short's lift and sale can move its subnet's pool on neither counter: not stake, not counted";
-
-/** "SN28, SN35, SN50": netuids as the page names subnets. */
-function snList(netuids: number[]): string {
-  return netuids.map((n) => `SN${n}`).join(", ");
-}
-
-/** Said after the pool check's count when the window holds blocks the pool tax burned in (runtime 508, Dec 16, 2026). */
-const AFTER_TAX = " after the pool tax";
-
-/**
- * 1D or 7D's pool check: "every compared subnet within 0.05 τ", "123 of 138 within 0.05 τ" (with AFTER_TAX when the
- * window holds taxed blocks), or, when its guard did not hold (most subnets with no short on the books missed: the
- * counters are off), that no flows are shown; when the pool tax's rate is not known for the window, that instead.
- */
-function poolCheckText(ok: boolean, checked: boolean, check: { compared: number; within: number } | null, tax?: WindowTaxSum | null): string {
-  if (!checked) return "not run, the window's blocks did not load";
-  if (tax === null) return "pool tax rate not known for the window, no flows shown";
-  const after = tax ? AFTER_TAX : "";
-  if (!check) return ok ? `every compared subnet within 0.05 τ${after}` : "counters off, no flows shown";
-  if (!check.compared) return "no subnet to compare, no flows shown";
-  const part = ok && check.within === check.compared ? "every compared subnet within 0.05 τ" : `${num(check.within)} of ${num(check.compared)} within 0.05 τ`;
-  return ok ? `${part}${after}` : `${part}${after}, counters off, no flows shown`;
-}
-
-/** The pool tax's yearly rate: "18%", "18.5%". */
-function taxRate(bps: number): string {
-  return share(bps / 10_000, bps % 100 === 0 ? 0 : bps % 10 === 0 ? 1 : 2);
-}
-
-/**
- * How's Pool tax line: the modelled tax over the counted pools (TAO, as a pool change), its yearly rate, and the first
- * taxed block when the window starts before it: "-596 τ on the subnets compared, 18% a year from block 9,737,501". The
- * subnets compared only (Dec 17, 2026): Supply and halving's 1D burn is the same window over every pool, so the two
- * differ by the pools the check left out, and the line says whose tax it is.
- */
-function taxLine(tax: WindowTaxSum, startBlock: number): { term: string; text: string } {
-  return { term: "Pool tax", text: `${signedTao(-tax.tao)} τ on the subnets compared, ${taxRate(tax.bps)} a year${tax.from > startBlock + 1 ? ` from block ${num(tax.from)}` : ""}` };
-}
-
-/** "143", or "156, 1 with no flow": so In's and Out's subnet counts add up to it. */
-function comparedText(flows: number[]): string {
-  const flat = flows.filter((x) => x === 0).length;
-  return flat ? `${num(flows.length)}, ${num(flat)} with no flow` : num(flows.length);
-}
-
-/**
  * 1D or 7D from the screener's read: every subnet counted in the window (registered before it started; its pool within
- * 0.05 τ, moved by a short on the books, or off by at most 1 τ or 1% of its flow, each of those named in How); a subnet the
- * check left out is in no number, bar or table row, and How names it. The flow totals are null only when the window
+ * 0.05 τ, moved by a short on the books, or off by at most 1 τ or 1% of its flow); a subnet the
+ * check left out is in no number, bar or table row. The flow totals are null only when the window
  * does not show (flowsOn false: not read, its start block missing, or its counters off); Root TAO comes with any window
  * that was read. The table shows the other window's flow too when that one has flows: "new" for a subnet registered
  * after that window started (the screener's word), an empty cell for a value the read did not have or a subnet that
@@ -160,10 +83,7 @@ function comparedText(flows: number[]): string {
 export function recentView(
   win: "1D" | "7D",
   flows: SubnetFlows | null,
-  headTs: number | null,
   subnets: { netuid: number; name: string; poolTao: number; registeredAt: number }[] | null,
-  root: FlowRootNow,
-  net: BtNet | null,
 ): StakeFlowView {
   const key = win === "1D" ? "d1" : "w1";
   const on = flowsOn(flows, key);
@@ -176,37 +96,11 @@ export function recentView(
   const sums = flows && flows.sums ? flows.sums[key] : null;
   const start = flows ? (win === "1D" ? flows.from : flows.week) : null;
   const ok = on && list.length > 0;
-  const checked = !!(flows && start && sums);
-  const out = checked ? leftOutOf(flows, key) : [];
-  const offs = checked ? offOf(flows, key) : [];
-  const lend = checked ? lendingOf(flows, key) : [];
-  const check = checked && flows && flows.check ? flows.check[key] : null;
   const netT = ok ? list.reduce((s, f) => s + f.tao, 0) : null;
   const ins = list.filter((f) => f.tao > 0);
   const outs = list.filter((f) => f.tao < 0);
   const proto = ok && sums ? sums.protoTao : null;
-  const fresh = start && subnets ? subnets.filter((s) => s.registeredAt > start.block).length : null;
   const rows = [...list].sort((a, b) => b.tao - a.tao || a.netuid - b.netuid);
-  const how: { term: string; text: string }[] = [];
-  if (start && flows) {
-    how.push({ term: "Window", text: `block ${num(start.block)} to ${num(flows.head)}` });
-    if (headTs !== null) how.push({ term: "Times", text: `${etTime(start.ts)} to ${etTime(headTs)}` });
-  }
-  how.push(FLOW_WORDS);
-  if (ok) how.push({ term: "Subnets compared", text: comparedText(list.map((f) => f.tao)) });
-  if (fresh !== null) how.push({ term: "New subnets", text: `${num(fresh)} registered after the start, not compared` });
-  const tax = checked && sums ? sums.tax : undefined;
-  how.push({ term: "Pool check", text: poolCheckText(ok, checked, check, tax) });
-  if (ok && tax && start) how.push(taxLine(tax, start.block));
-  // the subnets whose pool missed: counted with a Lending position open at either end, or a miss under 1 τ or 1% of
-  // the flow; left out otherwise
-  const offOpen = offs.filter((n) => lend.includes(n));
-  const offSmall = offs.filter((n) => !lend.includes(n));
-  if (ok && offOpen.length) how.push({ term: "Pool off, position open", text: `${snList(offOpen)}; counted` });
-  if (ok && offSmall.length) how.push({ term: OFF_SMALL, text: `${snList(offSmall)}; counted` });
-  if (ok && out.length) how.push({ term: "Left out", text: `${snList(out)}: pool off by over 1 τ and 1% of the flow, no position open` });
-  if (ok && (offs.length || out.length) && flows && flows.head >= SHORTS_FROM_BLOCK) how.push({ term: "Shorts", text: SHORTS_TEXT });
-  how.push(...rootLines(net, root));
   // the flow columns: this window's, and the other one's when it passed its own check
   const cols = (["d1", "w1"] as const).filter((k) => k === key || flowsOn(flows, k));
   const cell = (netuid: number, v: number | null, k: "d1" | "w1"): string => {
@@ -237,7 +131,6 @@ export function recentView(
         pools.has(f.netuid) ? num(pools.get(f.netuid) as number) : "",
       ]),
     },
-    how,
   };
 }
 
@@ -245,59 +138,14 @@ export function recentView(
  * 30D or 90D from the day blocks (lib/hub/supply.ts latestFlowWindow): the 30 or 90 day pairs ending at the newest day
  * block (while that one waits for the archive, the whole window a day earlier). The daily bars and root line always
  * (gaps where an entry is missing or a day is a gap); the totals and the table only when the window is whole (else
- * null and no rows: the browser never offers the window, How says how many day blocks are in).
+ * null and no rows: the browser never offers the window).
  */
-export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { netuid: number; name: string }[] | null, root: FlowRootNow): StakeFlowView {
+export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { netuid: number; name: string }[] | null): StakeFlowView {
   const names = new Map((subnets ?? []).map((s) => [s.netuid, s.name]));
   const planned = net ? (win === "30D" ? net.f30 : net.f90) : [];
   const w = latestFlowWindow(planned, net ? net.days : []);
   const blocks = w.blocks;
   const ok = w.complete;
-  const how: { term: string; text: string }[] = [];
-  if (blocks.length > 1) {
-    how.push({ term: "Window", text: `block ${num(blocks[0])} to ${num(blocks[blocks.length - 1])}, ${num(w.pairs)} days` });
-    if (w.from && w.to && w.from.block === blocks[0] && w.to.block === blocks[blocks.length - 1]) how.push({ term: "Times", text: `${etTime(w.from.ts)} to ${etTime(w.to.ts)}` });
-  }
-  if (w.behind !== null) {
-    how.push(
-      w.behindDays > 1
-        ? { term: "Newest day blocks", text: `${num(w.behindDays)} up to ${num(w.behind)}, not read yet` }
-        : { term: "Newest day block", text: `${num(w.behind)}, not read yet` },
-    );
-  }
-  how.push({ term: "Day blocks in", text: `${num(w.daysIn)} of ${num(blocks.length)}` });
-  if (w.pairsOk > 0) {
-    how.push({ term: "Days compared", text: `${num(w.pairsOk)} of ${num(w.pairs)}` });
-    const offDays = w.offBy.reduce((s, x) => s + x.days, 0);
-    const missDays = w.leftOut + offDays;
-    const after = w.tax ? AFTER_TAX : "";
-    how.push({ term: "Pool check", text: missDays ? `${num(missDays)} subnet ${missDays === 1 ? "day" : "days"} over 0.05 τ${after}` : `every compared subnet within 0.05 τ${after}` });
-    if (ok && w.tax) how.push(taxLine(w.tax, blocks[0]));
-    const byDays = (list: { netuid: number; days: number }[]) => list.map((x) => `SN${x.netuid} ${num(x.days)} ${x.days === 1 ? "day" : "days"}`).join(", ");
-    // each subnet counted on some day although its pool missed (a position open at either day block, as 1D and 7D;
-    // else a miss under 1 τ or 1% of the day's flow), and each left out (its flow on those days in no number)
-    const openDays = new Map(w.openBy.map((x) => [x.netuid, x.days]));
-    const small = w.offBy.map((x) => ({ netuid: x.netuid, days: x.days - (openDays.get(x.netuid) ?? 0) })).filter((x) => x.days > 0);
-    if (w.openBy.length) how.push({ term: "Pool off, position open", text: `${byDays(w.openBy)}; counted` });
-    if (small.length) how.push({ term: OFF_SMALL, text: `${byDays(small)}; counted` });
-    if (w.leftOutBy.length) how.push({ term: "Left out", text: `${byDays(w.leftOutBy)}: pool off by over 1 τ and 1% of the day's flow, no position open` });
-    const end = blocks.length ? blocks[blocks.length - 1] : 0;
-    if (missDays && end >= SHORTS_FROM_BLOCK) how.push({ term: "Shorts", text: SHORTS_TEXT });
-  }
-  how.push(FLOW_WORDS);
-  // the window's counts only when it is whole (a partial window's counts would read as the window's)
-  if (ok) {
-    how.push({ term: "Subnets compared", text: comparedText(w.subnets.map((x) => x.tao)) });
-    how.push({ term: "New in window", text: `${num(w.newSubnets)}, counted from their registration` });
-    if (w.replaced) how.push({ term: "Replaced in window", text: `${num(w.replaced)} ${w.replaced === 1 ? "netuid" : "netuids"}, old and new subnet apart` });
-    // each root gap day with root's change that day, left out of the Root TAO tile as it is off root's line
-    const gaps = w.rootGapDays.map((g) => `${utcDay(g.ts)} ${signedTao(g.tao)} τ`).join(", ");
-    how.push({
-      term: "Root gaps",
-      text: w.rootGaps ? `${num(w.rootGaps)} ${w.rootGaps === 1 ? "day" : "days"} over ${num(ROOT_GAP_TAO)} τ unbooked, left out: ${gaps}` : `0 days over ${num(ROOT_GAP_TAO)} τ unbooked`,
-    });
-  }
-  how.push(...rootLines(net, root));
   const pools = ok && w.pools !== null ? w.pools : null;
   const span = blocks.length ? `, block ${num(blocks[0])} to ${num(blocks[blocks.length - 1])}` : "";
   return {
@@ -327,34 +175,22 @@ export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { net
           ])
         : [],
     },
-    how,
   };
 }
 
-/**
- * The four views, server side. While 30D or 90D is not whole (a cold cache filling, about 25 minutes), 1D and 7D's How
- * says how many of the day blocks are in.
- */
+/** The four views, server side. */
 export function stakeFlowViews(input: {
   flows: SubnetFlows | null;
-  headTs: number | null;
   subnets: { netuid: number; name: string; poolTao: number; registeredAt: number }[] | null;
-  root: FlowRootNow;
   net: BtNet | null;
 }): Record<FlowWin, StakeFlowView> {
-  const { flows, headTs, subnets, root, net } = input;
-  const views: Record<FlowWin, StakeFlowView> = {
-    "1D": recentView("1D", flows, headTs, subnets, root, net),
-    "7D": recentView("7D", flows, headTs, subnets, root, net),
-    "30D": windowView("30D", net, subnets, root),
-    "90D": windowView("90D", net, subnets, root),
+  const { flows, subnets, net } = input;
+  return {
+    "1D": recentView("1D", flows, subnets),
+    "7D": recentView("7D", flows, subnets),
+    "30D": windowView("30D", net, subnets),
+    "90D": windowView("90D", net, subnets),
   };
-  if (net && net.f90.length && (!views["30D"].ok || !views["90D"].ok)) {
-    const have = new Set(net.days.map((d) => d.block));
-    const line = { term: "30D and 90D", text: `${num(net.f90.filter((b) => have.has(b)).length)} of ${num(net.f90.length)} day blocks in` };
-    for (const k of ["1D", "7D"] as const) views[k].how.push(line);
-  }
-  return views;
 }
 
 /**
@@ -664,7 +500,7 @@ function dayCols(days: FlowDay[]): FlowDayCols {
  * The views for the page (Dec 20, 2026): each daily window's days as columns (dayCols: net, inflow, outflow, root and
  * root gaps to six significant digits where the chart reads the same), and 30D as the last days of 90D whenever they
  * are the same days (both windows end at the newest day block) and draw the same. Everything else as it is: the totals,
- * the bars, the table and How to read this (the tiles' TAO and their live dollars come from the totals, at full
+ * the bars and the table (the tiles' TAO and their live dollars come from the totals, at full
  * precision). The browser turns it back with stakeFlowFromWire.
  */
 export function stakeFlowWire(views: Record<FlowWin, StakeFlowView>): StakeFlowWire {

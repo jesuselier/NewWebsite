@@ -26,7 +26,7 @@ const BUSY_MS = 30_000;
  *   the tab is hidden or the browser is offline, and each ask first checks the page answers (a HEAD request to our own
  *   origin): a refresh whose request fails makes Next load the whole page again, which offline would be the browser's
  *   error page. When the HEAD's Age shows the CDN still holds the copy on screen, nothing is downloaded (sameCopy). React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'
- *   toggles, open tables and How to read this, tooltips, the scroll position).
+ *   toggles, open tables, tooltips, the scroll position).
  * - Between those refreshes the fast numbers follow the market: the live poller (livePoll.ts) asks our own live
  *   endpoint about every 9 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
  *   and the panels redraw their prices, changes and colours from it (lib/hub/live.ts); sizes and orders wait for the

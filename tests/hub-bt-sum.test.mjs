@@ -327,7 +327,7 @@ test("Subnet vol 24H: the tile is the screener's Vol 24H column added up, a subn
   assert.deepEqual(subnetVolume([{ vol24h: 2 }, { vol24h: Number.NaN }, { vol24h: 3.5 }]), { tao: 5.5, n: 2 });
 });
 
-test("Subnet vol 24H in the panel: the screener's own rows, a fourth tile, $ live at the page's TAO price, How lines", () => {
+test("Subnet vol 24H in the panel: the screener's own rows, a fourth tile, $ live at the page's TAO price", () => {
   const read = (p) => readFileSync(new URL(`../app/(swarm)/swarm/hub/_components/${p}`, import.meta.url), "utf8");
   const section = read("BittensorSection.tsx");
   assert.ok(section.includes("<SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />"));
@@ -342,7 +342,6 @@ test("Subnet vol 24H in the panel: the screener's own rows, a fourth tile, $ liv
   assert.ok(live.includes("const usd = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, useLiveMids());"));
   // at most five tiles: Now, 1D change, 30D change and this one; four in a row on a desktop, two by two on phones
   const tiles = live.slice(live.indexOf("export function SumTiles("), live.indexOf("export function SumLegend("));
-  assert.ok(live.includes('{ term: "Subnet vol 24H", text: `the screener\'s Vol 24H added up, ${num(vol.n)} subnets, archive blocks ${num(vol.from)} to ${num(vol.head)}; $ at the TAO price, live` }'));
   assert.deepEqual([...tiles.matchAll(/\blabel: "([^"]+)"/g)].map((m) => m[1]), ["Now", "1D change", "30D change", "Subnet vol 24H"]);
   const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
   assert.ok(css.includes('.sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }'));

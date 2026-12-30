@@ -12,7 +12,6 @@ import {
   AVG_RANGES,
   SOURCE_EARLY,
   TAO_SOURCE,
-  averagesNow,
   isEarly,
   layoutTaoPrice,
   rangeSpan,
@@ -21,7 +20,6 @@ import {
   taoAverages,
   taoRange,
   taoSource,
-  taoSourceLines,
   taoTableCaption,
   taoTableRows,
   taoTiles,
@@ -40,7 +38,6 @@ import {
   taoBtcSeries,
   taoBtcSource,
   taoBtcStats,
-  taoBtcHow,
   taoBtcTable,
 } from "../lib/hub/charts/taoBtc.ts";
 import { DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
@@ -173,13 +170,11 @@ test("TAO price 50D and 200D across the joint: the mean of the last 50 or 200 co
   // before the seed Hyperliquid's first 200D was Sep 5, 2024; now Feb 19, 2024 already has one
   assert.equal(hlAvgs.d200[198], null);
   assert.equal(iso(candles[199][0]), "2024-09-05");
-  // the averages now, the cross and now against the 200D: the last days', Hyperliquid's, unchanged
-  assert.deepEqual(averagesNow(all, avgs, true, markPx), averagesNow(candles, hlAvgs, true, markPx));
-  const now = averagesNow(all, avgs, true, markPx);
-  assert.deepEqual([now.d50.toFixed(4), now.d200.toFixed(5), iso(now.cross.t), now.cross.under, (now.vs200 * 100).toFixed(1)], ["223.9384", "231.77685", "2026-11-26", true, "-20.5"]);
+  // the averages today: the last days', Hyperliquid's, unchanged
+  assert.deepEqual([avgs.d50.at(-1).toFixed(4), avgs.d200.at(-1).toFixed(5)], ["223.9384", "231.77685"]);
 });
 
-test("TAO price ALL table and words: MEXC's rows by hand, new before 50 or 200 closes, the caption, How's source lines", () => {
+test("TAO price ALL table and words: MEXC's rows by hand, new before 50 or 200 closes, the caption, the source line", () => {
   const rows = taoTableRows(all, "ALL", true, avgs);
   assert.equal(rows.length, 1370);
   const oldest = [...rows].reverse();
@@ -201,13 +196,7 @@ test("TAO price ALL table and words: MEXC's rows by hand, new before 50 or 200 c
   assert.equal(taoSource(sliceRange(candles, "ALL"), null), TAO_SOURCE);
   assert.equal(rangeSpan(sliceRange(all, "ALL"), "ALL", h0), "since Mar 4, 2023");
   assert.equal(rangeSpan(sliceRange(candles, "ALL"), "ALL", null), "since it listed on Hyperliquid");
-  // How to read this: Hyperliquid's and MEXC's lines with their spans (as TAO vs BTC's), one Prices line without the seed
-  assert.deepEqual(taoSourceLines(all, h0), [
-    { term: "Hyperliquid", text: "TAO perp, UTC daily candles and volume from Feb 19, 2024" },
-    { term: "MEXC spot", text: "TAO/USDT, UTC daily candles and volume to Feb 18, 2024" },
-  ]);
-  assert.deepEqual(taoSourceLines(candles, null), [{ term: "Prices", text: "Hyperliquid's TAO perpetual, UTC daily candles and volume" }]);
-  for (const s of [taoTableCaption(all, "ALL", true, h0), taoAnswer(all, "ALL", h0), ...taoSourceLines(all, h0).map((x) => x.text)]) assert.ok(!/[–—]/.test(s), s);
+  for (const s of [taoTableCaption(all, "ALL", true, h0), taoAnswer(all, "ALL", h0)]) assert.ok(!/[–—]/.test(s), s);
 });
 
 test("TAO price 30D, 90D and 1Y are exactly as before: only ALL reaches the seed", () => {
@@ -288,19 +277,12 @@ test("TAO vs BTC: 30D draws no 200D (no line, no crosshair row, no table column)
   assert.equal(taoBtcSource([]), TAO_BTC_SOURCE);
 });
 
-test("How's Days: the same count in both panels, completed days since Mar 4, 2023 (today's open candle is TAO price's last one open)", () => {
+test("the same days in both panels: completed days since Mar 4, 2023 (today's open candle is TAO price's last one open)", () => {
   // the browser review of rel7 (Dec 15, 2026) read 1,383 on TAO price against 1,382 on TAO vs BTC for the same span
-  const ratioHow = Object.fromEntries(taoBtcHow(days, stats).map((x) => [x.term, x.text]));
   assert.equal(all.length - 1, days.length, "every completed TAO candle has its ratio day on the fixture");
-  assert.equal(ratioHow.Days, `${(all.length - 1).toLocaleString("en-US")} since Mar 4, 2023`);
-  const price = read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx");
-  assert.match(price, /const done = candles\.length - \(partial \? 1 : 0\);/);
-  assert.match(price, /\.\.\.\(done > 0\n\s+\? \[\n\s+\{\n\s+term: "Days",/);
-  assert.match(price, /<span className="num">\{num\(done\)\}<\/span> since \{utcDate\(candles\[0\]\[0\]\)\}/);
-  assert.match(price, /\{ term: "Range", text: `\$\{num\(n\)\} days\$\{partial \? ", last one open" : ""\}` \}/);
 });
 
-test("the two panels' markup: tiles, then the key row (key, source line, range toggle), chart, phone toggle, How and table", () => {
+test("the two panels' markup: tiles, then the key row (key, source line, range toggle), chart, phone toggle, table", () => {
   const price = read("app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx");
   const ratio = read("app/(swarm)/swarm/hub/_components/charts/TaoBtc.tsx");
   const order = (src, marks) => {
@@ -308,8 +290,8 @@ test("the two panels' markup: tiles, then the key row (key, source line, range t
     assert.ok(at.every((x) => x >= 0), marks.filter((m, i) => at[i] < 0).join(", "));
     for (let i = 1; i < at.length; i++) assert.ok(at[i] > at[i - 1], `${marks[i - 1]} before ${marks[i]}`);
   };
-  order(price, ['<div className="c-top">', '<div className="c-bar tao-bar" data-avg={lines ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoSource(slice, h0)} words={[SOURCE_EARLY, TAO_SOURCE]} />", '<div className="ctrls tao-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tao-ctl-under">{seg}</div>', "how={<HowTo items={how} />}"]);
-  order(ratio, ['<div className="c-top">', '<div className="c-bar tb-bar" data-avg={avg ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoBtcSource(points)} words={[SOURCE_EARLY, TAO_BTC_SOURCE]} />", '<div className="ctrls tb-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tb-ctl-under">{seg}</div>', "how={<HowTo items={how} />}"]);
+  order(price, ['<div className="c-top">', '<div className="c-bar tao-bar" data-avg={lines ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoSource(slice, h0)} words={[SOURCE_EARLY, TAO_SOURCE]} />", '<div className="ctrls tao-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tao-ctl-under">{seg}</div>', "<ChartMore", "<TableView"]);
+  order(ratio, ['<div className="c-top">', '<div className="c-bar tb-bar" data-avg={avg ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoBtcSource(points)} words={[SOURCE_EARLY, TAO_BTC_SOURCE]} />", '<div className="ctrls tb-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tb-ctl-under">{seg}</div>', "<ChartMore", "<TableView"]);
   // one range for the panel's two views since Dec 16, 2026 (charts/TaoView.tsx): each view shows the one it is given
   assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoView.tsx"), /useState<TaoRange>\(TAO_DEFAULT_RANGE\)/);
   for (const src of [price, ratio]) {

@@ -244,16 +244,14 @@ test("render from today's seed alone (the build's prerender, an empty Data Cache
   const plan = netPlan(M.head);
   const days = seed().days;
   const net = { head: M.head, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days };
-  const views = stakeFlowViews({ flows: null, headTs: null, subnets: null, root: null, net });
+  const views = stakeFlowViews({ flows: null, subnets: null, net });
   const by = new Map(days.map((d) => [d.block, d]));
   for (const [win, blocks] of [["30D", plan.f30], ["90D", plan.f90]]) {
     const v = views[win];
     assert.equal(v.ok, true, win);
-    const how = Object.fromEntries(v.how.map((h) => [h.term, h.text]));
-    assert.equal(how["Day blocks in"], `${blocks.length} of ${blocks.length}`);
-    assert.equal(how["Days compared"], `${blocks.length - 1} of ${blocks.length - 1}`);
-    assert.ok(!("Newest day block" in how) && !("Newest day blocks" in how) && !("Left out" in how), win);
-    assert.equal(how["Window"], `block ${blocks[0].toLocaleString("en-US")} to 9,734,400, ${blocks.length - 1} days`);
+    const w = latestFlowWindow(blocks, days);
+    assert.deepEqual([w.daysIn, w.pairs, w.pairsOk], [blocks.length, blocks.length - 1, blocks.length - 1]);
+    assert.deepEqual([w.behind, w.leftOut, w.from.block, w.to.block], [null, 0, blocks[0], 9_734_400], win);
     // the net flow is every subnet's, day by day, to the rao
     let sum = 0n;
     for (let i = 1; i < blocks.length; i++) sum += allFlow(by.get(blocks[i - 1]), by.get(blocks[i]));
@@ -266,28 +264,25 @@ test("render from today's seed alone (the build's prerender, an empty Data Cache
   assert.equal(views["30D"].net.toFixed(6), "-171788.001991");
   assert.equal(views["90D"].net.toFixed(6), "-411155.292389");
   assert.equal(Math.round((views["30D"].net + 170_581.273937918) * 1e6), -1_206_728_053);
-  // both whole: 1D and 7D carry no "30D and 90D: N of 91 day blocks in" line
-  assert.ok(!views["1D"].how.some((h) => h.term === "30D and 90D"));
 });
 
 test("render from the committed seed alone, at its own head: 30D and 90D whole, every day block in, no newest day waiting, never n/a", () => {
   const M = NET_DAY_SEED_META;
   const plan = netPlan(M.head);
   const net = { head: M.head, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days: parseNetDaySeed(NET_DAY_SEED).days };
-  const views = stakeFlowViews({ flows: null, headTs: null, subnets: null, root: null, net });
+  const views = stakeFlowViews({ flows: null, subnets: null, net });
   for (const [win, blocks] of [["30D", plan.f30], ["90D", plan.f90]]) {
     const v = views[win];
     assert.equal(v.ok, true, win);
-    const how = Object.fromEntries(v.how.map((h) => [h.term, h.text]));
-    assert.equal(how["Day blocks in"], `${blocks.length} of ${blocks.length}`, win);
-    assert.ok(!("Newest day block" in how) && !("Newest day blocks" in how), win);
-    assert.equal(how["Window"], `block ${blocks[0].toLocaleString("en-US")} to ${blocks.at(-1).toLocaleString("en-US")}, ${blocks.length - 1} days`);
+    const w = latestFlowWindow(blocks, net.days);
+    assert.deepEqual([w.daysIn, w.pairs, w.behind], [blocks.length, blocks.length - 1, null], win);
+    assert.deepEqual([w.from.block, w.to.block], [blocks[0], blocks.at(-1)], win);
     assert.ok(stakeFlowTiles(v, 180, 0.75).every((t) => (t.cols ? t.cols.every((c) => c.value !== null) : t.value !== null)), win);
     assert.ok(!JSON.stringify(v).includes("n/a"));
   }
 });
 
-test("a seed some days behind the plan: the newest whole window up to NET_FALLBACK_DAYS earlier, named in How; never a hole", () => {
+test("a seed some days behind the plan: the newest whole window up to NET_FALLBACK_DAYS earlier; never a hole", () => {
   const M = TODAY.meta;
   const days = seed().days;
   assert.equal(NET_FALLBACK_DAYS, 14);
@@ -297,12 +292,9 @@ test("a seed some days behind the plan: the newest whole window up to NET_FALLBA
     const w = latestFlowWindow(plan.f90, days);
     assert.equal(w.complete, true, `${k}`);
     assert.deepEqual([w.behind, w.behindDays], [9_734_400 + k * 7200, k]);
-    const v = windowView("90D", { head: plan.head, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days }, null, null);
+    const v = windowView("90D", { head: plan.head, d30: plan.d30, f30: plan.f30, f90: plan.f90, monthly: plan.monthly, days }, null);
     assert.equal(v.ok, true);
-    const how = Object.fromEntries(v.how.map((h) => [h.term, h.text]));
-    assert.equal(how["Window"], "block 9,086,400 to 9,734,400, 90 days");
-    if (k === 1) assert.equal(how["Newest day block"], "9,741,600, not read yet");
-    else assert.equal(how["Newest day blocks"], `${k} up to ${(9_734_400 + k * 7200).toLocaleString("en-US")}, not read yet`);
+    assert.deepEqual([w.from.block, w.to.block, w.pairs], [9_086_400, 9_734_400, 90]);
     // the days the render adds for it: the ones before the 90D window, from the seed alone
     const have = new Set(days.filter((d) => plan.order.includes(d.block)).map((d) => d.block));
     const back = fallbackBlocks(plan.f90, have);
@@ -314,7 +306,7 @@ test("a seed some days behind the plan: the newest whole window up to NET_FALLBA
   const late = netPlan(M.head + 15 * 7200);
   const w15 = latestFlowWindow(late.f90, days);
   assert.equal(w15.complete, false);
-  assert.equal(windowView("90D", { ...late, days }, null, null).ok, false);
+  assert.equal(windowView("90D", { ...late, days }, null).ok, false);
 });
 
 test("the loader's pure parts: which entry and read a block takes, the lookup order, the back blocks only while the newest waits", () => {

@@ -24,15 +24,6 @@ export const THE_LAW =
 /** The Law's attribution, shown under it: "Jesus Martinez, The Attention Cycle, Aug 7, 2026". */
 export const LAW_BY = { name: "Jesus Martinez", work: "The Attention Cycle", date: "Aug 7, 2026" } as const;
 
-/** Canon's stated invalidation condition, verbatim (attention-cycle-canon, "What would prove him wrong"). */
-export const INVALIDATION =
-  "If leverage unwinds out of equities and does not appear anywhere else, this is not a rotation, it is a deleveraging, and the thesis is wrong.";
-/** Canon's tell for it, verbatim (the data vault's falsification log). */
-export const INVALIDATION_TELL = "FINRA margin debt falling while crypto volume also keeps falling, for two consecutive months.";
-
-/** Canon, verbatim (canon language, "On the Meta rename"). */
-export const META_LINE = "The narrative peaked when the biggest company on earth put it in its name. The price peaked four weeks later.";
-
 // ---------- sources ----------
 
 /** Who published or reported a figure, and the day (ISO, YYYY-MM-DD) it was published. */
@@ -54,7 +45,7 @@ export type CycleStep = {
   ex: string;
   /** The levered buy is the one highlighted step (teal). */
   tone?: "up";
-  /** Where the step comes from (the cycle's info line names it). */
+  /** Where the step comes from. */
   source: Source;
 };
 
@@ -257,11 +248,6 @@ export function proofTable(runs: Run[] = RUNS): string[][] {
   ]);
 }
 
-/** "A", "A and B", "A, B and C". */
-function andList(xs: string[]): string {
-  return xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
-}
-
 /** The chart's hidden summary (its svg <desc>). */
 export function proofAnswer(runs: Run[] = RUNS): string {
   const list = (g: Run["group"]) =>
@@ -272,35 +258,6 @@ export function proofAnswer(runs: Run[] = RUNS): string {
       .map((r) => `${r.name} ${multipleText(multipleOf(r))}`)
       .join(", ");
   return `The gaming tokens ran far further than the gaming stocks: ${list("token")}, against ${list("stock")}.`;
-}
-
-/** The proof's info lines: where every number comes from, what each start is, how the multiple and the scale work. */
-export function proofHow(runs: Run[] = RUNS): { term: string; text: string }[] {
-  const by = Object.fromEntries(runs.map((r) => [r.id, r])) as Record<Run["id"], Run>;
-  const run = (r: Run) => `${r.name}, ${multipleText(multipleOf(r))}: ${pointText(r.from)}, to ${pointText(r.peak)}.`;
-  const stated = runs.filter((r) => r.stated !== null).map((r) => `${r.name} ${multipleText(multipleOf(r))}`);
-  const computed = runs.filter((r) => r.stated === null).map((r) => `${r.name} ${multipleText(multipleOf(r))}`);
-  const verb = (xs: string[]) => (xs.length === 1 ? "is" : "are");
-  return [
-    {
-      term: "Source",
-      text: `${SOURCES.article.name}, ${dateText(SOURCES.article.date)}: the thesis's verified data. Each start and peak is as the thesis states it: Activision's Feb 2019 price and peak close, Unity's IPO price and peak, the tokens' 2020 lows and 2021 highs.`,
-    },
-    {
-      term: "Multiple",
-      text: `Peak divided by the starting price. ${andList(stated)} ${verb(stated)} the thesis's own; ${andList(computed)} ${verb(computed)} computed from its prices. Activision's start is about $42, as the thesis rounds it (its 52-week low was $39.85).`,
-    },
-    {
-      term: "Stocks",
-      text: `${runs.filter((r) => r.group === "stock").map(run).join(" ")} Unity starts at its IPO price, not at a low. ${RBLX.name} has no multiple here: its ${usdText(RBLX.listing)} start was its direct listing's reference price, so the pandemic gaming boom panel shows only its peak.`,
-    },
-    { term: "Tokens", text: `${runs.filter((r) => r.group === "token").map(run).join(" ")} AXS started and peaked on the same calendar date, a year apart.` },
-    {
-      term: "The Law",
-      text: `The stocks were the safe expression of the 2021 gaming narrative, the tokens the levered one. The money bought ${by.axs.name} at ${multipleText(multipleOf(by.axs))}, not ${by.atvi.name} at ${multipleText(multipleOf(by.atvi))}.`,
-    },
-    { term: "Scale", text: "Bars on a log scale, 1x to 10,000x, a gridline at each power of ten. Stocks in blue, tokens in violet." },
-  ];
 }
 
 // ---------- the pandemic gaming boom: 2019 in a hole, the 2020 attention, the 2021 boom ----------
@@ -393,53 +350,6 @@ export function forecastAnswer(): string {
   const z = NEWZOO;
   return `Newzoo cut its 2019 games forecast from ${billionsText(z.y2019.first)} to ${billionsText(z.y2019.revised)}, then raised its 2020 forecast from ${billionsText(z.y2020.first)} to ${billionsText(z.y2020.revised)} in five months, up ${billionsText(z.raise)}.`;
 }
-
-/** The boom's info lines: the three years in order, and where each number comes from. */
-export function boomHow(): { term: string; text: string }[] {
-  const by = Object.fromEntries(RUNS.map((r) => [r.id, r])) as Record<Run["id"], Run>;
-  const z = NEWZOO;
-  return [
-    {
-      term: "Source",
-      text: `${SOURCES.article.name}, ${dateText(SOURCES.article.date)}: the thesis's verified data, and Newzoo's global games market forecasts as reported there.`,
-    },
-    {
-      term: "2019, in a hole",
-      text: `The equities, not the industry. Activision traded at ${usdText(by.atvi.from)} in ${dateText(by.atvi.from.date)} (${ATVI_52W_LOW.what} ${usdText(ATVI_52W_LOW)}) and laid off roughly ${num(ATVI_LAYOFFS.people)} people on ${dateText(ATVI_LAYOFFS.date)} while announcing record profits. Take-Two hit a ${TTWO_LOW.what} of ${usdText(TTWO_LOW)} in ${dateText(TTWO_LOW.date)}. Newzoo had cut its 2019 forecast mid-year, from ${billionsText(z.y2019.first)} to ${billionsText(z.y2019.revised)}.`,
-    },
-    {
-      term: "2020, attention arrives",
-      text: `The pandemic put the world on screens. Newzoo raised its 2020 games forecast from ${billionsText(z.y2020.first)} to ${billionsText(z.y2020.revised)} in five months: an ${billionsText(z.raise)} upward revision inside a single year, the thesis's cleanest single measure of the pandemic attention effect. League of Legends Worlds ${LOL_2020.year} set a record on Riot's own average minute audience metric, ${LOL_2020.millions.toFixed(1)}M (record at the time).`,
-    },
-    {
-      term: "2021, the boom",
-      text: `Activision's peak close was ${usdText(by.atvi.peak)} on ${dateText(by.atvi.peak.date)}, ${multipleText(multipleOf(by.atvi))} its ${dateText(by.atvi.from.date)} price. Unity peaked at ${usdText(by.u.peak)} on ${dateText(by.u.peak.date)}, ${multipleText(multipleOf(by.u))} its ${usdText(by.u.from)} IPO price (computed from those two prices). ${RBLX.name}, which listed on ${dateText(RBLX.listing.date)} at a ${usdText(RBLX.listing)} reference, peaked at ${usdText(RBLX.peak)} on ${dateText(RBLX.peak.date)}.`,
-    },
-    {
-      term: "Chart",
-      text: "Each line runs from Newzoo's earlier forecast (the hollow dot) to its revised one (the arrow), in billions of US dollars.",
-    },
-  ];
-}
-
-// ---------- the cycle and the Law: info lines ----------
-
-/** The cycle panel's info lines: the source, the 2021 sequence, now, and what would prove it wrong. */
-export const CYCLE_HOW: { term: string; text: string }[] = [
-  { term: "Source", text: `${SOURCES.article.name}, ${dateText(SOURCES.article.date)}: the cycle in five steps, labels drawn from its argument.` },
-  {
-    term: "2021",
-    text: "Gaming stocks were in a hole going into 2020 (Activision about $42 in Feb 2019), the pandemic sent the world's attention to screens, and the money bought Axie and Gala, not Activision. Facebook became Meta on Oct 28, 2021; SAND, MANA, GALA, IMX and ENJ all peaked between Nov 24 and Nov 30, 2021.",
-  },
-  { term: "Now", text: "Since 2023 the attention is in AI. Per the thesis, the next levered expression is AI crypto: a reading of the cycle, not a price call." },
-  { term: "Proves it wrong", text: `${INVALIDATION} The tell: ${INVALIDATION_TELL}` },
-];
-
-/** The Law panel's info lines. */
-export const LAW_HOW: { term: string; text: string }[] = [
-  { term: "Source", text: `${SOURCES.article.name}, ${dateText(SOURCES.article.date)}. Quoted verbatim.` },
-  { term: "The proof", text: `"${META_LINE}" Facebook became Meta on Oct 28, 2021; SAND, MANA, GALA, IMX and ENJ all peaked between Nov 24 and Nov 30, 2021.` },
-];
 
 /** The panels' source labels in the header (at most 5 words). */
 export const SRC_LABEL = {

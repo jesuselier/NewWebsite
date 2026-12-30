@@ -317,6 +317,15 @@ test("chart panel: tiles after the header, no question / answer / footnote, the 
   }
 });
 
+test("no panel of the hub explains itself, nor do Trending, Crypto and Portfolio (Jesus, Dec 30, 2026)", () => {
+  // the info icons and the folds at the foot of those pages came off; the table view's icon stays. HowTo.tsx itself
+  // serves the burns, gamma and Venice pages
+  for (const f of [`${HUB}HubPage.tsx`, ...COMPONENTS]) assert.ok(!/<HowTo\b|\bhow=\{/.test(read(f)), f);
+  for (const f of ["trending/_views/Trending.tsx", "crypto/_views/Crypto.tsx", "portfolio/_views/PortfolioView.tsx"]) {
+    assert.ok(!/<details|How to read/.test(read(`app/(swarm)/swarm/${f}`)), f);
+  }
+});
+
 test("info and table: native details whose summaries are labelled icon buttons in the header", () => {
   const how = read(`${HUB}_components/charts/HowTo.tsx`);
   const tv = read(`${HUB}_components/charts/TableView.tsx`);

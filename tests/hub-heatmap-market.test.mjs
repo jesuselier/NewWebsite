@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseMarks } from "../lib/hub/hyperliquid.ts";
-import { marketCoins, perThousand, thousandPerps } from "../lib/hub/market.ts";
+import { marketCoins, perThousand } from "../lib/hub/market.ts";
 
 const RAW_TEXT = gunzipSync(readFileSync(new URL("./fixtures/hub/hl-meta-ctxs-2026-12-04.json.gz", import.meta.url))).toString("utf8");
 const RAW = JSON.parse(RAW_TEXT);
@@ -111,10 +111,11 @@ test("why not the top 100 by volume: the rest hold 0.07% of the volume, but 11 a
 });
 
 test("names are Hyperliquid's own; the k perps trade 1,000 of the token", () => {
-  assert.deepEqual(thousandPerps(COINS).sort(), ["kBONK", "kFLOKI", "kLUNC", "kNEIRO", "kPEPE", "kSHIB"]);
+  const k = COINS.map((c) => c.coin).filter((c) => perThousand(c) !== null);
+  assert.deepEqual(k.sort(), ["kBONK", "kFLOKI", "kLUNC", "kNEIRO", "kPEPE", "kSHIB"]);
   for (const c of COINS) assert.match(c.coin, /^[A-Za-z0-9]{1,20}$/);
   assert.equal(by("kPEPE").price, 0.003264, "per 1,000 PEPE");
-  assert.deepEqual(thousandPerps(COINS).map(perThousand).sort(), ["BONK", "FLOKI", "LUNC", "NEIRO", "PEPE", "SHIB"]);
+  assert.deepEqual(k.map(perThousand).sort(), ["BONK", "FLOKI", "LUNC", "NEIRO", "PEPE", "SHIB"]);
   assert.equal(perThousand("BTC"), null);
   assert.equal(perThousand("kaito"), null);
 });

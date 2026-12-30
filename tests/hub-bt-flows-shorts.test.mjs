@@ -5,7 +5,7 @@
 // tab, and no Flow 1D or Flow 7D in the screener. A first fix left each such subnet out on its own, which dropped the
 // most traded subnets and flipped 1D's Net flow (+679 τ over 124 subnets where all 138 summed to -1,292 τ). Now the
 // check guards the counters: SubnetTaoFlow is booked only by staking and unstaking, so a subnet whose pool a short moved
-// still has its exact stake flow and is counted (named in How to read this); a window hides only when most subnets
+// still has its exact stake flow and is counted; a window hides only when most subnets
 // with no position open miss (the counters themselves off); a subnet off by over 1% of its flow with no position open
 // is left out on its own. Shorts are never added to a flow. Third round (same day): a miss of 1 τ or less always
 // counts (SN74 flipped in and out on 0.18 τ), and a day block from shorting on holds the Lending books
@@ -28,7 +28,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { FLOW_CHECK_RAO, FLOW_OFF_FLOOR_RAO, SHORTS_FROM_BLOCK, buildFlows, classifyMiss, flowBetween, flowCells, flowGuard, flowsOn, leftOutOf, shortsExplain } from "../lib/hub/subnetFlows.ts";
 import { firstFlowWindow, layoutFlowBars, recentView, signedTao, stakeFlowTiles, stakeFlowViews, windowView } from "../lib/hub/charts/stakeFlow.ts";
-import { checkNetDay, dayPair } from "../lib/hub/supply.ts";
+import { checkNetDay, dayPair, latestFlowWindow } from "../lib/hub/supply.ts";
 import { screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 
 const FX = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/hub/bt-flows-shorts-2026-12-16.json.gz", import.meta.url))).toString("utf8"));
@@ -41,8 +41,6 @@ const rowOf = (block, n) => at(block).rows.find((r) => r[0] === n);
 const LIVE_1D = [28, 35, 50, 51, 61, 66, 74, 77, 83, 92, 95, 107, 132, 135];
 /** Today's 1D and 7D (head 9,734,805): SN51 and SN92 back within 0.05 τ, SN53 and SN64 off. */
 const TODAY = [28, 35, 50, 53, 61, 64, 66, 74, 77, 83, 95, 107, 132, 135];
-const SHORTS = "a short's lift and sale can move its subnet's pool on neither counter: not stake, not counted";
-const sn = (list) => list.map((n) => `SN${n}`).join(", ");
 
 /**
  * The three counters at a block as the reader's maps (bigints, as the codecs give them), with Lending's
@@ -209,17 +207,11 @@ test("shorts: read without the Lending books, the guard still holds; a subnet of
     assert.ok(miss > FLOW_OFF_FLOOR_RAO && miss * 100n > (flow < 0n ? -flow : flow), `SN${n} over 1 τ and 1% of its flow`);
   }
   assert.equal(f.rows.filter((r) => typeof r[3] === "number").length, 138 - 8);
-  const how = Object.fromEntries(recentView("1D", f, at(9_734_805).ts, subnetsAt(9_734_805), null, null).how.map((h) => [h.term, h.text]));
-  assert.equal(how["Left out"], `${sn(f.leftOut.d1)}: pool off by over 1 τ and 1% of the flow, no position open`);
-  assert.equal(how["Pool off, under 1 τ or 1% of flow"], `${sn(f.off.d1)}; counted`);
-  assert.equal(how["Shorts"], SHORTS);
 });
 
 test("shorts: Stake flow on the live window, real numbers over all 138 subnets, the 14 named, never n/a", () => {
   const f = flowsAt(9_734_734, 9_727_535, null);
-  const headTs = at(9_734_734).ts;
-  const rootTao = Number(BigInt(rowOf(9_734_734, 0)[4])) / 1e9;
-  const v = recentView("1D", f, headTs, subnetsAt(9_734_734), { rootTao, stakeTao: null }, null);
+  const v = recentView("1D", f, subnetsAt(9_734_734));
   assert.equal(v.ok, true);
   // the totals, from the fixture's own counters over every subnet older than the window
   let net = 0n;
@@ -249,24 +241,19 @@ test("shorts: Stake flow on the live window, real numbers over all 138 subnets, 
   assert.ok(tiles.every((t) => (t.cols ? t.cols.every((c) => typeof c.value === "string") : typeof t.value === "string")));
   assert.equal(tiles[0].value, "-1,189");
   assert.equal(tiles[3].value, "+19,183");
-  // the shorted subnets are in the bars and the table with their stake flow; How names them and why, and has no n/a
+  // the shorted subnets are in the bars and the table with their stake flow
   assert.ok(v.bars.some((b) => LIVE_1D.includes(b.netuid)));
   assert.equal(v.table.rows.length, 138);
-  const how = Object.fromEntries(v.how.map((h) => [h.term, h.text]));
-  assert.equal(how["Window"], "block 9,727,535 to 9,734,734");
-  assert.equal(how["Subnets compared"], "138, 3 with no flow");
-  assert.equal(how["New subnets"], "1 registered after the start, not compared");
-  assert.equal(how["Pool check"], "124 of 138 within 0.05 τ");
-  assert.equal(how["Pool off, position open"], `${sn(LIVE_1D.filter((n) => n !== 74))}; counted`);
-  assert.equal(how["Pool off, under 1 τ or 1% of flow"], "SN74; counted");
-  assert.ok(!("Left out" in how));
-  assert.equal(how["Shorts"], SHORTS);
+  assert.deepEqual(f.check.d1, { compared: 138, within: 124 });
+  assert.equal(f.rows.filter((r) => r[3] === 0).length, 3, "3 with no flow");
+  assert.equal(subnetsAt(9_734_734).filter((s) => s.registeredAt > 9_727_535).length, 1, "1 registered after the start, not compared");
+  assert.deepEqual(leftOutOf(f, "d1"), []);
   const text = JSON.stringify({ v, tiles });
   assert.ok(!text.includes("n/a"));
   assert.ok(!/[\u2013\u2014]/.test(text), "no en or em dash");
   assert.ok(layoutFlowBars(v.bars, 390).nodes.every((n) => !/gold/.test(n.c)));
   // the four views: 1D first and whole; 7D is not read here, so it has no flow tile (never n/a) and is not offered
-  const views = stakeFlowViews({ flows: f, headTs, subnets: subnetsAt(9_734_734), root: { rootTao, stakeTao: null }, net: null });
+  const views = stakeFlowViews({ flows: f, subnets: subnetsAt(9_734_734), net: null });
   assert.equal(firstFlowWindow(views), "1D");
   assert.equal(views["7D"].ok, false);
   assert.deepEqual(stakeFlowTiles(views["7D"], 180, 0.753), []);
@@ -278,20 +265,15 @@ test("shorts: Stake flow on the live window, real numbers over all 138 subnets, 
 
 test("shorts: on today's head both tabs show; a subnet left out of the other window has an empty cell there", () => {
   const f = flowsAt(9_734_805, 9_727_606, 9_684_405);
-  const headTs = at(9_734_805).ts;
   const subnets = subnetsAt(9_734_805);
-  const views = stakeFlowViews({ flows: f, headTs, subnets, root: null, net: null });
+  const views = stakeFlowViews({ flows: f, subnets, net: null });
   assert.equal(views["1D"].ok, true);
   assert.equal(views["7D"].ok, true);
   assert.equal(views["7D"].net.toFixed(2), "-40616.99");
-  const how7 = Object.fromEntries(views["7D"].how.map((h) => [h.term, h.text]));
-  assert.equal(how7["Pool check"], "121 of 135 within 0.05 τ");
-  assert.equal(how7["Pool off, position open"], `${sn(TODAY.filter((n) => n !== 74))}; counted`);
-  assert.equal(how7["Shorts"], SHORTS);
   assert.deepEqual(views["1D"].table.columns.map((c) => c.label), ["Subnet", "Flow 1D τ", "Flow 7D τ", "Pool τ"]);
   // were SN51 left out of 7D, its 7D cell is empty: never n/a, never a dash
   const cut = { ...f, rows: f.rows.map((r) => (r[0] === 51 ? [r[0], r[1], r[2], r[3], null] : r)), leftOut: { ...f.leftOut, w1: [51] } };
-  const v = recentView("1D", cut, headTs, subnets, null, null);
+  const v = recentView("1D", cut, subnets);
   assert.equal(v.table.rows.find((r) => r[0] === "SN51 n51")[2], "");
   assert.ok(!JSON.stringify(v.table.rows).includes("n/a"));
 });
@@ -334,10 +316,6 @@ test("shorts: the screener's Flow 1D and the detail's Flow 7D show a shorted sub
   const detail = read("app/(swarm)/swarm/hub/_components/SubnetDetail.tsx");
   assert.match(detail, /flowOn\.d1 && !recentGone && item\.flow1d !== "out" \? \[flowCol\("Flow 1D", item\.flow1d\)\]/);
   assert.match(detail, /flowOn\.w1 && !recentGone && item\.flow7d !== "out" \? \[flowCol\("Flow 7D", item\.flow7d\)\]/);
-  // the screener's How names them per window
-  const how = read("app/(swarm)/swarm/hub/_components/Screener.tsx");
-  assert.match(how, /term: "Flow 1D left out", text: leftOutOf\(flows, "d1"\)\.map\(\(n\) => `SN\$\{n\}`\)\.join\(", "\)/);
-  assert.match(how, /term: "Flow 7D left out", text: leftOutOf\(flows, "w1"\)/);
   assert.deepEqual(leftOutOf(f, "d1"), []);
 });
 
@@ -416,29 +394,25 @@ test("shorts: 30D and 90D's newest day pair (9,727,200 to 9,734,400) holds the L
   let pools = 0n;
   for (const f of p.flows) pools += BigInt(rowOf(9_734_400, f.netuid)[4]) - BigInt(rowOf(9_727_200, f.netuid)[4]);
   assert.equal(p.pools, pools);
-  // How names each subnet with its days, and why; no Left out line
   const net = { head: 9_734_805, d30: [], f30: [9_727_200, 9_734_400], f90: [], monthly: [], days: [a, b] };
-  const v = windowView("30D", net, null, null);
+  const v = windowView("30D", net, null);
   assert.equal(v.ok, true);
   assert.equal(v.net, -6402.738851038);
   assert.equal(v.pools, Number(p.pools) / 1e9);
-  const how = Object.fromEntries(v.how.map((h) => [h.term, h.text]));
-  assert.equal(how["Pool check"], "13 subnet days over 0.05 τ");
-  assert.equal(how["Pool off, position open"], `${DAY_OFF.filter((n) => n !== 74).map((n) => `SN${n} 1 day`).join(", ")}; counted`);
-  assert.equal(how["Pool off, under 1 τ or 1% of flow"], "SN74 1 day; counted");
-  assert.ok(!("Left out" in how));
-  assert.equal(how["Shorts"], SHORTS);
-  assert.equal(how["Subnets compared"], "138, 3 with no flow");
+  // the window counts them on that day, and leaves none out
+  const w = latestFlowWindow(net.f30, net.days);
+  assert.equal(p.off.length, 13);
+  assert.deepEqual(w.offBy, DAY_OFF.map((netuid) => ({ netuid, days: 1 })));
+  assert.deepEqual(w.openBy.map((x) => x.netuid), DAY_OFF.filter((n) => n !== 74));
+  assert.deepEqual([w.leftOut, w.leftOutBy], [0, []]);
+  assert.equal(v.table.rows.length, 138);
   assert.ok(stakeFlowTiles(v, 180, 0.75).every((t) => (t.cols ? t.cols.every((c) => c.value !== null) : t.value !== null)));
   assert.ok(!JSON.stringify(v).includes("n/a"));
-  // a day before shorting has no Shorts line
-  const pre = windowView("30D", { ...net, f30: [9_720_335, 9_727_535], days: [netDay(9_720_335), netDay(9_727_535)] }, null, null);
-  assert.ok(!pre.how.some((h) => h.term === "Shorts"));
   // a v1 entry of a block from shorting on (no books) is never paired: the window waits for its v2 entry, never
   // guesses by the size of the miss
   assert.equal(checkNetDay(netDay(9_734_400, false)), false);
   assert.equal(dayPair(a, netDay(9_734_400, false)), null);
-  const v1 = windowView("30D", { ...net, days: [a, netDay(9_734_400, false)] }, null, null);
+  const v1 = windowView("30D", { ...net, days: [a, netDay(9_734_400, false)] }, null);
   assert.equal(v1.ok, false);
 });
 

@@ -6,14 +6,14 @@
 // with the panels' movers) and on synthetic outliers: every field reaches its fill in the first packing, a bigger move is
 // never a smaller bubble, the largest stays the largest, nothing overlaps, a still field does not creep, and a live price
 // does not make the field jump. Then the page's side: the stored view's mark before the first paint, the reserved
-// height, the How to read this line.
+// height.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import vm from "node:vm";
 import { heatHeights } from "../lib/hub/charts/heatmap.ts";
-import { BUBBLE_DESK_H, BUBBLE_TIERS, HEAT_VIEW_KEYS, bubbleHeight, bubbleHow, bubbleTier, heatViewScript, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
+import { BUBBLE_DESK_H, BUBBLE_TIERS, HEAT_VIEW_KEYS, bubbleHeight, bubbleTier, heatViewScript, parseHeatView } from "../lib/hub/charts/bubbleView.ts";
 import {
   AREA_RULE,
   CAP_LEAD,
@@ -381,13 +381,8 @@ test("a new rule or width reaches the engine under a new key, so its scale is so
   }
 });
 
-test("How to read this: 100 on desktop, the size rule told as it is", () => {
-  for (const s of [bubbleHow("mkt"), bubbleHow("sn", "1D")]) {
-    assert.ok(s.includes("100 in all (45 on tablets, 30 on phones)"), s);
-    assert.ok(s.includes("a bigger move never a smaller bubble; small moves are scaled up so the field stays full and most bubbles stay readable"), s);
-    assert.ok(s.includes("a floor, and only the largest ever at the cap"), s);
-    assert.ok(!/area by the size/.test(s), "area is not proportional to the move any more");
-  }
+test("100 bubbles on desktop, 45 on tablets, 30 on phones", () => {
+  assert.deepEqual(BUBBLE_TIERS.map((t) => t.n), [100, 45, 30]);
 });
 
 /** Runs the page's inline script against a fake storage and <html>. */

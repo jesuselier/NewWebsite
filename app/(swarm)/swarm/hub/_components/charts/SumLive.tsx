@@ -3,10 +3,9 @@
 import { useMemo } from "react";
 import { liveSumSeries, liveTaoUsd } from "@/lib/hub/live";
 import { SUM_UNIT, sumAnswer, sumTable, sumText, type SumSeries } from "@/lib/hub/charts/sumPrices";
-import { compactUsd, direction, num, signedPct, etTime } from "@/lib/hub/format";
+import { compactUsd, direction, num, signedPct } from "@/lib/hub/format";
 import { useLiveChain, useLiveMids } from "../liveData";
 import type { TaoUsd } from "../SubnetDetail";
-import HowTo from "./HowTo";
 import StatTiles, { TileUnit } from "./StatTiles";
 import SumPrices from "./SumPrices";
 import TableView from "./TableView";
@@ -14,12 +13,12 @@ import TableView from "./TableView";
 // Sum of subnet prices, the parts that follow the chain's live block (lib/hub/live.ts liveSumSeries: the newest block's
 // prices added up as the last point, the 1D and 30D changes measured from the same archive readings with the server's
 // formula). The server section (BittensorSection.tsx SumPanel) renders each part with the server's series; the browser
-// moves them together, so the tiles, the line, the table and How to read this always show the same "Now".
+// moves them together, so the tiles, the line and the table always show the same "Now".
 // B4 (Dec 15, 2026): a fourth tile, Subnet vol 24H, the subnet screener's Vol 24H column added up (the server's,
 // fixed until the next refresh: the live prices never move a volume), its $ under it at the page's TAO price, live.
 
-/** Subnet vol 24H: the column's sum in TAO, the subnets it adds, and the archive blocks of its 24 hours. */
-export type SumVolume = { tao: number; n: number; from: number; head: number };
+/** Subnet vol 24H: the column's sum in TAO. */
+export type SumVolume = { tao: number };
 
 /** The series with the live block as its last point once it is newer (the server's series until then). */
 function useLiveSum(s: SumSeries): SumSeries {
@@ -84,35 +83,6 @@ export function SumTable({ s: served, since }: { s: SumSeries; since: string }) 
       caption={`Sum of every subnet's alpha price in TAO since ${since}, newest first; "No reading" marks a day the archive did not answer`}
       columns={[{ label: "Day (UTC)" }, { label: "Sum τ", numeric: true }, { label: "Subnets", numeric: true }]}
       rows={sumTable(s.points)}
-    />
-  );
-}
-
-export function SumHow({ s: served, vol = null }: { s: SumSeries; vol?: SumVolume | null }) {
-  const s = useLiveSum(served);
-  const readings = s.points.length - s.missing;
-  const from = (p: { t: number } | null) => (p ? etTime(p.t) : "n/a");
-  return (
-    <HowTo
-      items={[
-        { term: "Sum", text: "every subnet's alpha price in TAO, root left out" },
-        { term: "Source", text: "Bittensor chain, Opentensor's archive node; live point from its public node, every block" },
-        { term: "Readings", text: num(readings) },
-        { term: "Missing days", text: s.missing ? `${num(s.missing)}, no archive answer: no sum, the line breaks` : "none" },
-        {
-          term: "Now",
-          text: (
-            <>
-              block <span className="num">{num(s.now.block)}</span>, {etTime(s.now.t)}, {num(s.now.n)} subnets
-            </>
-          ),
-        },
-        { term: "1D vs", text: from(s.from1) },
-        { term: "30D vs", text: from(s.from30) },
-        ...(vol
-          ? [{ term: "Subnet vol 24H", text: `the screener's Vol 24H added up, ${num(vol.n)} subnets, archive blocks ${num(vol.from)} to ${num(vol.head)}; $ at the TAO price, live` }]
-          : []),
-      ]}
     />
   );
 }

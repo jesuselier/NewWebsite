@@ -5,7 +5,7 @@
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
-import { candleMode, closeAverages, highestClose, indexAtOrAfter, lastCross, rangeStats, sliceRange, type RangeStats, type TaoRange } from "../candles.ts";
+import { candleMode, closeAverages, highestClose, indexAtOrAfter, rangeStats, sliceRange, type RangeStats, type TaoRange } from "../candles.ts";
 import { compact, num, signedPct, usdPrice, utcDay } from "../format.ts";
 import { axisNum, linear, niceStep, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
@@ -56,18 +56,6 @@ export function sourceSplit(candles: Candle[], h0: number | null | undefined): {
   return mexcTo === null ? null : { mexcTo, hlFrom };
 }
 
-/** How to read this, the price lines (as TAO vs BTC's): Hyperliquid's perp, and before its first day MEXC spot's
- * candles, each with its span, over every candle (not the range). */
-export function taoSourceLines(candles: Candle[], h0: number | null | undefined): { term: string; text: string }[] {
-  const split = sourceSplit(candles, h0);
-  const hl = { term: "Prices", text: "Hyperliquid's TAO perpetual, UTC daily candles and volume" };
-  if (!split) return [hl];
-  return [
-    split.hlFrom !== null ? { term: "Hyperliquid", text: `TAO perp, UTC daily candles and volume from ${utcDate(split.hlFrom)}` } : hl,
-    { term: "MEXC spot", text: `TAO/USDT, UTC daily candles and volume to ${utcDate(split.mexcTo)}` },
-  ];
-}
-
 /** The 50D and 200D simple moving averages of the daily closes, one value per candle (lib/hub/candles.ts). */
 export type TaoAverages = { d50: (number | null)[]; d200: (number | null)[] };
 
@@ -88,29 +76,6 @@ export function recordTile(candles: Candle[], partial: boolean, px: number | nul
   const rec = highestClose(candles, partial);
   if (!rec) return null;
   return { change: px !== null && px > 0 ? px / rec.close - 1 : null, close: rec.close, t: rec.t };
-}
-
-/**
- * How to read this, the averages' lines: the latest 50D and 200D values (completed closes), the side the 50D is on and
- * the first day of that run (the last cross), and the price now against the 200D. null without a 200D value.
- */
-export function averagesNow(
-  candles: Candle[],
-  avgs: TaoAverages,
-  partial: boolean,
-  px: number | null,
-): { d50: number | null; d200: number; cross: { t: number; under: boolean } | null; vs200: number | null } | null {
-  const upTo = partial ? candles.length - 1 : candles.length;
-  if (upTo < 1) return null;
-  const d200 = avgs.d200[upTo - 1];
-  if (d200 === null || d200 === undefined) return null;
-  const c = lastCross(avgs.d50, avgs.d200, upTo);
-  return {
-    d50: avgs.d50[upTo - 1] ?? null,
-    d200,
-    cross: c ? { t: candles[c.i][0], under: c.under } : null,
-    vs200: px !== null && px > 0 ? px / d200 - 1 : null,
-  };
 }
 
 /** Below this plot width the chart is the phone variant: the close line at every range, shorter panes. */
@@ -262,7 +227,7 @@ export function volumeBins(n: number, bin: number, joint = 0): { i0: number; i1:
   return edges.filter((e) => e < n).map((e, k, a) => ({ i0: e, i1: k + 1 < a.length ? a[k + 1] - 1 : n - 1 }));
 }
 
-/** The halving's reference line label (its date is in the tooltip and How to read this). */
+/** The halving's reference line label (its date is in the tooltip). */
 export const HALVING_LABEL = "Halving";
 
 /**

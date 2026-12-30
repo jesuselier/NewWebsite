@@ -336,7 +336,7 @@ test("subnet lists in the panel: under the treemap, the crypto lists' component,
   // under the lists (Dec 15 review: 478 px below it on a 390 px phone, the treemap scrolled off screen)
   const open = src.indexOf("{openItem ? (", src.indexOf('id="hm-sn-f"'));
   assert.ok(open > src.indexOf('id="hm-sn-f"') && at > src.indexOf('className="hm-d"', open), "the detail first, then the lists");
-  assert.ok(at < src.indexOf("<ChartMore", open), "the lists before How to read this");
+  assert.ok(at < src.indexOf("<ChartMore", open), "the lists before the table icon");
   const pair = src.slice(at - 80, at);
   assert.ok(pair.includes("lists.up.length || lists.down.length ?") && !/(gainers|losers)\.length/.test(pair), "the pair hangs on the refresh's members");
   // phones stacked, each across the body with its three columns; side by side from 600 px (the crypto lists' rule)

@@ -30,18 +30,15 @@ export type ChartPanelProps = {
   controls?: ReactNode;
   /** The figure: a client chart component, or a ChartSlot while the chart is not built. */
   children?: ReactNode;
-  /** "How to read this" (HowTo): its info icon sits in the header, its list opens under the plot. */
-  how?: ReactNode;
   /** The table view (TableView): its table icon sits in the header, the table opens under the plot. */
   table?: ReactNode;
 };
 
 /**
  * A chart panel (BUILD-SPEC section 5): PanelShell (header, age note, Unavailable cover) around a <figure>
- * labelled by the panel's title. Top to bottom: the header (title, the info and table icons), the stat tiles with the
+ * labelled by the panel's title. Top to bottom: the header (title, the table icon), the stat tiles with the
  * controls on their row (.c-top), the unit or key the chart needs (.c-bar), the chart. Nothing under the chart but its
- * own axis labels; the info or table disclosure opens there when its icon is pressed (the table takes the chart's
- * place while open). No sentences. No hooks: a server component, or a client one where a client module renders it (the
+ * own axis labels; the table opens there when its icon is pressed (it takes the chart's place while open). No sentences. No hooks: a server component, or a client one where a client module renders it (the
  * TAO price panel's TaoShell, charts/TaoView.tsx); a chart whose tiles or notes depend on its own controls (the coin
  * switch, the TAO range) leaves those props empty and renders them inside its client component, in the same order and
  * with the same classes (.c-top, StatTiles, .ctrls, ChartMore).
@@ -69,7 +66,7 @@ export default function ChartPanel(props: ChartPanelProps) {
         ) : null}
         {props.legend ? <div className="c-bar">{props.legend}</div> : null}
         {props.children}
-        <ChartMore how={props.how} table={props.table} />
+        <ChartMore table={props.table} />
       </figure>
     </PanelShell>
   );

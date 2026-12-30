@@ -3,7 +3,7 @@
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
-import { compact, compactUsd, num, sharePct, usdPrice } from "../format.ts";
+import { compact, compactUsd, num, sharePct } from "../format.ts";
 import { barPath, fitText, r1, textWidth } from "../viz/marks.ts";
 import type { BittensorData } from "../types";
 import type { ChartModel, Hit, SvgNode } from "../viz/model";
@@ -25,9 +25,6 @@ export type EmissionInput = {
   /** TAO/USD for every USD figure in the panel (the section's one TAO price), or null: then no USD is shown. */
   taoUsd: number | null;
 };
-
-/** Where the section's TAO price came from (lib/hub/bittensor.ts taoUsdFor), for its line in "How to read this". */
-export type TaoPriceSource = "hyperliquid" | "oracle";
 
 /** A TAO amount in USD at the panel's TAO price, 3 significant digits ("$94.5K", "$92.2"); null without a price, and
  * for no TAO (Other when fewer than 5 subnets earn: its 0.00% stands alone, never "$0.00"). */
@@ -127,25 +124,6 @@ export function emissionAnswer(input: EmissionInput): string {
   const { top, count, topShare } = emissionTiles(input);
   if (!top) return "No subnet earned emission in the latest block.";
   return `SN${top.netuid} ${top.name} earns the most, ${sharePct(top.share)} of all subnet emission; the top ${count} take ${sharePct(topShare)}.`;
-}
-
-/**
- * "How to read this" (the info icon): data lines only. TAO paid to subnets a block and a day (each with its USD), who
- * earns, and the TAO price the USD figures use with where it came from (n/a without one: no USD anywhere).
- */
-export function emissionHow(input: EmissionInput, perBlockTao: number, source: TaoPriceSource | null): { dt: string; dd: string }[] {
-  const total = input.earning + input.zero;
-  const usd = (tao: number) => {
-    const u = taoInUsd(tao, input.taoUsd);
-    return u ? `, ${u}` : "";
-  };
-  const price = input.taoUsd !== null && input.taoUsd > 0 ? input.taoUsd : null;
-  return [
-    { dt: "Per block", dd: `${num(perBlockTao, 2)} TAO${usd(perBlockTao)}` },
-    { dt: "Per day", dd: `${num(input.perDayTao)} TAO${usd(input.perDayTao)}` },
-    { dt: "Earning", dd: `${num(input.earning)} of ${num(total)} subnets` },
-    { dt: "TAO price", dd: price === null ? "n/a" : source ? `${usdPrice(price)}, ${source === "oracle" ? "chain oracle" : "Hyperliquid"}` : usdPrice(price) },
-  ];
 }
 
 /**

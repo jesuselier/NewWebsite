@@ -17,7 +17,7 @@ register("./hub-node-hooks.mjs", import.meta.url);
 
 const { builderFromMetadata, resetBuilders } = await import("../lib/hub/chain.ts");
 const { NET_DAY_SEED, NET_DAY_SEED_META } = await import("../lib/hub/netDaySeed.ts");
-const { netPlan, parseNetDaySeed } = await import("../lib/hub/supply.ts");
+const { latestFlowWindow, netPlan, parseNetDaySeed } = await import("../lib/hub/supply.ts");
 const { SHORTS_FROM_BLOCK, scheduleTax } = await import("../lib/hub/subnetFlows.ts");
 const { stakeFlowViews } = await import("../lib/hub/charts/stakeFlow.ts");
 const { entryKey } = await import("./hub-node-stubs.mjs");
@@ -81,7 +81,6 @@ const reset = () => {
   stub.lookups.length = 0;
   posts.length = 0;
 };
-const howOf = (v) => Object.fromEntries(v.how.map((h) => [h.term, h.text]));
 
 test("the seed answers every day block at its own head: no Data Cache lookup, no archive read, 30D and 90D whole", async () => {
   reset();
@@ -91,10 +90,10 @@ test("the seed answers every day block at its own head: no Data Cache lookup, no
   assert.deepEqual(r.data.days.map((d) => d.block), [...plan.order].sort((a, b) => a - b), "every plan block, nothing else (the newest is in: no back blocks)");
   assert.deepEqual(netLookups(), []);
   assert.deepEqual(posts, []);
-  const views = stakeFlowViews({ flows: null, headTs: null, subnets: null, root: null, net: r.data });
+  const views = stakeFlowViews({ flows: null, subnets: null, net: r.data });
   for (const [win, blocks] of [["30D", plan.f30], ["90D", plan.f90]]) {
     assert.equal(views[win].ok, true, win);
-    assert.equal(howOf(views[win])["Day blocks in"], `${blocks.length} of ${blocks.length}`);
+    assert.equal(latestFlowWindow(blocks, r.data.days).daysIn, blocks.length);
   }
 });
 
@@ -158,10 +157,10 @@ test("a cold instance, the seed 9 day blocks behind and the newest 5 not in (yet
   const want = [];
   for (let k = 14; k >= 2; k--) if (seeded.some((d) => d.block === plan.f90[0] - k * DAY)) want.push(plan.f90[0] - k * DAY);
   assert.deepEqual(back, want);
-  const v = stakeFlowViews({ flows: null, headTs: null, subnets: null, root: null, net: r.data })["90D"];
+  const v = stakeFlowViews({ flows: null, subnets: null, net: r.data })["90D"];
   assert.equal(v.ok, true);
-  const how = howOf(v);
-  assert.equal(how["Newest day blocks"], `5 up to ${(NEWEST.block + 9 * DAY).toLocaleString("en-US")}, not read yet`);
-  assert.equal(how["Window"], `block ${(plan.f90[0] - 5 * DAY).toLocaleString("en-US")} to ${(NEWEST.block + 4 * DAY).toLocaleString("en-US")}, 90 days`);
+  const w = latestFlowWindow(plan.f90, r.data.days);
+  assert.deepEqual([w.behindDays, w.behind], [5, NEWEST.block + 9 * DAY]);
+  assert.deepEqual([w.from.block, w.to.block, w.pairs], [plan.f90[0] - 5 * DAY, NEWEST.block + 4 * DAY, 90]);
   assert.ok(!JSON.stringify(v).includes("n/a"));
 });

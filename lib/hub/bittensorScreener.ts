@@ -66,7 +66,7 @@ export type ScreenerItem = {
   /**
    * The one-way cost of a buy of 10, 100 and 1,000 TAO against the spot price, fee included (fractions, six significant
    * digits), from the 5-minute snapshot's own price, pool and fee rate (lib/hub/tradeCost.ts; TAO hub B4, Dec 15, 2026):
-   * the detail's Cost 100τ and the screener's How lines. A live price never moves it. Absent when the pool cannot be
+   * the detail's Cost 100τ. A live price never moves it. Absent when the pool cannot be
    * priced (an older snapshot without alpha in, an unread fee rate).
    */
   tc?: [number, number, number];

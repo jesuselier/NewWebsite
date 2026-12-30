@@ -143,17 +143,16 @@ html:not([data-seg]) .pb { position: static; }
     --swarm-surface: var(--swarm-ground); --viz-surface: var(--swarm-ground);
     border: 0; border-radius: 0; background: none;
   }
-  html[data-panel] .main .panel :is(.c-body, .scr-more, .cmp) { padding-inline: 0; }
+  html[data-panel] .main .panel :is(.c-body, .cmp) { padding-inline: 0; }
   html[data-panel] .panel > .p-head { padding: 12px 0 4px; }
   html[data-panel] .panel:is(.snt, .xch) > .p-head > .p-title { display: flex; align-items: center; min-height: 44px; }
-  /* its switch ends before the two icons */
-  html[data-panel] #tao.panel.bt-tao > .p-head { padding-right: 72px; }
+  /* its switch ends before the table icon */
+  html[data-panel] #tao.panel.bt-tao > .p-head { padding-right: 32px; }
   html[data-panel] #tao.panel.bt-tao > .p-head > .p-title { margin-right: 0; }
   html[data-panel] .panel.snt > .p-head > .p-src { position: static; flex-basis: 100%; }
   html[data-panel] .main .xch-tb :is(tr, th, td) { padding-inline: 0; }
   html[data-panel] .panel .p-title, html[data-panel="us-macro"] .mac-t { font: 800 24px/1.15 var(--swarm-font-display); letter-spacing: -.02em; }
   html[data-panel] .main .p-tool { top: 12px; right: -13px; }
-  html[data-panel] .main .panel:has(details.tv) details.how > .p-tool { right: 31px; }
   html[data-panel] .main #attention .panel { margin-bottom: 16px; }
   html[data-panel] .main #attention .p-title { font-size: 20px; }
 

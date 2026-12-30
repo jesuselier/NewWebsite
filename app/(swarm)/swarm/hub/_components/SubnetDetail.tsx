@@ -87,7 +87,7 @@ export default function SubnetDetail({
       tone: dir === "flat" ? undefined : dir,
     };
   };
-  // a window that left this subnet out by its pool check (the screener's How names it) leaves its column out, never n/a
+  // a window that left this subnet out by its pool check leaves its column out, never n/a
   const flows = [...(flowOn.d1 && !recentGone && item.flow1d !== "out" ? [flowCol("Flow 1D", item.flow1d)] : []), ...(flowOn.w1 && !recentGone && item.flow7d !== "out" ? [flowCol("Flow 7D", item.flow7d)] : [])];
   const tau = (x: number | null, fmt: (v: number) => string) =>
     x === null ? null : (

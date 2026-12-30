@@ -2,23 +2,19 @@ import type { ReactNode } from "react";
 import {
   CYCLE,
   CYCLE_ALT,
-  CYCLE_HOW,
   CYCLE_NEXT,
   FORECAST_UNIT,
   GROUPS,
   LAW_BY,
-  LAW_HOW,
   RUN_UP_UNIT,
   SRC_LABEL,
   THE_LAW,
-  boomHow,
   boomTable,
   boomTiles,
   cycleList,
   forecastAnswer,
   forecastRows,
   proofAnswer,
-  proofHow,
   proofTable,
   proofTiles,
   runUpRows,
@@ -26,7 +22,7 @@ import {
 } from "@/lib/hub/attention";
 import AttentionForecast from "./charts/AttentionForecast";
 import AttentionRunUp from "./charts/AttentionRunUp";
-import HowTo, { ChartMore } from "./charts/HowTo";
+import { ChartMore } from "./charts/HowTo";
 import { TableIcon } from "./charts/Icons";
 import StatTiles, { TileUnit } from "./charts/StatTiles";
 import TableView from "./charts/TableView";
@@ -43,8 +39,8 @@ import Section from "./Section";
  * multiple, start to 2021 peak, as tiles in two captioned groups (stocks, the safe expression; tokens, the levered
  * one) and one log scale bar chart of all six. Jesus, Dec 4 2026: the multiples only, so nothing here shows what came
  * after a peak. Every figure is a closed historical fact (lib/hub/attention.ts): plain frames in the hub's panel
- * classes, no freshness state, nothing read at run time, no "Updated" stamp. Both charts have hover, keyboard focus,
- * an info disclosure and a table view (ChartFigure, HowTo, TableView). The section title carries the aperture mark,
+ * classes, no freshness state, nothing read at run time, no "Updated" stamp. Both charts have hover, keyboard focus
+ * and a table view (ChartFigure, TableView). The section title carries the aperture mark,
  * unchanged, at 28 px (charts-attention.css). Server component.
  */
 export default function AttentionSection() {
@@ -71,7 +67,6 @@ export default function AttentionSection() {
             <CycleSvg d={column()} v="n" />
           </div>
           <ChartMore
-            how={<HowTo items={CYCLE_HOW} />}
             table={
               <details className="tv ac-list">
                 <summary className="p-tool" aria-label="Show as list" title="Show as list">
@@ -103,7 +98,6 @@ export default function AttentionSection() {
               {LAW_BY.name}, <cite>{LAW_BY.work}</cite>, {LAW_BY.date}
             </figcaption>
           </figure>
-          <ChartMore how={<HowTo items={LAW_HOW} />} />
         </div>
       </Panel>
       <Panel id="ac-boom" title="The pandemic gaming boom" src={SRC_LABEL.boom} width="half" className="ac-boom">
@@ -128,7 +122,6 @@ export default function AttentionSection() {
           </div>
           <AttentionForecast rows={forecastRows()} title="Newzoo games market forecasts, 2019 and 2020" summary={forecastAnswer()} />
           <ChartMore
-            how={<HowTo items={boomHow()} />}
             table={
               <TableView
                 caption="The pandemic gaming boom, 2019 to 2021"
@@ -157,7 +150,6 @@ export default function AttentionSection() {
           </div>
           <AttentionRunUp rows={runUpRows()} title="The 2021 proof" summary={proofAnswer()} />
           <ChartMore
-            how={<HowTo items={proofHow()} />}
             table={
               <TableView
                 caption="The 2021 proof: each run's start, peak and multiple"
@@ -175,7 +167,7 @@ export default function AttentionSection() {
 /**
  * A static panel in the hub's panel classes (PanelShell's markup without the freshness machinery these fixed facts
  * do not need): the header (the bold title, id `${id}-t`; the source label), then the body, a size container whose
- * info and table disclosures put their icons in the header (hub.css "panel tools").
+ * table disclosure puts its icon in the header (hub.css "panel tools").
  */
 function Panel(props: { id: string; title: string; src?: string; width: "full" | "half"; className: string; children: ReactNode }) {
   const t = `${props.id}-t`;

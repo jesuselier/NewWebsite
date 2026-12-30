@@ -152,7 +152,7 @@ test("the fold and the search, as the table draws them (screenerFold): every row
   const byD1 = sortItems(fx.items, "d1", "desc");
   const d1 = screenerFold(byD1, "ai");
   assert.deepEqual(byD1.filter((_, i) => d1.fold[i] === "").map((r) => r.netuid), findItems(byD1, "ai").map((r) => r.netuid));
-  // an open detail is on screen only with its row (rowOnScreen: How to read this lists its costs only then)
+  // an open detail is on screen only with its row (rowOnScreen, which the quick search lands by)
   const top = rows[0].netuid;
   const late = rows[20].netuid;
   assert.equal(rowOnScreen(rows, plain.fold, top, false), true);
@@ -219,9 +219,6 @@ test("the table: rows kept and memoized, the field labelled, typed search, no au
   assert.match(src, /e\.key === "Enter" && window\.matchMedia\("\(pointer: coarse\)"\)\.matches\) e\.currentTarget\.blur\(\)/);
   assert.match(src, /\{find\.trim\(\) \? \(\s*<button\s+type="button"\s+className="scr-clear"\s+aria-label="Clear search"\s+onMouseDown=\{\(e\) => e\.preventDefault\(\)\}/);
   assert.match(src, /\{searching && count === 0 \? <div className="scr-none">\{findWords\(0\)\}<\/div> : null\}/);
-  // an open detail follows its row (drawn in the row, with its class) and its costs only while it is on screen
-  assert.match(src, /const openSeen = rowOnScreen\(sorted, fold, openId, all\);/);
-  assert.match(src, /openId === null \|\| !openSeen \? undefined/);
   assert.match(src, /\$\{findCaption\(searching, count\)\}`\}<\/caption>/);
   // the markup's order is the screen's: Sort by, the direction, the switch, then the search
   const at = (cls) => src.indexOf(`className="${cls}"`);
@@ -258,7 +255,7 @@ test("the field's CSS: hidden without JavaScript like the fold's button, 16 px t
   // order anywhere on the field, so Tab follows the screen
   assert.match(css, /\.scr-find \{\s*position: relative; display: flex; align-items: center; flex: 1 1 100%; min-width: 0; height: 44px;/);
   assert.match(css, /@media \(min-width: 1024px\) \{\s*\.scr-find \{ flex: 0 0 220px; height: 38px;/);
-  assert.match(css, /html\[data-js\] \.scr-tools \{ position: absolute; z-index: 2; top: 9px; right: 56px; flex-wrap: nowrap;/);
+  assert.match(css, /html\[data-js\] \.scr-tools \{ position: absolute; z-index: 2; top: 9px; right: 20px; flex-wrap: nowrap;/);
   for (const [, body] of css.matchAll(/\.scr-(?:find|unit|sort)[^{]*\{([^}]*)\}/g)) assert.ok(!/\border:/.test(body), `no order: ${body}`);
   // a screener under 350 px (a 360 px phone): the select and the switch share one line, "Sort by" for screen readers
   assert.match(css, /@container scr \(max-width: 349px\) \{\s*\.scr-sort \{ flex: 1 1 0; min-width: 0; \}\s*\.scr-sort span \{ position: absolute; width: 1px; height: 1px;/);
@@ -281,7 +278,7 @@ test("the field's CSS: hidden without JavaScript like the fold's button, 16 px t
 // ---------- the table, rendered on the server (as the prerendered page and hydration draw it)
 
 /** ScreenerTable.tsx compiled with TypeScript and rendered with react-dom/server, with the real lib modules, Seg, Num,
- * ScreenerLogo and the unit's store; the live store, the detail and the cost store stubbed (no live data on the server). */
+ * ScreenerLogo and the unit's store; the live store and the detail stubbed (no live data on the server). */
 function table() {
   const require = createRequire(import.meta.url);
   const React = require("react");
@@ -311,7 +308,6 @@ function table() {
     "./CompareBar": { __esModule: true, default: () => React.createElement("div", { className: "cmp" }) },
     "../../subnets/_components/Shape": { __esModule: true, default: () => null },
     "../../_member/back": load("../../_member/back.ts", {}),
-    "./costStore": { setOpenCost: () => {} },
     // the quick search's store (Dec 16, 2026): the real one, so the table's wiring to it renders as on the server (it
     // reads the live store's newest chain read for the quick search, Dec 20, 2026: the real one too, empty here)
     "./quickFindStore": load("quickFindStore.ts", { "./liveStore": load("liveStore.ts", {}) }),

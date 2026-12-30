@@ -180,27 +180,6 @@ export function closeAverages(candles: Candle[], partial: boolean): { d50: (numb
   return { d50: movingAverage(closes, 50, upTo), d200: movingAverage(closes, 200, upTo) };
 }
 
-/**
- * Where the fast average last crossed the slow one: the first index of the current run in which one stays under (or
- * over) the other, and which side. Indices where either is missing or they are equal are skipped. null when they are
- * never both known.
- */
-export function lastCross(fast: (number | null)[], slow: (number | null)[], upTo = fast.length): { i: number; under: boolean } | null {
-  let start = -1;
-  let under: boolean | null = null;
-  for (let i = 0; i < Math.min(upTo, fast.length, slow.length); i++) {
-    const a = fast[i];
-    const b = slow[i];
-    if (a === null || b === null || a === b) continue;
-    const u = a < b;
-    if (u !== under) {
-      under = u;
-      start = i;
-    }
-  }
-  return under === null ? null : { i: start, under };
-}
-
 // ------------------------------------------------------------------------------------------------------------------
 // Server time (TAO price, Dec 15, 2026): the seed's MEXC candles in front of Hyperliquid's, so ALL starts on Mar 4, 2023.
 
