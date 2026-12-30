@@ -6,6 +6,7 @@ import { KINDS, MAX_TILES, START, TABS, TILES, addTile, dropTile, isOne, lookAt,
 import { isFresh } from "@/lib/hub/signals";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
+import Peek from "../../_member/Peek";
 import { useDesk } from "../../_member/useDesk";
 import Window from "../../_member/Window";
 import Wallets from "../../portfolio/_components/Wallets";
@@ -246,6 +247,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
         ) : null}
       </Window>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
+      <Peek desk={desk} />
 
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { putBack(undo.was); setUndo(null); }}>Undo</button></p> : null}
     </div>

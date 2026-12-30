@@ -77,8 +77,12 @@ test("asked again every day; a cancelled member is out within a day, and Whop be
   assert.equal(S.stillGood(s, NOW + S.GRACE_S), true);
   assert.equal(S.stillGood(s, NOW + S.GRACE_S + 1), false);
   const proxy = read("proxy.ts");
-  assert.match(proxy, /if \(answer === "no"\) return clear\(NextResponse\.redirect\(/);
-  assert.match(proxy, /if \(!stillGood\(now, nowS\)\) return NextResponse\.next\(\);/);
+  // whoever has the cookie but no yes: Whop is asked through their own sign-in, and nothing of a member's page goes out before
+  assert.match(proxy, /if \(answer === "no"\) return askAgain\(request\);/);
+  assert.match(proxy, /if \(!stillGood\(now, nowS\)\) return askAgain\(request\);/);
+  assert.match(proxy, /if \(!session\) return askAgain\(request\);/);
+  assert.equal((proxy.match(/NextResponse\.rewrite\(url\)/g) ?? []).length, 1);
+  assert.ok(proxy.indexOf("NextResponse.rewrite(url)") > proxy.indexOf("!stillGood(now, nowS)"));
 });
 
 test("the cookies: no script reads the real one, HTTPS and this host only", () => {
@@ -111,8 +115,9 @@ test("proxy.ts: runs for a member's cookie on the member addresses only, and the
   assert.match(src, /if \(\/\^\\\/swarm\\\/m\(\?:\\\/\|\$\)\/i\.test\(decoded\(pathname\)\)\) return NextResponse\.rewrite\(new URL\("\/swarm\/page-not-found", request\.url\)\);/);
   assert.match(src, /out\.headers\.set\("Cache-Control", "private, no-cache, must-revalidate"\);/);
   // joinswarm.ai itself opens a member's Portfolio, from outside or from the logo: the front page is for people who are not in
-  assert.match(src, /if \(pathname === "\/"\) \{\s*if \(!session \|\| !stillGood\(session, nowS\) \|\| !ours\(request\)\) return NextResponse\.next\(\);\s*const first = NextResponse\.redirect\(new URL\("\/portfolio", request\.url\), 307\);\s*first\.headers\.set\("Cache-Control", "private, no-store"\);/);
-  assert.match(src, /function ours\(request: NextRequest\): boolean \{\s*return \/\^\(\?:www\\\.\)\?joinswarm\\\.ai\$\/i\.test\([^\n]* === "document";/);
+  assert.match(src, /if \(pathname === "\/"\) \{\s*if \(!ours\(request\)\) return NextResponse\.next\(\);\s*const first = NextResponse\.redirect\(new URL\("\/portfolio", request\.url\), 307\);\s*first\.headers\.set\("Cache-Control", "private, no-store"\);/);
+  assert.match(src, /function ours\(request: NextRequest\): boolean \{\s*return \/\^\(\?:www\\\.\)\?joinswarm\\\.ai\$\/i\.test\([^\n]* && opened\(request\);/);
+  assert.match(src, /function opened\(request: NextRequest\): boolean \{\s*return \(request\.headers\.get\("sec-fetch-dest"\) \?\? "document"\) === "document";/);
   // the app's other site has no member pages, whatever cookie comes with the request
   const host = new RegExp(/if \(!\/(.+)\/i\.test\(request\.headers\.get\("host"\) \?\? ""\)\) return NextResponse\.next\(\);/.exec(src)[1], "i");
   for (const ok of ["www.joinswarm.ai", "joinswarm.ai", "localhost:3114", "new-website-abc.vercel.app"]) assert.ok(host.test(ok), ok);
@@ -225,12 +230,40 @@ test("the sign-in's routes: nothing cached, sign out by a form only, the reasons
   for (const r of ["in", "back", "out"]) assert.match(read(`${R}${r}/route.ts`), /"Cache-Control", "no-store"/, r);
   assert.match(read(`${R}out/route.ts`), /export function POST\(/);
   assert.doesNotMatch(read(`${R}out/route.ts`), /export (?:async )?function GET/);
-  assert.match(read(`${R}back/route.ts`), /!same\(state, flow\.s\)\) return go\(request, `\$\{lockedPage\(\)\}#try-again`\);/);
+  assert.match(read(`${R}back/route.ts`), /!same\(state, flow\.s\)\) return no\("try-again"\);/);
   assert.match(read("app/(swarm)/swarm/hub/_components/Sidebar.tsx"), /<form className="side-out" action=\{SIGN_OUT\} method="post">/);
   const locked = read("app/(swarm)/swarm/_member/MembersPage.tsx");
   for (const id of ["no-swarm", "try-again", "error-1", "error-2", "error-3", "error-4", "error-5"]) assert.ok(locked.includes(`  "${id}": "`), id);
   // the pass check at the door takes only a plain no for a no
-  assert.match(read("proxy.ts"), /if \(answer === "no"\) return clear\(/);
+  assert.match(read("proxy.ts"), /if \(answer === "no"\) return askAgain\(/);
+});
+
+test("signed in once is signed in (Dec 30, 2026): no page asks a member again, and nobody goes round in circles", () => {
+  const proxy = read("proxy.ts");
+  // the way there and back: only pages proxy.ts watches, and each of them a sign-in may come back to
+  assert.match(proxy, /`\/swarm\/api\/member\/in\?to=\$\{encodeURIComponent\(request\.nextUrl\.pathname\)\}&again=1`/);
+  for (const p of ["hub", "whales", "terminal", "trending", "portfolio", "crypto", "affiliate", "subnets", "subnets/64-chutes", "subnets/scores", "subnets/51-vs-64"]) {
+    for (const at of [`/${p}`, `/swarm/${p}`]) assert.deepEqual([memberPath(at, "PASS") !== null, backTo(at, "/x")], [true, at], at);
+  }
+  // an open page's own request is refused, not sent to another site, and so is one ahead of a click
+  assert.match(proxy, /opened\(request\) && !request\.headers\.get\("sec-purpose"\)\?\.includes\("prefetch"\)\s*\? NextResponse\.redirect\(/);
+  assert.match(proxy, /: new NextResponse\(null, \{ status: 401 \}\);\s*res\.headers\.set\("Cache-Control", "private, no-store"\);/);
+  const s = { u: "user_a", c: NOW };
+  assert.deepEqual([S.fresh(s, NOW + S.RECHECK_S), S.fresh(s, NOW + S.RECHECK_S + 1), S.fresh(null, NOW)], [true, false, false]);
+  const key = S.memberKey(ENV);
+  assert.equal(S.readFlow(key, S.sealFlow(key, S.newFlow("/terminal", NOW, true)), NOW).a, 1);
+  assert.ok(!("a" in S.newFlow("/terminal", NOW)));
+  // a sign-in without a yes takes an older cookie away, or the page would send them to Whop again; a plain no takes any
+  const back = read("app/(swarm)/swarm/api/member/back/route.ts");
+  assert.match(back, /const no = \(why: string, out = !keep\) => \{[\s\S]*?if \(out\) for \(const c of goneCookies\(\)\) res\.cookies\.set\(c\);/);
+  assert.match(back, /if \(answer !== "yes"\) return no\([^\n]*, true\);/);
+  assert.equal((back.match(/memberCookies\(key, \{/g) ?? []).length, 1);
+  assert.ok(back.indexOf("memberCookies(key, {") > back.indexOf('if (answer !== "yes")'));
+  // an old sign-in screen (another tab, the Back button) opens the page once this browser is signed in
+  const seen = read("app/(swarm)/swarm/_member/SignedIn.tsx");
+  assert.ok(seen.includes(`; )${S.SHOWN_COOKIE}=1/`) && seen.includes(`"${S.SHOWN_COOKIE}=; Max-Age=0; Path=/; Secure; SameSite=Lax"`));
+  for (const f of ["_member/MembersPage.tsx", "subnets/_views/SubnetList.tsx", "subnets/_views/SubnetOne.tsx"]) assert.match(read(`app/(swarm)/swarm/${f}`), /<SignedIn \/>/, f);
+  assert.match(read("app/(swarm)/swarm/front/page.tsx"), /<SignedIn to=\{links\.portfolio\} \/>/);
 });
 
 test("a sign-in Whop did not finish names its step by number, never in Whop's words", async () => {

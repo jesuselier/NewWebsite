@@ -80,6 +80,11 @@ export type LiveMids = { t: number; mids: ReadonlyMap<string, number>; tao?: rea
 export type LiveChain = { t: number; block: number; prices: ReadonlyMap<number, number>; list: PriceList };
 export type LiveData = { hl: LiveMids | null; bt: LiveChain | null };
 
+/** A block comes every 12 seconds, so a newest one this old means the chain stands still (Dec 30, 2026: from 06:22 UTC on). */
+const STILL_MS = 15 * 60_000;
+/** When the newest block is from, once it is that much older than the exchange's price beside it; null: the chain runs, or it is not known. */
+export const stillSince = ({ hl, bt }: LiveData): number | null => (hl && bt && hl.t - bt.t > STILL_MS ? bt.t : null);
+
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 /** A plausible time in ms (2020 to 2099). */
 const okT = (t: unknown): t is number => typeof t === "number" && t > 1.6e12 && t < 4.1e12;

@@ -6,6 +6,7 @@ import { monthDay } from "@/lib/hub/subnetView";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import KeepFresh from "../../_member/KeepFresh";
 import MembersOnly from "../../_member/MembersOnly";
+import SignedIn from "../../_member/SignedIn";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
@@ -98,7 +99,7 @@ export default function SubnetOne({ view, member, links, renderedAt, soon }: { v
           </SiteFoot>
         </div>
       </main>
-      {member ? <KeepFresh at={view.server.at} soon={soon} /> : null}
+      {member ? <KeepFresh at={view.server.at} soon={soon} /> : <SignedIn />}
       <SubnetLife live />
     </div>
   );

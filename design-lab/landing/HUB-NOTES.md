@@ -9337,3 +9337,57 @@ Jesus: "do an audit after finished for optimization and bug fixing then push all
 - **Clock and domains:** the two tick routes answer on every address (next.config.ts), for a cron follows no redirect.
 - Checked and fine: 31 pages at two sizes, the routes for members signed in and out, the sale's switch on Jan 1, dates over
   midnight, the month and the year, share pictures, links, two tabs at once, corrupt or blocked storage.
+
+## Dec 30, 2026: Signed in once is signed in
+
+Jesus: "Once I've signed in through whop it keeps asking me to sign in again"
+
+- **Once a day Whop is asked whether a member still is one, and only our API key asked.** At the sign-in a yes to the member's own
+  sign-in or to the key is enough. Where Whop tells the key no, the member was out again every day; the same after four days
+  without an answer, and after every new API key. proxy.ts now has Whop asked through their own sign-in there (`askAgain`). A
+  person who has approved the site before is sent straight back by Whop, so they see no sign-in and stay on their page. A
+  cancelled member gets a no there too and is out within a day, as before, and is told why.
+- **A sign-in screen older than the sign-in** (open in another tab, or behind the Back button) stayed as it was. It now opens the
+  page once it is looked at again (`SignedIn.tsx`).
+- **joinswarm.ai itself** showed its front page, with "Sign in with Whop", to a member who had been away for more than four days.
+- No circles: a sign-in without a yes takes an older cookie away. Run through with a stand-in for Whop: a day later, days later,
+  an earlier key, cancelled, Whop silent, a page left open over the day, four tabs, the Back button.
+- What a site can't change: the phone's Whop, Discord, X or Telegram app opens links in a browser of its own, with a sign-in of
+  its own.
+
+## Dec 30, 2026: Share cards look like the pages
+
+Jesus, of the plain cards (big words left, an empty honeycomb right): "that preview u put looks way uglier / I was
+thinking it got the same vibe as the terminal landing page". The nine cards (front, Terminal, Whale Watch, Portfolio,
+Trending, Crypto, Scores, Subnets, Hub) now carry the swarm of subnets with TAO in its core over the page's name, taken
+from the site's own drawing (`render.mjs --art=<address of the front page>` writes `hive.webp`). X lays the page's title
+over a large card's bottom left from about y 560 of 630, so no words stand there. `?v=2` on the address makes X and
+others fetch the new picture; count it up when the pictures change again.
+
+## Dec 30, 2026: Quick look card (members, computer only)
+
+Jesus: "Build quick look card". The mouse rests on a subnet in a list and a card shows its price, a week of candles, four
+changes, what whales added and sold in the week, its score and the six marks it goes by (a colored dot and a word each).
+
+- **Beside the list, never over it.** What popped up over the Terminal's list before covered the subnet above ("it blocks
+  out the top subnet"). `placePeek` (lib/hub/peek.ts, tested) puts it next to the tile or card that holds the list. In a
+  list as wide as the page (Whale Watch) it goes right of the names, over or under the row pointed at. No such place: no card.
+- Where: Terminal (list, news, trades, watchlist, teams), Portfolio's alerts, Trending, Whale Watch. **Not** in Scores, All
+  subnets or the screener: tried there, and it hid the numbers those tables are for, which say all of it already.
+- After a rest of 320 ms (80 ms from one row to the next); gone on leaving, scroll, a press or a key; takes no click. Not for
+  the subnet on the chart. A click still opens the window, and that is all a phone has.
+- `data-peek={n}` on an element is all a list needs, with one `<Peek />` on its page. The card's code comes with the first
+  subnet touched. It stands in the browser's top layer (popover), so no tile cuts it off.
+
+## Dec 30, 2026: When Bittensor stands still
+
+The chain made its last block (9,833,943) at 06:22 UTC and none after. The pages went on: subnet prices of that block at
+TAO's dollar price of the moment, and "1H" was the hour before the stop with seven hours of TAO's fall in it.
+
+- **One line under the bar** (`Still.tsx`) on every page with live subnet prices, once the newest block is 15 minutes older
+  than the exchange's price beside it (`stillSince`, lib/hub/live.ts). It comes and goes by itself, and is true as well when
+  it is only us the blocks don't reach.
+- **No 1H** on the Terminal, its cards and the screener (no 4H there either) until blocks come again: `useNows` counts from
+  the time it is, not from the last block's. The changes over a day and longer stand, up to TAO's price now.
+- **Live trades' ages** went by the newest block, so the last trades stayed "12s" old for hours. While the chain stands still
+  they go by the clock.

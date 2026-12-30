@@ -4,6 +4,7 @@ import { memo, useState } from "react";
 import { since } from "@/lib/hub/activity";
 import { SIZES, tapeFlow, type SizeKey } from "@/lib/hub/tape";
 import type { WhaleView } from "@/lib/hub/whales";
+import { useStillNow } from "../../hub/_components/liveData";
 import Choice from "../../subnets/_components/Pick";
 import { Net, usePrices } from "./bits";
 import { useNames } from "./names";
@@ -19,9 +20,11 @@ function Tape({ view, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd
   const shown = tape.trades.filter((t) => t.tao >= min).slice(0, rows);
   const { bought, sold } = tapeFlow(tape.trades, 0);
   const all = bought + sold;
-  // the newest block's time, so the ages move on with the chain when nobody trades
-  const now = Math.max(tape.at ?? 0, tape.trades[0]?.ts ?? 0);
-  const minutes = tape.since === null ? 0 : Math.max(1, Math.round((Math.max(now, tape.since) - tape.since) / 60_000));
+  // the newest block's time, so the ages move on with the chain when nobody trades; the time it is when the chain stands still
+  const last = Math.max(tape.at ?? 0, tape.trades[0]?.ts ?? 0);
+  const still = useStillNow();
+  const now = still ?? last;
+  const minutes = tape.since === null ? 0 : Math.max(1, Math.round((Math.max(last, tape.since) - tape.since) / 60_000));
   return (
     <div className="wh-tape">
       <div className="wh-bar">
@@ -30,7 +33,7 @@ function Tape({ view, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd
       </div>
       {all > 0 ? (
         <div className="wh-flow">
-          <p><span>Bought <b className="up">{amount(bought)}</b></span><i>Past {minutes} min</i><span>Sold <b className="dn">{amount(sold)}</b></span></p>
+          <p><span>Bought <b className="up">{amount(bought)}</b></span><i>{still ? "Last trades" : `Past ${minutes} min`}</i><span>Sold <b className="dn">{amount(sold)}</b></span></p>
           <div aria-hidden="true"><i style={{ width: `${(bought / all) * 100}%` }} /></div>
         </div>
       ) : null}
@@ -38,7 +41,7 @@ function Tape({ view, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd
         <ul className="wh-trades">
           {shown.map((t) => (
             <li key={t.id}>
-              <button type="button" onClick={() => onNet(t.n)}>
+              <button type="button" data-peek={t.n} onClick={() => onNet(t.n)}>
                 <span className="wh-t">{since(now - t.ts)}</span>
                 <b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b>
                 <Net n={t.n} nets={view.nets} size={24} />

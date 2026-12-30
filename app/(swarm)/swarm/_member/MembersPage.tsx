@@ -8,6 +8,7 @@ import SubnetLife from "../subnets/_components/SubnetLife";
 import "../subnets/_components/subnets.css";
 import HiveArt from "./HiveArt";
 import Reel from "./Reel";
+import SignedIn from "./SignedIn";
 import SiteFoot from "./SiteFoot";
 import "./member.css";
 
@@ -49,6 +50,7 @@ export default function MembersPage({ title, here, links, back }: { title: strin
         <SiteFoot links={links} />
       </div>
       <SubnetLife />
+      <SignedIn />
     </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { ask, chartUrl } from "@/lib/hub/deskAsk";
 import type { ChartData, Live, TermRow, TermView } from "@/lib/hub/terminal";
-import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
+import { useLiveChain, useLiveTao, useStillNow } from "../../hub/_components/liveData";
 import { whileSeen } from "../../_member/whileSeen";
 import { useUnit } from "../../subnets/_components/unit";
 
@@ -16,7 +16,9 @@ export function useNows(view: TermView): { usd: number | null; unit: "usd" | "ta
   const usd = useLiveTao(view.at) ?? view.taoUsd;
   const unit = useUnit(usd !== null);
   const at = fresh ? Math.max(view.at, Math.floor(fresh.t / MINUTE) * MINUTE) : view.at;
-  return { usd, unit, at, live: (r) => ({ px: r.px === null ? null : (fresh?.prices.get(r.n) ?? r.px), usd, unit, at }) };
+  // while the chain stands still its last prices are the prices now: measured from their own time, "1H" was the hour before it stopped
+  const now = useStillNow() ?? at;
+  return { usd, unit, at, live: (r) => ({ px: r.px === null ? null : (fresh?.prices.get(r.n) ?? r.px), usd, unit, at: now }) };
 }
 
 const KEEP_MS = 300_000;

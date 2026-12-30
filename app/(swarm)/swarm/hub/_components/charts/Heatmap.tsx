@@ -46,7 +46,7 @@ import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
 import { useCoinGecko } from "../coinStore";
 import { useUnit } from "../../../subnets/_components/unit";
-import { useLiveChain, useLiveMids } from "../liveData";
+import { useLiveChain, useLiveMids, useStill } from "../liveData";
 import { dropHeatView, setHeatView, useMarketView, useSubnetView } from "../viewStore";
 import SubnetDetail, { type Daily, type TaoUsd } from "../SubnetDetail";
 import ChartFigure, { DESIGN } from "./ChartFigure";
@@ -660,7 +660,8 @@ export function SubnetHeatmapBody({
   // a 1H with no number on any subnet (the server's check, or the live prices') is not shown at all: no button, no
   // tooltip row (E1, the screener hides its column the same way)
   const h1Off = hide.includes("h1") || hiddenCols(items).includes("h1");
-  const hidden = useMemo<SubnetWindow[]>(() => (h1Off ? ["1h"] : []), [h1Off]);
+  const still = useStill() !== null;
+  const hidden = useMemo<SubnetWindow[]>(() => (h1Off || still ? ["1h"] : []), [h1Off, still]);
   const windows = useMemo(() => SUBNET_WINDOWS.filter((w) => !hidden.includes(w.value)), [hidden]);
   const [picked, setPicked] = useState<SubnetWindow>(SUBNET_DEFAULT_WINDOW);
   const view = useSubnetView();

@@ -6,6 +6,7 @@ import { num, utcClock, utcDay } from "@/lib/hub/format";
 import type { TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
+import Peek from "../../_member/Peek";
 import { useDesk } from "../../_member/useDesk";
 import Waiting from "../../_member/Waiting";
 import Window from "../../_member/Window";
@@ -93,6 +94,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
         ) : <p className="wh-none">Nothing in this wallet yet.</p>}
       </section>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
+      <Peek desk={{ view, whales }} />
     </div>
   );
 }
@@ -120,7 +122,7 @@ function Row({ r, price, unit, total, span, money, signed, hide, seeking, onLook
       <strong>{money(r.worth)}</strong>
     </>
   );
-  return <li>{r.n ? <button type="button" onPointerDown={() => warmNet(r.n)} onClick={() => onLook({ n: r.n })}>{inside}</button> : <div>{inside}</div>}</li>;
+  return <li>{r.n ? <button type="button" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook({ n: r.n })}>{inside}</button> : <div>{inside}</div>}</li>;
 }
 
 /** What happened to them lately, and the bell, which is beside the list: that one starts over when the moves come, and the bell's window stays open. */

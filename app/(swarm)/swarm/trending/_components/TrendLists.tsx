@@ -78,7 +78,7 @@ function Line({ r, when, ch, px, cap, vol, low, base, onLook }: { r: TrendRow; w
   // nobody can trade it yet: there is no price to look at, only its page
   if (r.px === null) return <a className="tr-row tr-shut" href={`${base}/${r.slug}`}>{who}<span className="tr-ch"><i>Not trading yet</i></span></a>;
   return (
-    <button type="button" className="tr-row" onPointerDown={() => warmNet(r.n)} onClick={() => onLook(r.n)}>
+    <button type="button" className="tr-row" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook(r.n)}>
       {who}
       <span className="tr-sh"><Shape shape={r.day} label={`${r.name}, the past 24 hours`} /></span>
       <span className="tr-ch">{ch === null ? <strong>New</strong> : <strong className={ch >= 0 ? "up" : "dn"}>{ch >= 0 ? "+" : "-"}{Math.abs(ch * 100).toFixed(1)}%</strong>}<i>{px}</i></span>

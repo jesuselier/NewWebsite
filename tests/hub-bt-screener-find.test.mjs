@@ -304,7 +304,7 @@ function table() {
   const Table = load("ScreenerTable.tsx", {
     "./whenIdle": { whenIdle: () => () => {} },
     "./charts/Seg": load("charts/Seg.tsx", {}),
-    "./liveData": { useLiveChain: () => null, useLiveMids: () => null },
+    "./liveData": { useLiveChain: () => null, useLiveMids: () => null, useStill: () => null },
     "./Num": load("Num.tsx", {}),
     "./ScreenerLogo": load("ScreenerLogo.tsx", {}),
     "./SubnetDetail": { default: () => null },

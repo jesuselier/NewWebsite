@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { memberPath } from "@/lib/member/paths";
-import { MEMBER_COOKIE, goneCookies, memberCookies, memberKey, pagesPass, readSession, recheckDue, stillGood, whopSettings } from "@/lib/member/session";
+import { MEMBER_COOKIE, memberCookies, memberKey, pagesPass, readSession, recheckDue, stillGood, whopSettings } from "@/lib/member/session";
 import { hasAccess } from "@/lib/member/whop";
 
 // Swarm members only (Jesus, Dec 28, 2026: "How can we get the website by our whop subscription? Gate";
@@ -8,6 +8,8 @@ import { hasAccess } from "@/lib/member/whop";
 // the member one, so a request that never comes through here sees only the free page. A signed-in member's request is
 // shown the member version of the same address (app/(swarm)/swarm/m/[pass]), and once a day Whop is asked again whether
 // they still are one. Nobody without the cookie costs a run: the matcher asks for it first.
+// Whoever has the cookie is not asked to sign in by a page (Jesus, Dec 30, 2026: "Once I've signed in through whop it keeps
+// asking me to sign in again"): where our key gets no yes, Whop is asked through their own sign-in there (askAgain).
 
 export async function proxy(request: NextRequest): Promise<NextResponse> {
   const { pathname } = request.nextUrl;
@@ -20,27 +22,28 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const nowS = Math.floor(Date.now() / 1000);
   const session = readSession(key, request.cookies.get(MEMBER_COOKIE)?.value, nowS);
   // a member who comes to joinswarm.ai itself sees what they hold first (Jesus, Dec 28, 2026: "make it the first thing
-  // people see on swarm"): the front page is for people who are not in yet. The logo on every page leads here too
+  // people see on swarm"): the front page is for people who are not in yet. The logo on every page leads here too. One who
+  // was away for days goes there too: it is /portfolio that asks Whop about them
   if (pathname === "/") {
-    if (!session || !stillGood(session, nowS) || !ours(request)) return NextResponse.next();
+    if (!ours(request)) return NextResponse.next();
     const first = NextResponse.redirect(new URL("/portfolio", request.url), 307);
     first.headers.set("Cache-Control", "private, no-store");
     return first;
   }
   const to = pass && memberPath(pathname, pass);
   if (!key || !to) return NextResponse.next();
-  if (!session) return clear(NextResponse.next());
+  if (!session) return askAgain(request);
 
   let now = session;
   let changed = false;
   if (recheckDue(session, nowS)) {
     const set = whopSettings(process.env)!;
     const answer = await hasAccess(session.u, set.products, set.apiKey, fetch, 4_000);
-    if (answer === "no") return clear(NextResponse.redirect(new URL(`${pathname}#no-swarm`, request.url), 307));
+    if (answer === "no") return askAgain(request);
     now = answer === "yes" ? { u: session.u, c: nowS } : { ...session, r: nowS };
     changed = true;
   }
-  if (!stillGood(now, nowS)) return NextResponse.next();
+  if (!stillGood(now, nowS)) return askAgain(request);
   const url = request.nextUrl.clone();
   url.pathname = to;
   const out = NextResponse.rewrite(url);
@@ -50,13 +53,29 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return out;
 }
 
-/** joinswarm.ai's own front page, opened as a page (on a preview "/" is the other site's). */
-function ours(request: NextRequest): boolean {
-  return /^(?:www\.)?joinswarm\.ai$/i.test(request.headers.get("host") ?? "") && request.headers.get("sec-fetch-dest") === "document";
+/** A page's address opened, not a page's own request for a newer copy (KeepFresh.tsx). Browsers from before 2023 do not say. */
+function opened(request: NextRequest): boolean {
+  return (request.headers.get("sec-fetch-dest") ?? "document") === "document";
 }
 
-function clear(res: NextResponse): NextResponse {
-  for (const c of goneCookies()) res.cookies.set(c);
+/** joinswarm.ai's own front page, opened as a page (on a preview "/" is the other site's). */
+function ours(request: NextRequest): boolean {
+  return /^(?:www\.)?joinswarm\.ai$/i.test(request.headers.get("host") ?? "") && opened(request);
+}
+
+/**
+ * A cookie of ours without a yes from Whop to go with it: our key was told no, or got no answer for days, or the cookie
+ * was signed with an earlier key. The person's own sign-in at Whop is asked then, as when they first came in. Whop sends a
+ * person who has approved this site before straight back (docs.whop.com/developer/guides/oauth, "without needing to confirm
+ * twice"), so a member sees no sign-in; for anyone else api/member/back takes the cookie away and says why. Nothing of a
+ * member's page is given out before that. An open page's own request is refused, and Next then opens the address anew; so is
+ * a browser's that asks ahead of a click.
+ */
+function askAgain(request: NextRequest): NextResponse {
+  const res = opened(request) && !request.headers.get("sec-purpose")?.includes("prefetch")
+    ? NextResponse.redirect(new URL(`/swarm/api/member/in?to=${encodeURIComponent(request.nextUrl.pathname)}&again=1`, request.url), 307)
+    : new NextResponse(null, { status: 401 });
+  res.headers.set("Cache-Control", "private, no-store");
   return res;
 }
 

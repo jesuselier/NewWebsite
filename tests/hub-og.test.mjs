@@ -6,15 +6,16 @@ import { readFileSync, existsSync } from "node:fs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const src = read("design-lab/landing/hub-og/share-og.html").replace(/<!--[\s\S]*?-->/g, "");
-const PAGES = { hub: "hub", whales: "whales", terminal: "terminal", trending: "trending", portfolio: "portfolio", crypto: "crypto", scores: "subnets/scores", subnets: "subnets" };
+const PAGES = { front: "front", hub: "hub", whales: "whales", terminal: "terminal", trending: "trending", portfolio: "portfolio", crypto: "crypto", scores: "subnets/scores", subnets: "subnets" };
 
 for (const [card, at] of Object.entries(PAGES)) {
   test(`share card ${card}: its page uses it, a 1200x630 PNG in public/, with alt text and no dashes`, () => {
     const page = read(`app/(swarm)/swarm/${at}/page.tsx`);
     const image = page.match(/const OG_IMAGE = \{[\s\S]*?\};/)[0];
     const url = image.match(/url: "([^"]+)"/)[1];
-    assert.equal(url, `/brand/swarm/social/swarm-${card}-share-1200x630.png`);
-    const file = new URL(`../public${url}`, import.meta.url);
+    // ?v=2: a network that kept the picture before fetches the new one
+    assert.equal(url, `/brand/swarm/social/swarm-${card}-share-1200x630.png?v=2`);
+    const file = new URL(`../public${url.split("?")[0]}`, import.meta.url);
     assert.ok(existsSync(file), "the card is committed");
     const png = readFileSync(file);
     assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
@@ -26,12 +27,13 @@ for (const [card, at] of Object.entries(PAGES)) {
     assert.match(page, /twitter: \{[^}]*images: \[OG_IMAGE\]/);
     // free only where it is
     const words = src.match(new RegExp(`${card}: \\{ h: [^}]*\\}`))[0];
-    assert.match(words, card === "subnets" ? /who: "Free"/ : /who: "For Swarm members"/);
-    assert.ok(words.includes(`joinswarm.ai/${at}"`));
+    (card === "subnets" ? assert.match : assert.doesNotMatch)(words, /free/i);
+    assert.ok(words.includes(card === "front" ? `joinswarm.ai"` : `joinswarm.ai/${at}"`));
   });
 }
 
-test("share cards: the site's own fonts, no gold but the mark's core", () => {
+test("share cards: the site's own fonts and its swarm of subnets, no gold", () => {
+  assert.match(src, /src="hive\.webp"/);
   assert.match(src, /Bricolage Grotesque/);
   assert.match(src, /Host Grotesk/);
   assert.doesNotMatch(src, /swarm-gold|#F5C542|[\u2013\u2014]|Unbounded|free crypto charts/i);

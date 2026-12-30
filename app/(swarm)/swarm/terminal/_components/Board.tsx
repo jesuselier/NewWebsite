@@ -43,7 +43,7 @@ type RowProps = { r: TermRow; /** Its price, as it is written, and in TAO: what 
 /** A subnet in the list: its name over its price, and on the right what the list goes by over how the day went. */
 function Row({ r, px, tao, on, onNet, head, foot }: RowProps) {
   return (
-    <button type="button" className="bd-row" aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => onNet(r.n)}>
+    <button type="button" className="bd-row" data-peek={r.n} aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => onNet(r.n)}>
       <Mark row={r} size={32} />
       <span><b>{r.name}</b><i><Tick value={tao}>{px}</Tick></i></span>
       <span>{head}<i>{foot}</i></span>

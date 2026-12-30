@@ -3,6 +3,7 @@
 import { useState } from "react";
 import type { NetRow } from "@/lib/hub/terminal";
 import { SPANS, flowOf, totalOf, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import Peek from "../../_member/Peek";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { Change, usePrices } from "./bits";
@@ -85,6 +86,7 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
         </>
       )}
       <Sheet view={view} rows={rows} look={look} base={base} onLook={setLook} />
+      <Peek />
     </>
   );
 }

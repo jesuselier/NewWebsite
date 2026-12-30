@@ -4,6 +4,7 @@ import { hubLinks, signInHref } from "@/lib/hub/links";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import HiveArt from "../_member/HiveArt";
 import MembersOnly from "../_member/MembersOnly";
+import SignedIn from "../_member/SignedIn";
 import SiteFoot from "../_member/SiteFoot";
 import GammaBarTop from "../gamma/_components/GammaBarTop";
 import { Ring } from "../hub/_components/SaleCta";
@@ -25,7 +26,7 @@ export const revalidate = 86400;
 
 const TITLE = "The Ultimate Bittensor Trading Terminal | Swarm";
 const DESCRIPTION = "Subnet charts, whale moves, trade or hold scores, team news and your own portfolio, on one screen. Free: the TAO price, burns, gamma and every subnet.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-front-share-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "Swarm, the ultimate Bittensor trading terminal" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-front-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Swarm, the ultimate Bittensor trading terminal" };
 
 export const metadata: Metadata = {
   title: TITLE,
@@ -130,6 +131,7 @@ export default function FrontPage() {
       </main>
       <OldAnchors hub={links.hub} />
       <SubnetLife />
+      <SignedIn to={links.portfolio} />
     </div>
   );
 }

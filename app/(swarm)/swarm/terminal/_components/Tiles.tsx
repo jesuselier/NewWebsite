@@ -11,7 +11,7 @@ import { BACKS, COLS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange
 import type { NewsView } from "@/lib/hub/news";
 import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
 import { SPANS, type SpanKey, type WhaleView } from "@/lib/hub/whales";
-import { useLiveBars, useLiveMinute } from "../../hub/_components/liveData";
+import { useLiveBars, useLiveMinute, useStill } from "../../hub/_components/liveData";
 import { AlertsTile, BagsTile } from "../../portfolio/_components/Tiles";
 import MarkCard from "../../portfolio/_components/MarkCard";
 import { useKeepTrades, useMarks } from "../../portfolio/_components/useBags";
@@ -339,7 +339,7 @@ const WatchRow = memo(function WatchRow({ r, cols, view, on, onNet, px, usd, uni
   const now = { px, usd, unit, at };
   return (
     <tr aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={(e) => (e.target as Element).closest(".wh-star") || onNet(r.n)}>
-      <th scope="row"><div><NetStar n={r.n} name={r.name} /><button type="button"><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></div></th>
+      <th scope="row"><div><NetStar n={r.n} name={r.name} /><button type="button" data-peek={r.n}><Mark row={r} size={28} /><span><b>{r.name}</b>{r.tag ? <small>{r.tag}</small> : null}</span></button></div></th>
       {cols.map((c) => <td key={c}><Cell r={r} col={c} now={now} view={view} /></td>)}
     </tr>
   );
@@ -358,7 +358,7 @@ function ListTile({ t, desk }: Props) {
 function NetList({ t, desk }: Props) {
   const { view, narrow } = desk;
   const starred = useSubnets();
-  const { live, usd, unit, at } = useNows(view);
+  const { live, usd, unit } = useNows(view);
   const [open, setOpen] = useState(false);
   const body = useRef<HTMLTableSectionElement>(null);
   useEffect(() => {
@@ -397,7 +397,7 @@ function NetList({ t, desk }: Props) {
             </tr>
           </thead>
           <tbody ref={body}>
-            {shown.map((r) => <WatchRow key={r.n} r={r} cols={cols} view={view} on={desk.on === r.n} onNet={desk.focus} px={live(r).px} usd={usd} unit={unit} at={at} />)}
+            {shown.map((r) => <WatchRow key={r.n} r={r} cols={cols} view={view} on={desk.on === r.n} onNet={desk.focus} px={live(r).px} usd={usd} unit={unit} at={live(r).at} />)}
           </tbody>
         </table>
       </div>
@@ -444,6 +444,7 @@ const WAYS = [
 function MoversTile({ t, desk }: Props) {
   const { view, narrow } = desk;
   const { live } = useNows(view);
+  const still = useStill() !== null;
   const [way, setWay] = useState<"up" | "dn">("up");
   const back = t.back ?? "d1";
   const among = view.rows.filter((r) => keeps(r, t.cut, live(r)));
@@ -469,7 +470,7 @@ function MoversTile({ t, desk }: Props) {
           </li>
         ))}
       </ul>
-      {all.length ? null : <p className="tm-note">{back === "h1" ? "The last hour is being read. It shows here in a few minutes." : "None over this time."}</p>}
+      {all.length ? null : <p className="tm-note">{back !== "h1" ? "None over this time." : still ? "No new blocks in the past hour." : "The last hour is being read. It shows here in a few minutes."}</p>}
     </>
   );
 }
@@ -503,7 +504,7 @@ export function TeamList({ view, span, rows, onNet }: { view: WhaleView; span: S
       <ul className="tm-rows">
         {shown.map(({ n, by, part }) => (
           <li key={n}>
-            <button type="button" onClick={() => onNet(n)}>
+            <button type="button" data-peek={n} onClick={() => onNet(n)}>
               <Net n={n} nets={view.nets} size={28} />
               <span className="tm-by"><Change tao={by * price(n)} amount={amount} />{part === null ? null : <i>{Math.abs(part) >= 0.995 && part < 0 ? "All of it" : `${Math.abs(part * 100).toFixed(Math.abs(part) < 0.1 ? 1 : 0)}% of its tokens`}</i>}</span>
             </button>
@@ -545,7 +546,7 @@ function SeasonTile({ desk }: { desk: Desk }) {
         <>
           <h3>Ahead of TAO, {head.label}</h3>
           <ul className="tm-rows">
-            {best.map(({ r, by }) => <li key={r.n}><button type="button" onPointerDown={() => warmNet(r.n)} onClick={() => desk.focus(r.n)}><Mark row={r} size={28} /><b>{r.name}</b><Pct by={by} /></button></li>)}
+            {best.map(({ r, by }) => <li key={r.n}><button type="button" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => desk.focus(r.n)}><Mark row={r} size={28} /><b>{r.name}</b><Pct by={by} /></button></li>)}
           </ul>
         </>
       ) : null}

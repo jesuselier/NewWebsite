@@ -8,7 +8,7 @@ export const revalidate = 86400;
 
 const TITLE = "Crypto Momentum, Risk On or Risk Off, Trade or Hold | Swarm";
 const DESCRIPTION = "See if the crypto market is risk on or risk off, the momentum of Bitcoin, Ethereum, Solana and the other main coins, and which ones score as a hold or a trade.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-crypto-share-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "Risk on or risk off, and the momentum of the main coins" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-crypto-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Risk on or risk off, and the momentum of the main coins" };
 
 export const metadata: Metadata = {
   title: TITLE,
