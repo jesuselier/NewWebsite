@@ -32,6 +32,7 @@
 .pf-hold ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .pf-hold li { border-top: 1px solid var(--line); }
 .pf-hold li > :is(button, div), .pf-cols { display: grid; grid-template-columns: 40px minmax(0, 5fr) minmax(0, 2fr) minmax(0, 3fr) 48px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 0 16px; }
+@media (min-width: 1024px) and (max-width: 1279px) { .pf-hold li > :is(button, div), .pf-cols { grid-template-columns: 40px minmax(0, 5fr) minmax(0, 2fr) 88px 48px minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr); } .pf-hold .pf-part { grid-template-columns: 72px; } .pf-hold .pf-part i { display: none; } }
 .pf-hold li > :is(button, div) { width: calc(100% + 16px); min-height: 72px; margin: 0 -8px; padding: 8px; border: 0; border-radius: 12px; background: none; font: 400 17px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); text-align: left; }
 .pf-hold li > button { cursor: pointer; }
 @media (hover: hover) { .pf-hold li > button:hover { background: var(--card-2); } }
@@ -46,7 +47,7 @@
 .pf-hold strong { font: 800 17px/1.3 var(--swarm-font-display); text-align: right; }
 
 /* what staking added */
-.pf-more { text-align: right; } .pf-more b { display: block; font-weight: 600; } .pf-more u { display: none; text-decoration: none; }
+.pf-more { text-align: right; white-space: nowrap; } .pf-more b { display: block; font-weight: 600; } .pf-more u { display: none; text-decoration: none; }
 .pf-more :is(i, small) { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 .pf-gain i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 .pf-gain small { flex: 0 0 100%; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
