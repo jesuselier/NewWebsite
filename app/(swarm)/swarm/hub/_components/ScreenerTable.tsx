@@ -38,7 +38,7 @@ import Shape from "../../subnets/_components/Shape";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import Seg from "./charts/Seg";
 import CompareBar from "./CompareBar";
-import { useLiveChain, useLiveMids } from "./liveData";
+import { useLiveChain, useLiveMids, useStill } from "./liveData";
 import { Val } from "./Num";
 import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
@@ -106,6 +106,7 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * this search set to the text typed there, if any; with nothing typed, a filter the quick search left is cleared
  * (quickFindStore.ts goFind). The address never changes.
  */
+const STILL_COLS: ColKey[] = ["h1", "h4"];
 /** No hidden columns (one array, so the columns and the memoized rows keep their identity between renders). */
 const NO_HIDE: ColKey[] = [];
 
@@ -165,10 +166,13 @@ export default function ScreenerTable({
   const monthGone = histAsOf === null;
   const gone = useMemo<ColKey[]>(() => [...(recentGone ? RECENT_COLS : []), ...(monthGone ? MONTH_COLS : [])], [recentGone, monthGone]);
   // hidden columns: the server's, and a 1H or 4H the live prices turned n/a on every row (E1: never a blank column)
+  // and both while the chain stands still: its last block's 1H is not the past hour's
+  const still = useStill() !== null;
   const hidden = useMemo<ColKey[]>(() => {
     const live = hiddenCols(items).filter((k) => !hide.includes(k));
+    if (still) return [...new Set([...hide, ...STILL_COLS])];
     return live.length ? [...hide, ...live] : hide;
-  }, [items, hide]);
+  }, [items, hide, still]);
   const cols = useMemo(() => SCR_COLUMNS.filter((c) => !hidden.includes(c.key)), [hidden]);
   const [picked, setSort] = useState<ScreenerSort>(SCR_DEFAULT_SORT);
   // a sort on a column that is now hidden falls back to the default order (the choice returns with the column)

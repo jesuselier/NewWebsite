@@ -9378,3 +9378,16 @@ changes, what whales added and sold in the week, its score and the six marks it 
   the subnet on the chart. A click still opens the window, and that is all a phone has.
 - `data-peek={n}` on an element is all a list needs, with one `<Peek />` on its page. The card's code comes with the first
   subnet touched. It stands in the browser's top layer (popover), so no tile cuts it off.
+
+## Dec 30, 2026: When Bittensor stands still
+
+The chain made its last block (9,833,943) at 06:22 UTC and none after. The pages went on: subnet prices of that block at
+TAO's dollar price of the moment, and "1H" was the hour before the stop with seven hours of TAO's fall in it.
+
+- **One line under the bar** (`Still.tsx`) on every page with live subnet prices, once the newest block is 15 minutes older
+  than the exchange's price beside it (`stillSince`, lib/hub/live.ts). It comes and goes by itself, and is true as well when
+  it is only us the blocks don't reach.
+- **No 1H** on the Terminal, its cards and the screener (no 4H there either) until blocks come again: `useNows` counts from
+  the time it is, not from the last block's. The changes over a day and longer stand, up to TAO's price now.
+- **Live trades' ages** went by the newest block, so the last trades stayed "12s" old for hours. While the chain stands still
+  they go by the clock.

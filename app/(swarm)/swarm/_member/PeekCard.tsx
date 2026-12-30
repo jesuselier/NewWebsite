@@ -37,6 +37,8 @@ function Look({ at, r, desk: { view, whales } }: { at: At; r: TermRow; desk: Pee
   const now = live(r);
   const px = now.px === null ? null : unit === "usd" ? now.px * usd! : now.px;
   const shape = week(useChart(r.n), unit, t, px);
+  // the four shortest there is something to say of: no 1H while the chain stands still
+  const backs = BACKS.map((b) => ({ ...b, by: changeOf(r, b.key, now, view), none: noChange(r, b.key) })).filter((b) => b.by !== null || b.none).slice(0, 4);
   const sides = whaleSides(whales.moves["7d"], r.n);
   const all = sides ? sides[0] + sides[1] : 0;
   // over everything else on the page, whatever its tile cuts off (the browser's own top layer)
@@ -52,7 +54,7 @@ function Look({ at, r, desk: { view, whales } }: { at: At; r: TermRow; desk: Pee
     <div ref={box} className="sn qk" popover="manual" aria-hidden="true">
       <p className="qk-top"><Mark row={r} size={40} /><span><b>{r.name}</b><i>{r.tag ?? `SN${r.n}`}</i></span><strong>{px === null ? "" : priceText(px, unit)}</strong></p>
       <div className="qk-c">{shape ? <Shape shape={shape} label="" /> : null}</div>
-      <dl className="qk-by">{BACKS.slice(0, 4).map((b) => <div key={b.key}><dt>{b.short}</dt><dd><Pct by={changeOf(r, b.key, now, view)} none={noChange(r, b.key)} /></dd></div>)}</dl>
+      <dl className="qk-by">{backs.map((b) => <div key={b.key}><dt>{b.short}</dt><dd><Pct by={b.by} none={b.none} /></dd></div>)}</dl>
       {sides && now.px !== null ? (
         <div className="qk-w">
           <p><i>Whales, 7D</i>{all ? <span>{sides[0] ? <b className="up">+{amount(sides[0] * now.px)}</b> : null}{sides[1] ? <b className="dn">-{amount(sides[1] * now.px)}</b> : null}</span> : <i>No big moves</i>}</p>

@@ -1,6 +1,6 @@
 "use client";
 
-import type { LiveBar, LiveChain, LiveData, LiveMids } from "@/lib/hub/live";
+import { stillSince, type LiveBar, type LiveChain, type LiveData, type LiveMids } from "@/lib/hub/live";
 import { useLiveSelect } from "./liveStore";
 
 // The panels' hooks over the live store (liveStore.ts): each returns one part of the live numbers, the same object
@@ -36,3 +36,11 @@ export function useLiveBars(on: boolean): readonly LiveBar[] | null {
 export function useLiveChain(): LiveChain | null {
   return useLiveSelect((s) => (s.data as LiveData).bt);
 }
+
+/** When the chain made its last block (ms), while it stands still; null as long as it runs. */
+export function useStill(): number | null {
+  return useLiveSelect((s) => stillSince(s.data as LiveData));
+}
+
+/** The minute it is while the chain stands still, as its own newest block no longer tells it; null as long as it runs. */
+export const useStillNow = (): number | null => useLiveMinute(useStill() !== null);

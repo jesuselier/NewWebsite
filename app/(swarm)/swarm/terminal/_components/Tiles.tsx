@@ -11,7 +11,7 @@ import { BACKS, COLS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange
 import type { NewsView } from "@/lib/hub/news";
 import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
 import { SPANS, type SpanKey, type WhaleView } from "@/lib/hub/whales";
-import { useLiveBars, useLiveMinute } from "../../hub/_components/liveData";
+import { useLiveBars, useLiveMinute, useStill } from "../../hub/_components/liveData";
 import { AlertsTile, BagsTile } from "../../portfolio/_components/Tiles";
 import MarkCard from "../../portfolio/_components/MarkCard";
 import { useKeepTrades, useMarks } from "../../portfolio/_components/useBags";
@@ -358,7 +358,7 @@ function ListTile({ t, desk }: Props) {
 function NetList({ t, desk }: Props) {
   const { view, narrow } = desk;
   const starred = useSubnets();
-  const { live, usd, unit, at } = useNows(view);
+  const { live, usd, unit } = useNows(view);
   const [open, setOpen] = useState(false);
   const body = useRef<HTMLTableSectionElement>(null);
   useEffect(() => {
@@ -397,7 +397,7 @@ function NetList({ t, desk }: Props) {
             </tr>
           </thead>
           <tbody ref={body}>
-            {shown.map((r) => <WatchRow key={r.n} r={r} cols={cols} view={view} on={desk.on === r.n} onNet={desk.focus} px={live(r).px} usd={usd} unit={unit} at={at} />)}
+            {shown.map((r) => <WatchRow key={r.n} r={r} cols={cols} view={view} on={desk.on === r.n} onNet={desk.focus} px={live(r).px} usd={usd} unit={unit} at={live(r).at} />)}
           </tbody>
         </table>
       </div>
@@ -444,6 +444,7 @@ const WAYS = [
 function MoversTile({ t, desk }: Props) {
   const { view, narrow } = desk;
   const { live } = useNows(view);
+  const still = useStill() !== null;
   const [way, setWay] = useState<"up" | "dn">("up");
   const back = t.back ?? "d1";
   const among = view.rows.filter((r) => keeps(r, t.cut, live(r)));
@@ -469,7 +470,7 @@ function MoversTile({ t, desk }: Props) {
           </li>
         ))}
       </ul>
-      {all.length ? null : <p className="tm-note">{back === "h1" ? "The last hour is being read. It shows here in a few minutes." : "None over this time."}</p>}
+      {all.length ? null : <p className="tm-note">{back !== "h1" ? "None over this time." : still ? "No new blocks in the past hour." : "The last hour is being read. It shows here in a few minutes."}</p>}
     </>
   );
 }

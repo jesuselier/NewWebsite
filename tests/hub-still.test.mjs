@@ -1,0 +1,39 @@
+// Bittensor made no blocks from Dec 30, 2026, 06:22 UTC on, and the members' pages showed that block's prices as the past
+// hour's: the pages say so by themselves now, and no hour is measured from a chain that stands still.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { stillSince } from "../lib/hub/live.ts";
+import { changeOf } from "../lib/hub/terminal.ts";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const T = Date.UTC(2026, 11, 30, 6, 22, 24);
+const MIN = 60_000;
+const data = (late) => ({ hl: { t: T + late, mids: new Map() }, bt: { t: T, block: 9833941, prices: new Map(), list: [] } });
+
+test("a chain that stands still is told from one that runs", () => {
+  for (const late of [-5_000, 0, 30_000, 5 * MIN, 15 * MIN]) assert.equal(stillSince(data(late)), null, String(late));
+  assert.equal(stillSince(data(16 * MIN)), T);
+  assert.equal(stillSince({ hl: null, bt: data(0).bt }), null);
+  assert.equal(stillSince({ hl: data(MIN).hl, bt: null }), null);
+});
+
+test("no 1H from a chain that stopped hours ago, the longer changes stand", () => {
+  const view = { at: T, taoHour: [172, 171, 170, 169, 168, 167, 166] };
+  const r = { hour: [1, 1, 1, 1, 1, 1, 1], was: { usd: [180, 170, 190, 200], tao: [1, 1, 1, 1] } };
+  const live = (at) => ({ px: 1, usd: 156, unit: "usd", at });
+  assert.ok(changeOf(r, "h1", live(T), view) < -0.09, "measured from its own time it was the fall of another hour");
+  assert.equal(changeOf(r, "h1", live(T + 7 * 60 * MIN), view), null);
+  assert.ok(Math.abs(changeOf(r, "d1", live(T + 7 * 60 * MIN), view) - (156 / 180 - 1)) < 1e-9);
+});
+
+test("the pages say it, and where", () => {
+  const src = read("app/(swarm)/swarm/_member/Still.tsx");
+  assert.match(src, /if \(since === null\) return null;/);
+  assert.match(src, /timeZone: "America\/New_York"/);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \|\| here === "home" \? null : <Still \/>\}/);
+  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /<main className="main"[^>]*>[\s\S]{0,300}<Still \/>/);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/live.ts"), /const now = useStillNow\(\) \?\? at;/);
+  // a trade of hours ago is not "12s" old because no block came after it
+  for (const f of ["Tape", "NetTrades"]) assert.match(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`), /still \?\? /, f);
+});

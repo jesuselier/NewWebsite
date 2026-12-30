@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { HubLinks } from "@/lib/hub/links";
 import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
 import Finder from "../../subnets/_components/Finder";
+import Still from "../../_member/Still";
 import TabBar, { MoreButton } from "../../_member/TabBar";
 import "../../_member/member.css";
 
@@ -42,6 +43,7 @@ export default function GammaBarTop({ links, name, title, tabs, tools, here = "g
         </nav>
       </header>
       {name ? null : <TabBar links={links} here={here} />}
+      {name || here === "home" ? null : <Still />}
     </>
   );
 }
