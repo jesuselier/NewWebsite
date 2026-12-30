@@ -19,6 +19,14 @@ export function useLiveTao(from = 0): number | null {
   });
 }
 
+/** The minute TAO's price was last read in (ms): what its shortest candles go by. */
+export function useLiveMinute(on: boolean): number | null {
+  return useLiveSelect((s) => {
+    const t = on ? (s.data as LiveData).hl?.t : undefined;
+    return t === undefined ? null : Math.floor(t / 60_000) * 60_000;
+  });
+}
+
 /** TAO's hourly candles over the past day, for a page that shows them. */
 export function useLiveBars(on: boolean): readonly LiveBar[] | null {
   return useLiveSelect((s) => (on ? ((s.data as LiveData).hl?.tao ?? null) : null));

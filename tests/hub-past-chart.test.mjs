@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import * as P from "../lib/hub/pastChart.ts";
-import { DAY, foldCandles, HOUR } from "../lib/hub/subnetCandles.ts";
+import { DAY, foldCandles, HOUR, startOf } from "../lib/hub/subnetCandles.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const json = (f) => JSON.parse(read(f));
@@ -70,26 +70,21 @@ test("short candles end where the readings are too far apart for them, a missed 
   assert.equal(P.solid(holes, HOUR).length, 57);
 });
 
+test("the files' candles stand before the server's and where it missed one, never in place of it", () => {
+  const c = (h, p) => [T0 + h * HOUR, p, p, p, p, null];
+  assert.deepEqual(P.withPast([c(0, 1), c(1, 1), c(2, 1), c(3, 1)], [c(1, 2), c(3, 2), c(4, 2)]), [c(0, 1), c(1, 2), c(2, 1), c(3, 2), c(4, 2)]);
+});
+
 test("TAO: hours, four hours and days meet without a day counted twice", () => {
   const bars = (step, from, n) => Array.from({ length: n }, (_, i) => [from + i * step, 100, 101, 99, 100]);
   const [d, q, h] = [bars(DAY, T0, 60), bars(4 * HOUR, T0 + 20 * DAY, 240), bars(HOUR, T0 + 50 * DAY + 8 * HOUR, 200)];
   const since = bars(HOUR, h.at(-1)[0], 5);
   for (const [step, first] of [[HOUR, h[0][0]], [4 * HOUR, q[0][0]], [DAY, T0], [7 * DAY, T0]]) {
     const row = P.taoPast({ h, q, d }, since, step);
-    assert.equal(row[0][0], Math.floor(first / step) * step);
+    assert.equal(row[0][0], startOf(first, step));
     assert.ok(row.every((c, i) => !i || c[0] - row[i - 1][0] === step), `${step / HOUR} hours: no gap and none twice`);
-    assert.equal(row.at(-1)[0], Math.floor(since.at(-1)[0] / step) * step);
+    assert.equal(row.at(-1)[0], startOf(since.at(-1)[0], step));
   }
-});
-
-test("the ranges behind 90 days: a year for a subnet that has one, everything since its first day for the others", () => {
-  const now = T0;
-  assert.deepEqual(P.pastRanges(now - 60 * DAY, now), []);
-  const young = P.pastRanges(now - 200 * DAY, now);
-  assert.deepEqual(young.map((r) => [r.key, r.step / DAY, r.words]), [["all", 3, "since Jun 2025"]]);
-  const old = P.pastRanges(now - 600 * DAY, now);
-  assert.deepEqual(old.map((r) => [r.key, r.step / DAY]), [["1y", 3], ["all", 7]]);
-  assert.ok(old.every((r) => r.each && !/n\/a|–|—/.test(r.words)));
 });
 
 const track = { first: T0, end: T0 + 500 * HOUR, step: HOUR };

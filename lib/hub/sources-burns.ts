@@ -18,7 +18,7 @@ import { spelled } from "./subnetPages";
 // The burns page's server data (joinswarm.ai/burns, Dec 17, 2026; design-lab/landing/HUB-NOTES.md "Dec 17, 2026: Burns
 // page"). The page (app/(swarm)/swarm/burns/page.tsx, revalidate 86400) reads only these, and Next lowers a page's
 // revalidate to the shortest entry its render reads, so every entry here is a day or kept for good:
-//   hub-burns-head-v2   the finalized head: Number, Timestamp.Now, TotalTaoBurned, TaoBurnedThisBlock,           a day
+//   hub-burns-head-v3   the finalized head: Number, Timestamp.Now, TotalTaoBurned, TaoBurnedThisBlock,           a day
 //                       TotalTaoRecycled, RemovalMode, PoolLiquidityTaxBps, IssuanceAccountingGap, both
 //                       TotalIssuances, and SubnetTAO, SubnetAlphaIn, AlphaBurned and NetworkRegisteredAt of
 //                       every netuid (NetworksAdded), with SubnetIdentitiesV3's names and logo versions, and what emissions
@@ -71,7 +71,7 @@ async function readBurnsHead(): Promise<BurnsHead> {
 
 const burnsHeadCached = cached(
   readBurnsHead,
-  ["hub-burns-head-v2"],
+  ["hub-burns-head-v3"],
   { revalidate: 86400, tags: ["hub-burns"] },
 );
 

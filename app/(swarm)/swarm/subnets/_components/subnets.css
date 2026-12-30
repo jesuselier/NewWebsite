@@ -321,10 +321,9 @@
 .cc-level b { position: absolute; left: 100%; margin-left: 4px; padding: 4px 8px; border-radius: 8px; background: var(--fill); translate: 0 -50%; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* the time frame, one button and what it opens */
 .fr-on { display: flex; flex: none; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border: 0; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
-.fr { position: fixed; inset: auto; width: 224px; margin: 0; padding: 4px; border: 0; border-radius: 12px; background: var(--card-2); box-shadow: 0 16px 48px rgb(0 0 0 / .5); }
-.fr button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer; }
-.fr b { flex: 0 0 32px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); } .fr i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
-.fr button[aria-checked="true"] { background: var(--on); } .fr button[aria-checked="true"] :is(b, i) { color: var(--ink); }
+.fr { position: fixed; inset: auto; width: 96px; margin: 0; padding: 4px; border: 0; border-radius: 12px; background: var(--card-2); box-shadow: 0 16px 48px rgb(0 0 0 / .5); }
+.fr button { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 12px; border: 0; border-radius: 8px; background: none; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
+.fr button[aria-checked="true"] { background: var(--on); color: var(--ink); }
 @media (hover: hover) { .fr button:not([aria-checked="true"]):hover { background: var(--ctl); } }
 /* the member's own trades: an entry stands under its candle, a sell over it, and neither leaves the chart, however many stand in a stack (--n) */
 .td { flex: none; overflow: visible; } .td.up { fill: var(--up); } .td.dn { fill: var(--dn); } .td text { fill: var(--ink); font: 800 13px/1 var(--swarm-font-body); } .td[data-on] { scale: 1.2; }

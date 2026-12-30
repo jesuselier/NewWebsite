@@ -230,6 +230,8 @@ const PURE = [
   "subnetTags", "marketDay", "labelNotes",
   // the Terminal's charts back to the first day (Dec 29, 2026): the packed readings and the window over them
   "pastChart",
+  // the same seven lengths of candle on all of them (Dec 30, 2026), and the minutes and half hours made of blocks
+  "frames", "fineCandles",
   // the main coins of joinswarm.ai/crypto (Dec 29, 2026)
   "coins", "coinRules",
   // the Terminal's indicators and drawn lines (Dec 28, 2026)

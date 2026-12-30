@@ -2,7 +2,7 @@
 
 import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { signedPct } from "@/lib/hub/format";
-import { DAY, HOUR, type SubCandle } from "@/lib/hub/subnetCandles";
+import { DAY, HOUR, MINUTE, type SubCandle } from "@/lib/hub/subnetCandles";
 import { spots, type Geo } from "@/lib/hub/chartTools";
 import { dateMarks } from "@/lib/hub/pastChart";
 import { axisTicks, monthYear } from "@/lib/hub/subnetView";
@@ -14,19 +14,25 @@ import { useRoom } from "./useRoom";
 
 const ET = "America/New_York";
 const day = (t: number, zone: string) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: zone });
-const hour = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", timeZone: ET });
+const hour = (t: number, minute?: "2-digit") => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute, timeZone: ET });
 
-/** When a candle ran, in words: "Dec 21" for a day, "Dec 21, 3 PM to 7 PM ET" for hours, "Dec 14 to Dec 20, 2026" for more. */
+/** When a candle ran, in words: "Dec 21" for a day, "Dec 21, 3 PM to 7 PM ET" for hours, "Dec 21, 3:04 PM ET" for a minute, "Dec 14 to Dec 20, 2026" for more. */
 function when(t: number, step: number): string {
   if (step > DAY) return `${day(t, "UTC")} to ${day(t + step - DAY, "UTC")}, ${new Date(t + step - DAY).getUTCFullYear()}`;
   if (step >= DAY) return day(t, "UTC");
+  if (step === MINUTE) return `${day(t, ET)}, ${hour(t, "2-digit")} ET`;
+  if (step < HOUR) return minutes(t, t + step);
   const end = t + step;
   const over = day(t, ET) === day(end, ET) ? "" : `${day(end, ET)}, `;
   return `${day(t, ET)}, ${hour(t)} to ${over}${hour(end)} ET`;
 }
 
-/** What a window over the candles shows: "Aug 3 to Aug 10, 2026". */
+/** "Dec 21, 3:30 PM to 4:00 PM ET". */
+const minutes = (t0: number, t1: number) => `${day(t0, ET)}, ${hour(t0, "2-digit")} to ${day(t0, ET) === day(t1, ET) ? "" : `${day(t1, ET)}, `}${hour(t1, "2-digit")} ET`;
+
+/** What a window over the candles shows: "Aug 3 to Aug 10, 2026", and of less than a day its hours. */
 function stretch(t0: number, t1: number, step: number): string {
+  if (step < HOUR && t1 - t0 < DAY) return minutes(t0, t1);
   const zone = step >= DAY ? "UTC" : ET;
   const [a, b] = [day(t0, zone), day(t1 - 1, zone)];
   const [y0, y1] = [t0, t1 - 1].map((t) => new Date(t).toLocaleDateString("en-US", { year: "numeric", timeZone: zone }));
@@ -37,8 +43,8 @@ function stretch(t0: number, t1: number, step: number): string {
 const OVER_BARS = 80;
 const BARS = 18;
 
-/** One range: what a candle covers, the words for it, and a date under every so many candles (`every`). */
-export type ViewRange<K extends string> = { key: K; label: string; /** Its name on a small phone, where a chart's tools stand next to the ranges. */ short?: string; step: number; each: string; words: string; every: number };
+/** One range: what a candle covers, the words for it, and a date under every so many candles (`every`; the Terminal's have their dates by the clock). */
+export type ViewRange<K extends string> = { key: K; label: string; /** Its name on a small phone, where a chart's tools stand next to the ranges. */ short?: string; step: number; each: string; words: string; every?: number };
 
 type Props<K extends string> = {
   name: string;
@@ -65,12 +71,14 @@ type Props<K extends string> = {
   card?: (on: readonly number[], x: number, low: boolean) => ReactNode;
   /** The Terminal's: the time frame is one button (Frames.tsx), and the read-out says O, H, L, C. */
   frames?: boolean;
+  /** What was traded is still being read: its bars' place is kept, or the candles would move when they come. */
+  traded?: boolean;
 };
 
 const NONE: readonly SubCandle[] = [];
 
 /** Where everything on the chart goes, in percent: the same until the candles change. */
-function measure(c: readonly SubCandle[], step: number, every: number, win: { t0: number; n: number } | null) {
+function measure(c: readonly SubCandle[], step: number, every: number, win: { t0: number; n: number } | null, traded: boolean) {
   const from = win ? win.t0 : (c[0]?.[0] ?? 0);
   const n = win ? win.n : c.length ? Math.round((c[c.length - 1][0] - from) / step) + 1 : 0;
   const slot = (t: number) => (win ? (t - from) / step : Math.round((t - from) / step));
@@ -83,7 +91,8 @@ function measure(c: readonly SubCandle[], step: number, every: number, win: { t0
     lo = Math.min(lo, k[3]);
     vmax = Math.max(vmax, k[5] ?? 0);
   }
-  const TOP = vmax ? OVER_BARS : 100;
+  const bars = traded || vmax > 0;
+  const TOP = bars ? OVER_BARS : 100;
   const pad = (hi - lo) * 0.07 || hi * 0.02;
   const y = (v: number) => TOP - ((v - (lo - pad)) / (hi - lo + 2 * pad)) * TOP;
   const w = (n < 32 ? 46 : 64) / n;
@@ -97,7 +106,7 @@ function measure(c: readonly SubCandle[], step: number, every: number, win: { t0
   const at = (t: number) => ((t - from) / (n * step)) * 100;
   const time = (v: number) => from + (v / 100) * n * step;
   const price = (v: number) => lo - pad + ((TOP - v) / TOP) * (hi - lo + 2 * pad);
-  return { n, hi, lo, vmax, slot, x, y, w, ticks, xs, at, time, price };
+  return { n, hi, lo, vmax, bars, slot, x, y, w, ticks, xs, at, time, price };
 }
 type Places = ReturnType<typeof measure>;
 
@@ -155,7 +164,7 @@ function Level({ plot, price, y, p }: { plot: RefObject<HTMLDivElement | null>; 
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks, card, frames }: Props<K>) {
+export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks, card, frames, traded = false }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   /** The trade's circle that is pointed at. */
   const [tip, setTip] = useState<Tip | null>(null);
@@ -171,8 +180,8 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   };
   const c = candles ?? NONE;
   const [t0, wide] = [roam?.t0, roam?.n];
-  const m = useMemo(() => measure(c, spec.step, spec.every, t0 === undefined || wide === undefined ? null : { t0, n: wide }), [c, spec.step, spec.every, t0, wide]);
-  const { n, hi, lo, vmax, x, y, slot, ticks, xs } = m;
+  const m = useMemo(() => measure(c, spec.step, spec.every ?? 1, t0 === undefined || wide === undefined ? null : { t0, n: wide }, traded), [c, spec.step, spec.every, t0, wide, traded]);
+  const { n, hi, lo, bars, x, y, slot, ticks, xs } = m;
   const sel = at !== null && c[at] ? c[at] : null;
   const last = c.at(-1);
   const first = c[0];
@@ -180,7 +189,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   const dir = (v: number) => (v >= 0 ? "up" : "dn");
   /** The newest candle is in sight: its price is the one now. */
   const now = !roam || roam.live ? last : undefined;
-  const words = roam && !roam.plain && first && last ? stretch(first[0], last[0] + spec.step, spec.step) : null;
+  const words = roam?.shown ? stretch(...roam.shown, spec.step) : null;
 
   // the scale leaves out a price the one now would stand on: on the Terminal the same room is more of the height
   const near = tools ? (tools.panes ? 10 : 7) : 5;
@@ -228,7 +237,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   return (
     <div className="cc">
       <div className="cc-top">
-        {frames ? <Frames value={range} options={ranges} onPick={pick} /> : <Pick label="How far back" value={roam && !roam.sized ? ("" as K) : range} options={ranges} onPick={pick} wide />}
+        {frames ? <Frames value={range} options={ranges} onPick={pick} /> : <Pick label="How far back" value={range} options={ranges} onPick={pick} wide />}
         {aside}
       </div>
       {c.length ? (
@@ -244,7 +253,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                 <div><dt>{frames ? "H" : "Highest"}</dt><dd>{p(sel[2])}</dd></div>
                 <div><dt>{frames ? "L" : "Lowest"}</dt><dd>{p(sel[3])}</dd></div>
                 <div><dt>{frames ? "C" : sel === now ? "Now" : "Closed"}</dt><dd>{p(sel[4])}</dd></div>
-                {vmax ? <div className="cc-vo"><dt>Volume</dt><dd>{sel[5] === null ? "Not known" : amount(sel[5])}</dd></div> : null}
+                {bars ? <div className="cc-vo"><dt>Volume</dt><dd>{sel[5] === null ? "Not known" : amount(sel[5])}</dd></div> : null}
               </>
             ) : (
               <>
@@ -288,7 +297,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                   <line className="cc-cross" x1={`${x(slot(sel[0]))}%`} x2={`${x(slot(sel[0]))}%`} y1="0" y2="100%" />
                 </svg>
               ) : null}
-              <Level plot={plot} price={m.price} y={{ hi: 0, lo: vmax ? OVER_BARS : 100 }} p={p} />
+              <Level plot={plot} price={m.price} y={{ hi: 0, lo: bars ? OVER_BARS : 100 }} p={p} />
               {over}
               {placed.length ? <Marks all={placed} on={tip?.id ?? null} /> : null}
               {on && card ? card(on.on[0].map((x) => x.k), on.at.x, tip!.low) : null}
@@ -301,7 +310,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
             <div className="cc-y" aria-hidden="true">
               {ticks.map((t) => (now && Math.abs(y(t) - y(now[4])) < near ? null : <span key={t} style={{ top: `${y(t)}%` }}>{p(t)}</span>))}
               {now ? <b className={dir(now[4] - now[1])} style={{ top: `${y(now[4])}%` }}>{p(now[4])}</b> : null}
-              {vmax ? <i style={{ top: `${100 - BARS / 2}%` }}>Volume</i> : null}
+              {bars ? <i style={{ top: `${100 - BARS / 2}%` }}>Volume</i> : null}
             </div>
             {geo && tools ? tools.under(geo, sel ? at : null) : null}
             <div className="cc-x" aria-hidden="true">

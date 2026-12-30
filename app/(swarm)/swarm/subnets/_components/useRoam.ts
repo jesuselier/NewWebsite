@@ -10,10 +10,8 @@ export type Roam = {
   n: number;
   /** The newest candle is in sight. */
   live: boolean;
-  /** As wide as the range's own button shows it, wherever it is. */
-  sized: boolean;
-  /** The same, and at the newest candle. */
-  plain: boolean;
+  /** From when to when the prices in sight are (ms); null: as the frame's own words say. */
+  shown: readonly [from: number, to: number] | null;
   /** Goes up when a range is chosen: the candles come in anew. */
   turn: number;
   /** So many candles back in time. */

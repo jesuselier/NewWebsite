@@ -147,13 +147,13 @@ test("the head decode at 9,744,748: 1,090.021740451 TAO burned, TotalIssuance le
   assert.throws(() => B.headOf({ block: "0x1", changes: HEAD_SET.changes.filter(([k]) => k !== KEY.burned) }, HEAD_NETUIDS, () => ({ name: "", logoV: "" })), /a counter is missing/);
 });
 
-test("the head entry: one lookup, hub-burns-head-v2, answered from the Data Cache; the seed when there is none", async () => {
+test("the head entry: one lookup, hub-burns-head-v3, answered from the Data Cache; the seed when there is none", async () => {
   stub.lookups.length = 0;
-  stub.store.set(entryKey(["hub-burns-head-v2"], []), BURNS_SEED);
+  stub.store.set(entryKey(["hub-burns-head-v3"], []), BURNS_SEED);
   const a = await getBurnsHead();
   assert.equal(a.from, "entry");
   assert.equal(a.head.block, 9_744_748);
-  assert.deepEqual(stub.lookups.map((l) => [l.key, l.options.revalidate]), [["hub-burns-head-v2", 86400]]);
+  assert.deepEqual(stub.lookups.map((l) => [l.key, l.options.revalidate]), [["hub-burns-head-v3", 86400]]);
   assert.equal(posts.length, 0, "no read");
   stub.store.clear();
 });

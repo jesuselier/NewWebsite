@@ -69,12 +69,12 @@ test("the five screens became one (Jesus, Dec 30, 2026: \"the tabs on terminal s
   const last = tiles([["news", 3, 7], ["chart", 6, 6, 4], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 4], ["tape", 3, 4, 4, true], ["list", 3, 3]]);
   Object.assign(last.tiles[1], { range: "1d", ind: ["ema21"] });
   last.tiles[0].stars = true;
-  // nobody had arranged it: the new start, on the subnet, the range and the lines it had
+  // nobody had arranged it: the new start, on the subnet, the time frame and the lines it had
   const { layout, old, typed } = kept({ trader: last });
   assert.deepEqual([old, typed], [undefined, undefined]);
   assert.deepEqual(layout.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.START.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
   const of = (kind) => layout.tiles.find((t) => t.kind === kind);
-  assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("tape").n, of("holders").n, of("news").stars], [4, "1d", ["ema21"], 4, 4, true]);
+  assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("tape").n, of("holders").n, of("news").stars], [4, "1h", ["ema21"], 4, 4, true]);
   assert.deepEqual([kept({}), kept({ trader: { v: 7 } }), kept({ trader: tiles([["news", 3, 7], ["chart", 6, 6, 64], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 64], ["tape", 3, 4, 64, true], ["list", 3, 3]]) })], [T.FRESH, T.FRESH, T.FRESH], "nothing chosen: the start");
   // an arranged one is there to go back to, and stays there
   const own = tiles([["chart", 8, 6, 51], ["tape", 4, 6]]);
@@ -114,7 +114,7 @@ test("a kept layout is made safe: what is unknown is dropped, sizes are held, id
     { id: "q", kind: "constructor" }, { id: "p", kind: "__proto__" }, null, 7,
   ] });
   assert.deepEqual(got.tiles, [
-    { id: "a", kind: "chart", w: 12, h: 4, n: 64, pin: true, range: "7d" },
+    { id: "a", kind: "chart", w: 12, h: 4, n: 64, pin: true, range: "4h" },
     { id: "t1", kind: "list", w: 5, h: 5, cols: ["price", "d1"], sort: "d1", up: true },
     { id: "t2", kind: "wallet", w: 5, h: 8 },
     { id: "z", kind: "wallet", w: 5, h: 8 },
@@ -205,7 +205,7 @@ test("add, move, size, take away, and a tapped subnet goes to every chart that i
   assert.equal(T.moveTile(l, "gone", 1), l);
   assert.equal(T.moveTile(l, ids[0], 999).tiles.at(-1).id, ids[0]);
   assert.deepEqual([T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].w, T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].h], [T.TILES.chart.minW, T.MAX_H]);
-  assert.ok(!("range" in T.setTile(T.setTile(l, ids[0], { range: "7d" }), ids[0], { range: undefined }).tiles[0]));
+  assert.ok(!("range" in T.setTile(T.setTile(l, ids[0], { range: "4h" }), ids[0], { range: undefined }).tiles[0]));
   assert.equal(T.dropTile(l, ids[2]).tiles.length, T.KINDS.length - 1);
   const pinned = T.setTile(l, l.tiles.find((t) => t.kind === "stats").id, { pin: true });
   const look = T.lookAt(pinned, 51).tiles;
@@ -360,7 +360,7 @@ test("a start of before that nobody arranged becomes the one of now, with the su
   const { layout } = open(was(51, { board: { tab: "top" }, news: { stars: true }, chart: { range: "7d" } }));
   assert.deepEqual(layout.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.START.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
   const of = (kind) => layout.tiles.find((t) => t.kind === kind);
-  assert.deepEqual([of("chart").n, of("chart").range, of("board").tab, of("news").stars, of("tape").go], [51, "7d", "top", true, true]);
+  assert.deepEqual([of("chart").n, of("chart").range, of("board").tab, of("news").stars, of("tape").go], [51, "4h", "top", true, true]);
   assert.equal(new Set(layout.tiles.map((t) => t.id)).size, layout.tiles.length);
   const own = was(64);
   own.tiles[1].w = 7;

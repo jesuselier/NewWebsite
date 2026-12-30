@@ -3,9 +3,10 @@
 // for"): the kinds of tiles, the numbers a watchlist can show, a layout as it is kept in the member's own browser, and the
 // sums behind the TAO tiles. Pure; the screen is app/(swarm)/swarm/terminal, the readings sources-subnet-pages.ts getTerminal.
 import { parseInds, type IndKey } from "./chartTools.ts";
+import { frameKept, type FrameKey } from "./frames.ts";
 import type { LinkRow } from "./glance.ts";
 import type { Verdict } from "./holdScore.ts";
-import type { Since, SinceTao } from "./pastChart.ts";
+import type { Near, Since, SinceTao } from "./pastChart.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import type { Tone } from "./subnetFacts.ts";
 import { SIZES, type SizeKey } from "./tape.ts";
@@ -90,7 +91,7 @@ export type TermView = {
 
 /** One chart's candles, from the terminal's own route: TAO (n 0) in dollars only, a subnet in both. */
 export type ChartRange = { key: string; label: string; step: number; each: string; words: string; every: number };
-export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; /** The closes before each range (subnetCandles.ts closesBefore). */ lead?: { usd: Record<string, number[]>; tao: Record<string, number[]> }; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> }; /** What joins these candles to the older ones a browser fetches when it goes back (pastChart.ts). */ since?: Since; sinceTao?: SinceTao };
+export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; /** The closes before each range (subnetCandles.ts closesBefore). */ lead?: { usd: Record<string, number[]>; tao: Record<string, number[]> }; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> }; /** What joins these candles to the older ones a browser fetches when it goes back (pastChart.ts). */ since?: Since; near?: Near; sinceTao?: SinceTao };
 
 // ---------- the numbers a watchlist can show
 
@@ -342,8 +343,8 @@ export type TileState = {
   sort?: ColKey;
   up?: true;
   back?: Back;
-  /** How far back a chart or the portfolio goes, and what is drawn over it (chartTools.ts INDICATORS). */
-  range?: string;
+  /** What a chart's candles cover (frames.ts), and what is drawn over them (chartTools.ts INDICATORS). */
+  range?: FrameKey;
   ind?: IndKey[];
 };
 export type Layout = { v: 1; tiles: TileState[] };
@@ -372,6 +373,7 @@ export function parseLayout(raw: unknown): Layout | null {
     if (!id || seen.has(id)) id = freeId(seen);
     seen.add(id);
     const cut = CUTTABLE.includes(kind) ? parseCut(x.cut) : null;
+    const range = frameKept(x.range);
     const cols = Array.isArray(x.cols) ? [...new Set(x.cols.filter((c): c is ColKey => COL_KEYS.has(c as string)))] : [];
     const ind = kind === "chart" ? parseInds(x.ind) : [];
     return [{
@@ -391,7 +393,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(COL_KEYS.has(x.sort as string) ? { sort: x.sort as ColKey } : {}),
       ...(x.up === true ? { up: true as const } : {}),
       ...(BACKS.some((b) => b.key === x.back) ? { back: x.back as Back } : {}),
-      ...(typeof x.range === "string" && /^(1d|7d|30d|90d|1y|all)$/.test(x.range) ? { range: x.range } : {}),
+      ...(range ? { range } : {}),
       ...(ind.length ? { ind } : {}),
     }];
   });

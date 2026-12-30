@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { joinPast, moved, pastCandles, pastFile, pastRanges, pastRates, slotsOf, TAO_STEPS, taoPast, trackOf, unpackBars, windowOf, withPast, zoomed, type PastNet, type PastTao, type PastTimes, type View } from "@/lib/hub/pastChart";
-import { DAY, withLive, type SubCandle } from "@/lib/hub/subnetCandles";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { fineBack, fineCandles, rateOf } from "@/lib/hub/fineCandles";
+import { FIRST_FRAME, frameOf, FRAMES, type FrameKey } from "@/lib/hub/frames";
+import { joinPast, moved, pastCandles, pastFile, pastRates, TAO_STEPS, taoPast, trackOf, unpackBars, unpackNear, windowOf, withPast, zoomed, type PastNet, type PastTao, type PastTimes, type View } from "@/lib/hub/pastChart";
+import { DAY, HOUR, MINUTE, startOf, WEEK, withLive, type SubCandle } from "@/lib/hub/subnetCandles";
 import { withBars, type Bar } from "@/lib/hub/taoPrice";
 import type { ChartData } from "@/lib/hub/terminal";
 import type { Roam } from "../../subnets/_components/useRoam";
+import { fineOf, reachBack, useFine, useTaoBars } from "./fine";
 
 // ---------- the older prices: files that never change (public/swarm/past), read once by a browser that needs them
 
@@ -71,29 +74,37 @@ function once<K>(make: (k: K) => readonly SubCandle[]): (k: K) => readonly SubCa
     return c;
   };
 }
-type Win = { of: string; key: string; view: View | null };
+type Win = { of: string; key: FrameKey; view: View | null };
+/** Fewer candles than this say nothing: a line of words instead. */
+const DRAWN = 2;
+/** The price a day and a week ago comes with the chart (terminal.ts ChartData.opens). */
+const OPENS: Readonly<Record<number, string>> = { [DAY]: "1d", [WEEK]: "7d" };
+/** How many candles a frame opens with. */
+const opening = (key: FrameKey) => frameOf(key).span / frameOf(key).step + 1;
 
 /**
  * One chart that goes all the way back (Jesus, Dec 29, 2026: "I should be able to move around the chart to different
- * timelines, we should have up to the yearly or when hte subnet was created in data"). A range's button shows it as the
- * server made it; dragging and zooming lay a window over everything there is of that length of candle, and zooming far
- * enough goes on with longer or shorter ones.
+ * timelines, we should have up to the yearly or when hte subnet was created in data"), in any of seven lengths of candle
+ * (Dec 30: "all subnets should have 1m, 30m, 1h, 4h, 1d, 30d, 1w timeframes"). A frame opens on its newest candles;
+ * dragging and zooming lay a window over everything there is of that length, and zooming far enough goes on with longer
+ * or shorter ones. Where each comes from:
+ *   1h to 30D   the chart's own answer, and the files of older readings
+ *   30m, 1m     a subnet: the blocks read by the browser itself, for 30m with the server's readings of the past day
+ *               between them (fine.ts). TAO: Hyperliquid's own
  */
-export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: { n: number; unit: "usd" | "tao"; data: ChartData | null; /** The range the tile keeps. */ chosen: string | undefined; at: number; price: number | null; bars: readonly Bar[] | null; onRange: (key: string) => void }) {
+export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: { n: number; unit: "usd" | "tao"; data: ChartData | null; /** The frame the tile keeps. */ chosen: FrameKey | undefined; at: number; price: number | null; bars: readonly Bar[] | null; onRange: (key: FrameKey) => void }) {
   const [win, setWin] = useState<Win | null>(null);
   const [turn, setTurn] = useState(0);
   const [since, sinceTao] = [data?.since, data?.sinceTao];
   const set = data ? (unit === "usd" ? data.usd : data.tao) : null;
-  const ranges = useMemo(
-    () => (data ? [...data.ranges, ...(data.since ? pastRanges(data.since.first, data.at) : [])].map((r) => ({ ...r, short: r.key.toUpperCase().replace("1D", "24H").replace("ALL", "All") })) : []),
-    [data],
-  );
-  const range = ranges.find((r) => r.key === chosen)?.key ?? (chosen === "1y" || chosen === "all" ? ranges.at(-1)?.key : undefined) ?? ranges.find((r) => r.key === "7d")?.key ?? ranges[0]?.key ?? "7d";
+  const range = chosen ?? FIRST_FRAME;
   const of = `${n} ${range}`;
-  const mine = win?.of === of && ranges.some((r) => r.key === win.key) ? win : null;
+  const mine = win?.of === of ? win : null;
   const key = mine?.key ?? range;
+  const { step, span } = frameOf(key);
+  const made = useCallback((k: FrameKey) => set?.[frameOf(k).set ?? ""] ?? null, [set]);
 
-  const files = useFiles(since?.v ?? sinceTao?.v ?? null, n, mine !== null || (data !== null && !set?.[range]));
+  const files = useFiles(since?.v ?? sinceTao?.v ?? null, n, mine !== null || (data !== null && (made(range)?.length ?? 0) < opening(range) - 1));
   const older = useMemo((): ((step: number) => readonly SubCandle[]) | null => {
     if (sinceTao) {
       if (typeof files === "string" || !("h" in files)) return null;
@@ -106,33 +117,48 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
     return once((step) => pastCandles(past, step, unit));
   }, [since, sinceTao, files, unit]);
 
-  /** Every candle of one range's length there is, the newest one at the price now. */
+  // ---------- minutes and half hours
+  const short = step < HOUR ? step : 0;
+  const near = useMemo(() => (data?.near ? unpackNear(data.near) : []), [data]);
+  const seen = useMemo(() => near.map((x) => x.t), [near]);
+  const first = since?.first ?? 0;
+  const fine = useFine(n, since ? short : 0, span, first, seen);
+  const own = useTaoBars(sinceTao || unit === "usd" ? short : 0, mine !== null);
+  const brief = useCallback(
+    (step: number): SubCandle[] => {
+      const tao = own.sets.get(step);
+      if (sinceTao) return tao?.bars.map(([t, o, h, l, c]): SubCandle => [t, o, h, l, c, null]) ?? [];
+      const reads = (step === short ? fine : fineOf(n, step)).reads.values();
+      // a subnet's price is in TAO: in dollars, each at what one TAO cost at that moment
+      return fineCandles(reads, step > MINUTE ? near : [], step, unit === "tao" ? () => 1 : rateOf(tao?.rates ?? near.map((x) => [x.t, x.usd])));
+    },
+    [n, short, sinceTao, unit, near, fine, own],
+  );
+
+  /** Every candle of one frame there is, the newest one at the price now. */
   const rowOf = useMemo(
     () =>
-      once((k: string) => {
-        const step = ranges.find((r) => r.key === k)?.step ?? DAY;
+      once((k: FrameKey) => {
+        const { step } = frameOf(k);
         const live = (c: readonly SubCandle[] | null) => withLive(withBars(c, step, bars), step, at, price);
-        const own = live(set?.[k] ?? null);
-        const old = older?.(step);
-        return old ? (own ? withPast(old, own) : (live(old) ?? NONE)) : (own ?? NONE);
+        const now = live(step < HOUR ? brief(step) : made(k));
+        const old = older && step >= HOUR ? older(step) : null;
+        const row = old ? (now ? withPast(old, now) : live(old)) : now;
+        return row && row.length >= DRAWN ? row : NONE;
       }),
-    [ranges, set, older, bars, at, price],
+    [made, older, bars, at, price, brief],
   );
   const row = rowOf(key);
-  const step = ranges.find((r) => r.key === key)?.step ?? DAY;
+  /** What there is to look at: from the first candle, or from where the window opens while the ones in it are still read. */
+  const all = (k: FrameKey) => {
+    const track = trackOf(rowOf(k), frameOf(k).step);
+    const from = Math.max(track.end - opening(k) * track.step, startOf(since?.first ?? sinceTao?.first ?? track.first, track.step));
+    return { ...track, first: Math.min(track.first, from) };
+  };
 
-  /** How many candles the range's button shows. */
-  const own = useMemo(() => {
-    const r = ranges.find((x) => x.key === range);
-    if (!r) return 1;
-    const made = set?.[range];
-    if (made?.length) return slotsOf([made[0], rowOf(range).at(-1)!], r.step);
-    return "span" in r ? Math.round(Number(r.span) / r.step) : slotsOf(rowOf(range), r.step);
-  }, [ranges, range, set, rowOf]);
-
-  const track = trackOf(row, step);
-  const w = windowOf(mine?.view ?? { n: own, end: null }, track);
-  const [first, count] = useMemo(() => {
+  const track = all(key);
+  const w = windowOf(mine?.view ?? { n: opening(range), end: null }, track);
+  const [start, count] = useMemo(() => {
     const [t1, eps] = [w.t0 + w.n * step, step * 1e-6];
     let i = 0;
     while (i < row.length - 1 && row[i][0] + step <= w.t0 + eps) i++;
@@ -140,32 +166,57 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
     while (j < row.length && row[j][0] < t1 - eps) j++;
     return [i, Math.min(j, row.length) - i];
   }, [row, step, w.t0, w.n]);
-  const candles = useMemo(() => row.slice(first, first + count), [row, first, count]);
+  const candles = useMemo(() => row.slice(start, start + count), [row, start, count]);
 
-  const sized = key === range && Math.abs(w.n - own) < 0.5;
-  const go = (next: (key: string, view: View) => { key: string; view: View }) =>
+  // the ones a drag would bring in are read before it gets there: half a window of them, and a whole one once somebody drags
+  const want = Math.max(first, at - fineBack(step), startOf(w.t0 - w.n * step * (mine ? 1 : 0.5), step));
+  const ahead = since && short && row.length && (mine || fine.whole) ? want : null;
+  useEffect(() => {
+    if (ahead !== null) reachBack(n, short, ahead, seen);
+  }, [n, short, ahead, seen]);
+
+  /** As it opened, at the newest candle; and with a candle from its very beginning on. */
+  const opened = key === range && w.live && Math.abs(w.n - opening(range)) < 0.5;
+  const full = opened && row.length > 0 && row[0][0] <= w.t0 + step;
+  const go = (next: (key: FrameKey, view: View) => { key: string; view: View }) =>
     setWin((was) => {
-      const cur = was?.of === of && ranges.some((r) => r.key === was.key) ? was : { of, key: range, view: null };
-      return { of, ...next(cur.key, cur.view ?? { n: own, end: null }) };
+      const cur = was?.of === of ? was : { key: range, view: null };
+      const to = next(cur.key, cur.view ?? { n: opening(range), end: null });
+      return { of, key: to.key as FrameKey, view: to.view };
     });
-  const all = (k: string) => trackOf(rowOf(k), ranges.find((r) => r.key === k)!.step);
   const roam: Roam | undefined = row.length
     ? {
         t0: w.t0,
         n: w.n,
         live: w.live,
-        sized,
-        plain: sized && w.live,
+        shown: full || !candles.length ? null : [Math.max(first, candles[0][0]), Math.min(candles[candles.length - 1][0] + step, w.live ? Math.max(at, candles[candles.length - 1][0]) + MINUTE : Infinity)],
         turn,
         move: (by) => go((k, view) => ({ key: k, view: moved(view, by, all(k)) })),
-        zoom: (by, x, width) => go((k, view) => zoomed(view, by, x, k, ranges.flatMap((r) => (rowOf(r.key).length ? [{ key: r.key, ...all(r.key) }] : [])), Math.min(240, Math.max(90, width / 2.6)))),
+        zoom: (by, x, width) => go((k, view) => zoomed(view, by, x, k, FRAMES.flatMap((f) => (rowOf(f.key).length ? [{ key: f.key, ...all(f.key) }] : [])), Math.min(240, Math.max(90, width / 2.6)))),
         back: () => go((k, view) => ({ key: k, view: { n: view.n, end: null } })),
       }
     : undefined;
-  const pick = (k: string) => {
+  const pick = (k: FrameKey) => {
     setWin(null);
     setTurn((x) => x + 1);
     onRange(k);
   };
-  return { ranges, key, row, from: first, candles, roam, pick, whole: older !== null, failed: files === "failed", open: (sized && w.live && data?.opens[unit][range]) || null };
+  const failed = short ? fine.failed || own.failed : files === "failed";
+  const busy = !failed && (short ? (since ? !fine.whole : !own.sets.has(short)) : older === null);
+  return {
+    key,
+    row,
+    from: start,
+    candles,
+    roam,
+    pick,
+    /** The closes before the first candle, while the older ones are not there. */
+    lead: (older === null && !short && data?.lead?.[unit][frameOf(key).set ?? ""]) || null,
+    /** Bars of what was traded are drawn, or on their way: their room is kept, so that nothing jumps when they come. */
+    traded: short > 0 && n > 0,
+    failed,
+    busy,
+    /** What it cost where the window begins, when that is known better than from its first candle. */
+    open: (opened && data?.opens[unit][OPENS[span] ?? ""]) || null,
+  };
 }

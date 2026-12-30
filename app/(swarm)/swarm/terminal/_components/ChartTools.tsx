@@ -2,7 +2,7 @@
 
 import { memo, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { bands, bookKey, ema, endsOf, farFrom, INDICATORS, macd, MOST, onward, overCandles, PANES, pinTo, rsi, shift, TOOLS, type Drawn, type Geo, type IndKey, type Tool } from "@/lib/hub/chartTools";
-import type { SubCandle } from "@/lib/hub/subnetCandles";
+import { startOf, type SubCandle } from "@/lib/hub/subnetCandles";
 import Window from "../../_member/Window";
 import { keepLines, useBook } from "./lines";
 
@@ -330,7 +330,7 @@ function Lines({ g, c, lines, p, draw, tool, sel, onSel, onAdd, onChange, onDrop
     if (e.key === "Delete" || e.key === "Backspace") return onDrop();
     const last = c[c.length - 1];
     if (e.key === "Enter" && tool && last) {
-      const t = (x: number) => (Math.floor(g.time(100 * x) / g.step) + 0.5) * g.step;
+      const t = (x: number) => startOf(g.time(100 * x), g.step) + g.step / 2;
       return onAdd(tool === "level" ? ["level", last[4]] : [tool, t(0.25), g.price(60), t(0.75), g.price(30)]);
     }
     const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];

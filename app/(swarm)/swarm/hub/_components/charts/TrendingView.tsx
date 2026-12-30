@@ -142,7 +142,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
                   {`MCap ${sign}`}
                 </th>
                 <th scope="col" className="n trd-x">
-                  {`Vol 24h ${sign}`}
+                  {`Vol 24H ${sign}`}
                 </th>
                 <th scope="col" className="n">
                   Moved

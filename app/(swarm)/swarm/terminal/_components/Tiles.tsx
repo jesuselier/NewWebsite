@@ -3,6 +3,7 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { IndKey } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
+import { frameOf, FRAMES } from "@/lib/hub/frames";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import { SIZES } from "@/lib/hub/tape";
@@ -10,7 +11,7 @@ import { BACKS, COLS, MARKS, TILES, WATCH_COLS, changeOf, colOf, keeps, noChange
 import type { NewsView } from "@/lib/hub/news";
 import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
 import { SPANS, type SpanKey, type WhaleView } from "@/lib/hub/whales";
-import { useLiveBars } from "../../hub/_components/liveData";
+import { useLiveBars, useLiveMinute } from "../../hub/_components/liveData";
 import { AlertsTile, BagsTile } from "../../portfolio/_components/Tiles";
 import MarkCard from "../../portfolio/_components/MarkCard";
 import { useKeepTrades, useMarks } from "../../portfolio/_components/useBags";
@@ -243,22 +244,24 @@ function ChartTile({ t, desk }: Props) {
   const price = n === 0 ? usd : now === null ? null : unit === "usd" ? (usd === null ? null : now * usd) : now;
   const bars = useLiveBars(n === 0);
   const got = typeof data === "object" ? data : null;
-  const trip = useTravel({ n, unit, data: got, chosen: t.range, at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
+  // TAO's price is read apart from the chain's blocks
+  const minute = useLiveMinute(n === 0);
+  const trip = useTravel({ n, unit, data: got, chosen: t.range, at: minute ?? at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
   const p = (v: number) => priceText(v, unit, true);
   useKeepTrades(desk.view, desk.whales.codes, n > 0);
   const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);
   const { trades, b } = useMarks(n, about, { now: n === 0 ? 1 : now, usd, unit });
-  const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: (!trip.whole && got?.lead?.[unit][trip.key]) || NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
+  const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: trip.lead ?? NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
-  if (!trip.ranges.length) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;
+  if (n > 0 && !data.since) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;
   return (
     <>
     {row ? <Strip row={row} desk={desk} /> : null}
     <CandleView
       key={`${n}${unit}`}
       name={titleOf(t, desk)}
-      ranges={trip.ranges}
+      ranges={FRAMES}
       range={trip.key}
       onRange={trip.pick}
       candles={trip.candles}
@@ -270,10 +273,11 @@ function ChartTile({ t, desk }: Props) {
       tools={tools}
       roam={trip.roam}
       frames
+      traded={trip.traded}
       marks={trades}
       card={(on, x, low) => <MarkCard one on={on.map((i) => trades[i])} x={x} low={low} b={b} />}
     >
-      {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The older prices didn\u2019t load. Trying again." : "Reading the prices"}</p>}
+      {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The prices didn\u2019t load. Trying again." : trip.busy ? "Reading the prices" : `Too new for ${frameOf(trip.key).label} candles.`}</p>}
     </CandleView>
     </>
   );

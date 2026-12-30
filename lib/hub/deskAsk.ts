@@ -6,6 +6,8 @@ export type DeskPage = "terminal" | "whales" | "trending" | "crypto";
 export const DESK = 8;
 export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`;
 export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
+/** TAO's shortest candles (sources-live.ts getTaoBars). */
+export const taoBarsUrl = (frame: string): string => `/swarm/api/hub/tao/${frame}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;
 export const tradesUrl = (n: number): string => `/swarm/api/hub/trades/${n}`;
 /** One coin's candles (sources-coins.ts). */

@@ -3,7 +3,7 @@
 // "Dec 29, 2026: the chart goes back to a subnet's first day"). Pure: the packed readings a browser fetches when it
 // needs them (public/swarm/past, scripts/build-past-seed.mjs), the candles made of them, and the window a member drags
 // and zooms over those candles.
-import { DAY, foldCandles, HOUR, packPrice, packVol, unpackPrice, unpackVol, type Point, type SubCandle } from "./subnetCandles.ts";
+import { DAY, foldCandles, HOUR, MINUTE, packPrice, packVol, startOf, unpackPrice, unpackVol, type Point, type SubCandle } from "./subnetCandles.ts";
 import { joinBars, type Bar } from "./taoPrice.ts";
 
 // ---------- packed readings
@@ -56,6 +56,8 @@ export type Since = {
   v2: string;
   r: string;
 };
+/** A subnet's prices of the past day some ten minutes apart, for its half hours (fineCandles.ts). */
+export type Near = Pick<Since, "t0" | "t" | "p" | "r">;
 /** The same for TAO: hourly candles since. */
 export type SinceTao = { v: string; first: number; bars: Bar[] };
 
@@ -122,6 +124,12 @@ export function packSince(points: readonly Point[], rateAt: (t: number) => numbe
   };
 }
 
+export const packNear = (points: readonly Point[], rateAt: (t: number) => number | null): Near => ({ ...packTimes(points.map((x) => x[0])), p: points.map((x) => packPrice(x[1])).join(""), r: points.map((x) => packUsd(rateAt(x[0]))).join("") });
+export const unpackNear = (near: Near): { t: number; p: number; usd: number }[] => unpackTimes(near.t0, near.t).flatMap((t, i) => {
+  const [p, usd] = [unpackPrice(near.p, i), unpackUsd(near.r, i)];
+  return p === null || usd === null ? [] : [{ t, p, usd }];
+});
+
 /** Where a row of candles stops being whole, going back: from there on the chart has no such short candles. */
 export function solid(c: readonly SubCandle[], step: number): readonly SubCandle[] {
   const LOOK = 12;
@@ -139,19 +147,40 @@ export function solid(c: readonly SubCandle[], step: number): readonly SubCandle
 
 /** Months back the readings are further apart: an older candle is drawn from two of its own and the price it opened at. */
 const OLD_READS = 2;
+/**
+ * Until late September 2026 one price a day was kept, at any hour of it: a day's candle runs from one of them to the next
+ * and stands at the day it is mostly in, so that days go back to the first one too (Jesus: "up to the yearly or when hte
+ * subnet was created in data"). Both its prices are real; how far it went in between nobody kept, so it has no wicks.
+ * `dense`: the first reading that came sooner than that.
+ */
+function daily(points: readonly Point[], rate: (k: number) => number): { days: SubCandle[]; dense: number } {
+  const days: SubCandle[] = [];
+  let k = 1;
+  for (; k < points.length && points[k][0] - points[k - 1][0] > DAY / 2; k++) {
+    const [[t0, o, v0], [t1, c, v1]] = [points[k - 1], points[k]];
+    const t = startOf((t0 + t1) / 2, DAY);
+    // a day nobody read is a gap
+    if (t1 - t0 > 1.6 * DAY || days.at(-1)?.[0] === t) continue;
+    days.push([t, o, Math.max(o, c), Math.min(o, c), c, v0 !== null && v1 !== null && v1 >= v0 ? (v1 - v0) * rate(k) : null]);
+  }
+  return { days, dense: k - 1 };
+}
 const s6 = (x: number) => Number(x.toPrecision(6));
 /** Every candle of one length there is, oldest first; the newest one is still open. */
 export function pastCandles({ points, rate }: Past, step: number, unit: "usd" | "tao"): readonly SubCandle[] {
   if (!points.length) return [];
   const last = points[points.length - 1][0];
-  if (unit === "tao") return solid(foldCandles(points, step, points[0][0], last, () => 1, OLD_READS), step);
+  const usd = unit === "usd";
+  const own = usd ? points.map(([t, p, v], k): Point => [t, p * rate[k], v]) : points;
   let i = 0;
   // asked for later and later times only
   const at = (t: number) => {
     while (i < points.length - 1 && points[i + 1][0] <= t) i++;
     return rate[i];
   };
-  return solid(foldCandles(points.map(([t, p, v], k): Point => [t, p * rate[k], v]), step, points[0][0], last, at, OLD_READS).map((k) => k.map((v, j) => (v === null || j === 0 ? v : s6(v))) as SubCandle), step);
+  const { days, dense } = step === DAY ? daily(own, usd ? (k) => rate[k] : () => 1) : { days: [], dense: 0 };
+  const row = withPast(days, foldCandles(own, step, points[dense][0], last, usd ? at : () => 1, OLD_READS));
+  return solid(usd ? row.map((k) => k.map((v, j) => (v === null || j === 0 ? v : s6(v))) as SubCandle) : row, step);
 }
 /** TAO's own: each length from the shortest candles that make it up, going back as far as those do. */
 export function taoPast(files: Record<"h" | "q" | "d", Bar[]>, since: readonly Bar[], step: number): readonly SubCandle[] {
@@ -160,32 +189,17 @@ export function taoPast(files: Record<"h" | "q" | "d", Bar[]>, since: readonly B
   parts.forEach(([b], i) => {
     // up to a candle of this length that the shorter ones begin with
     const next = parts[i + 1]?.[0][0]?.[0] ?? Infinity;
-    const edge = next === Infinity ? Infinity : Math.ceil(next / step) * step;
+    const edge = next === Infinity ? Infinity : startOf(next - 1, step) + step;
     const from = bars.length ? bars[bars.length - 1][0] : -Infinity;
     for (const x of b) if (x[0] > from && x[0] < edge) bars.push(x);
   });
   return solid(joinBars(bars, step, 0), step);
 }
 
-/** The older candles, then the ones the server made for the range: they are the same where both have one, and the server's are newer. */
-export function withPast(past: readonly SubCandle[], now: readonly SubCandle[] | null): readonly SubCandle[] {
-  if (!now?.length) return past;
-  // a hole between the two: the older ones are not part of this chart
-  const before = past.filter((c) => c[0] < now[0][0]);
-  return [...before, ...now];
-}
-
-// ---------- the ranges that need the past
-
-/** A subnet's year is drawn with 3 day candles, everything with weeks once it is older than that. */
-export function pastRanges(first: number, now: number): { key: "1y" | "all"; label: string; step: number; each: string; words: string; every: number; span: number }[] {
-  const age = now - first;
-  if (age < 100 * DAY) return [];
-  const since = `since ${new Date(first).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" })}`;
-  const week = age > 380 * DAY;
-  const year = { key: "1y" as const, label: "1 year", step: 3 * DAY, each: "3 days", words: "the last year", every: 30, span: 365 * DAY };
-  const all = { key: "all" as const, label: "All", step: (week ? 7 : 3) * DAY, each: week ? "1 week" : "3 days", words: since, every: 13, span: age };
-  return week ? [year, all] : [all];
+/** The candles of the files, and the ones the server made for the range in their places: they are the same where both have one, and the server's are newer. */
+export function withPast(past: readonly SubCandle[], now: readonly SubCandle[]): readonly SubCandle[] {
+  const has = new Set(now.map((c) => c[0]));
+  return [...past.filter((c) => !has.has(c[0])), ...now].sort((a, b) => a[0] - b[0]);
 }
 
 // ---------- the window over them
@@ -256,7 +270,7 @@ function newYork(t: number): number {
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /**
  * A date under every so many candles, at most `want` of them. They belong to their own times: dragged along, they move
- * with their candles. Hours are New York's, days of candles that long are UTC's, as the candles are.
+ * with their candles. Hours and minutes are New York's, days of candles that long are UTC's, as the candles are.
  */
 export function dateMarks(t0: number, n: number, step: number, want: number): { i: number; text: string }[] {
   const span = n * step;
@@ -271,16 +285,21 @@ export function dateMarks(t0: number, n: number, step: number, want: number): { 
     const h = Math.floor((local(t) % DAY) / HOUR);
     return h < k && h < step / HOUR + 0.5 && h === 0 ? dayOf(t) : `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
   } }));
+  const minutes = [5, 10, 15, 30].map((k) => ({ every: k * MINUTE, of: (t: number) => Math.floor(local(t) / (k * MINUTE)), text: (t: number) => {
+    const m = Math.floor((local(t) % DAY) / MINUTE);
+    return m < k ? dayOf(t) : `${Math.floor(m / 60) % 12 || 12}:${String(m % 60).padStart(2, "0")} ${m < 720 ? "AM" : "PM"}`;
+  } }));
   const days = [1, 2, 3, 7, 14].map((k) => ({ every: k * DAY, of: (t: number) => Math.floor(local(t) / (k * DAY)), text: dayOf }));
   const months = [1, 2, 3, 6, 12].map((k) => ({ every: k * 30.4 * DAY, of: (t: number) => Math.floor(month(t) / k), text: (t: number) => (month(t) % 12 < k && k < 12 ? `${named(t)} ${Math.floor(month(t) / 12)}` : k === 12 ? String(Math.floor(month(t) / 12)) : named(t)) }));
-  const by = [...hours, ...days, ...months].find((m) => m.every >= step && span / m.every <= want) ?? months[months.length - 1];
+  const by = [...minutes, ...hours, ...days, ...months].find((m) => m.every >= step && span / m.every <= want) ?? months[months.length - 1];
   const out: { i: number; text: string }[] = [];
-  const first = Math.ceil(t0 / step - 1e-6) * step;
+  const first = startOf(t0 + step * (1 - 1e-6), step);
   for (let t = first; t < t0 + span; t += step) {
     const i = (t - t0) / step;
-    // half a label's room at either side
-    if (i + 0.5 < n * 0.04 || i + 0.5 > n * 0.965) continue;
-    if (by.of(t) !== by.of(t - step)) out.push({ i, text: by.text(t) });
+    if (i + 0.5 > n * 0.965 || by.of(t) === by.of(t - step)) continue;
+    const text = by.text(t);
+    // half a label's room at either side: "Jan 2026" and "10:20 PM" are longer
+    if (i + 0.5 >= n * (text.length > 7 ? 0.06 : 0.04)) out.push({ i, text });
   }
   return out;
 }
