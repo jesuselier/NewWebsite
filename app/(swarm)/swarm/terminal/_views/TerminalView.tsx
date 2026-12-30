@@ -3,13 +3,13 @@ import { newsOn } from "@/lib/hub/sources-news";
 import DeskFirst from "../../_member/DeskFirst";
 import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import { DISCLAIMER } from "../../hub/_components/Footer";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
 import SubnetLife from "../../subnets/_components/SubnetLife";
 import "../../subnets/_components/subnets.css";
 import "../../whales/_components/whales.css";
+import EditBar from "../_components/EditBar";
 import TerminalDesk from "../_components/TerminalDesk";
 import "../../trending/_components/trending.css";
 import "../../portfolio/_components/portfolio.css";
@@ -17,7 +17,7 @@ import "../_components/terminal.css";
 
 const help = (news: boolean) => (
   <dl className="tm-help">
-    <div><dt>Arrange it</dt><dd>Carry a tile by its title bar, and pull its bottom right corner to resize it. Point at it for its two buttons: the sliders choose what it shows, the arrows give it the whole screen, and Escape gives it back. On a phone, Arrange changes the order. Your layout is kept in this browser.</dd></div>
+    <div><dt>Edit</dt><dd>At the top right. Drag a tile to its place, pull its bottom right corner to resize it, choose what it shows, take it off, or add another. On a phone it is a list. Your layout is kept in this browser.</dd></div>
     <div><dt>Subnets</dt><dd>Trending is every move over 5% within an hour, the newest on top. Holders puts the subnet with the most wallets first, Top the biggest market cap. The star is your watchlist. Tap a subnet and the chart, its numbers, its trades and its wallets go to it.</dd></div>
     <div><dt>Over the chart</dt><dd>Liquidity is the TAO in the subnet&rsquo;s pool, which is what everyone could sell into. Top 10 hold is the ten biggest wallets&rsquo; part of all its tokens. The second row is what its score goes by: green is good, orange is worth a look, red is a risk.</dd></div>
     <div><dt>B and S</dt><dd>Your own buys and sells, from the wallets on your Portfolio page. Point at one, or tap it, for the amount, the price and how it did since.</dd></div>
@@ -41,11 +41,11 @@ export default function TerminalView({ links }: { links: HubLinks }) {
   return (
     <div className="gam sn wh tmv">
       <DeskFirst page="terminal" next />
-      <GammaBarTop links={links} here="terminal" tabs={<MemberTabs links={links} here="terminal" />} />
+      <GammaBarTop links={links} here="terminal" tabs={<MemberTabs links={links} here="terminal" />} tools={<EditBar />} />
       <main>
         <div className="tm-in">
           <h1 className="sr-only">Terminal</h1>
-          <TerminalDesk base={links.subnets} help={help(news)} foot={`${DISCLAIMER} From the Bittensor chain${news ? ", X" : ""} and Hyperliquid.`} />
+          <TerminalDesk base={links.subnets} help={help(news)} />
         </div>
       </main>
       <SubnetLife live />

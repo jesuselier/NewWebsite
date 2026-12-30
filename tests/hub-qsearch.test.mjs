@@ -402,7 +402,7 @@ test("the sidebar: the logo, the parts' switch (phones), the search, the members
 
 test("the fun corner (Jesus, Dec 28, 2026: the tier list is \"just bloat on paid\", \"You can have a fun corner or something\"): the tier list and the quiz, small, under everything else", () => {
   const side = read(`${DIR}Sidebar.tsx`);
-  assert.match(side, /<nav className="fun" aria-label="Fun corner">\s*<span>Fun corner<\/span>\s*<a href=\{links\.tierlist\}>Tier list<\/a>\s*<a href=\{links\.smart\}>Quiz<\/a>\s*<\/nav>/);
+  assert.match(side, /<nav className="fun" aria-label="Fun Corner">\s*<span>Fun Corner<\/span>\s*<a href=\{links\.tierlist\}>Tier List<\/a>\s*<a href=\{links\.smart\}>Quiz<\/a>\s*<\/nav>/);
   assert.equal((side.match(/links\.(?:smart|tierlist)/g) || []).length, 2, "nowhere else on the hub");
   // the free pages keep the tier list's tab; a member sees it only on the tier list itself
   assert.match(read("app/(swarm)/swarm/hub/page-tabs.css"), /html\[data-in\] \.pt-tiers:not\(\[aria-current\]\) \{ display: none; \}/);

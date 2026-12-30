@@ -391,7 +391,7 @@ test("the finder: a number's own subnet first, then names that start with the wo
   assert.deepEqual(at("m"), [51, 6, 124]);
   assert.deepEqual(at("zzz"), []);
   assert.equal(at("").length, rows.length);
-  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : <Finder base=\{links\.subnets\} bar \/>\}/);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : \(tools \?\? <Finder base=\{links\.subnets\} bar \/>\)\}/);
   assert.match(read("app/(swarm)/swarm/burns/_components/BurnsBar.tsx"), /<Finder base=\{links\.subnets\} bar \/>/);
   // and what a subnet says it does, last, from three letters on
   const said = [{ ...rows[0], line: "Rents out GPUs" }, { ...rows[1], line: "Inference for open models" }];

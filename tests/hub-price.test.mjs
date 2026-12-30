@@ -168,7 +168,7 @@ test("the art's ways round: in front of the camera, sorted from the back, whole 
 });
 
 // ---------- the page
-test("the page: free, first on the site, ISR at 1800 s, one h1, one gold button, no cadence and no advice", () => {
+test("the page: free, at /bittensor since Dec 30, 2026, ISR at 1800 s, one h1, one gold button, no cadence and no advice", () => {
   const page = read(`${P}page.tsx`);
   assert.match(page, /^export const revalidate = 1800;$/m);
   const title = page.match(/const TITLE = "([^"]+)";/)[1];
@@ -178,7 +178,7 @@ test("the page: free, first on the site, ISR at 1800 s, one h1, one gold button,
   for (const t of [title, description]) {
     assert.doesNotMatch(t, /[\u2013\u2014]|\b(?:every|hourly|daily|live|real-time|updated|minutes?|seconds?)\b|guarantee|\bbest\b/i);
   }
-  assert.match(page, /alternates: \{ canonical: "\/" \}/);
+  assert.match(page, /alternates: \{ canonical: "\/bittensor" \}/);
   assert.match(page, /robots: \{ index: true, follow: true/);
   for (const f of readdirSync(new URL(`${P}_components`, root))) {
     const src = read(`${P}_components/${f}`);
@@ -199,7 +199,7 @@ test("the built page (when present): the price, the chart and the narratives are
   }
   const html = readFileSync(file, "utf8").replace(/<script[^]*?<\/script>/g, "");
   assert.equal((html.match(/<h1[ >]/g) || []).length, 1);
-  assert.match(html, /<h1[^>]*>Bittensor price today<\/h1>/);
+  assert.match(html, /<h1[^>]*>Bittensor Price Today<\/h1>/);
   assert.match(html, /class="gh-int">\d{2,3}<\/span>/);
   for (const n of NARRATIVES) assert.ok(html.includes(n.name), n.name);
   assert.ok((html.match(/class="cc-b"/g) || []).length >= 12, "real candles");

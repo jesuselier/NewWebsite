@@ -20,7 +20,7 @@ const TITLE = "Bittensor Subnet Analytics and TAO Price | Swarm Data Hub";
 const DESCRIPTION =
   "Bittensor analytics for Swarm members: subnet scores, heatmap, stake flow, subnet shorts, biggest wallets, supply and halving.";
 const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener, subnet heatmap, subnet shorts";
-const H1 = "Bittensor analytics";
+const H1 = "Bittensor Analytics";
 
 // the site's rules for anything a crawler or a share card reads: no dashes, none of the banned words, no claims, no
 // cadence (a strict list: none of these words at all), never the main site

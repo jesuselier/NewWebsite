@@ -110,9 +110,9 @@ test("proxy.ts: runs for a member's cookie on the member addresses only, and the
   assert.match(src, /matcher: \[\s*"\/swarm\/m\/:path\*",/);
   assert.match(src, /if \(\/\^\\\/swarm\\\/m\(\?:\\\/\|\$\)\/i\.test\(decoded\(pathname\)\)\) return NextResponse\.rewrite\(new URL\("\/swarm\/page-not-found", request\.url\)\);/);
   assert.match(src, /out\.headers\.set\("Cache-Control", "private, no-cache, must-revalidate"\);/);
-  // joinswarm.ai itself opens a member's Portfolio when they come from outside, never when they tap Price on our own pages
-  assert.match(src, /if \(pathname === "\/"\) \{\s*if \(!session \|\| !stillGood\(session, nowS\) \|\| !arrives\(request\)\) return NextResponse\.next\(\);\s*const first = NextResponse\.redirect\(new URL\("\/portfolio", request\.url\), 307\);\s*first\.headers\.set\("Cache-Control", "private, no-store"\);/);
-  assert.match(src, /\^\(\?:none\|cross-site\)\$\/\.test\(request\.headers\.get\("sec-fetch-site"\) \?\? ""\)/);
+  // joinswarm.ai itself opens a member's Portfolio, from outside or from the logo: the front page is for people who are not in
+  assert.match(src, /if \(pathname === "\/"\) \{\s*if \(!session \|\| !stillGood\(session, nowS\) \|\| !ours\(request\)\) return NextResponse\.next\(\);\s*const first = NextResponse\.redirect\(new URL\("\/portfolio", request\.url\), 307\);\s*first\.headers\.set\("Cache-Control", "private, no-store"\);/);
+  assert.match(src, /function ours\(request: NextRequest\): boolean \{\s*return \/\^\(\?:www\\\.\)\?joinswarm\\\.ai\$\/i\.test\([^\n]* === "document";/);
   // the app's other site has no member pages, whatever cookie comes with the request
   const host = new RegExp(/if \(!\/(.+)\/i\.test\(request\.headers\.get\("host"\) \?\? ""\)\) return NextResponse\.next\(\);/.exec(src)[1], "i");
   for (const ok of ["www.joinswarm.ai", "joinswarm.ai", "localhost:3114", "new-website-abc.vercel.app"]) assert.ok(host.test(ok), ok);

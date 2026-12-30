@@ -94,7 +94,6 @@ export default function FrontPage() {
             <picture>
               <source media="(max-width: 767px)" srcSet="/brand/swarm/front/terminal-phone.webp" width={880} height={1240} />
               {/* A finished picture with its size set: next/image would add nothing but a loader. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/brand/swarm/front/terminal.webp" alt="Swarm's Terminal: a subnet's candle chart with its trades, the teams' news, trending subnets and a portfolio on one screen" width={2160} height={1350} fetchPriority="high" decoding="async" />
             </picture>
           </a>
@@ -108,7 +107,6 @@ export default function FrontPage() {
                   <p>{s.line}</p>
                   <picture>
                     <source media="(max-width: 767px)" srcSet={`/brand/swarm/front/${s.file}-phone.webp`} width={880} height={760} />
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={`/brand/swarm/front/${s.file}.webp`} alt="" width={1232} height={760} loading="lazy" decoding="async" />
                   </picture>
                 </a>

@@ -3,18 +3,21 @@ import { after } from "next/server";
 import { cache } from "react";
 import { blockHashes, bytesToHex, readHead } from "./bittensorReader";
 import { buildBlockPrices, type SubnetRecent } from "./bittensorRecent";
-import { cached } from "./cached";
+import { afterwards, cached, gaveOld, hurried } from "./cached";
+import { putReady, takeReady } from "./ready";
 import { BT_RPC, BT_RPC_FALLBACK, archiveTurn, builderFor, createRpc, getBittensor, getMarks, hlInfo, histRpc, lastGood, latestBuilder, settle, sized } from "./sources";
 import { getSubnetRecent } from "./sources-subnets";
 import { getTrendReadings } from "./sources-trend";
 import seedJson from "./subnetCandleSeed.json";
-import { DAY, packPrice, packVol, seedPoints, unpackPrice, unpackVol, withReadings, type CandleSeed, type Point, type Since, type TaoRate } from "./subnetCandles";
+import { DAY, packPrice, packVol, seedPoints, sinceAfter, unpackPrice, unpackVol, withReadings, type CandleSeed, type Point, type Since, type TaoRate } from "./subnetCandles";
 
 // The subnet pages' readings (Dec 26, 2026, lib/hub/subnetCandles.ts): the committed seed, then every hour since it, then
 // Trending's readings of the last day (about every 10 minutes, already in the Data Cache), then the snapshot's price now.
 //
 //   hub-sub-since-v1    everything since the seed in one entry (packed as the seed is), one for every half hour of the
-//                       clock: what a page reads, so 144 pages cost one lookup each, not one an hour of history
+//                       clock: what a page reads, so 144 pages cost one lookup each, not one an hour of history. The
+//                       first page of a half hour finds none, and what it gathers can take 15 s; whoever waits for a
+//                       page takes the half hour's before it, from the store (Dec 30, 2026)
 //   hub-sub-hour-v1     every subnet's price and traded counter at ONE block, a multiple of 300: kept for good (a
 //                       finalized block never changes), about 5 KB
 //   hub-sub-day-v1      24 of those hours together, once all are read: kept for good, about 60 KB
@@ -166,6 +169,29 @@ const sinceCached = cached(
   { revalidate: 3600, tags: ["hub-sub-since"] },
 );
 
+/** The last ones gathered, for whoever cannot wait for this half hour's (Dec 30, 2026). */
+const LAST = "since";
+async function lastSince(slot: number): Promise<Since | null> {
+  // this server's own, unless it slept since
+  if (stash && slot - stash.slot <= 1) return stash.since;
+  const [kept] = await takeReady([LAST]);
+  if (!kept && !stash) return null;
+  if (!kept || kept.at < (slot - 1) * SLOT_MS) gaveOld();
+  return kept ? sinceAfter(JSON.parse(kept.body) as Since, seed.t.at(-1) ?? 0) : stash!.since;
+}
+
+/** This half hour's readings from the nodes, once at a time, and kept for the other pages and servers. */
+const gatherNow = (head: number, slot: number): Promise<Since> =>
+  (gathering ??= gather(head)
+    .then(async (since) => {
+      stash = { slot, since };
+      await Promise.all([sinceCached(seed.head, slot).catch(quiet), since.t.length ? putReady([{ name: LAST, at: Date.now(), body: JSON.stringify(since) }]) : null]);
+      return since;
+    })
+    .finally(() => {
+      gathering = null;
+    }));
+
 async function readSince(head: number): Promise<Since> {
   const slot = Math.floor(Date.now() / SLOT_MS);
   if (stash?.slot === slot) return stash.since;
@@ -174,13 +200,10 @@ async function readSince(head: number): Promise<Since> {
     stash = { slot, since: known };
     return known;
   }
-  const since = await (gathering ??= gather(head).finally(() => {
-    gathering = null;
-  }));
-  stash = { slot, since };
-  // kept for the other pages and instances
-  await sinceCached(seed.head, slot).catch(quiet);
-  return since;
+  const last = hurried() ? await lastSince(slot) : null;
+  if (!last) return gatherNow(head, slot);
+  afterwards(`candles ${slot}`, () => gatherNow(head, slot));
+  return last;
 }
 
 /** An hour of TAO in dollars: TaoRate's three, then its high and low. */

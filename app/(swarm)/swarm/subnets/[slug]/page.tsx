@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
+import { forNow, quickly } from "@/lib/hub/cached";
 import { hubLinks } from "@/lib/hub/links";
 import { getSubnetNames, getSubnetPage } from "@/lib/hub/sources-subnet-pages";
 import { slugNetuid, slugPair } from "@/lib/hub/subnetPages";
@@ -26,6 +27,7 @@ export function generateStaticParams(): { slug: string }[] {
 
 async function load({ params }: Props) {
   const { slug } = await params;
+  quickly(`free ${slug}`);
   const n = slugNetuid(slug);
   return { slug, view: n === null ? null : await getSubnetPage(n) };
 }
@@ -110,6 +112,7 @@ export default async function SubnetPage(props: Props) {
   const { slug, view } = await load(props);
   if (!view) notFound();
   if (slug !== view.slug) permanentRedirect(`${links.subnets}/${view.slug}`);
+  await forNow();
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd({ ...view, line: view.story?.line ?? null }) }} />

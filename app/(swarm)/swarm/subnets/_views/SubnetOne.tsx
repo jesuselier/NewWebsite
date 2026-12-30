@@ -26,8 +26,9 @@ import SiteFoot from "../../_member/SiteFoot";
 /**
  * One subnet's page. `view` is what anyone may read; `member` (the members' address only, Dec 28, 2026) adds its score,
  * its readings, its team's latest posts and its biggest wallets. Without it the page says what members see there and holds none of it.
+ * `soon`: made of old readings (lib/hub/cached.ts), so a member's asks for the next copy.
  */
-export default function SubnetOne({ view, member, links, renderedAt }: { view: SubnetPageView; member?: MemberSubnetView; links: HubLinks; renderedAt: number }) {
+export default function SubnetOne({ view, member, links, renderedAt, soon }: { view: SubnetPageView; member?: MemberSubnetView; links: HubLinks; renderedAt: number; soon?: boolean }) {
   const { story } = view;
   const miners = member?.facts.find((f) => f.key === "miners");
   const tiles = member?.tiles ?? view.tiles;
@@ -62,9 +63,9 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
           <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={member?.side ?? null} />
           <SubnetTiles tiles={miners ? [...tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: miners.note.join("").replace(/\.$/, "") }] : tiles} taoUsd={view.server.taoUsd} />
-          {member?.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={member.score} scores={`${links.subnets}/scores`} facts={member.facts} server={view.server} /> : null}
+          {member && (member.facts.length || member.score) ? <SubnetFacts netuid={view.n} name={view.name} score={member.score} scores={`${links.subnets}/scores`} facts={member.facts} server={view.server} /> : null}
           {member ? <LatestNews n={view.n} first={member.news} /> : null}
-          {member ? <Wallets rows={member.wallets} top={member.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={member.unlock} taoUsd={view.server.taoUsd} /> : <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />}
+          {member ? <Wallets rows={member.wallets} top={member.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={member.unlock} late={member.late} taoUsd={view.server.taoUsd} /> : <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />}
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>
               {linkRow}
@@ -97,7 +98,7 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
           </SiteFoot>
         </div>
       </main>
-      {member ? <KeepFresh at={view.server.at} /> : null}
+      {member ? <KeepFresh at={view.server.at} soon={soon} /> : null}
       <SubnetLife live />
     </div>
   );

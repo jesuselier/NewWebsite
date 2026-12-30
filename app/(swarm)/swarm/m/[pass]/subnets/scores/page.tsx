@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { quickly } from "@/lib/hub/cached";
+import { forNow, quickly } from "@/lib/hub/cached";
 import { hubLinks } from "@/lib/hub/links";
 import { getScoreboard } from "@/lib/hub/sources-subnet-pages";
 import { pagesPass } from "@/lib/member/session";
@@ -27,5 +27,5 @@ export default async function MemberScores({ params }: { params: Promise<{ pass:
   const { rows, through, taoUsd } = await getScoreboard();
   // the scores need the chain and TAO's price: without them the last good copy of the page stays up
   if (!rows.length) throw new Error("scores: the chain did not answer");
-  return <Scores rows={rows} through={through} taoUsd={taoUsd} links={hubLinks(process.env.VERCEL_ENV)} at={now()} />;
+  return <Scores rows={rows} through={through} taoUsd={taoUsd} links={hubLinks(process.env.VERCEL_ENV)} at={now()} soon={await forNow()} />;
 }

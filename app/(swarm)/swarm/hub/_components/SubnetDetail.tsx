@@ -145,7 +145,7 @@ export default function SubnetDetail({
       <StatTiles items={tiles} />
       <Candles key={netuid} n={netuid} name={name} initial={initial} usd={px} />
       <div className="scr-links">
-        <a className="btn-out scr-link" href={`${base}/${subnetSlug(netuid, name)}`}>
+        <a className="btn-out scr-link" href={`${base}/${subnetSlug(netuid, name)}`} data-net={name}>
           Open its page
         </a>
         <Finder base={base} keep={{ n: netuid, name, side: "a" }} label="Compare" className="btn-out scr-link" />

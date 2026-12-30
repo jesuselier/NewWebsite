@@ -7,9 +7,9 @@ import { useDesk } from "../../_member/useDesk";
 import { useNarrow, useReady, useSaved } from "./store";
 import Terminal from "./Terminal";
 
-export default function TerminalDesk({ base, help, foot }: { base: string; help: ReactNode; foot: string }) {
+export default function TerminalDesk({ base, help }: { base: string; help: ReactNode }) {
   const { data, failed } = useDesk<{ view: TermView; whales: WhaleView }>("terminal");
-  return data ? <Terminal view={data.view} whales={data.whales} base={base} help={help} foot={foot} /> : <Frame failed={failed} />;
+  return data ? <Terminal view={data.view} whales={data.whales} base={base} help={help} /> : <Frame failed={failed} />;
 }
 
 /** The member's own layout before its numbers are there: every tile where it will be, so nothing moves when they come. */

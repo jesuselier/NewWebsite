@@ -48,7 +48,7 @@ test("one screen of the Terminal is all of it (Jesus, Dec 29, 2026): the start i
   const small = T.START.tiles.map((t) => (t.kind === "chart" || t.kind === "wallet" ? { ...t, w: 6 } : t.kind === "news" ? { ...t, h: 6 } : t.w < 3 ? { ...t, w: 3 } : t));
   assert.deepEqual(packed({ tiles: small }), { rows: 13, empty: 0 });
   const css = read("app/(swarm)/swarm/terminal/_components/terminal.css");
-  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - var\(--foot\) - 12px\); \}/);
+  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - 16px\); \}/);
   // what is in a tile never makes it taller, or the rows would not fit
   assert.match(css, /\.tm-tile \{[^}]*container-type: size; \}/);
   // less room for a row only where a mouse points
@@ -329,7 +329,11 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   const tiles = read(`${dir}_components/Tiles.tsx`);
   assert.match(tiles, /=> t\.kind === "stats" && !desk\.narrow && desk\.big !== t\.id && desk\.charts\.includes\(t\.n \?\? 0\);/, "a price beside its own chart");
   const view = read(`${dir}_views/TerminalView.tsx`);
-  assert.ok(!/<details|ga-foot|Swarm hub/.test(view), "nothing under the tiles but one line");
+  assert.ok(!/<details|ga-foot|Swarm Hub|DISCLAIMER|<Finder/.test(view), "nothing under the tiles (Jesus, Dec 30, 2026), and no search: the subnet's name is one");
+  assert.match(view, /tools=\{<EditBar \/>\}/, "Edit at the top right");
+  const bar = read(`${dir}_components/EditBar.tsx`);
+  for (const to of ["edit", "add", "over", "help"]) assert.ok(bar.includes(`ask("${to}")`), to);
+  assert.match(read(`${dir}_components/Grid.tsx`), /\{veil \? <div className="tm-veil" onPointerDown=\{take\(t\.id\)\}>/, "while editing the whole tile is a hand");
   const css = read(`${dir}_components/terminal.css`);
   assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
   // Jesus, Dec 30, 2026: "when i scroll over top on terminal it blocks out the top subnet"
@@ -337,7 +341,7 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   assert.deepEqual(css.match(/[^{},]*:hover[^{,]*(?=[^{}]*\{[^}]*opacity: 1)/g)?.map((x) => x.trim().split("\n").at(-1)), [".tm-tile:hover .tm-size::after"], "but the corner to pull at");
   const term = read(`${dir}_components/Terminal.tsx`);
   assert.match(term, /\{big \|\| t\.kind === "chart" \? <button type="button" className="tm-big"/, "the whole screen: always there on the chart");
-  assert.match(term, /onClick=\{\(\) => onEdit\(t\.id\)\}/, "every other tile's in Arrange");
+  assert.match(term, /onClick=\{\(\) => onEdit\(t\.id\)\}/, "what a tile shows: in Edit");
   // what moves opens on the chart, from here and from Trending ("If I'm on radar and I click on a trending subnet it should take me to it on the trader tab")
   for (const l of ["<HotList", "<NewList", "<Feed", "<News"]) assert.match(tiles, new RegExp(`return ${l} [^\\n]*=\\{desk\\.focus\\}|^ +${l} [^\\n]*=\\{desk\\.focus\\}`, "m"), l);
   const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");

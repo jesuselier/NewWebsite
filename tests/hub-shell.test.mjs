@@ -344,7 +344,7 @@ test("info and table: native details whose summaries are labelled icon buttons i
 test("page and sections: the h1 only, title and time only, no Sources and method (Jesus, Dec 28, 2026: \"just huge bloat\")", () => {
   const page = read(`${HUB}HubPage.tsx`);
   // the search phrase alone (Dec 22, 2026: "Swarm data hub:" left it), its Updated stamp beside it, one h1
-  assert.match(page, /<div className="intro">\s*<h1>Bittensor analytics<\/h1>\s*<Updated at=[^\n]* \/>\s*<PartSwitch \/>\s*<\/div>\s*<PartPanels \/>/);
+  assert.match(page, /<div className="intro">\s*<h1>Bittensor Analytics<\/h1>\s*<Updated at=[^\n]* \/>\s*<PartSwitch \/>\s*<\/div>\s*<PartPanels \/>/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1, "one h1");
   assert.ok(!/intro-(?:wide|phone)/.test(page + read(`${HUB}hub.css`)), "no intro line");
   const section = read(`${HUB}_components/Section.tsx`);
@@ -374,7 +374,7 @@ test("page and sections: the h1 only, title and time only, no Sources and method
 test("the free pages from the hub: two by two in the sidebar, in the bar at the foot of a phone's screen (Dec 28, 2026)", () => {
   const sidebar = read(`${HUB}_components/Sidebar.tsx`);
   assert.match(sidebar, /<nav className="pg" aria-label="Swarm pages">/);
-  for (const [cls, key, name] of [["price", "home", "Price"], ["burns", "burns", "Burns"], ["gamma", "gamma", "Gamma"], ["venice", "venice", "Venice"], ["subs", "subnets", "Subnets"]]) {
+  for (const [cls, key, name] of [["price", "price", "Price"], ["burns", "burns", "Burns"], ["gamma", "gamma", "Gamma"], ["venice", "venice", "Venice"], ["subs", "subnets", "Subnets"]]) {
     assert.match(sidebar, new RegExp(`<a className="pg-${cls}" href=\\{links\\.${key}\\}>\\s*${name}\\s*</a>`), name);
   }
   assert.ok(!/popover|menu/i.test(sidebar.replace(/\/\*[\s\S]*?\*\//g, "")), "no menu: every page is in the bar at the foot");
@@ -416,14 +416,14 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
 test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked; the quiz keeps its name", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
   // Price first since Dec 28, 2026 (Jesus: "just have the page be a general Bittensor price watch")
-  assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-term" href=\{links\.terminal\} aria-current=\{here === "terminal" \? "page" : undefined\}>\s*Terminal\s*<\/a>\s*<a className="pt-price" href=\{links\.home\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
-  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-venice" href=\{links\.venice\} aria-current=\{here === "venice" \? "page" : undefined\}>\s*Venice\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
+  assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-term" href=\{links\.terminal\} aria-current=\{here === "terminal" \? "page" : undefined\}>\s*Terminal\s*<\/a>\s*<a className="pt-price" href=\{links\.price\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
+  assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-venice" href=\{links\.venice\} aria-current=\{here === "venice" \? "page" : undefined\}>\s*Venice\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier List\s*</);
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
   // a member's page on a phone: its name beside the mark, the big one kept for screen readers only (Dec 28, 2026)
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{now \? <span className="ga-name" aria-hidden="true">\{now\}<\/span> : null\}/);
-  for (const [file, title] of [["SubnetList", '\\{member \\? "Subnets" : undefined\\}'], ["Scores", '"Trade or hold"']]) assert.match(read(`${SW}subnets/_views/${file}.tsx`), new RegExp(`here="subnets" title=${title}`));
+  for (const [file, title] of [["SubnetList", '\\{member \\? "Subnets" : undefined\\}'], ["Scores", '"Trade or Hold"']]) assert.match(read(`${SW}subnets/_views/${file}.tsx`), new RegExp(`here="subnets" title=${title}`));
   const bar = read(`${SW}_member/tabbar.css`);
   assert.match(bar, /\.ga-name, \.sn-tabs\.on-phone, [^{]*\{ display: none; \}/);
   assert.match(bar, /html\[data-in\] \.gam:not\(\.mp\)/);
@@ -431,7 +431,7 @@ test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of tho
   assert.match(win, /pointerType !== "mouse" && matchMedia\("\(max-width: 767px\)"\)/, "a finger pulls a window down to close it, on a phone only");
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{name \? <span className="ga-tag">\{name\}<\/span> : \(tabs \?\? <PageTabs links=\{links\} here=\{here\} \/>\)\}/);
   // only the Terminal has something else there: the members' pages, so that its tiles start higher (Dec 29, 2026)
-  assert.match(read(`${SW}terminal/_views/TerminalView.tsx`), /<GammaBarTop links=\{links\} here="terminal" tabs=\{<MemberTabs links=\{links\} here="terminal" \/>\} \/>/);
+  assert.match(read(`${SW}terminal/_views/TerminalView.tsx`), /<GammaBarTop links=\{links\} here="terminal" tabs=\{<MemberTabs links=\{links\} here="terminal" \/>\} tools=\{<EditBar \/>\} \/>/);
   assert.match(read(`${SW}tierlist/page.tsx`), /<GammaBarTop links=\{links\} here="tierlist" \/>/);
   assert.match(read(`${SW}smart/page.tsx`), /<GammaBarTop links=\{links\} name="Quiz" \/>/);
   // the Terminal is what a subscription is for: filled in, first on every page, and never twice on one (Dec 30, 2026)

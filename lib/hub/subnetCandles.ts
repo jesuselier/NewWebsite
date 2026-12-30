@@ -250,6 +250,14 @@ export function unpackVol(s: string, i: number): number | null {
 /** Every reading since the seed, packed as the seed is: 3 characters a price and 2 a rise of the traded counter. */
 export type Since = { t: number[]; p: Record<string, string>; v: Record<string, string> };
 
+/** `since` without what a newer seed holds already: its first rise was counted from a reading that is gone, so that one is not known. */
+export function sinceAfter(since: Since, end: number): Since {
+  const i = since.t.filter((t) => t <= end).length;
+  if (!i) return since;
+  const cut = (of: Record<string, string>, make: (s: string) => string) => Object.fromEntries(Object.entries(of).map(([n, s]) => [n, make(s)]));
+  return { t: since.t.slice(i), p: cut(since.p, (s) => s.slice(3 * i)), v: cut(since.v, (s) => (since.t.length > i ? packVol(null) + s.slice(2 * i + 2) : "")) };
+}
+
 /** `since` with a few whole readings of every price put in where they belong; one at a time it has, or before `from`, is left out. */
 export function withReadings(since: Since, extra: readonly { ts: number; prices: readonly (readonly [netuid: number, tao: number])[] | null }[], from: number): Since {
   return extra.reduce((s, { ts, prices }) => {

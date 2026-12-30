@@ -1,6 +1,7 @@
 import type { HubLinks } from "@/lib/hub/links";
 import type { Overview } from "@/lib/hub/sources-subnet-pages";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
+import KeepFresh from "../../_member/KeepFresh";
 import MembersOnly from "../../_member/MembersOnly";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
@@ -12,8 +13,9 @@ import SubnetTabs from "../_components/SubnetTabs";
 import "../_components/subnets.css";
 import SiteFoot from "../../_member/SiteFoot";
 
-/** Every subnet: the page anyone may read, and the members' with every score in `view` (Dec 28, 2026). */
-export default function SubnetList({ view, links, renderedAt, member }: { view: Overview; links: HubLinks; renderedAt: number; member?: boolean }) {
+/** Every subnet: the page anyone may read, and the members' with every score in `view` (Dec 28, 2026). `soon`: made of old
+ * readings, so it asks for the next copy. */
+export default function SubnetList({ view, links, renderedAt, member, soon }: { view: Overview; links: HubLinks; renderedAt: number; member?: boolean; soon?: boolean }) {
   // the picture first for a visitor; a member came for the list
   const field = <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />;
   return (
@@ -38,7 +40,7 @@ export default function SubnetList({ view, links, renderedAt, member }: { view: 
                 <ul>
                   {[...view.items].sort((a, b) => a.n - b.n).map((x) => (
                     <li key={x.n}>
-                      <a href={`${links.subnets}/${x.slug}`}><i>{x.n}</i> {x.name}</a>
+                      <a href={`${links.subnets}/${x.slug}`} data-net={x.name}><i>{x.n}</i> {x.name}</a>
                     </li>
                   ))}
                 </ul>
@@ -56,6 +58,7 @@ export default function SubnetList({ view, links, renderedAt, member }: { view: 
         </div>
       </main>
       <SubnetLife live />
+      {soon ? <KeepFresh at={view.at} soon /> : null}
     </div>
   );
 }

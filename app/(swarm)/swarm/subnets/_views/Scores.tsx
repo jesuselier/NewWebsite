@@ -16,7 +16,7 @@ import SiteFoot from "../../_member/SiteFoot";
 // Trade or hold (Jesus, Dec 28, 2026: "some sort of score on whether or not it's a coin you should trade vs a long term
 // hold coin", "easily compare subnets scores, next to each other the different metrics"): every subnet's score and its
 // readings, in color. For members: joinswarm.ai/subnets/scores shows them this, and everyone else ../scores/page.tsx.
-export default function Scores({ rows, through, taoUsd, links, at }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number }) {
+export default function Scores({ rows, through, taoUsd, links, at, soon }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number; soon: boolean }) {
   return (
     <div className="gam sn">
       <GammaBarTop links={links} here="subnets" title="Trade or Hold" />
@@ -47,7 +47,7 @@ export default function Scores({ rows, through, taoUsd, links, at }: { rows: Boa
         </div>
       </main>
       <SubnetLife />
-      <KeepFresh at={at} />
+      <KeepFresh at={at} soon={soon} />
     </div>
   );
 }

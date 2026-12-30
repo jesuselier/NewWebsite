@@ -14,7 +14,7 @@ import { WalletStars } from "./WatchWallets";
 /** What stands first in the list of subnets: every one at once. */
 const ZERO: Partial<Record<TileState["kind"], string>> = { tape: "All subnets", moves: "All subnets", news: "All subnets" };
 
-/** One tile's window: which subnet (a chart and a rating have that under their own name, NetMenu.tsx), which numbers, how big, where (a phone has Arrange for that). */
+/** One tile's window: which subnet (a chart and a rating have that under their own name, NetMenu.tsx), which numbers, how big, where (a phone has the Edit list for that). */
 export default function EditTile({ t, desk, title, place, count, onMove, onDrop }: { t: TileState; desk: Desk; title: string; place: number; count: number; onMove: (to: number) => void; onDrop: () => void }) {
   const { narrow } = desk;
   const spec = TILES[t.kind];

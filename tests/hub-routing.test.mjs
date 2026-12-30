@@ -11,9 +11,10 @@ const isSite = (r) => JSON.stringify(r.has) === JSON.stringify(SITE);
 const redirects = await config.redirects();
 const rewrites = await config.rewrites();
 
-test("joinswarm.ai: / is the free price page, /hub the hub, /join the pitch, the legal pages and /welcome from their files", () => {
+test("joinswarm.ai: / is the front page, /bittensor the free price page, /hub the hub, /join the pitch, the legal pages and /welcome from their files", () => {
   const before = rewrites.beforeFiles;
-  assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/price" });
+  assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/front" });
+  assert.deepEqual(before.find((r) => r.source === "/bittensor" && isSwarm(r)), { source: "/bittensor", has: SWARM, destination: "/swarm/price" });
   // everyone's /hub is its locked door; proxy.ts shows a member the hub (tests/member.test.mjs)
   assert.deepEqual(before.find((r) => r.source === "/hub" && isSwarm(r)), { source: "/hub", has: SWARM, destination: "/swarm/hub" });
   assert.deepEqual(before.find((r) => r.source === "/join" && isSwarm(r)), { source: "/join", has: SWARM, destination: "/swarm-site/index.html" });
@@ -36,9 +37,9 @@ test("joinswarm.ai redirects: one public URL for the hub and one for the pitch",
   });
 });
 
-test("joinswarm.ai/tao (Dec 14, 2026): a temporary redirect to TAO's price, the front page since Dec 28, 2026, on joinswarm.ai only", () => {
+test("joinswarm.ai/tao (Dec 14, 2026): a temporary redirect to TAO's price, at /bittensor since Dec 30, 2026, on joinswarm.ai only", () => {
   const find = (source) => redirects.filter(isSwarm).find((r) => r.source === source);
-  assert.deepEqual(find("/tao"), { source: "/tao", has: SWARM, destination: "/", permanent: false });
+  assert.deepEqual(find("/tao"), { source: "/tao", has: SWARM, destination: "/bittensor", permanent: false });
   // the one /tao rule there is: martinezaccess.com's /tao answers as before (no rule; its own 404)
   assert.deepEqual(redirects.filter((r) => /^\/tao\b/i.test(r.source)), [find("/tao")]);
   // redirects run before the rewrites, so the Swarm 404 catch-all (which "tao" alone would reach) never sees it
@@ -109,8 +110,9 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     { source: "/swarm", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm-site/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm/hub", has: SITE, destination: "https://www.joinswarm.ai/hub", permanent: false },
-    // the free price page is joinswarm.ai/ itself (Dec 28, 2026)
-    { source: "/swarm/price", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    // the front page is joinswarm.ai/ itself (Dec 30, 2026), and the free price page /bittensor
+    { source: "/swarm/front", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    { source: "/swarm/price", has: SITE, destination: "https://www.joinswarm.ai/bittensor", permanent: false },
     // the burns page (Dec 17, 2026) is joinswarm.ai's only
     { source: "/swarm/burns", has: SITE, destination: "https://www.joinswarm.ai/burns", permanent: false },
     // and the gamma page (Dec 21, 2026)
