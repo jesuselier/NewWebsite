@@ -53,6 +53,9 @@ export function hubLinks(env: string | undefined): HubLinks {
   return { join: JOIN, terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", price: "/bittensor", hub: "/hub", burns: "/burns", gamma: "/gamma", venice: "/venice", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending", portfolio: "/portfolio", crypto: "/crypto", affiliate: "/affiliate", welcome: "/welcome" };
 }
 
+/** The Terminal's address, for what is given the subnet pages' (`subnets` of the same links): the two stand side by side on every host. */
+export const terminalBeside = (subnets: string): string => subnets.replace(/subnets$/, "terminal");
+
 /** Where "Sign in with Whop" starts, and the page it comes back to (lib/member). */
 export const signInHref = (to: string): string => `/swarm/api/member/in?to=${encodeURIComponent(to)}`;
 export const SIGN_OUT = "/swarm/api/member/out";

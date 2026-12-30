@@ -390,7 +390,7 @@ test("the pool tax's first block: 9,737,501 at Dec 16, 20:53:00 UTC, the block a
   assert.equal(new Date(B.POOL_TAX_FIRST.ts).toISOString(), "2026-12-16T20:53:00.000Z");
   const h = B.headOf(HEAD_SET, HEAD_NETUIDS, (n) => ({ name: `SN${n}`, logoV: "" }));
   assert.equal(B.poolTaxFacts(h).firstBlock, B.POOL_TAX_FIRST.block);
-  assert.equal(B.stamp(B.POOL_TAX_FIRST.ts), "Dec 16, 20:53 UTC");
+  assert.equal(B.stamp(B.POOL_TAX_FIRST.ts), "Dec 16, 3:53 PM ET");
 });
 
 // ---------- the pool tax by subnet

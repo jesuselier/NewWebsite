@@ -4,7 +4,7 @@
 // (charts/ShortsTable.tsx) render them. Every limit in the footnote is the read's own (ShortParamsStore,
 // LendingParamsStore at the read's block); no figure from the launch announcement is written here.
 // Pure: run-time imports from pure hub modules only, by .ts path.
-import { compact, compactAmount, compactUsd, num, share, sig, signedAmount, signedPct, usdAmount, usdPrice, utcClock, utcDay, utcTime } from "../format.ts";
+import { compact, compactAmount, compactUsd, num, share, sig, signedAmount, signedPct, usdAmount, usdPrice, etTime, utcDay } from "../format.ts";
 import { BLOCK_MS, SHORTERS_TOP, SHORTS_ROWS, estUtc, shortOwner, topShorters, type BtShort, type BtShorts } from "../shorts.ts";
 import type { WalletView } from "../shorters.ts";
 
@@ -101,9 +101,9 @@ export function shortsTiles(data: BtShorts, names: SubnetNames): ShortsTile[] {
   return tiles;
 }
 
-/** "Dec 15 19:22", UTC (the table's Opened). */
+/** "Dec 15, 2:22 PM", ET (the table's Opened). */
 function dayClock(ms: number): string {
-  return `${utcDay(ms)} ${utcClock(ms).replace(" UTC", "")}`;
+  return etTime(ms).replace(" ET", "");
 }
 
 export type ShortRow = {
@@ -384,7 +384,7 @@ export function shortsHow(data: BtShorts): ShortsHowItem[] {
     },
     {
       term: "Times",
-      text: `Read at block ${num(data.block)} (${utcTime(data.ts)}). Opened and Ends are UTC, estimated from block numbers at ${BLOCK_MS / 1000} s a block.`,
+      text: `Read at block ${num(data.block)} (${etTime(data.ts)}). Opened is ET, Ends the UTC day, both estimated from block numbers at ${BLOCK_MS / 1000} s a block.`,
     },
   ];
   if (data.total > SHORTS_ROWS) items.push({ term: "Rows", text: `The ${num(SHORTS_ROWS)} largest of ${num(data.total)} shorts by value; the tiles count all ${num(data.total)}.` });
@@ -601,7 +601,7 @@ export function walletShortRows(v: WalletView, names: SubnetNames): WalletShorts
 
 /** The wallet's How to read this (closed under the detail): what each figure is, the two blocks and their TAO prices. */
 export function walletHow(v: WalletView): ShortsHowItem[] {
-  const nowAt = `block ${num(v.now.block)} (${utcTime(v.now.ts)})`;
+  const nowAt = `block ${num(v.now.block)} (${etTime(v.now.ts)})`;
   const usdLine =
     v.then && v.then.usd !== null && v.now.usd !== null
       ? ` Dollars at the chain's own TAO price at each block: ${usdPrice(v.then.usd)} then, ${usdPrice(v.now.usd)} now.`
@@ -612,7 +612,7 @@ export function walletHow(v: WalletView): ShortsHowItem[] {
     {
       term: "Wallet",
       text: v.then
-        ? `The coldkey in full. Read at ${nowAt} and at block ${num(v.then.block)} (${utcTime(v.then.ts)}), the day block 29 to 30 days back.`
+        ? `The coldkey in full. Read at ${nowAt} and at block ${num(v.then.block)} (${etTime(v.then.ts)}), the day block 29 to 30 days back.`
         : `The coldkey in full. Read at ${nowAt}.`,
     },
     {

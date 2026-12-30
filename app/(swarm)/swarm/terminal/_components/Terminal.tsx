@@ -25,6 +25,8 @@ import Icon from "./Icon";
 import { warmChart } from "./live";
 import { useNews } from "./news";
 import { useSignals } from "./signals";
+import TabTitle from "./TabTitle";
+import { useKeys } from "./keys";
 import { backToOld, keepLayout, keptNow, moveIn, putBack, useNarrow, useReady, useSaved } from "./store";
 import Safe from "./Safe";
 import { useSteady } from "./useSteady";
@@ -105,6 +107,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   }, [near]);
 
   const chart = layout.tiles.find((t) => t.kind === "chart" && !t.pin);
+  const charted = view.rows.find((r) => r.n === chart?.n) ?? null;
   // a phone opens on the chart, also when a tap on another page brought the member here
   const tab = layout.tiles.find((t) => t.id === at) ?? chart ?? layout.tiles[0];
   /** Brings a tile up: its tab on a phone, its place on a computer. */
@@ -157,6 +160,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   useEffect(() => {
     if (narrow) setEditing(false);
   }, [narrow]);
+  useKeys(!narrow && !editing, chart?.id);
   useEffect(() => {
     if (!editing) return;
     const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]") && setEditing(false);
@@ -199,6 +203,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   return (
     <div className="tm" data-on={ready || undefined}>
       <LinkSprite />
+      {chart && (!chart.n || charted) ? <TabTitle view={view} row={charted} /> : null}
       {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} unit={view.taoUsd === null ? null : unit} lit={signals.data?.signals[0]?.at ?? 0} onPick={go} /> : null}
 
       {layout.tiles.length ? (
@@ -246,7 +251,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
           </Order>
         ) : null}
       </Window>
-      <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
+      <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} onOpen={(n) => { setLook(null); focus(n); }} />
       <Peek desk={desk} />
 
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { putBack(undo.was); setUndo(null); }}>Undo</button></p> : null}

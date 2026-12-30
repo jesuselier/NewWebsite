@@ -19,7 +19,7 @@ import "../../_member/member.css";
  * access", Dec 30, 2026, for a visitor only; on phones it is behind the button at the end of the bar). A server component.
  */
 const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale Watch", crypto: "Crypto", affiliate: "Affiliate" } as const;
-export default function GammaBarTop({ links, name, title, tabs, tools, here = "gamma", live = false }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome"; /** The page has the live prices (SubnetLife). */ live?: boolean }) {
+export default function GammaBarTop({ links, name, title, tabs, tools, here = "gamma", live = false }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome" | "none"; /** The page has the live prices (SubnetLife). */ live?: boolean }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>

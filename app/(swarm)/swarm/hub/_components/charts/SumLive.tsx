@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { liveSumSeries, liveTaoUsd } from "@/lib/hub/live";
 import { SUM_UNIT, sumAnswer, sumTable, sumText, type SumSeries } from "@/lib/hub/charts/sumPrices";
-import { compactUsd, direction, num, signedPct, utcTime } from "@/lib/hub/format";
+import { compactUsd, direction, num, signedPct, etTime } from "@/lib/hub/format";
 import { useLiveChain, useLiveMids } from "../liveData";
 import type { TaoUsd } from "../SubnetDetail";
 import HowTo from "./HowTo";
@@ -91,7 +91,7 @@ export function SumTable({ s: served, since }: { s: SumSeries; since: string }) 
 export function SumHow({ s: served, vol = null }: { s: SumSeries; vol?: SumVolume | null }) {
   const s = useLiveSum(served);
   const readings = s.points.length - s.missing;
-  const from = (p: { t: number } | null) => (p ? utcTime(p.t) : "n/a");
+  const from = (p: { t: number } | null) => (p ? etTime(p.t) : "n/a");
   return (
     <HowTo
       items={[
@@ -103,7 +103,7 @@ export function SumHow({ s: served, vol = null }: { s: SumSeries; vol?: SumVolum
           term: "Now",
           text: (
             <>
-              block <span className="num">{num(s.now.block)}</span>, {utcTime(s.now.t)}, {num(s.now.n)} subnets
+              block <span className="num">{num(s.now.block)}</span>, {etTime(s.now.t)}, {num(s.now.n)} subnets
             </>
           ),
         },

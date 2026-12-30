@@ -54,7 +54,7 @@ import { SEED_FETCHED, SEED_LAST_MONTHLY, SEED_SOURCE, SUPPLY_SEED } from "../li
 import { EARLY_D0, EARLY_TAO } from "../lib/hub/taoEarly.ts";
 import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
 import { textWidth } from "../lib/hub/viz/marks.ts";
-import { compactUsd, signedCompactUsd, usdPrice, utcDay, utcTime } from "../lib/hub/format.ts";
+import { compactUsd, signedCompactUsd, usdPrice, utcDay, etTime } from "../lib/hub/format.ts";
 import { SNAP_V3, taoDec2 } from "./hub-bt-fixtures.mjs";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
@@ -1235,7 +1235,7 @@ test("stake flow panel 30D and 90D: 30 and 90 days, totals and table only when w
   // How, to the letter: 30 days (was 29), the counts adding up (35 + 108 = 143), root to now and root's share
   assert.deepEqual(v.how, [
     { term: "Window", text: "block 9,504,000 to 9,720,000, 30 days" },
-    { term: "Times", text: `${utcTime(days[0].ts)} to ${utcTime(days[30].ts)}` },
+    { term: "Times", text: `${etTime(days[0].ts)} to ${etTime(days[30].ts)}` },
     { term: "Day blocks in", text: "31 of 31" },
     { term: "Days compared", text: "30 of 30" },
     { term: "Pool check", text: "every compared subnet within 0.05 τ" },

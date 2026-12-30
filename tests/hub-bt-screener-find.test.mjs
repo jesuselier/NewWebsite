@@ -310,6 +310,7 @@ function table() {
     // candles, drawn once the row is on screen, so the server's rows hold none
     "./CompareBar": { __esModule: true, default: () => React.createElement("div", { className: "cmp" }) },
     "../../subnets/_components/Shape": { __esModule: true, default: () => null },
+    "../../_member/back": load("../../_member/back.ts", {}),
     "./costStore": { setOpenCost: () => {} },
     // the quick search's store (Dec 16, 2026): the real one, so the table's wiring to it renders as on the server (it
     // reads the live store's newest chain read for the quick search, Dec 20, 2026: the real one too, empty here)

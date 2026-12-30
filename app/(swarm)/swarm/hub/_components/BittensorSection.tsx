@@ -9,7 +9,7 @@ import { taoBtcAge, taoBtcSeries, taoBtcWire, type TaoBtcSeries } from "@/lib/hu
 import { dcaNow, dcaSeries, dcaWire, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
-import { direction, num, signedPct, utcDay, utcTime } from "@/lib/hub/format";
+import { direction, num, signedPct, utcDay, etTime } from "@/lib/hub/format";
 import { pairNow } from "@/lib/hub/live";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
@@ -372,9 +372,9 @@ async function SumPanel({
   );
 }
 
-/** "Nov 2, 10:43 UTC", or "n/a" when the chain's archive did not answer for that day. */
+/** "Nov 2, 5:43 AM ET", or "n/a" when the chain's archive did not answer for that day. */
 function anchorWords(a: HistoryAnchor | null): string {
-  return a ? utcTime(a.ts) : "n/a";
+  return a ? etTime(a.ts) : "n/a";
 }
 
 /** 7.6: Largest subnets, 30 days, primary `bthist` (archive history), secondary `bittensor` (who is largest, the live price). */
@@ -435,7 +435,7 @@ function SubnetsPanel({
         top ? (
           <TableView
             caption={`Alpha price in TAO of the ten largest subnets, daily since ${since}`}
-            columns={[{ label: "Time (UTC)" }, { label: "Block", numeric: true }, ...series.map((s) => ({ label: `SN${s.netuid}`, numeric: true }))]}
+            columns={[{ label: "Time (ET)" }, { label: "Block", numeric: true }, ...series.map((s) => ({ label: `SN${s.netuid}`, numeric: true }))]}
             rows={multiplesTable(series, t, top.frame.blocks, top.frame.live)}
           />
         ) : undefined

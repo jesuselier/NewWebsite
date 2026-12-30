@@ -14,7 +14,8 @@ import "./member.css";
 
 /** Why a sign-in ended without opening the page. The numbers are ours: a screenshot then says what to mend (lib/member/whop.ts). */
 const SAY = {
-  "no-swarm": "That Whop account isn\u2019t in Swarm. Joined with another one? Switch to it on Whop, then sign in again.",
+  // Whop signs a person in with whichever account the browser is in, so pressing the button again changes nothing until they log out there
+  "no-swarm": "That Whop account isn\u2019t in Swarm. Joined with another one? Log out at whop.com first, then sign in again.",
   "try-again": "Your browser lost the sign-in. Please try again.",
   "error-1": "Sign-in isn\u2019t working right now. Error 1",
   "error-2": "Sign-in isn\u2019t working right now. Error 2",

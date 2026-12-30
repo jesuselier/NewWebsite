@@ -351,7 +351,7 @@ test("page and sections: the h1 only, title and time only, no Sources and method
   assert.ok(!/sec-line|lineOnPhones|definitions|<details|sec-n\b/.test(section), "a section head is its title and its updated time");
   assert.match(section, /<h2 className="sec-t" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
   // the stamp is absolute; with `live` it moves to the live numbers' read time once they are newer (LiveClock.tsx)
-  assert.match(section, /<p className="sec-upd">Updated \{live \? <LiveClock source=\{live\} at=\{at\} \/> : utcClock\(at\)\}<\/p>/);
+  assert.match(section, /<p className="sec-upd">Updated \{live \? <LiveClock source=\{live\} at=\{at\} \/> : etClock\(at\)\}<\/p>/);
   assert.match(section, /<Updated at=\{props\.updated\} live=\{props\.live\} \/>/);
   // the first section's heading is for the outline and screen readers: the page's title is right above it
   assert.match(section, /\{props\.quiet \? \(\s*<h2 className="sr-only" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);

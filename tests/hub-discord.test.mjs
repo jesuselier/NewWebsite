@@ -134,8 +134,8 @@ test("Release 505 as the panel shows it: the headline past the greeting, the UTC
   assert.deepEqual(idsToLookUp([raw]), [CONST_ID]);
   const a = toAnnouncement(raw, { [CONST_ID]: "consτ" });
   assert.equal(a.headline, "Release 505 goes live tomorrow, and with it a new era in Bittensor.");
-  assert.equal(a.when, "Dec 15, 2026, 00:40 UTC");
-  assert.equal(a.day, "Dec 15, 2026");
+  assert.equal(a.when, "Dec 14, 2026, 7:40 PM ET");
+  assert.equal(a.day, "Dec 14, 2026");
   assert.equal(a.author, "@consτ");
   assert.equal(a.url, "https://discord.com/channels/799672011265015819/830075335084474390/1582195676295729284");
   assert.equal(a.url, postUrl(R505));
@@ -196,7 +196,7 @@ test("the 19:07 crosspost as the panel shows it: its first sentence, then the re
   assert.deepEqual(idsToLookUp([raw]), [], "no mention to look up");
   const a = toAnnouncement(raw, {});
   assert.equal(a.headline, "Shorting is now live on Bittensor mainnet.");
-  assert.equal(a.when, "Dec 15, 2026, 18:56 UTC");
+  assert.equal(a.when, "Dec 15, 2026, 1:56 PM ET");
   assert.equal(a.url, postUrl(SHORTS));
   const text = blocksText(a.body);
   assert.ok(text.startsWith("As of block 9729691, anyone can open a short on a subnet's alpha."), text.slice(0, 80));
@@ -318,7 +318,7 @@ test("mentions: users by name or @someone, roles, channels, emoji, timestamps, @
       names,
     ),
   );
-  assert.equal(t, "@consτ @consτ @someone @role #general #channel :tao: :spin: Dec 15, 2025, 00:40 UTC Dec 15, 2025 Dec 15, 2025, 00:40 UTC /subnet info @everyone @here");
+  assert.equal(t, "@consτ @consτ @someone @role #general #channel :tao: :spin: Dec 14, 2025, 7:40 PM ET Dec 14, 2025 Dec 14, 2025, 7:40 PM ET /subnet info @everyone @here");
   // a crosspost names its mentions itself (no lookup), and its channels
   const own = crosspost(R505, "Hi <@111111111111111111> in <#222222222222222222>", {
     mentions: [{ id: "111111111111111111", username: "u", global_name: "Unarita" }],
@@ -527,7 +527,7 @@ test("the panel: Release 505's date, author, headline, clamped text, native Show
   const html = render([a]);
   assert.match(html, /^<section class="panel full an-p" id="announcements" aria-labelledby="announcements-t">/);
   assert.match(html, /<h3 class="p-title" id="announcements-t">Bittensor announcements<\/h3><p class="c-src an-src">Bittensor Discord, #announce<\/p>/);
-  assert.match(html, /<time dateTime="2026-12-15T00:40:45.003Z">Dec 15, 2026, 00:40 UTC<\/time><span class="an-by">@consτ<\/span>/);
+  assert.match(html, /<time dateTime="2026-12-15T00:40:45.003Z">Dec 14, 2026, 7:40 PM ET<\/time><span class="an-by">@consτ<\/span>/);
   // the headline is styled as one but is not a heading (Dec 16, 2026): the outline keeps to sections and panels
   assert.match(html, /<div class="an-hl" id="an-top-h">Release 505 goes live tomorrow, and with it a new era in Bittensor.<\/div>/);
   assert.ok(!/<h4 class="an-hl"/.test(html), "no h4 headline");
@@ -567,7 +567,7 @@ test("the clamped text: its links out of the Tab order (the whole text has them)
   for (const a of links(full)) assert.ok(!/tabindex/i.test(a), a);
   assert.equal(preview.replace(/ tabindex="-1"/gi, ""), full, "the same text twice");
   // the earlier rows keep their text inside their closed details (not focusable until opened)
-  assert.match(html, /<details class="an-row"><summary><time class="an-day" dateTime="2026-12-15T00:40:45.003Z">Dec 15, 2026<\/time><span class="an-rh">Release 505 goes live tomorrow, and with it a new era in Bittensor\.<\/span><\/summary><div class="an-rb">/);
+  assert.match(html, /<details class="an-row"><summary><time class="an-day" dateTime="2026-12-15T00:40:45.003Z">Dec 14, 2026<\/time><span class="an-rh">Release 505 goes live tomorrow, and with it a new era in Bittensor\.<\/span><\/summary><div class="an-rb">/);
   // a short post has one copy and no clamp
   const short = toAnnouncement(selectAnnouncements([crosspost(R505, "gm\nShort news\nOne line more")])[0], {});
   assert.equal(short.size, "s");

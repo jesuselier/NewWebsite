@@ -275,7 +275,7 @@ test("Today, UTC and the day bars: the research's 139.407363758 and 950.61437669
   assert.equal(t.minted, 3156.5);
   const bars = dayBars(ROWS, HEAD);
   assert.deepEqual(bars.map((b) => [b.date, b.label, b.tao, b.blocks, b.fromClock, b.toClock, b.open]), [
-    ["2026-12-16", "Dec 16", 139.407363758, 995, "20:41", null, false],
+    ["2026-12-16", "Dec 16", 139.407363758, 995, "3:41 PM ET", null, false],
     ["2026-12-17", "Dec 17", 950.614376693, 6313, null, null, true],
   ]);
   // the server's HTML (not live) names the date, which stays true the next day
@@ -284,7 +284,7 @@ test("Today, UTC and the day bars: the research's 139.407363758 and 950.61437669
   assert.equal(Math.round(bars.reduce((a, b) => a + b.tao, 0) * 1e9), 1_090_021_740_451);
   // without today's row, Today is from the newest row there is, and says so
   const missing = today(ROWS.slice(0, 1), HEAD);
-  assert.equal(missing.label, "Since Dec 16, 20:41 UTC");
+  assert.equal(missing.label, "Since Dec 16, 3:41 PM ET");
   assert.equal(missing.tao, 1090.021740451);
   // and the day whose next row is missing is left out rather than shown with two days in it
   const tomorrow = { ...HEAD, block: HEAD.block + 7200, ts: HEAD.ts + 86_400_000 };
@@ -293,7 +293,7 @@ test("Today, UTC and the day bars: the research's 139.407363758 and 950.61437669
   const m18 = Date.UTC(2026, 11, 18);
   const justAfter = { ...HEAD, block: 9_745_640, ts: m18 + 150_000, burned: HEAD.burned + 150_000_000_000n };
   const late = dayBars(ROWS, justAfter);
-  assert.deepEqual(late.map((b) => [b.date, b.toClock, b.open]), [["2026-12-16", null, false], ["2026-12-17", "00:02", true]]);
+  assert.deepEqual(late.map((b) => [b.date, b.toClock, b.open]), [["2026-12-16", null, false], ["2026-12-17", "7:02 PM ET", true]]);
   assert.equal(late[1].blocks, 9_745_640 + 1 - ROWS[1][1]);
   assert.deepEqual(dayBars(ROWS, { ...justAfter, ts: m18 + DAY_LATE_MS }).map((b) => b.date), ["2026-12-16"]);
   // with today's row in, yesterday closes at it and today opens

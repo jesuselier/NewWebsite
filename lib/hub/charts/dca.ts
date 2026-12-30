@@ -6,7 +6,7 @@
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
 import { DAY_MS } from "../candles.ts";
-import { compact, direction, num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
+import { compact, direction, num, sig, signedPct, usdPrice, etTime } from "../format.ts";
 import { axisUsd, linTicks, linear, tickCountFor, timeTicks } from "../viz/scale.ts";
 import { linePath, pathPen, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type KeyName, type SvgNode } from "../viz/model.ts";
@@ -168,7 +168,7 @@ export function dcaHow(r: DcaResult): { term: string; text: string }[] {
     { term: "First buy", text: at(first) },
     { term: "Last buy", text: at(last) },
     { term: "Buy price", text: "the UTC day's close; today's live" },
-    { term: "Now", text: `${usdPrice(r.now.px)}, ${utcTime(r.now.at)}` },
+    { term: "Now", text: `${usdPrice(r.now.px)}, ${etTime(r.now.at)}` },
     { term: "Lump sum", text: `${money(r.invested, moneyUnit(r.invested))} at ${usdPrice(r.lump.px)}, ${utcDate(r.lump.day * DAY_MS)}` },
     { term: "Fees", text: "none, no slippage" },
     ...(r.missed.length ? [{ term: "No candle", text: `${buysText(r.missed.length)} skipped` }] : []),

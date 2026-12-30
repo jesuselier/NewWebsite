@@ -188,7 +188,7 @@ test("tiles, table and How lines: the panel's text at block 9,722,076", () => {
     ["Total", "8,349.2", "100.0%"],
   ]);
   const how = Object.fromEntries(stakingHow(st, built.data.network.block, built.asOf, built.data.network.blockEmissionTao, root).map((i) => [i.term, i.text]));
-  assert.equal(how.Block, "9,722,076, Dec 14, 17:27 UTC");
+  assert.equal(how.Block, "9,722,076, Dec 14, 12:27 PM ET");
   assert.equal(how["Root τ"], "5,677,385");
   assert.equal(how.TaoWeight, "0.18");
   assert.equal(how["Take range"], "0% to 18%");

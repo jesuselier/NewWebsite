@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { utcClock, utcDay } from "@/lib/hub/format";
+import { etClock, etDay } from "@/lib/hub/format";
 import { spots } from "@/lib/hub/chartTools";
 import { markAt, MarkStack, TradeKey, type Tip } from "../../subnets/_components/TradeMark";
 import { useRoom } from "../../subnets/_components/useRoom";
@@ -88,7 +88,7 @@ export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful,
         {marks.map(({ at: k, sold, bought }) => <MarkStack key={idOf(k.d)} x={k.x} y={k.y} mid sold={side(sold)} bought={side(bought)} on={tip?.id ?? null} />)}
         {on ? <MarkCard on={on.trades} x={cx} low={tip!.low} b={b} /> : null}
       </div>
-      <p className="pf-dates" aria-hidden="true">{ticks.map((t) => <span key={t}>{day ? utcDay(t) : utcClock(t).slice(0, 5)}</span>)}</p>
+      <p className="pf-dates" aria-hidden="true">{ticks.map((t) => <span key={t}>{day ? etDay(t) : etClock(t).replace(" ET", "")}</span>)}</p>
       {marks.length ? <TradeKey /> : null}
     </div>
   );

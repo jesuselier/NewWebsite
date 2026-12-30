@@ -23,6 +23,7 @@ import SubnetVideos from "../_components/SubnetVideos";
 import Wallets from "../_components/Wallets";
 import "../_components/subnets.css";
 import SiteFoot from "../../_member/SiteFoot";
+import OpenOn from "../../terminal/_components/OpenOn";
 
 /**
  * One subnet's page. `view` is what anyone may read; `member` (the members' address only, Dec 28, 2026) adds its score,
@@ -49,7 +50,7 @@ export default function SubnetOne({ view, member, links, renderedAt, soon }: { v
         <div className="sn-in">
           <div className="sp-nav">
             <a className="sp-back" href={links.subnets}>All subnets</a>
-            {member ? <Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" /> : null}
+            {member ? <span><OpenOn n={view.n} name={view.name} base={links.subnets}>Terminal</OpenOn><Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" /></span> : null}
           </div>
           <header className="sp-top">
             <Logo netuid={view.n} name={view.name} logo={view.logo} size={72} eager />

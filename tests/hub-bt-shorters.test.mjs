@@ -260,7 +260,7 @@ test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shor
     pnl: { text: "-0.09", tone: "down" },
     collateral: "297.00",
     rate: "25.5%",
-    opened: "Dec 16 16:25",
+    opened: "Dec 16, 11:25 AM",
     ends: { text: "Dec 23, 2026" },
   });
   assert.deepEqual(sh.total, { value: "589.47", pnl: { text: "+3.72", tone: "up" }, collateral: "1,817.07" });
@@ -269,7 +269,7 @@ test("4 the largest shorter: tiles, bar, Now (14 rows), 30D (19 rows), open shor
     how.map((h) => h.term),
     ["Wallet", "Value", "Change 30D", "Price move", "Amount change", "Shorts P&L", "Deregistered", "New", "Under 0.01 τ"],
   );
-  assert.equal(how[0].text, "The coldkey in full. Read at block 9,736,490 (Dec 16, 17:30 UTC) and at block 9,520,499 (Nov 16, 17:22 UTC), the day block 29 to 30 days back.");
+  assert.equal(how[0].text, "The coldkey in full. Read at block 9,736,490 (Dec 16, 12:30 PM ET) and at block 9,520,499 (Nov 16, 12:22 PM ET), the day block 29 to 30 days back.");
   assert.equal(
     how[1].text,
     "Free TAO, the TAO value of its alpha at each pool's price, and what its open shorts would return if closed. Beta basket and long positions are not counted. Dollars at the chain's own TAO price at each block: $190.50 then, $147.26 now.",
@@ -372,7 +372,7 @@ test("6 Root priced at 1 and never a price move; holdings under 0.01 τ are one 
   assert.equal(walletTiles(p)[0].sub, "$17.4K");
   assert.equal(wallet30Rows(p, new Map()), null);
   assert.deepEqual(walletHow(p).map((h) => h.term), ["Wallet", "Value", "Shorts P&L", "Under 0.01 τ"]);
-  assert.equal(walletHow(p)[0].text, "The coldkey in full. Read at block 9,736,490 (Dec 16, 17:30 UTC).");
+  assert.equal(walletHow(p)[0].text, "The coldkey in full. Read at block 9,736,490 (Dec 16, 12:30 PM ET).");
 });
 
 // ---------- 7. Decoding the archive's answers

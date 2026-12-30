@@ -5,7 +5,7 @@
 // bad), so no sum ever leaves a subnet out; a day the archive did not answer has no sum at all (a gap, never
 // interpolated). Pure: data in, plain values and a ChartModel out (lib/hub/viz/model.ts); run-time imports only from
 // the hub's pure modules, by .ts path.
-import { num, signedPct, utcDay, utcTime } from "../format.ts";
+import { num, signedPct, utcDay, etTime } from "../format.ts";
 import { BLOCK_MS } from "../bittensorRecent.ts";
 import { BLOCKS_30D, BLOCKS_7D, BLOCKS_PER_DAY, day1Of, historyBlocks, historyFrame, type SnapshotRef } from "../btHistory.ts";
 import { DAY_MS } from "../candles.ts";
@@ -110,7 +110,7 @@ export function sumText(x: number): string {
 }
 
 /**
- * The table view: one row per point, newest first: its time (UTC; only the day for a missing point, whose time is
+ * The table view: one row per point, newest first: its time (only the day for a missing point, whose time is
  * estimated), the sum in TAO at 4 decimals and the subnets counted, or "No reading" and n/a.
  */
 export function sumTable(points: SumPoint[]): string[][] {
@@ -119,7 +119,7 @@ export function sumTable(points: SumPoint[]): string[][] {
     .map((p) =>
       p.missing || p.sum === null
         ? [utcDay(p.t), "No reading", "n/a"]
-        : [`${utcTime(p.t)}${p.live ? ", live" : ""}`, sumText(p.sum), num(p.n)],
+        : [`${etTime(p.t)}${p.live ? ", live" : ""}`, sumText(p.sum), num(p.n)],
     );
 }
 
@@ -226,7 +226,7 @@ export function layoutSumPrices(points: SumPoint[], width: number): ChartModel {
       tip: ok
         ? {
             value: `${sumText(p.sum as number)} τ`,
-            name: `${utcTime(p.t)}${p.live ? ", live" : ""}`,
+            name: `${etTime(p.t)}${p.live ? ", live" : ""}`,
             rows: [{ a: `${num(p.n)} subnets` }, { key, a: chText, b: "since start" }],
           }
         : { value: "No reading", name: utcDay(p.t) },

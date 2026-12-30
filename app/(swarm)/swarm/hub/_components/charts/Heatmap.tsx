@@ -40,7 +40,7 @@ import {
   type MoverRow,
   type SubnetWindow,
 } from "@/lib/hub/charts/heatmap";
-import { direction, num, signedPct, utcClock, utcTime } from "@/lib/hub/format";
+import { direction, num, signedPct, etClock, etTime } from "@/lib/hub/format";
 import { inDollars, liveHour, liveMarketCoins, liveScreenerItems, liveTaoUsd, type TaoThen } from "@/lib/hub/live";
 import { thousandPerps, type MarketCoin } from "@/lib/hub/market";
 import { pickHit } from "@/lib/hub/viz/model";
@@ -442,7 +442,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
   const coinsOn = view === "bubbles" && cg.status !== "down";
   // the field's source under it, on the legend's line, while it shows the coins (the panel's source line and stamp stay
   // Hyperliquid's perps, as the tiles, Up 24H, the weighted change, Top mover and the lists are)
-  const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${utcClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);
+  const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${etClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);
   const [by, setBy] = useState<MarketSize>("vol");
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => marketTiles(coins, by), [coins, by]);
@@ -501,7 +501,7 @@ export function MarketHeatmapBody({ coins: served, listed, asOf, title, macro }:
       term: "Names",
       text: `Hyperliquid's own${thousands.length ? `; ${thousands.join(", ")} each trade 1,000 of the token, so their price is per 1,000` : ""}`,
     },
-    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices live, last at ${utcTime(readAt)}` },
+    { term: "Source", text: `Hyperliquid's public API: volume and open interest as of the page's last refresh, prices live, last at ${etTime(readAt)}` },
     { term: "Phones", text: "tiles too small to see join Other, outlined, coloured by their weighted change; it opens the table" },
     { term: "US macro", text: "Fed and BLS schedules, in US Eastern time" },
     // the Bubbles view's lines, while it is shown (the server's Tiles HTML stays as it was): CoinGecko's coins, or the

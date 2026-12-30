@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 
 // One shared clock for every age note on the page: it ticks every 30 s and when the reader comes back to the tab. The
 // server snapshot is null, so the server HTML and the first client render both use the page's render time (absolute
-// "updated 15:02 UTC" text) and hydrate without a mismatch; after that, ages are relative. It reads the server's time:
+// "as of 10:02 AM ET" text) and hydrate without a mismatch; after that, ages are relative. It reads the server's time:
 // the browser's clock corrected by the skew HubClient measures on its HEAD requests (setClockSkew), since every asOf
 // and renderedAt is a server time.
 

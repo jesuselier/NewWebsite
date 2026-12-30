@@ -10,6 +10,7 @@ import type { NetRow } from "@/lib/hub/terminal";
 import { money } from "@/lib/hub/whales";
 import { pointWords, postTone, postWords } from "@/lib/hub/xPosts";
 import { useLiveChain } from "../../hub/_components/liveData";
+import { useBack } from "../../_member/back";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet, type NetView } from "../../whales/_components/SubnetCard";
 import { useSubnets } from "../../whales/_components/follow";
@@ -50,6 +51,15 @@ function valueOf(x: OverviewItem, key: Sort, unit: Unit, px: number | null): num
     case "code": return x.code?.[0] ?? null;
   }
 }
+
+/** How the list is set; `sort` null: in the chosen list's own order. */
+type ListSet = { filter: FilterKey; sort: { key: Sort; up: boolean } | null; all: boolean };
+const START: ListSet = { filter: "all", sort: { key: "cap", up: false }, all: false };
+const SORT_KEYS: readonly unknown[] = ["cap", "d1", "d7", "d30", "new", "score", "wh", "in7", "code"] satisfies Sort[];
+const isSet = (x: unknown): x is ListSet => {
+  const s = x as ListSet | null;
+  return typeof s?.all === "boolean" && FILTERS.some((f) => f.key === s.filter) && (s.sort === null || (SORT_KEYS.includes(s.sort?.key) && typeof s.sort.up === "boolean"));
+};
 
 /** The columns of a wide screen, in the order they stand; `sort`: its head is a button. */
 type Head = { key: Sort | "px" | "sh" | "note" | "ln"; label: string };
@@ -136,9 +146,8 @@ function Row({ x, href, unit, taoUsd, at, filter, member, onLook }: RowProps) {
  */
 export default function Glance({ items, base, hasUsd, taoUsd, at, member = false }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null; at: number; member?: boolean }) {
   const unit = useUnit(hasUsd);
-  const [filter, setFilter] = useState<FilterKey>("all");
-  const [sort, setSort] = useState<{ key: Sort; up: boolean } | null>({ key: "cap", up: false });
-  const [all, setAll] = useState(false);
+  const [{ filter, sort, all }, put] = useBack("subnets", START, isSet);
+  const setSort = (next: ListSet["sort"]) => put((was) => ({ ...was, sort: next }));
   const [look, setLook] = useState<Look | null>(null);
   const starred = useSubnets() ?? NONE;
   const lists = useMemo(() => {
@@ -193,7 +202,7 @@ export default function Glance({ items, base, hasUsd, taoUsd, at, member = false
       {lists ? (
         <div className="gl-chips" role="group" aria-label="Show">
           {FILTERS.filter((f) => lists.has(f.key)).map((f) => (
-            <button key={f.key} type="button" aria-pressed={f.key === on} onClick={() => { setFilter(f.key); setSort(f.key === "all" ? { key: "cap", up: false } : null); }}>
+            <button key={f.key} type="button" aria-pressed={f.key === on} onClick={() => put((was) => ({ ...was, filter: f.key, sort: f.key === "all" ? START.sort : null }))}>
               {f.label} <i>{lists.get(f.key)!.length}</i>
             </button>
           ))}
@@ -212,7 +221,7 @@ export default function Glance({ items, base, hasUsd, taoUsd, at, member = false
       <ul className="gl-list">
         {shown.map((x) => <Row key={x.n} x={x} href={`${base}/${x.slug}`} unit={unit} taoUsd={taoUsd} at={at} filter={on} member={member} onLook={(n) => setLook({ n })} />)}
       </ul>
-      {shown.length < list.length ? <button type="button" className="btn-out sg-all" onClick={() => setAll(true)}>Show all {list.length}</button> : null}
+      {shown.length < list.length ? <button type="button" className="btn-out sg-all" onClick={() => put((was) => ({ ...was, all: true }))}>Show all {list.length}</button> : null}
       {member ? (
         <div className="wh"><Sheet
           view={view}

@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   NA, ageText, compact, compactAmount, compactUsd, direction, num, price, protectionDays, share,
-  sig, signedCompactUsd, signedPct, typed, usdPrice, utcClock, utcDay, utcTime,
+  sig, signedCompactUsd, signedPct, typed, usdPrice, etClock, etDay, etTime, utcDay,
 } from "../lib/hub/format.ts";
 
 const DASHES = /[–—]/;
@@ -103,12 +103,24 @@ test("missing values read n/a everywhere", () => {
   }
 });
 
-test("times are UTC with a fixed format, ages are relative", () => {
+test("a time of day is New York's, on the server and in every browser alike; ages are relative", () => {
   const t = Date.UTC(2026, 11, 2, 15, 2, 5);
-  assert.equal(utcTime(t), "Dec 2, 15:02 UTC");
-  assert.equal(utcTime(Date.UTC(2026, 0, 9, 4, 7)), "Jan 9, 04:07 UTC");
+  assert.equal(etTime(t), "Dec 2, 10:02 AM ET");
+  assert.equal(etTime(Date.UTC(2026, 0, 9, 4, 7)), "Jan 8, 11:07 PM ET");
   assert.equal(utcDay(t), "Dec 2");
-  assert.equal(utcClock(t), "15:02 UTC");
+  assert.equal(etClock(t), "10:02 AM ET");
+  assert.equal(etClock(t, true), "10:02:05 AM ET");
+  assert.deepEqual([etClock(Date.UTC(2026, 11, 2, 5)), etClock(Date.UTC(2026, 11, 2, 17)), etDay(Date.UTC(2026, 11, 2, 4, 59))], ["12:00 AM ET", "12:00 PM ET", "Dec 1"]);
+  // the summer time's turns are worked out, not asked of the browser: the same as its own, to the second, for ten years
+  const own = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+  for (let y = 2023; y < 2033; y++) {
+    for (const [month, day, hour] of [[2, 7, 7], [10, 1, 6]]) {
+      for (let d = 0; d < 7; d++) for (const s of [-1, 0]) {
+        const at = Date.UTC(y, month, day + d, hour, 0, s);
+        assert.equal(etTime(at), `${own.format(at).replace(/\s/g, " ")} ET`);
+      }
+    }
+  }
   assert.equal(ageText(t, t + 59_999), "under 1 min ago");
   assert.equal(ageText(t, t + 60_000), "1 min ago");
   assert.equal(ageText(t, t + 59 * 60_000), "59 min ago");
@@ -118,6 +130,6 @@ test("times are UTC with a fixed format, ages are relative", () => {
 });
 
 test("no formatter output contains an en or em dash", () => {
-  const outs = [num(-5), usdPrice(-3), compactUsd(-5e6), signedCompactUsd(-5e6), signedPct(-0.1), utcTime(0), utcClock(0), ageText(0, 1e9)];
+  const outs = [num(-5), usdPrice(-3), compactUsd(-5e6), signedCompactUsd(-5e6), signedPct(-0.1), etTime(0), etClock(0), etDay(0), ageText(0, 1e9)];
   for (const o of outs) assert.ok(!DASHES.test(o), o);
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import { blockText, dayBars, dayLabel, midnightOf, nextDate, rateWindow, tau, type DayBar } from "@/lib/hub/burns";
+import { blockText, dayBars, rateWindow, tau, type DayBar } from "@/lib/hub/burns";
 import HowTo from "../../hub/_components/charts/HowTo";
 import TableView from "../../hub/_components/charts/TableView";
 import { useTip } from "../../hub/_components/charts/useTip";
@@ -31,11 +31,6 @@ function tipX(e: PointerEvent<HTMLDivElement>): number {
   const w = col.parentElement ? col.parentElement.offsetWidth : 0;
   const x = col.offsetLeft + col.offsetWidth / 2;
   return w > 200 ? Math.min(Math.max(x, 90), w - 90) : x;
-}
-
-/** The day after a bar's day, "Dec 18" (a bar measured past its own midnight says to when). */
-function nextDayLabel(b: DayBar): string {
-  return dayLabel(midnightOf(nextDate(b.date)));
 }
 
 function xLabel(b: DayBar): string {
@@ -123,7 +118,7 @@ export default function ByDay() {
                   <p className="tip-v">{tau(hb.tao, 2)} τ burned</p>
                   <p className="tip-n">
                     {hb.label}
-                    {hb.toClock ? ` to ${nextDayLabel(hb)}, ${hb.toClock} UTC` : hb.fromClock ? ` from ${hb.fromClock} UTC` : hb.open ? " so far, UTC" : ", UTC"}
+                    {hb.toClock ? ` to ${hb.toClock}` : hb.fromClock ? ` from ${hb.fromClock}` : hb.open ? " so far, UTC" : ", UTC"}
                   </p>
                   <div className="tip-rows">
                     <p className="tip-r nokey">
@@ -155,7 +150,7 @@ export default function ByDay() {
               items={[
                 { term: "A day", text: "TotalTaoBurned at the first block of the next UTC day less at the first block of this one." },
                 { term: "Today", text: "From today's first block to the newest block." },
-                { term: "Dec 16", text: "From the counter's first block, 9,737,441, at 20:41 UTC." },
+                { term: "Dec 16", text: "From the counter's first block, 9,737,441, at 3:41 PM ET." },
                 { term: "A day at this rate", text: "The burn rate panel's day: the line across the bars." },
                 { term: "To a time", text: "Just after a UTC midnight, before the new day's first block is read, the day before is shown to the newest block." },
               ]}

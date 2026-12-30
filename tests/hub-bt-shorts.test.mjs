@@ -422,7 +422,7 @@ test("3 values pinned from VERIFY: row 1 and the tiles at block 9,731,928", () =
   assert.equal(r.rate, "26.1%");
   assert.equal(r.entry, "0.02024");
   assert.equal(r.price, "0.01941");
-  assert.equal(r.opened, "Dec 15 19:22");
+  assert.equal(r.opened, "Dec 15, 2:22 PM");
   assert.deepEqual(r.ends, { text: "Dec 22, 2026" });
   // a loss in the down tone, its sign kept: Liquidity SN77's second short
   assert.deepEqual(rows[3].pnl, { text: "-0.01", tone: "down" });

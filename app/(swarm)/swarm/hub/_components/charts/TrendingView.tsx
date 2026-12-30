@@ -3,7 +3,7 @@
 import { useMemo, useState, type MouseEvent } from "react";
 import { moneyText, type ScreenerItem } from "@/lib/hub/bittensorScreener";
 import { hourAt, type AnchorTimes } from "@/lib/hub/bittensorRecent";
-import { compactUsd, utcTime } from "@/lib/hub/format";
+import { compactUsd, etTime } from "@/lib/hub/format";
 import { liveScreenerItems, liveTaoUsd, type LiveChain } from "@/lib/hub/live";
 import { LOW_VOLUME_USD, lowVolume } from "@/lib/hub/marketDay";
 import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, movedAt, stepTrend, trendFits, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
@@ -174,7 +174,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
                   <td className="n trd-x num">{it.marketCapTao === null ? "" : moneyText("marketCapTao", it.marketCapTao, usd)}</td>
                   <td className="n trd-x num">{it.vol24h === null ? "" : moneyText("vol24h", it.vol24h, usd)}</td>
                   <td className="n">
-                    <time dateTime={new Date(m.at).toISOString()} title={m.from === undefined ? utcTime(m.at) : `${utcTime(m.from)} to ${utcTime(m.at)}`}>
+                    <time dateTime={new Date(m.at).toISOString()} title={m.from === undefined ? etTime(m.at) : `${etTime(m.from)} to ${etTime(m.at)}`}>
                       {moveAge(m.at, now, m.from)}
                     </time>
                   </td>
@@ -201,7 +201,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
               { term: "Moved", text: "the first reading past 5%; <12 min ago: some time since then" },
               { term: "Price", text: "each subnet's alpha price; MCap and Vol 24H as in the Subnet screener" },
               { term: "Low volume", text: `under ${compactUsd(LOW_VOLUME_USD)} traded in 24 hours: a few trades can move the price` },
-              { term: "Readings since", text: utcTime(since) },
+              { term: "Readings since", text: etTime(since) },
             ]}
           />
         }

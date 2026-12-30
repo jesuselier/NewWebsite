@@ -8,7 +8,7 @@
 //
 // Pure: run-time imports only from the hub's pure modules, by .ts path.
 import { KEY, MAP, alphaBurnedKey, intLE, nextBlockTax, removalMode, spanTax, subnetKey, taxFractionQ64, uintLE, type LivePool, type StorageSet } from "./burnsLive.ts";
-import { num } from "./format.ts";
+import { etClock, etTime, num } from "./format.ts";
 import { POOL_TAX_RATES, scheduleTax, type PoolTaxRate } from "./subnetFlows.ts";
 
 export const BLOCK_MS = 12_000;
@@ -111,19 +111,10 @@ export function dayLabel(ms: number): string {
   const d = new Date(ms);
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
-/** "20:41" (UTC). */
-export function clock(ms: number): string {
-  const d = new Date(ms);
-  return `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
-}
-/** "21:03:48" (UTC). */
-export function clockSec(ms: number): string {
-  return `${clock(ms)}:${String(new Date(ms).getUTCSeconds()).padStart(2, "0")}`;
-}
-/** "Dec 17, 21:03 UTC". */
-export function stamp(ms: number): string {
-  return `${dayLabel(ms)}, ${clock(ms)} UTC`;
-}
+/** "4:03:48 PM" (ET). */
+export const clockSec = (ms: number): string => etClock(ms, true).replace(" ET", "");
+/** "Dec 17, 4:03 PM ET". */
+export const stamp = etTime;
 
 // ---------- the UTC day's first block (the server's search, lib/hub/sources-burns-days.ts; the seed script's)
 
@@ -371,7 +362,7 @@ export function windowLabel(r: Rates): string {
 
 /**
  * Burned today (a UTC day): the counter now less today's row. Without today's row (not read yet), from the newest row before `now`,
- * labelled with that row's real start ("Since Dec 17, 00:00 UTC"). Not `live` (the server's HTML, which readers
+ * labelled with that row's real start ("Since Dec 16, 7:00 PM ET"). Not `live` (the server's HTML, which readers
  * without JavaScript and crawlers may see the next day, and the browser before its first block): the date instead of
  * "today" ("Burned Dec 17"), which stays true.
  */
@@ -388,7 +379,7 @@ export function today(rows: readonly DayRow[], now: CounterAt, live = true): { t
     tao,
     minted,
     ofMinted: minted > 0 ? tao / minted : null,
-    label: own && a.ts - midnightOf(date) < 60_000 ? (live ? "Burned today" : `Burned ${dayLabel(a.ts)}`) : `Since ${dayLabel(a.ts)}, ${clock(a.ts)} UTC`,
+    label: own && a.ts - midnightOf(date) < 60_000 ? (live ? "Burned today" : `Burned ${dayLabel(a.ts)}`) : `Since ${stamp(a.ts)}`,
     from: { date: row[0], block: a.block, ts: a.ts },
   };
 }
@@ -446,9 +437,9 @@ export type DayBar = {
   /** TAO minted over the same blocks. */
   minted: number;
   blocks: number;
-  /** "20:41" when the day starts after midnight (the counter's first day), else null. */
+  /** "3:41 PM ET" when the day starts after midnight (the counter's first day), else null. */
   fromClock: string | null;
-  /** "00:03": yesterday measured to `now`, in the hour after midnight before today's row is in (see dayBars); else null. */
+  /** "7:03 PM ET": yesterday measured to `now`, in the hour after midnight before today's row is in (see dayBars); else null. */
   toClock: string | null;
   /** True for today (still burning, measured to `now`), and for yesterday while it is measured to `now`. */
   open: boolean;
@@ -461,7 +452,7 @@ export const DAY_LATE_MS = 3_600_000;
  * One bar per UTC day that has its row and the next day's row (or, for today, `now`): a day whose row or whose next
  * row is not in yet (the archive held it back) is left out rather than shown with two days in it. Oldest first. In
  * the hour after midnight, before today's row is read (the server reads a day's first block a minute or two after it),
- * yesterday is not dropped: it is measured to `now` and says so ("to 00:03"), a few minutes of today in it at most.
+ * yesterday is not dropped: it is measured to `now` and says so ("to 7:03 PM ET"), a few minutes of today in it at most.
  */
 export function dayBars(rows: readonly DayRow[], now: CounterAt): DayBar[] {
   const all = withStart(rows).filter((r) => r[1] <= now.block);
@@ -485,8 +476,8 @@ export function dayBars(rows: readonly DayRow[], now: CounterAt): DayBar[] {
       tao: taoOf(e.burned - a.burned),
       minted: taoOf(e.issued - a.issued),
       blocks: e.block - a.block,
-      fromClock: a.ts - midnightOf(date) >= 60_000 ? clock(a.ts) : null,
-      toClock: late ? clock(now.ts) : null,
+      fromClock: a.ts - midnightOf(date) >= 60_000 ? etClock(a.ts) : null,
+      toClock: late ? etClock(now.ts) : null,
       open,
     });
   }

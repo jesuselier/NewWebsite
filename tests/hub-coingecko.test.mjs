@@ -504,7 +504,7 @@ test("How to read this: CoinGecko and its time, the coins, the movers, what stay
   const how = coinHow(FIELD.asOf, FIELD.n);
   assert.deepEqual(how.map((x) => x.term), ["Coins", "24H", "Logos", "Bubbles source"]);
   assert.ok(how[0].text.startsWith("CoinGecko's 100 largest"));
-  assert.ok(how[3].text.startsWith("CoinGecko's public API") && how[3].text.includes("last at Dec 17, 16:16 UTC"));
+  assert.ok(how[3].text.startsWith("CoinGecko's public API") && how[3].text.includes("last at Dec 17, 11:16 AM ET"));
   assert.ok(how[3].text.includes("the source above them stay Hyperliquid's perps"));
   assert.ok(how[0].text.includes("stablecoins") && how[0].text.includes("wrapped, bridged or staked"));
   // the perps' lines stay as they were for the perps' field
@@ -543,7 +543,7 @@ test("the page: CoinGecko only while Bubbles is shown, the tiles until it answer
     ),
   );
   assert.ok(hm.includes(': { tiles, many: "perps", by: by === "vol" ? "24H volume" : "open interest", scaleKey: `mkt|${by}`, must }'));
-  assert.ok(hm.includes('const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${utcClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);'));
+  assert.ok(hm.includes('const coinNote = useMemo(() => (coinField ? [`CoinGecko, ${etClock(coinField.asOf)}`, "CoinGecko"] : undefined), [coinField]);'));
   // How to read this follows the view and states the answer's own counts
   assert.ok(hm.includes("coinBubbleHow(coinField.up, coinField.down, coinField.n)") && hm.includes("coinHow(coinField.asOf, coinField.n)"));
   assert.ok(/\.\.\.\(view === "bubbles"\s*\? coinField/.test(hm));
@@ -653,7 +653,7 @@ test("coinAsk: only idle becomes wait; a failure after good coins keeps them; do
 
 test("the legend's note: CoinGecko and its time right-aligned on the caption's line, never over the caption, swatches or ticks", () => {
   const caption = "24H change, size by move";
-  const note = ["CoinGecko, 16:43 UTC", "CoinGecko"];
+  const note = ["CoinGecko, 11:43 AM ET", "CoinGecko"];
   const shown = {};
   for (const W of [1518, 1174, 1038, 880, 760, 700, 640, 600, 599, 440, 374, 343, 320, 280, 240]) {
     const lh = heatHeights(W).legend;
@@ -686,10 +686,10 @@ test("the legend's note: CoinGecko and its time right-aligned on the caption's l
     }
   }
   // the full note from a 343 px phone plot and every wider one, the name alone on the narrowest, none at 240
-  assert.equal(shown[1038], "CoinGecko, 16:43 UTC");
-  assert.equal(shown[600], "CoinGecko, 16:43 UTC");
-  assert.equal(shown[374], "CoinGecko, 16:43 UTC");
-  assert.equal(shown[343], "CoinGecko, 16:43 UTC");
+  assert.equal(shown[1038], "CoinGecko, 11:43 AM ET");
+  assert.equal(shown[600], "CoinGecko, 11:43 AM ET");
+  assert.equal(shown[374], "CoinGecko, 11:43 AM ET");
+  assert.equal(shown[343], "CoinGecko, 11:43 AM ET");
   assert.equal(shown[240], "CoinGecko");
   // without a note the legend is node for node the tiles' (the tiles never pass one)
   assert.deepEqual(heatLegendNodes({ w: 1038, th: 384, lh: 36, caption: "24H change", steps: MARKET_STEPS, anyNa: true, note: [] }), heatLegendNodes({ w: 1038, th: 384, lh: 36, caption: "24H change", steps: MARKET_STEPS, anyNa: true }));

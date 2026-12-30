@@ -95,7 +95,7 @@ test("a clock behind the server's reads fresh, never negative", () => {
 
 test("the age note: absolute in the server HTML and at hydration, relative afterwards", () => {
   const asOf = Date.UTC(2026, 11, 7, 15, 2);
-  assert.equal(ageNote(asOf, null), "updated 15:02 UTC");
+  assert.equal(ageNote(asOf, null), "as of 10:02 AM ET");
   assert.equal(ageNote(asOf, asOf + 12 * MIN + 30 * SEC), "updated 12 min ago");
   assert.equal(ageNote(asOf, asOf + 3 * HOUR), "updated 3 h ago");
   // the server's words are never longer than the relative ones that replace them (no reflow at hydration)

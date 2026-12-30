@@ -225,7 +225,7 @@ test("a day the archive did not answer: no sum, never interpolated; the table sa
   assert.deepEqual(miss.map((p) => p.block), gone);
   assert.ok(miss.every((p) => p.sum === null && p.n === null));
   const rows = sumTable(s.points);
-  assert.deepEqual(rows[0], ["Dec 4, 03:37 UTC, live", "1.1359", "132"]);
+  assert.deepEqual(rows[0], ["Dec 3, 10:37 PM ET, live", "1.1359", "132"]);
   assert.deepEqual(rows.filter((r) => r[1] === "No reading"), [["Nov 10", "No reading", "n/a"], ["Nov 9", "No reading", "n/a"], ["Nov 8", "No reading", "n/a"]]);
   assert.match(sumAnswer(s), /; 3 days have no reading\.$/);
   const m = layoutSumPrices(s.points, 1000);
@@ -265,7 +265,7 @@ test("layoutSumPrices: right axis, one hit per point, the newest last with its t
   const m = layoutSumPrices(s.points, 1000);
   assert.deepEqual(m.hits.at(-1).tip, {
     value: "1.1359 τ",
-    name: "Dec 4, 03:37 UTC, live",
+    name: "Dec 3, 10:37 PM ET, live",
     rows: [{ a: "132 subnets" }, { key: "down", a: "-8.77%", b: "since start" }],
   });
   assert.deepEqual(m.hits[0].tip.value, "1.2450 τ");

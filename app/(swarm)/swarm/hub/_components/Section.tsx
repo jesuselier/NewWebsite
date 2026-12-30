@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 import type { PartKey } from "@/lib/hub/hubParts";
-import { utcClock } from "@/lib/hub/format";
+import { etClock } from "@/lib/hub/format";
 import type { SourceId } from "@/lib/hub/types";
 import LiveClock from "./LiveClock";
 
-/** "Updated 22:52 UTC", or nothing without a time. */
+/** "Updated 5:52 PM ET", or nothing without a time. */
 export function Updated({ at, live }: { at: number | null; live?: SourceId }) {
-  return at !== null ? <p className="sec-upd">Updated {live ? <LiveClock source={live} at={at} /> : utcClock(at)}</p> : null;
+  return at !== null ? <p className="sec-upd">Updated {live ? <LiveClock source={live} at={at} /> : etClock(at)}</p> : null;
 }
 
 /**
- * A hub section: the h2 and one "Updated 22:52 UTC" stamp (when the section's data was read; absolute, so the server
+ * A hub section: the h2 and one "Updated 5:52 PM ET" stamp (when the section's data was read; absolute, so the server
  * HTML and hydration agree), then its panels. Each panel adds an age note only when its own data is clearly old. The
  * title is text, or text with a small mark
  * (The Attention Cycle's segment mark, AttentionSection.tsx); `updated` null shows no stamp (fixed facts). With `live`,

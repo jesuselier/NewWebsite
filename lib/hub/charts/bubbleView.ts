@@ -4,7 +4,7 @@
 // charts/BubbleField.tsx, its own chunk; the crypto heatmap's default since Dec 21, 2026). What the switch needs before the Bubbles code loads: its options, the stored choice's
 // parse, the tiers by width and the How to read this text. Pure and small: it is in the page's first chunk.
 import { MOVER_ROWS, heatHeights } from "./heatmap.ts";
-import { utcTime } from "../format.ts";
+import { etTime } from "../format.ts";
 
 export type HeatView = "tiles" | "bubbles";
 
@@ -144,7 +144,7 @@ export function coinHow(asOf: number, n: number): { term: string; text: string }
     { term: "Logos", text: "Hyperliquid's icon when the coin has a perp, else CoinGecko's image, both from this site's own files; a coin without one shows its symbol" },
     {
       term: "Bubbles source",
-      text: `CoinGecko's public API, read by this browser while Bubbles is shown, last at ${utcTime(asOf)}, named under the bubbles; the tiles, Up 24H, the weighted change, Top mover, the Gainers and Losers lists and the source above them stay Hyperliquid's perps`,
+      text: `CoinGecko's public API, read by this browser while Bubbles is shown, last at ${etTime(asOf)}, named under the bubbles; the tiles, Up 24H, the weighted change, Top mover, the Gainers and Losers lists and the source above them stay Hyperliquid's perps`,
     },
   ];
 }

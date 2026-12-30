@@ -118,6 +118,7 @@
 .wh-nums dd .wh-flat { font-size: 15px; }
 .wh-nums dd [data-tone] { color: var(--t); }
 .wh-px { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 16px 0 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.wh-ways { display: flex; gap: 8px; margin: 16px 0 0; } .wh-ways a { flex: 1; justify-content: center; height: 44px; padding: 0 16px; border-color: transparent; border-radius: 999px; background: var(--ctl); font-size: 15px; text-decoration: none; }
 .wh-px strong { font: 800 34px/1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); font-variant-numeric: tabular-nums; }
 .wh-px b { font: 600 17px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
 .wh-nums .wh-score { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 17px; }
@@ -174,7 +175,9 @@
 }
 /* a narrow card, on a phone or in a small tile of the terminal: a row is two lines */
 .wh-card, .tm-body { container: wh / inline-size; }
-@container wh (max-width: 239px) { .wh-t, .wh-flow p > i { display: none; } .wh-trades button { grid-template-columns: 56px minmax(0, 1fr) auto; } }
+/* on a laptop the tile beside the chart: when it was stays, whose it was goes first (Dec 30, 2026; it was the other way round) */
+@container wh (max-width: 239px) { .wh-flow p > i { display: none; } .wh-trades button { grid-template-columns: 28px 48px minmax(0, 1fr) auto; } }
+@container wh (max-width: 211px) { .wh-own .wh-trades button > i { display: none; } }
 @container wh (max-width: 620px) {
   .wh-bar .sn-pick { width: 100%; } .wh-bar .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
   .wh-bar .sg-find, .wh-bar .sg-find input { width: 100%; }

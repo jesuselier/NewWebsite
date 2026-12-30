@@ -16,7 +16,7 @@
 // run-time imports only from the hub's pure modules by .ts path.
 import { FIRST_HALVING, SUPPLY_CAP } from "../bittensor.ts";
 import { BLOCKS_PER_DAY } from "../btHistory.ts";
-import { compactUsd, num, share, signedCompactUsd, usdPrice, utcTime } from "../format.ts";
+import { compactUsd, num, share, signedCompactUsd, usdPrice, etTime } from "../format.ts";
 import { GENESIS_BLOCK, SUPPLY_STEPS, fullDate, mintedBetween, netIssued, netPlan, nextHalving, supplyLine, supplySchedule, supplySteps, supplyStepsAt, type BtNet, type Halving, type NetIssued, type SchedulePoint, type SupplyNow, type SupplyPoint, type SupplyStepAt } from "../supply.ts";
 import { POOL_TAX_REMOVAL_MODE, type PoolBurnView } from "../poolBurn.ts";
 import type { Candle } from "../types";
@@ -376,7 +376,7 @@ function rate(x: number): string {
 /** The lines both units start with: the block, the emission, the next halving and the 30D window. */
 function howBase(v: SupplyView): { term: string; text: string }[] {
   const items: { term: string; text: string }[] = [
-    { term: "Block", text: `${num(v.now.block)}, ${utcTime(v.now.ts)}` },
+    { term: "Block", text: `${num(v.now.block)}, ${etTime(v.now.ts)}` },
     { term: "Block emission", text: `${rate(v.emissionTao)} τ a block` },
   ];
   if (v.halving) {

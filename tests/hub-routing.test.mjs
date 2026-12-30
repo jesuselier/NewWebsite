@@ -65,6 +65,18 @@ test("a link to the hub's Bittensor section (/hub#bittensor) lands with the Bitt
   assert.match(bt, /^ {8}<HashLanding btc=\{taoBtc !== null\} \/>$/m);
 });
 
+test("no page at an address: a real 404 with the subnet search and the main pages, on joinswarm.ai and for a subnet that is not there", () => {
+  const src = (f) => readFileSync(new URL(`../app/(swarm)/swarm/${f}`, import.meta.url), "utf8");
+  assert.match(src("page-not-found/page.tsx"), /export const dynamic = "force-static";[\s\S]*\n  notFound\(\);\n/);
+  const page = src("not-found.tsx");
+  assert.match(page, /<h1>Page not found<\/h1>/);
+  assert.match(page, /<Finder base=\{links\.subnets\} label="Find a subnet" className="lo-find">/);
+  for (const k of ["terminal", "price", "subnets", "burns", "gamma", "venice", "portfolio", "hub", "trending", "whales"]) assert.ok(page.includes(`links.${k}]`), k);
+  assert.match(src("subnets/[slug]/page.tsx"), /if \(!view\) notFound\(\);/);
+  // Next draws it in the browser alone, where the layout's scripts do not run: a member is still shown the members' pages
+  assert.match(page, /<Lost title=\{TITLE\} cookie=\{SHOWN_COOKIE\} \/>/);
+});
+
 test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {
   const rule = rewrites.beforeFiles.at(-1);
   assert.equal(rule.destination, "/swarm/page-not-found");
@@ -142,8 +154,7 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     // the teams' pictures on X (Dec 29, 2026), those and nothing else of that host
     remotePatterns: [...["i", "i1", "i2", "i3", "i4"].map((h) => ({ protocol: "https", hostname: `${h}.ytimg.com` })), { protocol: "https", hostname: "pbs.twimg.com", pathname: "/profile_images/**", search: "" }],
   });
-  assert.deepEqual(config.outputFileTracingIncludes, { "/swarm/page-not-found": ["./public/swarm-site/404.html"] });
-  assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "outputFileTracingIncludes", "redirects", "rewrites"]);
+  assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "redirects", "rewrites"]);
 });
 
 test("headers: the perps' logo files and the charts' older prices a year in every cache, never on martinezaccess.com", async () => {

@@ -1,7 +1,7 @@
 import type { Announcement } from "@/lib/hub/discord";
 import DiscordText from "./DiscordText";
 
-/** The post's time (UTC) and, when it is signed, its author. */
+/** The post's time (ET) and, when it is signed, its author. */
 function Meta({ p }: { p: Announcement }) {
   return (
     <div className="an-meta">

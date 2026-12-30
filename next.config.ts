@@ -8,8 +8,6 @@ const SWARM_HOST = [{ type: "host" as const, value: "(?:www\\.)?joinswarm\\.ai" 
 const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.com" }];
 
 const nextConfig: NextConfig = {
-  // The Swarm 404 route reads the built page; keep it in that route's server bundle.
-  outputFileTracingIncludes: { "/swarm/page-not-found": ["./public/swarm-site/404.html"] },
   async headers() {
     return [
       // The hub's coin logos (public/swarm/coins/<version>/<NAME>.webp) and the BTCC ad's (public/swarm/coins/btcc-v1): a
@@ -127,8 +125,6 @@ const nextConfig: NextConfig = {
           has: SWARM_HOST,
           destination: "/swarm-site/apple-developer-merchantid-domain-association",
         },
-        // The built 404 page is a public file too: answer its own URL with a real 404, not a 200 copy of the page.
-        { source: "/swarm-site/404.html", has: SWARM_HOST, destination: "/swarm/page-not-found" },
         // Keep last. Every other joinswarm.ai path gets the Swarm 404 page with a real 404 status (not a redirect
         // home, which Google treats as a soft 404), so martinezaccess.com pages and files never render under the
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.

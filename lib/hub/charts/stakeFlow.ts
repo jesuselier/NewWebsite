@@ -9,7 +9,7 @@
 // subnet flow with root's daily change as a line), the table and How to read this. Never gold: inflows in the long token, outflows in the short token, root in the first categorical token.
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out. No React, no DOM; run-time imports only
 // from the hub's pure modules by .ts path.
-import { num, share, signedAmount, signedCompactUsd, utcDay, utcTime } from "../format.ts";
+import { num, share, signedAmount, signedCompactUsd, utcDay, etTime } from "../format.ts";
 import { FLOWS_FROM_TS, ROOT_GAP_TAO, latestFlowWindow, rootShareAt, tao, type BtNet, type FlowDay } from "../supply.ts";
 import { SHORTS_FROM_BLOCK, flowsOn, lendingOf, leftOutOf, offOf, type SubnetFlows, type WindowTaxSum } from "../subnetFlows.ts";
 import { axisNum, linTicks, linear, tickCountFor } from "../viz/scale.ts";
@@ -190,7 +190,7 @@ export function recentView(
   const how: { term: string; text: string }[] = [];
   if (start && flows) {
     how.push({ term: "Window", text: `block ${num(start.block)} to ${num(flows.head)}` });
-    if (headTs !== null) how.push({ term: "Times", text: `${utcTime(start.ts)} to ${utcTime(headTs)}` });
+    if (headTs !== null) how.push({ term: "Times", text: `${etTime(start.ts)} to ${etTime(headTs)}` });
   }
   how.push(FLOW_WORDS);
   if (ok) how.push({ term: "Subnets compared", text: comparedText(list.map((f) => f.tao)) });
@@ -256,7 +256,7 @@ export function windowView(win: "30D" | "90D", net: BtNet | null, subnets: { net
   const how: { term: string; text: string }[] = [];
   if (blocks.length > 1) {
     how.push({ term: "Window", text: `block ${num(blocks[0])} to ${num(blocks[blocks.length - 1])}, ${num(w.pairs)} days` });
-    if (w.from && w.to && w.from.block === blocks[0] && w.to.block === blocks[blocks.length - 1]) how.push({ term: "Times", text: `${utcTime(w.from.ts)} to ${utcTime(w.to.ts)}` });
+    if (w.from && w.to && w.from.block === blocks[0] && w.to.block === blocks[blocks.length - 1]) how.push({ term: "Times", text: `${etTime(w.from.ts)} to ${etTime(w.to.ts)}` });
   }
   if (w.behind !== null) {
     how.push(

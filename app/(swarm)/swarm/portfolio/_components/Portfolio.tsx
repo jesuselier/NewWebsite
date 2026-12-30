@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { bestWorst } from "@/lib/hub/bags";
-import { num, utcClock, utcDay } from "@/lib/hub/format";
+import { etClock, etDay, num } from "@/lib/hub/format";
 import type { TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
@@ -60,7 +60,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, money, signed } = b;
   if (b.waiting) return b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />;
   const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
-  const dayOf = (t: number) => (range === "1d" ? utcClock(t) : utcDay(t));
+  const dayOf = (t: number) => (range === "1d" ? etClock(t) : etDay(t));
   return (
     <div className="pf">
       <div className="pf-tools">

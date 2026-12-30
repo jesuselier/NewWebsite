@@ -2,7 +2,7 @@
 // horizontal bar per role in TAO a day (root's bar in the first categorical token, every other role neutral).
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts). No React, no DOM;
 // run-time imports only from the hub's pure modules by .ts path.
-import { num, share, signedPct, utcTime } from "../format.ts";
+import { num, share, signedPct, etTime } from "../format.ts";
 import { BLOCKS_PER_DAY, newSubnets, rootYield, windowBlocks, type RootYield } from "../staking.ts";
 import { barPath, fitText, r1, textWidth } from "../viz/marks.ts";
 import type { BtRegistration, BtRoles, BtRoot, BtStaking } from "../types";
@@ -142,7 +142,7 @@ export function stakingHow(
    * its entry is in yet; null, or an entry with no basket index, leaves the line out. */
   basket30: { change: number | null; from: number; read: boolean } | null = null,
 ): { term: string; text: string }[] {
-  const items: { term: string; text: string }[] = [{ term: "Block", text: `${num(block)}, ${utcTime(asOf)}` }, { term: "Root τ", text: num(st.rootTao) }];
+  const items: { term: string; text: string }[] = [{ term: "Block", text: `${num(block)}, ${etTime(asOf)}` }, { term: "Root τ", text: num(st.rootTao) }];
   if (st.taoWeight !== null) items.push({ term: "TaoWeight", text: String(Number(st.taoWeight.toFixed(4))) });
   if (st.minTake !== null && st.maxTake !== null) items.push({ term: "Take range", text: `${share(st.minTake)} to ${share(st.maxTake)}` });
   if (st.gate) items.push({ term: "Gate subnets", text: `${num(st.gate.subnets)} the chain emits to, EMA sum ${st.gate.sum.toFixed(3)}` });

@@ -10,7 +10,7 @@
 // address shown as a link's text keeps its dash percent-encoded, as the address it is. A masked link whose text reads
 // as an address on another host shows its real target. Nothing else in the wording changes.
 // Pure: no run-time imports but other pure hub modules (the tests load it with Node's type stripping).
-import { utcClock, utcDay } from "./format.ts";
+import { etClock, etDay } from "./format.ts";
 
 export type Inline =
   | { t: "text"; v: string }
@@ -69,23 +69,26 @@ export function normalizeDashes(s: string): string {
 /** A web address's dashes percent-encoded (the same address, no dash character shown). */
 const encodeDashes = (s: string) => s.replace(DASH_ONE, (c) => encodeURIComponent(c));
 
-/** "Dec 15, 2026, 00:40 UTC": the hub's UTC date and time with the year. */
-export function utcDateTime(ms: number): string {
-  return `${utcDay(ms)}, ${new Date(ms).getUTCFullYear()}, ${utcClock(ms)}`;
+/** "Dec 14, 2026, 7:40 PM ET": the site's date and time with the year. */
+export function etDateTime(ms: number): string {
+  return `${etDate(ms)}, ${etClock(ms)}`;
 }
 
-/** "Dec 15, 2026". */
-export function utcDate(ms: number): string {
-  return `${utcDay(ms)}, ${new Date(ms).getUTCFullYear()}`;
+/** "Dec 14, 2026". */
+export function etDate(ms: number): string {
+  const day = etDay(ms);
+  // the year turns with New York's day, a few hours after UTC's
+  const y = new Date(ms).getUTCFullYear();
+  return `${day}, ${day === "Dec 31" && new Date(ms).getUTCMonth() === 0 ? y - 1 : y}`;
 }
 
-/** A Discord timestamp (<t:unix:style>) as the hub's UTC date: date styles d and D the date, t and T the time, else both. */
+/** A Discord timestamp (<t:unix:style>) as the site's date: date styles d and D the date, t and T the time, else both. */
 function stamp(sec: number, style: string | undefined): string | null {
   const ms = sec * 1000;
   if (!Number.isFinite(ms) || Math.abs(ms) > 8.64e15) return null;
-  if (style === "d" || style === "D") return utcDate(ms);
-  if (style === "t" || style === "T") return utcClock(ms);
-  return utcDateTime(ms);
+  if (style === "d" || style === "D") return etDate(ms);
+  if (style === "t" || style === "T") return etClock(ms);
+  return etDateTime(ms);
 }
 
 /** An absolute http(s) URL as the link's href, or null for anything else (javascript:, data:, relative, malformed). */

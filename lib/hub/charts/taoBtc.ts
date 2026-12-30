@@ -13,7 +13,7 @@
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
 import { DAY_MS, RANGE_DAYS, TAO_DEFAULT_RANGE, TAO_RANGES, movingAverage, type TaoRange } from "../candles.ts";
-import { num, sig, signedPct, usdPrice, utcTime } from "../format.ts";
+import { num, sig, signedPct, usdPrice, etTime } from "../format.ts";
 import { AGE_NOTE_AFTER } from "../freshness.ts";
 import { pairRatio, type PairNow } from "../live.ts";
 import { axisNum, linear, timeTicks } from "../viz/scale.ts";
@@ -399,7 +399,7 @@ export function taoBtcHow(days: RatioDay[], s: TaoBtcStats): { term: string; tex
   const w30 = w[30];
   return [
     { term: "Ratio", text: "TAO close over BTC close, same UTC day; today from the live mids" },
-    ...(s.now ? [{ term: "Now", text: `${ratioText(s.now.r)}, ${utcTime(s.now.pair.at)}` }] : []),
+    ...(s.now ? [{ term: "Now", text: `${ratioText(s.now.r)}, ${etTime(s.now.pair.at)}` }] : []),
     ...s.changes.map((c) => ({ term: `${c.key} vs`, text: c.from ? `${utcDate(c.day * DAY_MS)} close, ${ratioText(c.from.r)}` : `${utcDate(c.day * DAY_MS)}, no close` })),
     ...(s.avg !== null ? [{ term: TAO_BTC_KEYS.avg, text: `${ratioText(s.avg)}, mean of the last ${AVG_DAYS} completed days` }] : []),
     { term: "Correlation", text: per((x) => coef(x.corr)) },

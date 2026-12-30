@@ -1,5 +1,5 @@
 import { RECENT_SPANS } from "@/lib/hub/bittensorRecent";
-import { num, utcTime } from "@/lib/hub/format";
+import { num, etTime } from "@/lib/hub/format";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import { leftOutOf } from "@/lib/hub/subnetFlows";
 import { COST_SIZE, sizeWords } from "@/lib/hub/tradeCost";
@@ -88,7 +88,7 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
     <ScreenerHowLive
       items={[
         { term: "Subnets", text: num(rows.length) },
-        { term: "History", text: histAsOf === null ? "n/a" : utcTime(histAsOf) },
+        { term: "History", text: histAsOf === null ? "n/a" : etTime(histAsOf) },
         { term: "Price", text: "every subnet's alpha price at the newest block, live" },
         { term: "1H 4H 1D", text: "the price against recent archive blocks" },
         { term: "1W 1M", text: "the price against the daily archive history" },

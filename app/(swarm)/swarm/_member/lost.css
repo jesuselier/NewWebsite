@@ -1,0 +1,25 @@
+/* No page at this address (swarm/not-found.tsx, Dec 30, 2026): the swarm, a search that looks like one, and the main pages.
+   The subnet pages' rulebook (subnets.css): its sizes, spaces, grays and corners, no color of its own. */
+.lo-door { --u: 1px; position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; padding: calc(204 * var(--u)) var(--pad) 0; text-align: center; }
+.lo-door h1 { margin: 0; font: 800 var(--h1)/1 var(--swarm-font-display); letter-spacing: -.03em; color: var(--swarm-text); text-wrap: balance; }
+.lo-find {
+  position: relative; display: flex; align-items: center; width: min(480px, 100%); height: 56px; margin-top: 32px; padding: 0 24px 0 48px; border-radius: 999px; background: var(--ctl);
+  font: 400 17px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; cursor: pointer; transition: background-color .15s ease;
+}
+.lo-find::before {
+  content: ""; position: absolute; left: 16px; width: 20px; height: 20px; background: currentColor;
+  --lo-glass: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='6' cy='6' r='4.75' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3Cpath d='M9.5 9.5l3.5 3.5' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
+  -webkit-mask: var(--lo-glass) center / contain no-repeat; mask: var(--lo-glass) center / contain no-repeat;
+}
+.lo-pages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; padding: 0; list-style: none; }
+.lo-pages a { display: flex; align-items: center; min-height: 64px; padding: 16px 24px; border-radius: 16px; background: var(--card); font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-decoration: none; transition: background-color .15s ease; }
+.lo-in, html[data-in] .lo-out { display: none; }
+html[data-in] .lo-in { display: grid; }
+.lo a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
+@media (hover: hover) { .lo-find:hover { background: rgb(118 118 128 / .4); } .lo-pages a:hover { background: var(--card-2); } }
+@media (max-width: 899px) {
+  .lo-door { --u: .6px; }
+  .lo-find { margin-top: 24px; }
+  .lo-pages { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 24px; }
+  .lo-pages a { padding: 16px; }
+}

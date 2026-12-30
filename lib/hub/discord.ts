@@ -10,7 +10,7 @@
 // Reads go through an injected fetch (the server module lib/hub/sources-discord.ts passes the global one; the tests a
 // fake), with the bot token in the Authorization header only: it is never part of a URL, a cache key, an error message
 // or anything returned here. Pure: no run-time imports but other pure hub modules.
-import { type Block, type Inline, type Names, blocksText, mentionIds, splitPost, utcDate, utcDateTime } from "./discordText.ts";
+import { type Block, type Inline, type Names, blocksText, mentionIds, splitPost, etDate, etDateTime } from "./discordText.ts";
 
 export const DISCORD_API = "https://discord.com/api/v10";
 /** Bittensor's Discord server and its #announce channel ("📣・announce"). */
@@ -262,7 +262,7 @@ export function toAnnouncement(raw: RawPost, lookedUp: Record<string, string | n
     channel: (id) => raw.channels[id] ?? null,
   };
   const { headline, body, author } = splitPost(raw.text, names);
-  return { id: raw.id, ts: raw.ts, when: utcDateTime(raw.ts), day: utcDate(raw.ts), url: postUrl(raw.id), author, headline, body, size: bodySize(body) };
+  return { id: raw.id, ts: raw.ts, when: etDateTime(raw.ts), day: etDate(raw.ts), url: postUrl(raw.id), author, headline, body, size: bodySize(body) };
 }
 
 /** The user ids these posts mention that their messages do not name themselves, each once, MAX_LOOKUPS at most. */

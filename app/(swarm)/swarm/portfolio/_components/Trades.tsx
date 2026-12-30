@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { since } from "@/lib/hub/activity";
-import { num, usdPrice, utcClock, utcDay } from "@/lib/hub/format";
+import { etTime, num, usdPrice } from "@/lib/hub/format";
 import Pick from "../../subnets/_components/Pick";
 import TradeMark from "../../subnets/_components/TradeMark";
 import { Mark, Pct } from "../../terminal/_components/bits";
@@ -39,7 +39,7 @@ export default function Trades({ b, first, small, onCoin }: { b: Bagful; /** How
               <Mark row={t.row ?? { n: t.n, name: `Subnet ${t.n}`, logo: null }} size={small ? 28 : 40} />
               <span className="pf-name"><b>{t.row?.name ?? `Subnet ${t.n}`}</b><i><TradeMark buy={t.buy} /><b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b><u>{price ? `at ${price}, ` : ""}{since(now - t.t)}</u></i></span>
               <span className="pf-px">{price}</span>
-              <span className="pf-when">{utcDay(t.t)}, {utcClock(t.t)}</span>
+              <span className="pf-when">{etTime(t.t)}</span>
               <span className="pf-gain">{t.gain === null ? null : <><b className={/^[+]/.test(signed(t.gain)) ? "up" : /^-/.test(signed(t.gain)) ? "dn" : "tm-flat"}>{signed(t.gain)}</b><Pct by={t.by} none="" /></>}</span>
               <strong>{t.worth === null ? "" : hide ? money(0) : money(t.worth)}</strong>
             </>
