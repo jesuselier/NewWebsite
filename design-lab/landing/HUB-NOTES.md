@@ -9354,3 +9354,12 @@ Jesus: "Once I've signed in through whop it keeps asking me to sign in again"
   an earlier key, cancelled, Whop silent, a page left open over the day, four tabs, the Back button.
 - What a site can't change: the phone's Whop, Discord, X or Telegram app opens links in a browser of its own, with a sign-in of
   its own.
+
+## Dec 30, 2026: Share cards look like the pages
+
+Jesus, of the plain cards (big words left, an empty honeycomb right): "that preview u put looks way uglier / I was
+thinking it got the same vibe as the terminal landing page". The nine cards (front, Terminal, Whale Watch, Portfolio,
+Trending, Crypto, Scores, Subnets, Hub) now carry the swarm of subnets with TAO in its core over the page's name, taken
+from the site's own drawing (`render.mjs --art=<address of the front page>` writes `hive.webp`). X lays the page's title
+over a large card's bottom left from about y 560 of 630, so no words stand there. `?v=2` on the address makes X and
+others fetch the new picture; count it up when the pictures change again.

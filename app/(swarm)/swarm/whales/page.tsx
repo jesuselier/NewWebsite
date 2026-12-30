@@ -9,7 +9,7 @@ export const revalidate = 86400;
 
 const TITLE = "Bittensor Whale Watch: Biggest TAO Wallets and Moves | Swarm";
 const DESCRIPTION = "Track the 100 biggest Bittensor wallets: who is adding, who is selling, which wallets belong to a subnet's team, and every move over $100,000.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-whales-share-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "Whale Watch: the biggest Bittensor wallets and every move over $100,000" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-whales-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Whale Watch: the biggest Bittensor wallets and every move over $100,000" };
 
 export const metadata: Metadata = {
   title: TITLE,

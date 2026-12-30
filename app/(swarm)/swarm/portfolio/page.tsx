@@ -8,7 +8,7 @@ export const revalidate = 86400;
 
 const TITLE = "Bittensor Portfolio Tracker for TAO and Subnets | Swarm";
 const DESCRIPTION = "Track a Bittensor wallet: what TAO and your subnets are worth, what they made or lost, and alerts when something big happens to what you hold.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-portfolio-share-1200x630.png", width: 1200, height: 630, type: "image/png", alt: "A Bittensor portfolio, with alerts on what you hold" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-portfolio-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "A Bittensor portfolio, with alerts on what you hold" };
 
 export const metadata: Metadata = {
   title: TITLE,
