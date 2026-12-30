@@ -218,7 +218,7 @@ test("the fetching module is server-only and is never imported by a client compo
 // pure modules at run time, by a relative .ts path only (tsconfig allowImportingTsExtensions); anything else is a
 // type-only import.
 const PURE = [
-  "format", "freshness", "hyperliquid", "sale", "joinWhop", "pixel", "links", "hubParts", "types", "bittensor", "screener",
+  "format", "freshness", "hyperliquid", "sale", "joinWhop", "claim", "pixel", "links", "hubParts", "types", "bittensor", "screener",
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener",
   "bittensorReader", "subnetLogos", "subnetFacts", "subnetWallets", "poolLiquidity", "holdScore", "revenue", "subnetStories", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",

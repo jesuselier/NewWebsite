@@ -1,0 +1,45 @@
+/* joinswarm.ai/welcome (welcome/page.tsx, Dec 30, 2026): the swarm, then the three steps into the Discord, the one to take
+   now lit. The subnet pages' rulebook (subnets.css): its sizes, spaces, grays and corners, no color of its own. */
+.wc-door { --u: 1px; position: relative; overflow: hidden; padding: calc(204 * var(--u)) var(--pad) 0; text-align: center; }
+.wc-door h1 { margin: 0; font: 800 var(--h1)/1 var(--swarm-font-display); letter-spacing: -.03em; color: var(--swarm-text); text-wrap: balance; }
+.wc-door p { margin: 16px 0 0; font: 400 20px/1.4 var(--swarm-font-body); color: #C7C7CC; text-wrap: balance; }
+/* what came of the payment (claim.ts PAY_JS): the welcome unless Whop said otherwise */
+.wc-no, .wc-wait, html[data-pay] .wc-yes, html[data-pay="no"] .wc-do { display: none; }
+html[data-pay="no"] .wc-no, html[data-pay="wait"] .wc-wait { display: block; }
+.wc-no .btn-gold { display: inline-flex; width: 232px; height: 56px; min-width: 0; margin: 24px 0 0; padding: 0; font: 600 17px/1 var(--swarm-font-body); }
+/* nobody here is sold what they came to open */
+.wc.wc :is(.ga-join, .ga-claim, .tb-join, .tb-claim, .ftr-join) { display: none; }
+
+.wc-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 48px 0 0; padding: 0; list-style: none; }
+.wc-steps li { display: flex; flex-direction: column; align-items: flex-start; padding: 32px; border-radius: 24px; background: var(--card); }
+/* the number in one of the swarm's own cells */
+.wc-steps i {
+  display: grid; flex: none; place-items: center; width: 56px; height: 64px; background: var(--fill); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  font: 800 28px/1 var(--swarm-font-display); font-style: normal; color: var(--swarm-text); transition: background-color .2s ease, color .2s ease;
+}
+.wc-steps h2 { margin: 24px 0 0; font: 800 28px/1.15 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.wc-steps p { margin: 8px 0 24px; text-wrap: balance; font: 400 17px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.wc-steps a { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; margin-top: auto; border-radius: 999px; background: var(--ctl); font: 600 17px/1 var(--swarm-font-body); color: var(--swarm-text); text-decoration: none; transition: background-color .2s ease, color .2s ease; }
+.wc-steps [data-now] :is(i, a) { background: var(--on); color: var(--ink); }
+.wc a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
+
+.wc-then { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.wc-then > * { margin: 0; padding: 24px 32px; border-radius: 24px; background: var(--card); font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; transition: background-color .16s ease; }
+.wc-then p { grid-column: span 2; }
+.wc-then > a { position: relative; padding-right: 64px; }
+.wc-then > a::after { content: ""; position: absolute; top: 50%; right: 32px; width: 14px; height: 14px; translate: 0 -50%; rotate: 180deg; background: currentColor; -webkit-mask: var(--ga-back) center / contain no-repeat; mask: var(--ga-back) center / contain no-repeat; }
+.wc-then b { display: block; margin-bottom: 4px; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.wc-then p a { color: var(--swarm-text); text-underline-offset: 4px; overflow-wrap: anywhere; }
+@media (hover: hover) { .wc-steps a:hover { background: rgb(118 118 128 / .4); } .wc-steps [data-now] a:hover { background: #C7C7CC; } .wc-then > a:hover { background: var(--card-2); } }
+
+@media (max-width: 899px) {
+  .wc-door { --u: .6px; }
+  .wc-door p { margin-top: 8px; font-size: 17px; }
+  .wc-steps { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 24px; }
+  .wc-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: start; padding: 16px; border-radius: 16px; }
+  .wc-steps i { grid-row: span 2; width: 44px; height: 48px; font-size: 20px; }
+  .wc-steps h2 { margin: 0; font-size: 20px; }
+  .wc-steps p { margin: 4px 0 0; font-size: 15px; }
+  .wc-steps a { grid-column: 1 / -1; height: 48px; margin-top: 12px; }
+  .wc-then { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 8px; } .wc-then > * { padding: 16px; border-radius: 16px; } .wc-then p { grid-column: auto; } .wc-then > a::after { right: 16px; }
+}

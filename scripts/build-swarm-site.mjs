@@ -1,6 +1,7 @@
 // Builds the static joinswarm.ai page in public/swarm-site/ from the design lab copy in
 // design-lab/landing/a-core-glow/. next.config.ts serves it at /join on joinswarm.ai (the data hub is at /), with the
-// legal pages, and /welcome, where the page's embedded Whop checkout (checkout.js) sends buyers when they finish.
+// legal pages. The page's embedded Whop checkout (checkout.js) sends buyers on to /welcome, a page of the Next.js site
+// since December 30, 2026 (app/(swarm)/swarm/welcome).
 // Usage: node scripts/build-swarm-site.mjs [--refetch | --refetch-fonts]
 // Fonts and Three.js are fetched once into public/swarm-site/{fonts,vendor} and kept between runs
 // (pass --refetch to download them again), so the page loads nothing from third parties until a
@@ -35,10 +36,7 @@ const PAGES = { "index.html": "/join", "terms.html": "/terms", "privacy.html": "
 // Served with a 404 status by app/(swarm)/swarm/page-not-found/route.ts for unknown joinswarm.ai paths:
 // built like the legal pages, but with no canonical and never in the sitemap.
 const NOT_FOUND = "404.html";
-// Where the embedded checkout sends the buyer when it finishes (its returnUrl), served at /welcome on joinswarm.ai.
-// Built like the 404 page: noindex, no canonical, never in the sitemap.
-const WELCOME = "welcome.html";
-const UNLISTED = [NOT_FOUND, WELCOME];
+const UNLISTED = [NOT_FOUND];
 // Sitemap dates for app/(swarm)/swarm/sitemap.xml/route.ts, kept true by this script (see writeSitemapDates).
 const SITEMAP_DATES = `${root}lib/swarm-pages.json`;
 const refetch = process.argv.includes("--refetch");
@@ -387,6 +385,7 @@ for (const name of noPriceFiles) {
 // not sold on the site. No page sets a Content Security Policy (Whop's frames, script and API would need one written for
 // them). The Keychain updates sign-up the buttons replaced is gone from the page.
 const CHECKOUT_PLANS = { sale: "plan_s0q2KX44Mir3X", ended: "plan_BYjKfLju3VFs1" };
+// where the embedded checkout sends the buyer when it finishes (its returnUrl)
 const WELCOME_URL = `${ORIGIN}/welcome`;
 const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
 {
@@ -827,7 +826,7 @@ for (const [, cls] of prodSelectors.matchAll(/\.([a-z][\w-]*)/gi)) {
   if (new RegExp(`(class="[^"]*\\b|['"\\s.])${cls}(\\b|['"\\s])`).test(labText)) problems.push(`swarm-site.css: class .${cls} is also used by the lab page`);
 }
 // Structured data: only the home page carries it, the built block still parses, it has no rating, review or product
-// type at any depth, and every image it names on this site exists. The 404 and welcome pages stay out of the index.
+// type at any depth, and every image it names on this site exists. The 404 page stays out of the index.
 for (const name of [...Object.keys(PAGES), ...UNLISTED]) {
   const blocks = [...readFileSync(`${out}${name}`, "utf8").matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
   if (blocks.length !== (name === "index.html" ? 1 : 0)) problems.push(`${name}: ${blocks.length} JSON-LD blocks`);
@@ -858,25 +857,6 @@ for (const name of UNLISTED) {
   const page = readFileSync(`${out}${name}`, "utf8");
   if (!page.includes('<meta name="robots" content="noindex">') || page.includes('rel="canonical"')) {
     problems.push(`${name}: must be noindex with no canonical`);
-  }
-}
-// The welcome page (the checkout's returnUrl): Jesus's words for a paid join and a waitlist join alike, the contact
-// address and a link to the hub; as Whop's guide says, a failed or canceled off-site payment step (?status=failed or
-// canceled) swaps in the block that links back to the checkout, and any other status but succeeded (processing) the
-// block that says the payment is still processing. No status and succeeded keep the thanks.
-{
-  const page = readFileSync(`${out}${WELCOME}`, "utf8");
-  for (const want of [
-    "<h1>Thanks for joining Swarm.</h1>",
-    "Whop emailed you the details, including how to get into the Swarm Discord.",
-    'href="mailto:JMCrypto@wealthgardenent.com"',
-    'href="/join#checkout"',
-  ]) {
-    if (!page.includes(want)) problems.push(`${WELCOME}: missing ${want}`);
-  }
-  if (!/<a [^>]*href="\/"[^>]*>Go to the Swarm data hub<\/a>/.test(page)) problems.push(`${WELCOME}: no link to the hub`);
-  if (!/id="wl-unpaid" hidden>/.test(page) || !/id="wl-pending" hidden>/.test(page) || !page.includes("b=s==='failed'||s==='canceled'?'wl-unpaid':s&&s!=='succeeded'?'wl-pending':''")) {
-    problems.push(`${WELCOME}: the failed or canceled block and the processing block must be hidden by default and picked from ?status= as Whop's guide says`);
   }
 }
 // Every built page carries the Whop Pixel exactly once, unaltered, inside its <head>.

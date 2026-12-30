@@ -9429,3 +9429,14 @@ Jesus: "whale tracker I reckon needs to be updated to be more sleek", "easier to
 - The answer has every holding now (key `hub-bt-whales-v8`): it was cut at 40, and the biggest wallet, with a hundred, came out $800K short.
 - One row of choices for the list (Biggest, Adding, Selling, Moves, Starred) and one search. The three totals are a line of text. "How to read this" is gone; why a wallet is a likely team is said at its name.
 - What the page and the window share with the Portfolio is in `portfolio/_components/worth.css`.
+
+## Dec 30, 2026: joinswarm.ai/welcome gets a new member into the Discord
+
+Jesus passed on what his business partner found: Whop gives the Swarm role only to a member whose Discord is connected there, so those who skipped it never got in. He asked for a welcome page with the steps and "Member? Claim your access" in the site's header.
+
+- **/welcome** (`welcome/page.tsx`) is a page of this site now; it was a file of the pitch page's that said to look in the email. Three steps: log in to Whop, connect Discord, claim. The order is Whop's own: its Claim Access needs a connected Discord. The addresses and the reasons are in `lib/hub/claim.ts`.
+- **Step 1 opens the member's orders**, not `whop.com/joined/swarmai` as first asked: signed out, that one shows the sales page with a Join button, and a member could pay twice.
+- Each step opens in a tab of its own and the lit button moves on. Nothing is ticked off: only Whop knows.
+- What Whop says of the payment (`?status=`) still picks the words: failed or canceled, processing, or the welcome.
+- **"Member? Claim your access"** stands in a visitor's bar from 1,024 px, where the hub's lock was (the Terminal is the same door, and both do not fit). On a phone it is behind the button at the end of the bar and under the front page's sign-in. "Claim access" is at the foot of every page.
+- Not indexed, not in the sitemap, asks no server for anything.

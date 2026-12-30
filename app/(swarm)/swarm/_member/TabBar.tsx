@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import "./tabbar.css";
 
-type TabKey = "home" | "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio" | "crypto" | "affiliate";
+type TabKey = "home" | "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome";
 
 /**
  * Under 1,024 px every Swarm page has the same bar at the foot of the screen (Jesus, Dec 28, 2026: "On mobile I should
@@ -56,6 +56,9 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         <a className="tb-quiz" href={links.smart}>
           Quiz
         </a>
+        <a className="tb-claim" href={links.welcome}>
+          Claim access
+        </a>
         <a className="tb-join" href={links.join} data-join="">
           Join Swarm
         </a>
@@ -85,6 +88,9 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         <a className="tb-affiliate" href={links.affiliate}>
           Affiliate
         </a>
+        <a className="tb-claim" href={links.welcome}>
+          Claim access
+        </a>
         <p>Fun Corner</p>
         <a className="tb-tiers" href={links.tierlist}>
           Tier List
@@ -98,6 +104,16 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         </form>
       </Sheet>
     </>
+  );
+}
+
+/** In a page's bar, for a visitor: the way in for whoever has paid (Dec 30, 2026). Shorter where the bar is (page-tabs.css). */
+export function ClaimLink({ links }: { links: HubLinks }) {
+  return (
+    <a className="ga-claim" href={links.welcome}>
+      <span className="ga-claim-l">Member? Claim your access</span>
+      <span className="ga-claim-s">Claim access</span>
+    </a>
   );
 }
 

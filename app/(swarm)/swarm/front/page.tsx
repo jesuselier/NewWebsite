@@ -114,6 +114,8 @@ export default function FrontPage() {
             </div>
             <a className="fp-sign" href={signInHref(links.portfolio)} rel="nofollow">Sign in with Whop</a>
           </div>
+          {/* in the bar from 1,024 px */}
+          <a className="fp-claim" href={links.welcome}>Member? Claim your access</a>
         </header>
         <div className="sn-in">
           <ul className="fp-shots">

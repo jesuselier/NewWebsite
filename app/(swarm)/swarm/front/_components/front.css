@@ -10,6 +10,8 @@
 .fp-price s { color: #A1A1A6; } .fp-price b { font-weight: 600; color: var(--swarm-text); }
 .fp-in .ring rect { rx: 34px; }
 .fp-sign { display: flex; align-items: center; justify-content: center; background: var(--ctl); color: var(--swarm-text); text-decoration: none; transition: background-color .16s ease; }
+.fp-claim { display: none; min-height: 44px; margin-top: 8px; align-items: center; font: 600 15px/1 var(--swarm-font-body); color: #C7C7CC; text-decoration: underline; text-underline-offset: 4px; }
+@media (max-width: 1023px) { html:not([data-in]) .fp-claim { display: inline-flex; } }
 .fp-sign:focus-visible, .fp a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 4px; }
 
 .fp-shots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 32px 0 0; padding: 0; list-style: none; }

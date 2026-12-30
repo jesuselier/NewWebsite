@@ -2,8 +2,8 @@ import type { NextConfig } from "next";
 
 // joinswarm.ai (with or without www) serves Swarm's front page at / (app/(swarm)/swarm/front), the Swarm members' data hub
 // at /hub (app/(swarm)/swarm/hub for everyone else; proxy.ts shows a member the hub itself) and the static Swarm pitch
-// page in public/swarm-site (built by scripts/build-swarm-site.mjs) at /join, with its legal pages and /welcome (where the
-// embedded Whop checkout sends buyers). martinezaccess.com keeps every existing route.
+// page in public/swarm-site (built by scripts/build-swarm-site.mjs) at /join, with its legal pages. /welcome is where Whop's
+// checkout sends buyers (app/(swarm)/swarm/welcome, Dec 30, 2026). martinezaccess.com keeps every existing route.
 const SWARM_HOST = [{ type: "host" as const, value: "(?:www\\.)?joinswarm\\.ai" }];
 const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.com" }];
 
@@ -59,8 +59,8 @@ const nextConfig: NextConfig = {
       { source: "/swarm/tier-list/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/tierlist", permanent: false },
       // nor the subnet pages' (Dec 26, 2026), the list and each subnet's own
       { source: "/swarm/subnets/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
-      // nor whale watch's and the terminal's (Dec 28, 2026), which are for Swarm members
-      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SITE_HOST, destination: "https://www.joinswarm.ai/:page", permanent: false },
+      // nor whale watch's and the terminal's (Dec 28, 2026), which are for Swarm members, nor a new member's first page (Dec 30)
+      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate|welcome)", has: SITE_HOST, destination: "https://www.joinswarm.ai/:page", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for. Not the two
       // that Vercel's clock asks for (vercel.json): it goes to an address of its own choosing and follows no redirect.
       { source: "/swarm/api/:path((?!hub/(?:news|whales)/tick$).*)", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
@@ -83,7 +83,7 @@ const nextConfig: NextConfig = {
       { source: "/swarm/smart", has: SWARM_HOST, destination: "/smart", permanent: true },
       { source: "/swarm/tierlist", has: SWARM_HOST, destination: "/tierlist", permanent: true },
       { source: "/swarm/subnets/:path*", has: SWARM_HOST, destination: "/subnets/:path*", permanent: true },
-      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SWARM_HOST, destination: "/:page", permanent: true },
+      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate|welcome)", has: SWARM_HOST, destination: "/:page", permanent: true },
       // the tool's old spelling, for anyone who types it here
       { source: "/tier-list", has: SWARM_HOST, destination: "/tierlist", permanent: false },
       { source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM_HOST, destination: "/:page", permanent: true },
@@ -113,10 +113,10 @@ const nextConfig: NextConfig = {
         // and every score side by side ("/subnets/scores", Dec 28, 2026)
         { source: "/subnets", has: SWARM_HOST, destination: "/swarm/subnets" },
         { source: "/subnets/:slug(scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)", has: SWARM_HOST, destination: "/swarm/subnets/:slug" },
-        // whale watch and the members' terminal (Dec 28, 2026)
-        { source: "/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SWARM_HOST, destination: "/swarm/:page" },
+        // whale watch and the members' terminal (Dec 28, 2026), and where a new buyer gets into the Discord (Dec 30)
+        { source: "/:page(whales|terminal|trending|portfolio|crypto|affiliate|welcome)", has: SWARM_HOST, destination: "/swarm/:page" },
         { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
-        { source: "/:page(terms|privacy|refunds|welcome)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
+        { source: "/:page(terms|privacy|refunds)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
         { source: "/sitemap.xml", has: SWARM_HOST, destination: "/swarm/sitemap.xml" },
         { source: "/favicon.ico", has: SWARM_HOST, destination: "/brand/swarm/icons/favicon.ico" },
