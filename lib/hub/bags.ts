@@ -100,7 +100,7 @@ export type Worth = {
   /** What it was all worth at each moment, and what it had made or lost since the first. */
   worth: number[];
   made: number[];
-  /** The whole range: the gain, the same in percent of what was held while it was held, and what came in less what went out. */
+  /** The whole range: the gain, the same over the most that was in it at once (what it began with and what came in), and what came in less what went out. */
   gain: number;
   by: number | null;
   moved: number;
@@ -131,14 +131,12 @@ export function worthOver(grid: readonly number[], held: readonly ReadonlyMap<nu
   const worth = grid.map((_, i) => [...held[i]].reduce((s, [n, x]) => s + x * (price(n, i) ?? 0), 0));
   const made = [0];
   const each = new Map<number, { gain: number; base: number }>();
-  let grown = 1;
-  let known = false;
   let moved = 0;
+  let most = worth[0];
   for (let i = 0; i + 1 < grid.length; i++) {
     const said = put[i] ?? null;
     let step = 0;
     let came = 0;
-    let base = 0;
     // what was bought and sold again between the two is held at neither: what that made counts as well
     for (const n of new Set([...held[i].keys(), ...held[i + 1].keys(), ...(said?.keys() ?? [])])) {
       const [x, y] = [held[i].get(n) ?? 0, held[i + 1].get(n) ?? 0];
@@ -148,19 +146,15 @@ export function worthOver(grid: readonly number[], held: readonly ReadonlyMap<nu
       const gain = said ? grew - (said.get(n) ?? 0) : x * (b - a);
       step += gain;
       came += grew - gain;
-      base += x * a;
       const e = each.get(n) ?? { gain: 0, base: x * a };
       each.set(n, { gain: e.gain + gain, base: e.base + Math.max(0, grew - gain) });
     }
     made.push(made[i] + step);
     moved += came;
-    base += Math.max(0, came);
-    if (base > 0) {
-      grown *= Math.max(0, 1 + step / base);
-      known = true;
-    }
+    // a percentage that compounds each step said -84% beside a gain, once a wallet with next to nothing in it had been filled
+    most = Math.max(most, worth[0] + moved);
   }
-  return { worth, made, gain: made[made.length - 1], by: known ? grown - 1 : null, moved, each: new Map([...each].map(([n, e]) => [n, { gain: e.gain, by: e.base > 0 ? e.gain / e.base : null }])) };
+  return { worth, made, gain: made[made.length - 1], by: most > 0 ? made[made.length - 1] / most : null, moved, each: new Map([...each].map(([n, e]) => [n, { gain: e.gain, by: e.base > 0 ? e.gain / e.base : null }])) };
 }
 
 /** The best and the worst day of a range (its hours, for the last day), from what had been made at each moment. `worth`: what was held then; a day with nothing in the wallet is neither. */

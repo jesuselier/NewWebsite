@@ -65,6 +65,20 @@ export function alphaOut(pool: Pool, sizeTao: number): number {
   return -x * Math.expm1(-(y / (p * x)) * Math.log1p(paid / y));
 }
 
+/** TAO a sale of `tokens` brings out of it, after the fee, which the chain takes from the tokens. */
+export function taoOut(pool: Pool, tokens: number): number {
+  const { alphaIn: x, taoIn: y, price: p, fee: f } = pool;
+  return -y * Math.expm1(((p * x) / y) * -Math.log1p((tokens * (1 - f)) / x));
+}
+
+/** What a trade gets (tokens for TAO, or TAO for tokens) and by how much the trade itself moves the price against it, the fee apart; null: nothing to trade. */
+export function quote(pool: Pool, sell: boolean, amount: number): { get: number; impact: number } | null {
+  if (!pos(amount)) return null;
+  const get = sell ? taoOut(pool, amount) : alphaOut(pool, amount);
+  const fair = (sell ? amount * pool.price : amount / pool.price) * (1 - pool.fee);
+  return pos(get) ? { get, impact: Math.max(0, 1 - get / fair) } : null;
+}
+
 /** The one-way cost of a buy of `sizeTao` TAO against the spot price, fee included, as a fraction (0.001 = 0.10%). */
 export function buyCost(pool: Pool, sizeTao: number): number | null {
   if (!pos(sizeTao)) return null;

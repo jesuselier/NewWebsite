@@ -110,7 +110,7 @@ export function TileHead({ t, desk }: Props) {
   const title = titleOf(t, desk);
   if (t.kind === "chart" || t.kind === "stats") return <PriceHead t={t} desk={desk} title={title} />;
   if (t.kind === "board") return <BoardHead t={t} desk={desk} />;
-  if (t.kind === "swap") return <SwapHead />;
+  if (t.kind === "swap") return <SwapHead t={t} desk={desk} />;
   const back = t.back ?? (t.kind === "teams" ? "d7" : "d1");
   const pick = (key: Back) => desk.set(t.id, { back: key });
   return (
@@ -187,7 +187,7 @@ export function TileBody({ t, desk }: Props) {
   const { view, whales, narrow } = desk;
   if (t.kind === "chart") return <ChartTile t={t} desk={desk} />;
   if (t.kind === "board") return <Board t={t} desk={desk} />;
-  if (t.kind === "swap") return <Swap name={rowOf(desk, desk.on)?.name ?? "subnets"} />;
+  if (t.kind === "swap") return <Swap key={t.tab === "sell" ? `sell${desk.on}` : "buy"} row={rowOf(desk, desk.on)} sell={t.tab === "sell"} desk={desk} />;
   if (t.kind === "signals") return <Signals {...desk.signals} rows={narrow ? 15 : 40} />;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;

@@ -9,15 +9,15 @@ import type { Bagful, Trade } from "./useBags";
 
 type Money = Pick<Bagful, "unit" | "signed" | "money">;
 const nameOf = (t: Trade): string => t.row?.name ?? `Subnet ${t.n}`;
-const didWord = (t: Trade, times: number): string => (times > 1 ? `${times} ${t.buy ? "buys" : "sells"}` : t.buy ? "Bought" : "Sold");
-/** "$38 at $0.9574"; of several of one coin, all of them and the price they came to. */
-const forWords = (worth: number | null, price: number | null, times: number, b: Money): string => (worth === null || price === null ? "" : `${b.money(worth)} ${times > 1 ? "avg" : "at"} ${priceWords(price, b.unit)}`);
+const didWord = (t: Trade): string => (t.buy ? "Bought" : "Sold");
+/** "$38 at $0.9574"; of several at one circle all of it and the price it came to, never how many (Jesus, Dec 30, 2026: "what is 2 for or 10 for / it should just have the amount and how much"). */
+const forWords = (worth: number | null, price: number | null, b: Money): string => (worth === null || price === null ? "" : `${b.money(worth)} at ${priceWords(price, b.unit)}`);
 const at = (t: number): string => `${new Date(t).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })} ET`;
 
 /** The same, for who hears the page. */
 export function markWords(on: readonly Trade[], b: Money): string {
-  const { last, times, worth, price, gain } = atMark(on);
-  return `${nameOf(last)}, ${didWord(last, times)} ${forWords(worth, price, times, b)}${gain === null ? "" : `, ${b.signed(gain)}`}`;
+  const { last, worth, price, gain } = atMark(on);
+  return `${nameOf(last)}, ${didWord(last)} ${forWords(worth, price, b)}${gain === null ? "" : `, ${b.signed(gain)}`}`;
 }
 
 /**
@@ -28,19 +28,19 @@ export function markWords(on: readonly Trade[], b: Money): string {
  * under it.
  */
 export default function MarkCard({ on, x, low, b, one }: { on: readonly Trade[]; x: number; low: boolean; b: Money; one?: boolean }) {
-  const { last, times, worth, price, gain, by } = atMark(on);
+  const { last, worth, price, gain, by } = atMark(on);
   const said = gain === null ? "" : b.signed(gain);
   const made = gain === null ? null : <b className={/^[+]/.test(said) ? "up" : /^-/.test(said) ? "dn" : "tm-flat"}>{said}</b>;
-  const paid = forWords(worth, price, times, b);
+  const paid = forWords(worth, price, b);
   return (
     <div className="td-tip" data-low={low || undefined} data-one={one || undefined} style={{ "--x": `${x}%` } as CSSProperties} aria-hidden="true">
       {one ? (
-        <p><TradeMark buy={last.buy} size={32} /><b>{didWord(last, times)}</b><i>{paid}</i><time>{at(last.t)}</time>{made ? <u>{made}</u> : null}</p>
+        <p><TradeMark buy={last.buy} size={32} /><b>{didWord(last)}</b><i>{paid}</i><time>{at(last.t)}</time>{made ? <u>{made}</u> : null}</p>
       ) : (
         <p>
           <Mark row={last.row ?? { n: last.n, name: nameOf(last), logo: null }} size={32} />
           <b>{nameOf(last)}</b>
-          <i><TradeMark buy={last.buy} />{times > 1 ? `${times} for ` : ""}{paid}</i>
+          <i><TradeMark buy={last.buy} /><span>{paid}</span></i>
           {made ? <><strong>{made}</strong><u><Pct by={by} none="" /></u></> : null}
         </p>
       )}

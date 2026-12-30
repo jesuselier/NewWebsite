@@ -158,6 +158,7 @@ test("the start (Jesus, Dec 30, 2026, with FOMO's screen): the subnets, the char
   const one = (o) => T.parseLayout({ v: 1, tiles: [{ id: "a", w: 3, h: 4, ...o }] }).tiles[0];
   assert.deepEqual([one({ kind: "stats", tab: "holders" }).tab, one({ kind: "stats", tab: "x" }).tab, one({ kind: "chart", tab: "holders" }).tab], ["holders", undefined, undefined]);
   assert.deepEqual([one({ kind: "board", tab: "holders" }).tab, one({ kind: "board", tab: "top" }).tab, one({ kind: "board", tab: "stars" }).tab, one({ kind: "board", tab: "wallets" }).tab, one({ kind: "stats", tab: "top" }).tab], ["holders", "top", "stars", undefined, undefined]);
+  assert.deepEqual([one({ kind: "swap", tab: "sell" }).tab, one({ kind: "swap", tab: "holders" }).tab, one({ kind: "board", tab: "sell" }).tab], ["sell", undefined, undefined]);
   // the watchlist's other side is the starred wallets
   assert.deepEqual([one({ kind: "list", tab: "wallets" }).tab, one({ kind: "list", tab: "holders" }).tab, one({ kind: "stats", tab: "wallets" }).tab], ["wallets", undefined, undefined]);
   assert.deepEqual([one({ kind: "tape", min: "1000" }).min, one({ kind: "tape", min: "100" }).min, one({ kind: "tape", min: 1000 }).min, one({ kind: "list", min: "1000" }).min], ["1000", undefined, undefined, undefined]);
@@ -166,10 +167,12 @@ test("the start (Jesus, Dec 30, 2026, with FOMO's screen): the subnets, the char
   assert.match(tiles, /\{ key: "rating", label: "Rating" \},\n {2}\{ key: "holders", label: "Holders" \},/);
 });
 
-test("buying and selling is a picture of it for now (Jesus, Dec 30, 2026: \"buy/sell you can have a coming soon teaser\"): nothing in it can be pressed or typed in", () => {
+test("buying and selling: what a trade would get, from the subnet's own pool, and a button that says it is not there yet", () => {
   const swap = read("app/(swarm)/swarm/terminal/_components/Swap.tsx");
-  assert.match(swap, /<\/span>Coming soon<\/p>/);
-  assert.ok(!/<(button|input|a|form)\b|onClick|"use client"/.test(swap));
+  // Jesus, Dec 30, 2026: "buy/sell you can have a coming soon teaser"; "how much in alpha ur receiving, etc."
+  assert.match(swap, /<p className=\{`tsw-go [^>]*><b>\{sell \? "Sell" : "Buy"\} \{row\.name\}<\/b><span>Coming soon<\/span><\/p>/);
+  assert.ok(!/<(?:form|a)\b|fetch\(|localStorage/.test(swap), "it works out, and trades nothing");
+  assert.match(swap, /quote\(pool, sell, pay\)/);
 });
 
 test("the activity feed: one list, the newest on top; an order split into many is one line; a followed wallet's trades all count", () => {

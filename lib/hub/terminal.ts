@@ -58,6 +58,8 @@ export type TermRow = {
   marks: Mark[] | null;
   /** The TAO in its pool: what everyone could sell into. */
   pool: number;
+  /** The tokens in it and what a trade pays (parts of 65,535): with them the Terminal says what a trade would get (tradeCost.ts). */
+  deep: [tokens: number, fee: number] | null;
   /** The wallets with at least one of its tokens, and the part of them all the ten biggest hold; null: not read. */
   own: [holders: number, top10: number] | null;
   /** Its website, code, X and Discord. */
@@ -261,7 +263,7 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   alerts: { name: "Alerts", line: "Big moves in what you hold", w: 4, h: 5, minW: 3, minH: 3 },
   news: { name: "News", line: "Announcements, posts and the big trades", w: 4, h: 6, minW: 3, minH: 3 },
   signals: { name: "Signals", line: "New posts from the Swarm Discord", w: 4, h: 5, minW: 2, minH: 3 },
-  swap: { name: "Buy and sell", line: "Coming soon", w: 3, h: 3, minW: 2, minH: 3 },
+  swap: { name: "Buy and sell", line: "What a trade would get you", w: 3, h: 3, minW: 2, minH: 3 },
   trend: { name: "TAO trend", line: "Above or below its 20-week band", w: 4, h: 4, minW: 3, minH: 3 },
   months: { name: "TAO by month", line: "What it gained or lost each month", w: 6, h: 4, minW: 5, minH: 3 },
   season: { name: "Subnet season", line: "How many subnets beat TAO", w: 4, h: 3, minW: 3, minH: 2 },
@@ -328,7 +330,7 @@ export type TileState = {
   /** News of the starred subnets only; of one, `n` says which. */
   stars?: true;
   /** One subnet's numbers, turned to its biggest wallets; the watchlist, turned to the starred wallets; the list of subnets, by one of BOARDS. */
-  tab?: "holders" | "wallets" | "top" | "stars";
+  tab?: "holders" | "wallets" | "top" | "stars" | "sell";
   /** The smallest trade a subnet's own trades show; left out: the first of SIZES (tape.ts). */
   min?: SizeKey;
   /** What a list leaves out (keeps below). */
@@ -381,7 +383,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(x.pin === true ? { pin: true as const } : {}),
       ...(x.go === true ? { go: true as const } : {}),
       ...(kind === "news" && x.stars === true ? { stars: true as const } : {}),
-      ...((kind === "stats" && x.tab === "holders") || (kind === "list" && x.tab === "wallets") || (kind === "board" && BOARDS.slice(1).some((b) => b.key === x.tab)) ? { tab: x.tab as TileState["tab"] } : {}),
+      ...((kind === "stats" && x.tab === "holders") || (kind === "list" && x.tab === "wallets") || (kind === "swap" && x.tab === "sell") || (kind === "board" && BOARDS.slice(1).some((b) => b.key === x.tab)) ? { tab: x.tab as TileState["tab"] } : {}),
       ...(kind === "tape" && SIZES.slice(1).some((s) => s.key === x.min) ? { min: x.min as SizeKey } : {}),
       ...(cut ? { cut } : {}),
       ...(kind === "list" && typeof x.all === "boolean" ? { all: x.all } : {}),

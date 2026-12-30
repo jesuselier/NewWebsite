@@ -6,7 +6,7 @@
 import { CODE_MONTH, CODE_POINTS, CODE_SOME, CODE_WEEK, codePoints, codeWords, daysAgo } from "./codeFeed.ts";
 import { poolTone, poolWords, type Liquidity } from "./poolLiquidity.ts";
 import type { BigWallet, TopWallet } from "./subnetWallets.ts";
-import type { Pool } from "./tradeCost.ts";
+import { taoOut, type Pool } from "./tradeCost.ts";
 import { ACTIVE_POINTS, GONE_FROM, GONE_POINTS, pointWords, postTone, postWords, QUIET_FROM, SILENT_FROM, SILENT_POINTS } from "./xPosts.ts";
 
 /** Everyone who holds one subnet's token: wallets with at least one, all they hold, the ten biggest's part, the top. */
@@ -77,7 +77,7 @@ export function sale(pool: Pool, tokens: number): { fall: number; tao: number } 
   const { alphaIn: x, taoIn: y, price: p, fee } = pool;
   const k = (p * x) / y;
   const left = x / (x + tokens * (1 - fee));
-  return { fall: 1 - left ** (1 + k), tao: y * (1 - left ** k) };
+  return { fall: 1 - left ** (1 + k), tao: taoOut(pool, tokens) };
 }
 
 /** What each token would be paid if the subnet were removed now: the pool's TAO over every token that counts. */
@@ -161,11 +161,12 @@ export type FactsInput = {
 };
 
 /** The money side of a subnet's score (lib/hub/holdScore.ts Score), in dollars a year and fractions. */
-export type Money = { inflation: number; cover: number; revenue: number; gamma: number; company: number | null; fresh: boolean; quiet: number | null; code: number | null; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
+export type Money = { inflation: number; cover: number; revenue: number; gamma: number; idle: number; company: number | null; fresh: boolean; quiet: number | null; code: number | null; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
 
 /** Revenue, and the inflation it pays for. */
 function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
   const back = m.revenue - m.gamma;
+  const idle = m.idle >= 1 ? ` Not counted: ${dollars(m.idle)} a year of gamma that was bought and not used.` : "";
   const says = m.company ? ` The company says it earns ${dollars(m.company)} a year.` : "";
   const covered = Math.min(1, m.cover);
   const [rev, , inf] = m.parts;
@@ -176,8 +177,8 @@ function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
       ...(rev.tone ? { tone: rev.tone } : {}),
       value: rev.w,
       size: m.revenue,
-      ...(m.revenue >= 1 ? { sub: [back < 1 ? "All from gamma" : m.gamma < 1 ? "All from buybacks" : `Buybacks ${dollars(back)}, gamma ${dollars(m.gamma)}`] } : {}),
-      note: [m.revenue >= 1 ? `Money that bought the token: the team's own buybacks, and gamma, the prepaid credit its customers use. The last 30 days as a yearly pace.${m.fresh ? " It only began last month." : ""}${says}` : `No buybacks and no gamma in the last 30 days.${says}`],
+      ...(m.revenue >= 1 ? { sub: [back < 1 ? "All from gamma" : m.gamma < 1 ? "All from buybacks" : `Buybacks ${dollars(back)}, gamma ${dollars(m.gamma)}`] } : m.idle >= 1 ? { sub: [`${dollars(m.idle)} of gamma, none used`] } : {}),
+      note: [m.revenue >= 1 ? `Money that bought the token: the team's own buybacks, and gamma, the prepaid credit its customers use. The last 30 days as a yearly pace.${m.fresh ? " It only began last month." : ""}${idle}${says}` : `No buybacks and no gamma used in the last 30 days.${idle}${says}`],
     },
     {
       key: "inflation",

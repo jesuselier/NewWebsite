@@ -385,12 +385,21 @@
 .tm-strip dd { overflow: hidden; margin: 0; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .tm-head .lk { flex: none; } .tm-head .lk svg { width: 20px; height: 20px; }
 
-/* ---------- buying and selling: a picture of it for now ---------- */
-.tsw-way { display: flex; flex: 1 1 auto; gap: 4px; } .tsw-way i { flex: 1 1 0; padding: 8px; border-radius: 8px; font: 600 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); text-align: center; } .tsw-way [data-on] { background: var(--ctl); color: var(--swarm-text); }
-.tsw { display: flex; flex-direction: column; gap: 8px; height: 100%; } .tsw > div { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: space-evenly; gap: 8px; min-height: 0; }
-.tsw p { margin: 0; } .tsw > div p { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; padding: 4px 12px; border-radius: 12px; background: var(--card-2); color: var(--swarm-text-muted); } .tsw > div b { font: 800 28px/1.2 var(--swarm-font-display); } .tsw > div span { font: 600 15px/1.3 var(--swarm-font-body); }
-.tsw ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; } .tsw li { padding: 4px; border-radius: 8px; background: var(--card-2); font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; }
-.tsw-go { padding: 8px; border-radius: 12px; background: var(--ctl); font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-align: center; }
+/* ---------- buying and selling: what goes in, what comes out, and the button that is not there yet ---------- */
+.tsw-way { display: flex; flex: 1 1 auto; gap: 4px; } .tsw-way button { flex: 1 1 0; min-height: 44px; padding: 8px; border: 0; border-radius: 8px; background: none; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; }
+.tsw-way .up[aria-pressed="true"] { background: color-mix(in srgb, var(--up) 20%, transparent); color: var(--up); } .tsw-way .dn[aria-pressed="true"] { background: color-mix(in srgb, var(--dn) 20%, transparent); color: var(--dn); }
+.tsw { display: flex; flex-direction: column; gap: 8px; height: 100%; } .tsw > div { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-height: 0; }
+.tsw-box { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-content: center; align-items: center; margin: 0; padding: 4px 12px; border-radius: 12px; background: var(--card-2); font-variant-numeric: tabular-nums; } label.tsw-box { cursor: text; }
+.tsw-box:focus-within { outline: 2px solid var(--swarm-text-muted); outline-offset: -2px; }
+.tsw-box :is(input, output) { width: 100%; min-width: 0; height: 24px; padding: 0; border: 0; background: none; overflow: hidden; font: 800 20px/24px var(--swarm-font-display); color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; } .tmv .tsw-box input:focus-visible { outline: 0; }
+.tsw-box b { display: flex; align-items: center; justify-self: end; gap: 4px; max-width: 104px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); } .tsw-box b span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsw-box i { overflow: hidden; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; } .tsw-box i:last-child:not(:nth-child(3)) { justify-self: end; }
+.tsw-box [data-tone="mid"] { color: var(--mid); } .tsw-box [data-tone="risk"] { color: var(--dn); }
+.tsw ul { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tsw li button { width: 100%; min-height: 44px; padding: 4px; border: 0; border-radius: 8px; background: var(--card-2); font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; } .tsw li button[aria-pressed="true"] { background: var(--ctl); color: var(--swarm-text); }
+@media (hover: hover) { .tsw li button:hover, .tsw-way button:hover { color: var(--swarm-text); } }
+.tsw-facts { margin: 0; font: 400 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; } .tsw-facts div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; } .tsw-facts dt { overflow: hidden; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; } .tsw-facts dd { flex: none; margin: 0; color: var(--swarm-text); }
+.tsw .tsw-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 20%, transparent); font: 600 15px/1.3 var(--swarm-font-body); cursor: default; } .tsw .tsw-go.up { color: var(--up); } .tsw .tsw-go.dn { color: var(--dn); } .tsw-go b { overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; } .tsw-go span { flex: none; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 
 /* ---------- what is posted on Discord ---------- */
 .ts-mark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--on); color: var(--ink); }
@@ -534,6 +543,8 @@
     .tm-body .pf-rows li > * { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px; } .tm-body .pf-rows .sn-logo { grid-row: 1 / 3; width: 24px !important; height: 24px !important; } .tm-body .pf-rows li > * > i { grid-area: 2 / 2; font-size: 13px; } .tm-body .pf-rows li > * > strong { grid-area: 1 / 3; text-align: right; } .tm-body .pf-rows li > * > :last-child { grid-area: 2 / 3; font-size: 13px; }
   }
   @container tile (max-width: 239px) { .tm-body .tt-v i { display: none; } }
+  .tsw-way button { min-height: 36px; } .tsw li button { min-height: 28px; }
+  @container tile (max-height: 299px) { .tsw-facts { display: none; } }
   @container tile (max-height: 199px) { .tsw ul { display: none; } }
 }
 

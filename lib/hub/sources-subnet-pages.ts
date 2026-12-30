@@ -468,6 +468,7 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
           ...(s?.verdict === "high" && s.why ? { why: s.why } : {}),
           marks: s ? MARKS.map((k) => { const p = s.parts[SCORE_PARTS.findIndex((x) => x.key === k)]; return { x: p.x === null ? null : Number(p.x.toPrecision(4)), ...(p.tone ? { tone: p.tone } : {}), text: p.w.map((w) => (typeof w === "string" ? w : "")).join("") }; }) : null,
           pool: Math.round(r.poolTao),
+          deep: r.alphaInTao && r.feeRate != null ? [Math.round(r.alphaInTao), r.feeRate] : null,
           own: ownOf(own.get(r.netuid)),
           links: linkRow(linksOf(r, ids[r.netuid])),
         },

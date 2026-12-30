@@ -32,7 +32,11 @@ test("a gain is what the worth did apart from what was put in: prices, rewards a
   assert.deepEqual(w.made, [0, 10, 10, 30]);
   assert.equal(w.gain, 30);
   assert.equal(w.moved, 20);
-  near(w.by, 2, 1e-12); // the price tripled, whatever was added on the way
+  near(w.by, 1, 1e-12); // 30 made of the 30 that went into it
+  // a wallet with a crumb that fell to a tenth, filled and then up: a gain never has a loss beside it
+  const crumb = B.worthOver([0, 1, 2], [new Map([[64, 1]]), new Map([[64, 1], [0, 1000]]), new Map([[64, 1], [0, 1000]])], (n, i) => (n === 0 ? [1, 1, 1.1][i] : [1, 0.1, 0.1][i]), [new Map([[0, 1000]]), new Map()]);
+  assert.ok(crumb.gain > 0 && crumb.by > 0);
+  near(crumb.by, crumb.gain / 1001, 1e-12);
   near(w.each.get(64).gain, 30);
   near(w.each.get(64).by, 1, 1e-12); // 30 made of the 10 it began with and the 20 put in
   // the same with the trade known: they were paid 21, so one was lost to the trade

@@ -317,13 +317,14 @@ const scoreCached = cached(
         emitted: Math.round((tokens(added.get(a.n) ?? 0) + tokens(bought.get(a.n) ?? 0)) * 7_200 * 100) / 100,
         tax,
         buys: Math.round(tokens(bought.get(a.n) ?? 0) * 7_200),
-        gamma: Math.round(pace.get(a.n) ?? 0),
+        gamma: Math.round(pace.get(a.n)?.bought ?? 0),
+        used: Math.round(pace.get(a.n)?.used ?? 0),
       };
     });
     if (data.length < 50) throw new Error(`scores: only ${data.length} subnets`);
     return sized("btscore", { data, asOf: Date.now() });
   },
-  ["hub-bt-score-v6"],
+  ["hub-bt-score-v7"],
   { revalidate: 3600, tags: ["hub-bt-score"] },
 );
 
