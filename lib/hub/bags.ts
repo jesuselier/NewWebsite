@@ -24,8 +24,8 @@ export const MOST_OWN = 30;
 
 /** Tokens of a subnet; 0: TAO, staked or not. */
 export type Holding = readonly [n: number, tokens: number];
-/** One wallet at one moment. `x`: how many times it has signed something so far. `f`: its TAO that is not staked. */
-export type Reading = { t: number; x: number; f?: number; h: readonly Holding[] };
+/** One wallet at one moment. `x`: how many times it has signed something so far. `f`: its TAO that is not staked. `o`: what its TAO on Root has earned and nobody has claimed yet, in TAO; it is not in `h`. */
+export type Reading = { t: number; x: number; f?: number; o?: number; h: readonly Holding[] };
 
 /** What the chain says a wallet has, as holdings: TAO first, then its subnets, the most tokens first. */
 export const holdingsOf = (free: number, stakes: readonly Holding[]): Holding[] => {

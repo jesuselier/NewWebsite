@@ -9462,3 +9462,12 @@ Jesus picked these from a list of fifteen, and of the quiz he said "Quiz is bloa
 - **"That Whop account isn't in Swarm"** now says to log out at whop.com first.
 - **Alerts on the phone:** his signals, what is held, what is starred, and prices members set, up to 20. One window (`_member/Alerts.tsx`) behind the bell on the Portfolio and on the Terminal's Signals; the bell on a chart or a subnet's window sets a price. What a device asks for is in `lib/hub/alerts.ts`, the sending in `bagAlerts.ts`: signals and prices with the every-minute clock, moves with the whales' one. The site keeps coin numbers and those prices, never an address or an amount. A device not used for 14 days gets no more signals, after 30 days nothing.
 - **"Your Discord isn't connected yet"** under the bar, for a member whose Whop has none (`_member/Discord.tsx`, `api/member/discord`). It needs the Whop key's `member:basic:read`; `api/member/check` says `"discord":"ok"` when the key has it. Without it, or without a clear answer, nothing is shown. The yes or no is kept in the member's own browser alone.
+
+## Dec 30, 2026: Portfolio, staking rewards next to each holding
+
+Jesus: "a tracker next to your holdings that tracks how much extra you've earned from staking rewards".
+
+- **Subnets:** tokens held that were neither bought nor sent in, since the wallets last had none of that coin, at the price now (`earnedOf` in `lib/hub/walletBook.ts`). Checked against the chain's own tokens per share of the validators (`TotalHotkeyAlpha` / `TotalHotkeySharesV2`). Validators pay between nothing and 0.52% a day (132 subnets measured), so `GROWS` went from 0.4% to 0.6%.
+- **TAO on Root:** its rewards wait in the validators' funds until they are claimed. The browser asks the public node what waits (`BetaBasketRuntimeApi_get_root_basket_owed`), only for the member's own wallets; what was claimed before is added where it is known (`claimedOf`). A claim used to count as TAO put in; it is a gain now.
+- Nothing is shown while a coin's entry is not known, for coins added by hand, or when tokens came that nobody can explain. The total says how many coins it covers.
+- Laptop: a Staking column. Phone: a line under the holding. No whale's page has it.

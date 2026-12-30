@@ -5,7 +5,7 @@ import { BAG_RANGES, addUp, crumbsOf, gridOf, heldAt, priceFrom, worthOver, type
 import { num, usdAmount } from "@/lib/hub/format";
 import type { TapeCodes } from "@/lib/hub/tape";
 import type { TermRow, TermView } from "@/lib/hub/terminal";
-import { beganWith, heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Fate, type Kept, type Story } from "@/lib/hub/walletBook";
+import { beganWith, claimedOf, earnedOf, heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Fate, type Kept, type Story } from "@/lib/hub/walletBook";
 import { useCharts, useNows } from "../../terminal/_components/live";
 import { useBooks, useHeldKnown, useHeldNow, usePast } from "./past";
 import { usePriceAt } from "./prices";
@@ -147,6 +147,9 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
   }, [story, charts, wallets, books, priceAt]);
   const added = new Map(own);
   const mixed = new Set(added.keys());
+  // what staking added by itself: of a subnet's tokens once their entry is known, and of TAO on Root what waits to be claimed, with what was claimed before
+  const owed = theirs ? undefined : wallets.reduce<number | undefined>((s, w) => (heldNow.get(w)?.o === undefined ? s : (s ?? 0) + heldNow.get(w)!.o!), undefined);
+  const claimed = useMemo(() => (theirs || !story ? null : claimedOf(wallets.flatMap((w) => books.get(w) ?? []))), [theirs, story, wallets, books]);
   const rows = ns.map((n) => {
     const tokens = is.get(n) ?? 0;
     const worth = tokens * (px(n) ?? 0) * rate;
@@ -155,7 +158,8 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
     // since it was bought. What was added by hand has no trades, nor has TAO: over the range. Else nothing, until its entry is found
     const over = n === 0 || mixed.has(n);
     const pl = lot && cost ? { entry: cost / lot.paid, gain: worth - cost, by: worth / cost - 1, cost } : { entry: null, ...((over ? w.each.get(n) : null) ?? { gain: null, by: null }), cost: 0 };
-    return { n, row: byN.get(n) ?? null, tokens, worth, ...pl };
+    const more = theirs || mixed.has(n) ? null : n === 0 ? (owed === undefined ? null : owed + (claimed ?? 0)) : lot ? earnedOf(book?.grown.get(n), tokens, now) : null;
+    return { n, row: byN.get(n) ?? null, tokens, worth, ...pl, more: more === null ? null : { tokens: more, worth: more * (px(n) ?? 0) * rate, owed: n === 0 ? owed! : 0 } };
   }).filter((r) => r.worth >= 0.01 * (unit === "usd" ? 1 : 0.005)).sort((a, b) => b.worth - a.worth);
 
   // of a whale's hundred coins, what the crumbs made is not looked for
@@ -164,6 +168,7 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
   const paid = known.reduce((s, r) => s + r.cost, 0);
   const made = known.reduce((s, r) => s + (r.gain ?? 0), 0);
   const open = { gain: made, by: paid > 0 ? made / paid : null, known: known.length, of: nets.length };
+  const extra = { gain: rows.reduce((s, r) => s + (r.more?.worth ?? 0), 0), known: nets.filter((r) => r.more).length, of: nets.length, any: nets.length > 0 || (owed ?? 0) > 0 };
   const sold = (book?.closed ?? []).filter((c) => c.t >= now - spec.span);
   const closed = { gain: sold.reduce((s, c) => s + (unit === "usd" ? c.usd : c.tao), 0), known: sold.length, of: sold.length + (book?.blind ?? []).filter((d) => d.t >= now - spec.span).length };
   const left = past.busy === null ? (f: Fate) => ((is.get(f.n) ?? 0) - (added.get(f.n) ?? 0)) * f.left * (px(f.n) ?? NaN) * rate : null;
@@ -178,7 +183,7 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
   const none = past.line && !out && !ns.length;
   /** The TAO in somebody else's wallet, staked or not. */
   const tao = theirs ? (heldNow.get(wallets[0])?.h.find((h) => h[0] === 0)?.[1] ?? null) : null;
-  return { wallets, unit, rate, usd, hide, range, onRange, spec, now, px, grid, w, total, tao, theirs, drawn, none, sure, seeking, rows, open, closed, trades, money, signed, waiting, out, lost, past };
+  return { wallets, unit, rate, usd, hide, range, onRange, spec, now, px, grid, w, total, tao, theirs, drawn, none, sure, seeking, rows, open, closed, extra, trades, money, signed, waiting, out, lost, past };
 }
 export type Bagful = ReturnType<typeof useBags>;
 export type Bag = Bagful["rows"][number];

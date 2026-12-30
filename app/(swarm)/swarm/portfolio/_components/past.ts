@@ -6,7 +6,7 @@ import { ARCHIVE_HTTP, KEY, rpcBody, uintLE } from "@/lib/hub/burnsLive";
 import { accountKey, bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 import { EVENTS_KEY, actOf, bytesOfHex, rawOfAddress, type TapeCodes } from "@/lib/hub/tape";
 import { NO_BOOK, aheadOf, doneOf, gridOf, lineOf, nextActs, nextFulls, nextLooks, standing, thin, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
-import { readAccounts, readWallet } from "../../terminal/_components/wallet";
+import { readAccounts, readOwed, readWallet } from "../../terminal/_components/wallet";
 import { myWallets } from "./store";
 
 // What the member's wallets hold now, held before and traded (Dec 28 and 29, 2026), read by their own browser from
@@ -66,17 +66,22 @@ function follow(key: string): () => void {
     const bad = new Set<string>();
     const mark = (a: { signed: number; free: number }) => `${a.signed} ${a.free}`;
     let turn = 0;
+    const put = (w: string, r: Reading) => {
+      const now = new Map(heldNow().now).set(w, r);
+      const mine = myWallets();
+      if (mine.includes(w)) keep(NOW_KEY, Object.fromEntries(mine.flatMap((x) => (now.has(x) ? [[x, [now.get(x)]]] : []))));
+      say({ now, failed: bad.size > 0 });
+      return mine.includes(w);
+    };
     const read = (ws: readonly string[]) => {
       for (const w of ws)
         readWallet(w).then(
           (got) => {
             seen.set(w, mark(got));
             bad.delete(w);
-            const r = short({ t: Date.now(), x: got.signed, f: got.free, h: holdingsOf(got.free, got.stakes) });
-            const now = new Map(heldNow().now).set(w, r);
-            const mine = myWallets();
-            if (mine.includes(w)) keep(NOW_KEY, Object.fromEntries(mine.flatMap((x) => (now.has(x) ? [[x, [now.get(x)]]] : []))));
-            say({ now, failed: bad.size > 0 });
+            const mine = put(w, short({ t: Date.now(), x: got.signed, f: got.free, o: heldNow().now.get(w)?.o, h: holdingsOf(got.free, got.stakes) }));
+            // what waits to be claimed is a question of its own: nothing waits for it
+            if (mine) readOwed(w).then((o) => o !== heldNow().now.get(w)?.o && put(w, { ...heldNow().now.get(w)!, o }), () => undefined);
           },
           () => {
             bad.add(w);
