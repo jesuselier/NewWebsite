@@ -131,6 +131,39 @@ export async function usernameOf(user: string, apiKey: string, get: Fetch = fetc
   }
 }
 
+/** One page of memberships, as our key may read them (docs.whop.com/api-reference/memberships/list-memberships). */
+async function membershipsAt(query: string, apiKey: string, get: Fetch): Promise<{ status: number; rows: { external_accounts?: unknown }[] }> {
+  const res = await get(`${WHOP_API}/api/v1/memberships?${query}`, { ...opts(6_000), headers: { Authorization: `Bearer ${apiKey}`, "Api-Version-Date": VERSION } });
+  const rows = res.ok ? ((await res.json()) as { data?: unknown }).data : null;
+  return { status: res.status, rows: Array.isArray(rows) ? rows : [] };
+}
+
+/**
+ * Is a Discord account connected to this member's Whop? Whop gives the Swarm role only then.
+ * Only yes or no is taken from the answer; null: Whop does not say, which is never taken for a no.
+ */
+export async function discordLinked(user: string, apiKey: string, get: Fetch = fetch): Promise<boolean | null> {
+  try {
+    const { status, rows } = await membershipsAt(`user_id=${encodeURIComponent(user)}`, apiKey, get);
+    if (status !== 200) console.error(`[member] whop memberships: ${status}`);
+    const lists = rows.map((r) => r.external_accounts);
+    if (lists.some((l) => Array.isArray(l) && l.some((x) => (x as { platform?: unknown } | null)?.platform === "discord"))) return true;
+    return lists.length && lists.every(Array.isArray) ? false : null;
+  } catch (error) {
+    console.error(`[member] whop memberships: ${(error as Error)?.message}`);
+    return null;
+  }
+}
+/** May our key read that at all? In a word; nothing of whoever's membership is on top leaves here. */
+export async function discordReads(apiKey: string, get: Fetch = fetch): Promise<"ok" | "no permission" | "no answer"> {
+  try {
+    const { status, rows } = await membershipsAt("first=1", apiKey, get);
+    return status === 200 ? (rows.some((r) => Array.isArray(r.external_accounts)) ? "ok" : "no permission") : status === 401 || status === 403 ? "no permission" : "no answer";
+  } catch {
+    return "no answer";
+  }
+}
+
 /** Does Whop take our API key? Asked about a user there is none of, so the answer holds nobody's data. */
 export async function keyWorks(product: string, apiKey: string, get: Fetch = fetch): Promise<"ok" | "refused" | "no permission" | "no answer"> {
   try {

@@ -5,3 +5,15 @@ html[data-still] .still-room { min-height: 45px; background: #1C1C1E; }
 .still { margin: 0; padding: 12px 16px; background: #1C1C1E; font: 400 15px/1.4 var(--swarm-font-body); color: #A1A1A6; text-align: center; text-wrap: balance; }
 .still::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #FF9230; }
 .still b { font-weight: 600; color: #F5F5F7; }
+
+/* under the bar for a member whose Discord is not connected to Whop (Discord.tsx, Dec 30, 2026) */
+.dc-line { display: none; align-items: center; justify-content: center; gap: 4px; min-height: 48px; padding: 0 4px 0 16px; background: #1C1C1E; font: 400 15px/1.3 var(--swarm-font-body); color: #F5F5F7; }
+html[data-in][data-nodc] .dc-line { display: flex; }
+.still-room + .dc-line { border-top: 1px solid rgb(84 84 88 / .6); }
+.dc-line p { margin: 0; }
+.dc-line p::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: #FF9230; }
+.dc-line :is(a, button) { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 12px; border: 0; background: none; font: 600 15px/1 var(--swarm-font-body); color: #F5F5F7; cursor: pointer; }
+.dc-line a { text-decoration: underline; text-underline-offset: 4px; }
+.dc-line button { padding: 0; color: #A1A1A6; }
+.dc-line svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+@media (max-width: 639px) { .dc-line p { margin-right: auto; } }

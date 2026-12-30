@@ -45,7 +45,7 @@ export default function GammaBarTop({ links, title, tabs, tools, here = "gamma",
         </nav>
       </header>
       <TabBar links={links} here={here} />
-      {live ? <StillRoom /> : null}
+      {live ? <StillRoom welcome={links.welcome} /> : null}
     </>
   );
 }

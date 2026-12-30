@@ -7,7 +7,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { NO_HUB, builtHub } from "./built-hub.mjs";
 import { backTo, memberPath } from "../lib/member/paths.ts";
 import * as S from "../lib/member/session.ts";
-import { authorizeUrl, errorNumber, hasAccess, keyKind, keyWorks, memberNow, whoSignedIn } from "../lib/member/whop.ts";
+import { askAgain, DISCORD_JS, DISCORD_KEY, readLinked } from "../lib/member/discordKept.ts";
+import { authorizeUrl, discordLinked, discordReads, errorNumber, hasAccess, keyKind, keyWorks, memberNow, whoSignedIn } from "../lib/member/whop.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -234,13 +235,50 @@ test("the API key: found in whatever was pasted, and its check never tells any p
   assert.equal(await keyWorks("prod_a", "apik_\u2022\u2022"), "no answer", "a hidden key cannot even be sent");
   for (const [v, want] of [[k, "api key"], ["apik_\u2022\u2022", "hidden key"], ["apik_******", "hidden key"], ["app_x", "client id"], ["prod_x", "product id"], ["biz_x", "account id"], ["ws_x", "webhook secret"], ["zzz", "something else"]]) assert.equal(keyKind(v), want);
   const route = read("app/(swarm)/swarm/api/member/check/route.ts");
-  assert.match(route, /Response\.json\(set && key !== "ok" \? \{ key, looksLike: keyKind\(set\.apiKey\) \} : \{ key \}/);
+  assert.match(route, /Response\.json\(\{ key, \.\.\.\(set && key !== "ok" \? \{ looksLike: keyKind\(set\.apiKey\) \} : \{\}\), discord \}/);
   assert.match(route, /s-maxage=300/);
+});
+
+test("a member's Discord: a plain no from Whop is a no, anything less says nothing", async () => {
+  const on = (platform) => ({ id: "mem_1", external_accounts: [{ external_id: "1", platform, username: "x" }] });
+  const none = { id: "mem_2", external_accounts: [] };
+  let asked;
+  const whop = (data, status = 200) => async (url, init) => {
+    asked = [String(url), init.headers.Authorization];
+    return Response.json({ data }, { status });
+  };
+  for (const [data, want] of [[[on("discord")], true], [[none, on("discord")], true], [[none], false], [[on("telegram")], false], [[], null], [[{ external_accounts: null }], null], [[none, { external_accounts: null }], null], [undefined, null]]) assert.equal(await discordLinked("user_a", "k", whop(data)), want, JSON.stringify(data));
+  assert.deepEqual(asked, ["https://api.whop.com/api/v1/memberships?user_id=user_a", "Bearer k"]);
+  assert.equal(await quiet(() => discordLinked("user_a", "k", whop([], 403))), null, "a key that may not read it is no no");
+  assert.equal(await quiet(() => discordLinked("user_a", "k", async () => { throw new Error("down"); })), null);
+  assert.equal(await discordReads("k", whop([none])), "ok");
+  assert.equal(await discordReads("k", whop([])), "no permission");
+  assert.equal(await discordReads("k", whop([], 403)), "no permission");
+  assert.equal(await discordReads("k", whop([], 500)), "no answer");
+  const route = read("app/(swarm)/swarm/api/member/discord/route.ts");
+  assert.match(route, /const user = memberId\(request\);\s*if \(!user\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
+  assert.match(route, /"Cache-Control": "private, no-store"/);
+  assert.doesNotMatch(route, /console|storeRun/, "kept and logged nowhere");
+});
+
+test("the line about it: there from the first paint or not at all, asked for seldom, gone for a month when closed", () => {
+  const D = 86_400_000;
+  const T = 1_798_655_193_004;
+  assert.deepEqual(readLinked(`no ${T}`), { is: "no", at: T });
+  for (const bad of [null, "", "no", "maybe 5", "no x"]) assert.equal(readLinked(bad), null, String(bad));
+  for (const [kept, after, want] of [[null, 0, true], ["yes", 29 * D, false], ["yes", 31 * D, true], ["later", 29 * D, false], ["later", 31 * D, true], ["unknown", D / 2, false], ["unknown", 2 * D, true], ["no", 5_000, false], ["no", 60_000, true]]) assert.equal(askAgain(kept && `${kept} ${T}`, T + after), want, `${kept} ${after}`);
+  const paint = (kept) => {
+    const dataset = {};
+    new Function("document", "localStorage", DISCORD_JS)({ documentElement: { dataset } }, { getItem: (k) => (k === DISCORD_KEY ? kept : null) });
+    return "nodc" in dataset;
+  };
+  assert.deepEqual([`no ${T}`, `yes ${T}`, `later ${T}`, null].map(paint), [true, false, false, false]);
+  assert.match(read("app/(swarm)/swarm/_member/still.css"), /\.dc-line \{ display: none;[\s\S]*html\[data-in\]\[data-nodc\] \.dc-line \{ display: flex; \}/);
 });
 
 test("the sign-in's routes: nothing cached, sign out by a form only, the reasons in plain words", () => {
   const R = "app/(swarm)/swarm/api/member/";
-  assert.deepEqual(readdirSync(new URL(R, root)).sort(), ["back", "check", "in", "link", "out"]);
+  assert.deepEqual(readdirSync(new URL(R, root)).sort(), ["back", "check", "discord", "in", "link", "out"]);
   for (const r of ["in", "back", "out"]) assert.match(read(`${R}${r}/route.ts`), /"Cache-Control", "no-store"/, r);
   assert.match(read(`${R}out/route.ts`), /export function POST\(/);
   assert.doesNotMatch(read(`${R}out/route.ts`), /export (?:async )?function GET/);
