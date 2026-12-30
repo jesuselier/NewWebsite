@@ -300,8 +300,7 @@ test("Jesus, Dec 16, 2026: no component copy states the page's cadence", async (
     ...readdirSync(new URL(`${HUB}/`, root), { recursive: true }).map((f) => `${HUB}/${f}`),
     ...readdirSync(new URL("lib/hub/", root), { recursive: true }).map((f) => `lib/hub/${f}`),
     "app/(swarm)/layout.tsx",
-    // (the quiz's questions, Dec 21, 2026, are facts such as Bitcoin's block time, not the page's cadence)
-  ].filter((f) => /\.tsx?$/.test(f) && !f.endsWith("lib/hub/smartQuestions.ts"));
+  ].filter((f) => /\.tsx?$/.test(f));
   assert.ok(files.length > 100, `${files.length} files`);
   const { default: ts } = await import("typescript");
   const bad = [];

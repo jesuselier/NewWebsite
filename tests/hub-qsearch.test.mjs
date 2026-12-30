@@ -392,18 +392,19 @@ test("the server's markup: a field and links that work without JavaScript, no su
   assert.ok(html.length < 1550, `${html.length} B of markup`);
 });
 
-test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages with the hub among them, the free pages, the fun corner", () => {
+test("the sidebar: the logo, the parts' switch (phones), the search, the members' pages with the hub among them, the free pages", () => {
   const side = read(`${DIR}Sidebar.tsx`);
   assert.match(side, /import QuickFind from "\.\/QuickFind";/);
   assert.match(side, /<\/a>\s*<PartSwitch \/>\s*<QuickFind base=\{links\.subnets\} \/>\s*<MoreButton \/>\s*<nav className="mem-nav" aria-label="Members' pages">\s*<a className="side-term" href=\{links\.terminal\}>Terminal<\/a>\s*<a href=\{links\.portfolio\}>Portfolio<\/a>\s*<a href="#top" aria-current="page">Hub<\/a>/);
-  const order = ['href={links.trending}', 'href={links.whales}', 'href={links.crypto}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.venice}', 'href={links.subnets}', '<nav className="fun"', '<div className="side-soc">'].map((x) => side.indexOf(x));
+  const order = ['href={links.trending}', 'href={links.whales}', 'href={links.crypto}', 'href={`${links.subnets}/scores`}', '<nav className="pg"', 'href={links.burns}', 'href={links.gamma}', 'href={links.venice}', 'href={links.subnets}', 'href={links.tierlist}', '<div className="side-soc">'].map((x) => side.indexOf(x));
   assert.ok(order.every((x, i) => x > (i ? order[i - 1] : 0)), order.join());
 });
 
-test("the fun corner (Jesus, Dec 28, 2026: the tier list is \"just bloat on paid\", \"You can have a fun corner or something\"): the tier list and the quiz, small, under everything else", () => {
+test("the tier list is the last of the free pages, with no heading of its own (Jesus, Dec 30, 2026: \"Quiz is bloat imo. We should probably just take it off\", which left the fun corner one link)", () => {
   const side = read(`${DIR}Sidebar.tsx`);
-  assert.match(side, /<nav className="fun" aria-label="Fun Corner">\s*<span>Fun Corner<\/span>\s*<a href=\{links\.tierlist\}>Tier List<\/a>\s*<a href=\{links\.smart\}>Quiz<\/a>\s*<\/nav>/);
-  assert.equal((side.match(/links\.(?:smart|tierlist)/g) || []).length, 2, "nowhere else on the hub");
+  assert.match(side, /<a className="pg-subs" href=\{links\.subnets\}>\s*Subnets\s*<\/a>\s*<a className="pg-tiers" href=\{links\.tierlist\}>\s*Tier List\s*<\/a>\s*<\/nav>/);
+  assert.equal((side.match(/links\.tierlist/g) || []).length, 1, "nowhere else on the hub");
+  for (const f of [`${DIR}Sidebar.tsx`, "app/(swarm)/swarm/_member/TabBar.tsx", "app/(swarm)/swarm/_member/SiteFoot.tsx"]) assert.doesNotMatch(read(f).replace(/\/\*[\s\S]*?\*\//g, ""), /Fun Corner|Quiz|links\.smart/, f);
   // the free pages keep the tier list's tab; a member sees it only on the tier list itself
   assert.match(read("app/(swarm)/swarm/hub/page-tabs.css"), /html\[data-in\] \.pt-tiers:not\(\[aria-current\]\) \{ display: none; \}/);
 });

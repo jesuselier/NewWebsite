@@ -6,7 +6,7 @@ import { alertBody, newAlerts, type Told, type WhaleView } from "./whales";
 // Whale alerts in Swarm's Discord (Jesus, Dec 28, 2026: "Maybe we can sync it with like a telegram bot or a discord bot
 // within swarm for members" / "I say discord" / "I'd say at least 100k"). A channel's own webhook is all it takes: made
 // in Discord (channel settings, Integrations, Webhooks) and kept in Vercel as DISCORD_WHALE_WEBHOOK; without it nothing
-// is sent. Looked for by the clock (vercel.json calls api/hub/whales/tick). What was already told is remembered for three days in the quiz's small Redis, so a
+// is sent. Looked for by the clock (vercel.json calls api/hub/whales/tick). What was already told is remembered for three days in the site's small Redis (store.ts), so a
 // move is told once, and again only when it has doubled. The live site only: a preview never posts.
 const WEBHOOK = /^https:\/\/discord\.com\/api\/webhooks\/\d{5,30}\/[A-Za-z0-9_-]{20,120}$/;
 const SITE = `${SWARM_ORIGIN}/whales`;

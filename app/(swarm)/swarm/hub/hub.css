@@ -42,7 +42,7 @@
 .lab { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--swarm-text); }
 .mut { color: var(--swarm-text-muted); }
 
-/* ---------- shared by the hub, burns, gamma and quiz pages (Dec 22, 2026) ----------
+/* ---------- shared by the hub, burns and gamma pages (Dec 22, 2026) ----------
    Going from one to another fades instead of flashing (a cross-document view transition, CSS only; a browser without it
    just loads the page), the bar staying put. The bars that stick over the page are dark glass. */
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }

@@ -382,7 +382,7 @@ test("two side by side: the address names both, each row is the two pages' own r
   assert.ok(!/[\u2013\u2014]|better|winner|\bbuy\b/i.test(text), text);
 });
 
-test("the finder: a number's own subnet first, then names that start with the words; on every Swarm page's bar but the quiz's", () => {
+test("the finder: a number's own subnet first, then names that start with the words; on every Swarm page's bar", () => {
   const rows = [[51, "Lium"], [64, "Chutes"], [6, "Numinous"], [16, "BitAds"], [124, "Swarm"], [90, "64bit"]].map(([n, name]) => ({ n, name, slug: subnetSlug(n, name), logo: null }));
   const at = (q) => findNames(rows, q).map((r) => r.n);
   assert.deepEqual(at("64"), [64, 90]);
@@ -391,7 +391,7 @@ test("the finder: a number's own subnet first, then names that start with the wo
   assert.deepEqual(at("m"), [51, 6, 124]);
   assert.deepEqual(at("zzz"), []);
   assert.equal(at("").length, rows.length);
-  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : \(tools \?\? <Finder base=\{links\.subnets\} bar \/>\)\}/);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{tools \?\? <Finder base=\{links\.subnets\} bar \/>\}/);
   assert.match(read("app/(swarm)/swarm/burns/_components/BurnsBar.tsx"), /<Finder base=\{links\.subnets\} bar \/>/);
   // and what a subnet says it does, last, from three letters on
   const said = [{ ...rows[0], line: "Rents out GPUs" }, { ...rows[1], line: "Inference for open models" }];

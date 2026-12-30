@@ -24,10 +24,6 @@
 }
 .ga-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
 .ga-logo img { width: 160px; height: auto; }
-.ga-tag {
-  display: inline-flex; align-items: center; height: 28px; margin-left: 12px; padding-left: 20px;
-  border-left: 1px solid var(--swarm-line); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text);
-}
 .ga-r { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .ga-back { gap: 8px; text-decoration: none; white-space: nowrap; }
 .ga-back::before {
@@ -38,7 +34,6 @@
 .ga-bar .ga-join { height: 44px; width: auto; margin-top: 0; padding: 0 18px; font-size: 15px; }
 @media (max-width: 1023px) {
   .ga-logo img { width: 120px; }
-  .ga-tag { display: none; }
   .ga-bar .ga-join { padding: 0 14px; font-size: 14px; }
 }
 @media (max-width: 640px) { .ga-l { display: none; } .ga-s { display: inline; } .ga-back { padding: 0 12px; gap: 6px; } }

@@ -189,7 +189,7 @@ test("one typeface pair on every Swarm page (Jesus, Dec 28: \"Yes, new font ever
   for (const text of [css, pitch]) assert.ok(text.indexOf("hyphen.woff2") > text.indexOf("host-grotesk-latin.woff2") && text.includes("unicode-range:U+002D}"));
   for (const f of ["jetbrains-mono-greek", "hyphen", "host-grotesk-latin", "bricolage-grotesque-latin"]) assert.ok(statSync(new URL(`public/swarm-site/fonts/${f}.woff2`, root)).size > 0, f);
   // no page draws in the old pair, the join page and the drawn pictures included
-  for (const f of ["app/(swarm)/layout.tsx", "public/swarm-site/index.html", "public/swarm-site/core-glow.css", "public/swarm-site/legal.css", "public/swarm-site/fonts.css", "public/swarm-site/swarm-tokens.css", "public/swarm/tier-list/engine.js", "app/(swarm)/swarm/smart/_components/smartCard.ts", "app/(swarm)/swarm/smart/_components/SmartCurve.tsx", "app/(swarm)/swarm/api/hub/shareCard.tsx"])
+  for (const f of ["app/(swarm)/layout.tsx", "public/swarm-site/index.html", "public/swarm-site/core-glow.css", "public/swarm-site/legal.css", "public/swarm-site/fonts.css", "public/swarm-site/swarm-tokens.css", "public/swarm/tier-list/engine.js", "app/(swarm)/swarm/api/hub/shareCard.tsx"])
     assert.doesNotMatch(read(f), /Unbounded|Hanken|unbounded-|hanken-/, f);
 });
 
@@ -203,7 +203,7 @@ test("no url-encoded gold (%23F5C542) in the hub's or the burns page's files: a 
 
 test("joinswarm.ai's sitemap lists https://www.joinswarm.ai/burns, with no lastmod (chain data)", async () => {
   const src = read("app/(swarm)/swarm/sitemap.xml/route.ts");
-  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/bittensor" \}, \{ path: "\/hub" \}, \{ path: "\/whales" \}, \{ path: "\/terminal" \}, \{ path: "\/trending" \}, \{ path: "\/portfolio" \}, \{ path: "\/crypto" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \{ path: "\/venice" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \{ path: "\/tierlist" \}, \{ path: "\/subnets" \}, \{ path: "\/subnets\/scores" \}, \.\.\.storyPaths\(\)\.map\(\(path\) => \(\{ path \}\)\), \.\.\.pages/);
+  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/bittensor" \}, \{ path: "\/hub" \}, \{ path: "\/whales" \}, \{ path: "\/terminal" \}, \{ path: "\/trending" \}, \{ path: "\/portfolio" \}, \{ path: "\/crypto" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \{ path: "\/venice" \}, \{ path: "\/tierlist" \}, \{ path: "\/subnets" \}, \{ path: "\/subnets\/scores" \}, \.\.\.storyPaths\(\)\.map\(\(path\) => \(\{ path \}\)\), \.\.\.pages/);
   assert.match(read("lib/swarm.ts"), /export const SWARM_ORIGIN = "https:\/\/www\.joinswarm\.ai";/);
   const pages = JSON.parse(read("lib/swarm-pages.json"));
   assert.ok(!pages.some((p) => p.path === "/burns"), "listed once");

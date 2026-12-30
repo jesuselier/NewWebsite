@@ -333,7 +333,7 @@ test("the built free pages (when present) hold no member's numbers", (t) => {
     return;
   }
   const dir = new URL("../.next/server/app/swarm/", import.meta.url);
-  const files = readdirSync(dir).filter((f) => /^(?:hub|price|burns|gamma|venice|tierlist|smart|subnets)\.(?:html|rsc)$/.test(f)).concat(["subnets/scores.html", "subnets/scores.rsc"]);
+  const files = readdirSync(dir).filter((f) => /^(?:hub|price|burns|gamma|venice|tierlist|subnets)\.(?:html|rsc)$/.test(f)).concat(["subnets/scores.html", "subnets/scores.rsc"]);
   assert.ok(files.length >= 16, files.join(" "));
   const pass = builtHub().pathname.split("/").at(-2);
   for (const f of files) {

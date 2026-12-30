@@ -53,9 +53,6 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         <a className="tb-tiers" href={links.tierlist}>
           Tier List
         </a>
-        <a className="tb-quiz" href={links.smart}>
-          Quiz
-        </a>
         <a className="tb-claim" href={links.welcome}>
           Claim access
         </a>
@@ -91,12 +88,8 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         <a className="tb-claim" href={links.welcome}>
           Claim access
         </a>
-        <p>Fun Corner</p>
         <a className="tb-tiers" href={links.tierlist}>
           Tier List
-        </a>
-        <a className="tb-quiz" href={links.smart}>
-          Quiz
         </a>
         {/* a form, so no link can do it */}
         <form action={SIGN_OUT} method="post">
