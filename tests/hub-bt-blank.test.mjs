@@ -203,7 +203,7 @@ test("τ or $: amount headers swap τ for $; a change left in τ beside the doll
   const label = (key, unit) => colLabel(SCR_COLUMNS.find((c) => c.key === key), unit);
   assert.deepEqual(
     SCR_COLUMNS.map((c) => colLabel(c, "usd")),
-    ["Cap #", "Subnet", "Emission", "Price $", "1H", "4H", "1D", "1W", "1M", "MCap $", "Vol 24h $", "Flow 1D $", "Vol/Cap", "Liquidity $", "Root Prop"],
+    ["Cap #", "Subnet", "Emission", "Price $", "1H", "4H", "1D", "1W", "1M", "MCap $", "Vol 24H $", "Flow 1D $", "Vol/Cap", "Liquidity $", "Root Prop"],
   );
   assert.deepEqual(SCR_COLUMNS.map((c) => colLabel(c, "tao")), SCR_COLUMNS.map((c) => c.label));
   assert.equal(label("d1", "usd"), "1D");

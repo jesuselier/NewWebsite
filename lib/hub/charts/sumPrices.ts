@@ -88,7 +88,7 @@ export function sumSeries(history: BtHistory, snapshot: SnapshotRef | null): Sum
 }
 
 /**
- * The Subnet vol 24h tile (TAO hub B4, Dec 15, 2026): the subnet screener's Vol 24h column added up, the TAO swapped
+ * The Subnet vol 24H tile (TAO hub B4, Dec 15, 2026): the subnet screener's Vol 24H column added up, the TAO swapped
  * through the subnets' pools in the 24 hours to the archive head (SubnetVolume's change, lib/hub/subnetFlows.ts; a
  * subnet registered after the 1D block reads "new" there and is not counted), exactly the numbers the column shows, and
  * how many subnets it adds. Null when no row has one: the tile is then left out, never n/a.

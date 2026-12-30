@@ -65,7 +65,7 @@ function maps(block, head = false, books = true) {
   }
   if (head) {
     m.NetworkRegisteredAt = at(block).rows.filter((r) => r[1] !== null).map((r) => [r[0], BigInt(r[1])]);
-    // not in the fixture (Vol 24h and Root Prop have their own tests): an empty map each, every cell n/a
+    // not in the fixture (Vol 24H and Root Prop have their own tests): an empty map each, every cell n/a
     for (const k of ["SubnetVolume", "RootProp", "FirstEmissionBlockNumber", "SubtokenEnabled", "NetworkRegistrationAllowed"]) m[k] = [];
   }
   return m;

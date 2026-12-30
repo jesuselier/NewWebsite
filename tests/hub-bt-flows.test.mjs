@@ -211,7 +211,7 @@ test("flows: the pool check guards the counters; a miss with a short on the book
     assert.equal(row(out, 51)[3], null);
     for (const r of out.rows) if (r[0] !== 51) assert.equal(r[3], row(ok, r[0])[3], `SN${r[0]} keeps its 1D flow`);
     assert.equal(row(out, 51)[4], row(ok, 51)[4], "SN51's 7D flow stands: the 7-day check is its own");
-    assert.equal(row(out, 51)[1], row(ok, 51)[1], "Vol 24h does not need the check");
+    assert.equal(row(out, 51)[1], row(ok, 51)[1], "Vol 24H does not need the check");
     assert.equal(flowCells(out, 51, 1000, 1).flow1d, "out", "the screener's cell: left out, never n/a");
     assert.equal(flowCells(out, 51, 1000, 1).flow7d, row(ok, 51)[4]);
     assert.equal(flowCells(out, 9, 1000, 1).flow1d, row(ok, 9)[3]);
@@ -529,7 +529,7 @@ test("flows: the netuid list is NetworksAdded's keys at the head, sorted", async
   assert.deepEqual(list, [0, 3, 4, 8, 9, 28, 44, 51, 53, 64, 109, 120, 133]);
 });
 
-test("screener: Vol 24h, Vol/Cap and Root Prop reach the rows through flowCells, sort with n/a last and go with 1H to 1D", async () => {
+test("screener: Vol 24H, Vol/Cap and Root Prop reach the rows through flowCells, sort with n/a last and go with 1H to 1D", async () => {
   const { built } = await readRecorded();
   const f = built.data.flows;
   const rows = FX.snapshot.subnets.map((s) => ({ ...s, priceTao: 0.1, poolTao: 1000, emissionShare: 0.01, emissionOn: true, started: true }));
@@ -551,7 +551,7 @@ test("screener: Vol 24h, Vol/Cap and Root Prop reach the rows through flowCells,
   // SN109's few thousandths of a TAO read "<0.01", not "0.00" (Vol/Cap beside it reads "<0.01%")
   assert.ok(by.get(109).vol24h > 0 && by.get(109).vol24h < 0.005);
   assert.equal(compactAmount(by.get(109).vol24h), "<0.01");
-  // the cells as printed: Vol 24h compact TAO (the market cap's convention), Vol/Cap and Root Prop as shares
+  // the cells as printed: Vol 24H compact TAO (the market cap's convention), Vol/Cap and Root Prop as shares
   assert.equal(compact(by.get(51).vol24h), "5.43K");
   assert.equal(sharePct(by.get(51).volCap), "0.75%");
   assert.equal(sharePct(by.get(51).rootProp), "13.33%");

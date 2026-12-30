@@ -322,8 +322,8 @@ function DcaPanel({
  * when it is newer than the archive head). lib/hub/charts/sumPrices.ts: every subnet's alpha price in TAO added up,
  * root left out; a day the archive did not answer has no sum (a gap, never filled in). The tiles, the line, the table
  * and How to read this are client parts (charts/SumLive.tsx) rendered here with the server's series: in the browser
- * they take the chain's live block as the last point, together. A fourth tile (B4, Dec 15, 2026), Subnet vol 24h: the
- * subnet screener's Vol 24h column added up (sumPrices.ts subnetVolume), its $ at the page's TAO price.
+ * they take the chain's live block as the last point, together. A fourth tile (B4, Dec 15, 2026), Subnet vol 24H: the
+ * subnet screener's Vol 24H column added up (sumPrices.ts subnetVolume), its $ at the page's TAO price.
  */
 async function SumPanel({
   bthist,
@@ -337,7 +337,7 @@ async function SumPanel({
   bthist: SourceResult<BtHistory>;
   hist: BtHistory | null;
   snapshot: SnapshotRef | null;
-  /** The screener's rows and history time (B4, Dec 15, 2026): Subnet vol 24h adds up its Vol 24h column. */
+  /** The screener's rows and history time (B4, Dec 15, 2026): Subnet vol 24H adds up its Vol 24H column. */
   rows: ScreenerRow[] | null;
   histAsOf: number | null;
   /** The page's TAO price for the tile's $ (the browser's live TAO mid replaces it once newer). */
@@ -346,7 +346,7 @@ async function SumPanel({
 }) {
   const s = hist ? sumSeries(hist, snapshot) : null;
   const ok = s && s.now.sum !== null ? s : null;
-  // Subnet vol 24h: the screener's own rows (screenerData.ts, the same cached computation), their Vol 24h added up,
+  // Subnet vol 24H: the screener's own rows (screenerData.ts, the same cached computation), their Vol 24H added up,
   // and the archive blocks behind them; left out when no row has one
   const scr = rows ? await screenerData(rows, histAsOf) : null;
   const sum = scr ? subnetVolume(scr.items) : null;
