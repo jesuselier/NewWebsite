@@ -128,7 +128,7 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     { source: "/swarm/subnets/:path*", has: SITE, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
     // and whale watch and the terminal (Dec 28, 2026)
     { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
-    { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    { source: "/swarm/api/:path((?!hub/(?:news|whales)/tick$).*)", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // and the older prices the Terminal's charts go back to (Dec 29, 2026)
@@ -169,8 +169,8 @@ test("joinswarm.ai/burns (Dec 17, 2026): the burns page, one public URL, on join
     { source: "/swarm/burns", has: SITE, destination: "https://www.joinswarm.ai/burns", permanent: false },
   ]);
   assert.deepEqual([...redirects, ...before, ...rewrites.afterFiles].filter((r) => r.source === "/burns" && !isSwarm(r)), []);
-  // the days route stays at its own path on both hosts' rules: /swarm/api/:path* covers it on martinezaccess.com
-  assert.ok(redirects.some((r) => isSite(r) && r.source === "/swarm/api/:path*"));
+  // the days route stays at its own path on both hosts' rules: that rule covers it on martinezaccess.com
+  assert.ok(redirects.some((r) => isSite(r) && r.source === "/swarm/api/:path((?!hub/(?:news|whales)/tick$).*)"));
 });
 
 for (const [path, what] of [["gamma", "the gamma page"], ["venice", "the Venice page"], ["smart", "the quiz"], ["tierlist", "the tier list"]]) test(`joinswarm.ai/${path} (Dec 21, 24 and 28, 2026): ${what}, one public URL, on joinswarm.ai only`, () => {

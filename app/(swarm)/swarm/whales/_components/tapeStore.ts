@@ -49,6 +49,9 @@ let ids = 0;
 /** The block whose prices were asked for last. */
 let asked: { id: number; hash: string; block: number; ts: number } | null = null;
 let asking = false;
+/** The next try for blocks our server did not hand over, and how many failed in a row. */
+let later: ReturnType<typeof setTimeout> | undefined;
+let missed = 0;
 /** The newest block heard before the line was last down. */
 let left: number | null = null;
 const seen = new Set<number>();
@@ -77,6 +80,8 @@ function take(raw: string | null | undefined, block: number, ts: number): void {
 async function fill(): Promise<void> {
   if (asking) return;
   asking = true;
+  clearTimeout(later);
+  let came = false;
   try {
     const res = await fetch("/swarm/api/hub/tape", { cache: "no-store", signal: AbortSignal.timeout(20_000) });
     if (!res.ok) return;
@@ -92,16 +97,21 @@ async function fill(): Promise<void> {
       seen.add(block);
       trades = mergeTrades(trades, got.trades.filter((t) => t.block === block).map((t) => ({ ...t, ts: when(block) })), block, KEEP);
     }
+    came = true;
     put({ trades, ...(got.block > (tape.block ?? 0) ? { block: got.block, at: got.at } : {}), since: from(trades, hole ? when(start) : Math.min(tape.since ?? Infinity, when(start))) });
   } catch {
     // the tape starts with what comes next
   } finally {
     asking = false;
     if (!tape.ready) put({ ready: true });
+    // the blocks go on without it, so nothing else would ask for what is missing: longer each time
+    missed = came ? 0 : missed + 1;
+    if (!came && ws && listeners.size) later = setTimeout(() => void fill(), Math.min(60_000, 2_500 * 2 ** missed));
   }
 }
 
 function drop(): void {
+  clearTimeout(later);
   clearTimeout(timer);
   clearTimeout(quiet);
   const s = ws;

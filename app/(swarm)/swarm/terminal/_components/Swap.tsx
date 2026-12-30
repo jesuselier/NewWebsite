@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { num, usdAmount } from "@/lib/hub/format";
+import { num, typed as numberOf, usdAmount } from "@/lib/hub/format";
 import { TILES, type TermRow, type TileState } from "@/lib/hub/terminal";
 import { poolOf, quote } from "@/lib/hub/tradeCost";
 import { useHeldKnown } from "../../portfolio/_components/past";
@@ -31,8 +31,7 @@ export function SwapHead({ t, desk }: { t: TileState; desk: Desk }) {
 
 const dollars = (x: number): string => (x < 100_000 ? `$${num(x, 2)}` : usdAmount(x));
 const amount = (x: number): string => num(x, x < 1 ? 5 : x < 100 ? 4 : x < 10_000 ? 2 : 0);
-/** What was typed, as a number: "1,000.5" is one, and so is nothing. */
-const asked = (text: string): number => Math.min(MOST, Number(text.replaceAll(",", "")) || 0);
+const asked = (text: string): number => Math.min(MOST, numberOf(text));
 
 /**
  * What a trade would get now (Jesus, Dec 30, 2026: "it's jus ta giant 0 maybe make it look better like a more finished

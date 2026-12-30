@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ask, chartUrl } from "@/lib/hub/deskAsk";
 import type { ChartData, Live, TermRow, TermView } from "@/lib/hub/terminal";
 import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
+import { whileSeen } from "../../_member/whileSeen";
 import { useUnit } from "../../subnets/_components/unit";
 
 const MINUTE = 60_000;
@@ -38,15 +39,12 @@ export function useCharts(ns: readonly number[]): ReadonlyMap<number, ChartData>
   const key = ns.join();
   useEffect(() => {
     let on = true;
-    const ask = () => {
-      if (document.visibilityState !== "visible") return;
+    const stop = whileSeen(() => {
       for (const n of key ? key.split(",").map(Number) : []) chart(n).then((data) => on && setHave((was) => (was.get(n) === data ? was : new Map(was).set(n, data))), () => undefined);
-    };
-    ask();
-    const t = setInterval(ask, 60_000);
+    }, 60_000);
     return () => {
       on = false;
-      clearInterval(t);
+      stop();
     };
   }, [key]);
   return have;
@@ -55,18 +53,15 @@ export function useChart(n: number): ChartData | "wait" | "failed" {
   const [state, setState] = useState<{ n: number; data: ChartData | "failed" } | null>(null);
   useEffect(() => {
     let on = true;
-    const ask = () => {
-      if (document.visibilityState !== "visible") return;
+    const stop = whileSeen(() => {
       chart(n).then(
         (data) => on && setState({ n, data }),
         () => on && setState((was) => (was?.n === n && was.data !== "failed" ? was : { n, data: "failed" })),
       );
-    };
-    ask();
-    const t = setInterval(ask, 60_000);
+    }, 60_000);
     return () => {
       on = false;
-      clearInterval(t);
+      stop();
     };
   }, [n]);
   return state?.n === n ? state.data : (got.get(n)?.data ?? "wait");

@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { MOST_WALLETS, type Holding } from "@/lib/hub/bags";
+import { typed } from "@/lib/hub/format";
 import { bytesOf } from "@/lib/hub/myWallet";
 import type { TermRow } from "@/lib/hub/terminal";
 import { shortWallet } from "@/lib/hub/whales";
@@ -61,7 +62,7 @@ export default function Wallets({ rows, by }: { rows: readonly TermRow[] | null;
               <li key={n}>
                 <Mark row={row} size={28} />
                 <b>{name}</b>
-                <input className="pf-much" inputMode="decimal" defaultValue={x || ""} placeholder="0" aria-label={`How many ${name}`} onChange={(e) => { const v = Number(e.target.value.replace(/[,\s]/g, "")); if (Number.isFinite(v) && v >= 0) put(n, v); }} />
+                <input className="pf-much" inputMode="decimal" defaultValue={x || ""} placeholder="0" aria-label={`How many ${name}`} onChange={(e) => put(n, typed(e.target.value))} />
                 <button type="button" onClick={() => put(n, null)}><span className="sr-only">Remove {name}</span><Icon of="close" size={20} /></button>
               </li>
             );

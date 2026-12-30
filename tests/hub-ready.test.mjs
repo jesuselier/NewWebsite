@@ -87,6 +87,44 @@ test("the tape's first trades carry their blocks' own times, so an older one nev
   assert.equal(timeIn({ ...got, times: [] }, 97), T - 36_000);
 });
 
+test("the clock makes every answer of new readings, whatever a visit made of the old ones a moment before, and Discord saying no stops nothing", () => {
+  const desk = read("lib/hub/sources-desk.ts");
+  assert.match(desk, /const all = Date\.now\(\) - ticked >= FRESH_MS;\n {2}ticked = Date\.now\(\);/);
+  assert.match(desk, /\(all \|\| old\(have\[i\]\) \? again\(p\) : null\)/);
+  assert.match(desk, /alerts: alerts\.status === "fulfilled" \? alerts\.value : "failed"/);
+  assert.doesNotMatch(desk, /throw alerts/);
+});
+
+test("what a page asks for by the clock is asked for at once when somebody comes back to it", async () => {
+  const { whileSeen } = await import("../app/(swarm)/swarm/_member/whileSeen.ts");
+  const was = globalThis.document;
+  const on = new Set();
+  globalThis.document = { visibilityState: "visible", addEventListener: (_, f) => on.add(f), removeEventListener: (_, f) => on.delete(f) };
+  try {
+    let asked = 0;
+    const stop = whileSeen(() => asked++, 60_000);
+    assert.equal(asked, 1);
+    document.visibilityState = "hidden";
+    for (const f of on) f();
+    assert.equal(asked, 1, "nothing is asked for a page nobody sees");
+    document.visibilityState = "visible";
+    for (const f of on) f();
+    assert.equal(asked, 2);
+    stop();
+    assert.equal(on.size, 0);
+  } finally {
+    globalThis.document = was;
+  }
+  // the charts, their minutes, a subnet's ten and a coin's candles
+  for (const f of ["terminal/_components/live.ts", "terminal/_components/fine.ts", "whales/_components/SubnetCard.tsx", "crypto/_components/CoinCard.tsx"]) {
+    const src = read(`app/(swarm)/swarm/${f}`);
+    assert.match(src, /whileSeen\(/, f);
+    assert.doesNotMatch(src, /setInterval\(/, f);
+  }
+  // the trades missed while away are asked for again when that failed
+  assert.match(read("app/(swarm)/swarm/whales/_components/tapeStore.ts"), /if \(!came && ws && listeners\.size\) later = setTimeout/);
+});
+
 test("a page asks for its numbers before its code has loaded, once, and again soon when it was handed old ones", () => {
   const W = "app/(swarm)/swarm/";
   // a script of its own words only: the page's name is one of four, what the browser kept is held to three shapes

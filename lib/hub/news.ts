@@ -255,8 +255,9 @@ export function dayText(top: readonly { post: NewsPost; likes: number }[], day: 
 }
 
 /** X is asked this often while a member has the news open (Jesus, Dec 30, 2026: "ideally we get the posts as they go live"):
- * its search knows a post some 12 seconds after it was made, and an answer without one costs nothing. */
-export const NEWS_MS = 20_000;
+ * its search knows a post some 12 seconds after it was made, and an answer without one costs nothing. Every 20 seconds until
+ * the clock came to ask each minute too: the store takes 500,000 commands a month, and each question is two. */
+export const NEWS_MS = 30_000;
 /** Without X there is less to wait for: the big trades come from the chain itself. */
 export const SLOW_MS = 600_000;
 

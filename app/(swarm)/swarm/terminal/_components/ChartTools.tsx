@@ -53,6 +53,13 @@ export function useChartTools({ n, unit, candles, row, from, lead, inds, onInds,
   const [sel, setSel] = useState<number | null>(null);
   /** What Clear took off, until the next thing drawn. */
   const [gone, setGone] = useState<readonly Drawn[] | null>(null);
+  // the chart went to the other currency or another subnet: what was picked and cleared was that one's
+  const [was, setWas] = useState(key);
+  if (was !== key) {
+    setWas(key);
+    setGone(null);
+    setSel(null);
+  }
   const c = useMemo(() => candles ?? [], [candles]);
   const every = useMemo((): Made => {
     const of = <T,>(f: (v: number[]) => T, cut: (m: T, k: number) => T) => overCandles(lead, row ?? [], f, cut);

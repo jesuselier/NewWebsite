@@ -11,6 +11,7 @@ import type { TopTen } from "@/lib/hub/subnetWallets";
 import type { NetRow } from "@/lib/hub/terminal";
 import type { WhaleView } from "@/lib/hub/whales";
 import TopTenList from "../../_member/TopTenList";
+import { whileSeen } from "../../_member/whileSeen";
 import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
 import { RangeBar, Sides } from "../../subnets/_components/DayBars";
@@ -146,15 +147,12 @@ export const Ten = memo(function Ten({ n, mark, view, bare, onWhale }: Omit<Prop
   const { price, amount } = usePrices(view);
   useEffect(() => {
     let on = true;
-    const read = () => {
-      if (document.visibilityState !== "visible") return;
+    const stop = whileSeen(() => {
       topTen(n).then((t) => on && setTop(t), () => on && setTop((was) => (typeof was === "object" ? was : "failed")));
-    };
-    read();
-    const t = setInterval(read, 60_000);
+    }, 60_000);
     return () => {
       on = false;
-      clearInterval(t);
+      stop();
     };
   }, [n]);
   const all = [...view.whales, ...view.movers];

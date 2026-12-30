@@ -81,7 +81,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
             </dl>
           ) : null}
         </section>
-        <Safe><Side view={view} whales={whales} ns={rows.filter((r) => r.tokens > 0).map((r) => r.n)} now={now} onLook={setLook} /></Safe>
+        <Safe><Side view={view} whales={whales} ns={rows.filter((r) => r.tokens > 0).map((r) => r.n)} part={b.out > 0} now={now} onLook={setLook} /></Safe>
       </div>
       <section className={`wh-card wh-big pf-hold${face === "trades" ? " pf-deals" : ""}`} aria-label="Holdings and trades">
         <Faces on={face} onPick={setFace} />
@@ -124,11 +124,11 @@ function Row({ r, price, unit, total, span, money, signed, hide, seeking, onLook
 }
 
 /** What happened to them lately, and the bell, which is beside the list: that one starts over when the moves come, and the bell's window stays open. */
-function Side({ view, whales, ns, now, onLook }: Desk & { ns: readonly number[]; now: number; onLook: (look: Look) => void }) {
+function Side({ view, whales, ns, part, now, onLook }: Desk & { ns: readonly number[]; /** Not all of them: a wallet wasn't read yet. */ part: boolean; now: number; onLook: (look: Look) => void }) {
   const { data } = useDesk<TrendPage>("trending");
   return (
     <div className="pf-side">
-      <Bell ns={ns} />
+      <Bell ns={part ? null : ns} />
       <Alerts page={data} view={view} whales={whales} ns={ns} now={now} onLook={onLook} />
     </div>
   );

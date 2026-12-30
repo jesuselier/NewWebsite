@@ -5,7 +5,7 @@ import { usePush } from "../../_member/push";
 import Window from "../../_member/Window";
 
 /** Alerts as notifications, on this device: the bell, and the window it opens. */
-export default function Bell({ ns }: { ns: readonly number[] }) {
+export default function Bell({ ns }: { /** Null: not known yet. */ ns: readonly number[] | null }) {
   const { state, busy, failed, turn } = usePush(ns);
   const [open, setOpen] = useState(false);
   return (
@@ -36,7 +36,7 @@ export default function Bell({ ns }: { ns: readonly number[] }) {
                   <li><span>A high risk of removal</span></li>
                 </ul>
                 <p>Only for the coins you hold. Swarm keeps which coins those are, never your address or amounts.</p>
-                <button key={state} type="button" className={state === "on" ? "btn-out" : "pf-go"} disabled={busy || state === "wait"} onClick={() => turn(state !== "on")}>{busy ? "One moment" : state === "on" ? "Turn off" : "Turn on"}</button>
+                <button key={state} type="button" className={state === "on" ? "btn-out" : "pf-go"} disabled={busy || state === "wait" || (ns === null && state !== "on")} onClick={() => turn(state !== "on")}>{busy ? "One moment" : state === "on" ? "Turn off" : "Turn on"}</button>
                 {failed ? <p role="alert">That didn&rsquo;t work. Please try again.</p> : null}
               </>
             )}

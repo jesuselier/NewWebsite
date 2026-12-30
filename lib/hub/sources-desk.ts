@@ -82,11 +82,19 @@ export async function deskText(page: DeskPage): Promise<Ready | null> {
   return last;
 }
 
-/** With the clock (api/hub/whales/tick): the answers made again when they are old, Discord told what is new, and the members' phones what happened to what they hold. */
-export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain"; bags: BagsRun | "failed" }> {
+/** When this server last did the clock's work: a call right after it finds little left to do. */
+let ticked = 0;
+/**
+ * With the clock (api/hub/whales/tick): the answers made again of new readings, Discord told what is new, and the members' phones what happened to what they hold.
+ * Whether an answer was made a moment ago does not count: a visit makes one of the readings that are there, which can be ten
+ * minutes old, and the phones were then told of those.
+ */
+export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain" | "failed"; bags: BagsRun | "failed" }> {
   const pages = ["terminal", "whales", "trending", "crypto"] as const;
   const have = await takeReady(pages.map(readyDesk));
-  const [view, ...done] = await Promise.all([patiently(whalesNow), ...pages.map((p, i) => (old(have[i]) ? again(p) : null))]);
+  const all = Date.now() - ticked >= FRESH_MS;
+  ticked = Date.now();
+  const [view, ...done] = await Promise.all([patiently(whalesNow), ...pages.map((p, i) => (all || old(have[i]) ? again(p) : null))]);
   const text = (i: number): string | null => (done[i] ?? have[i])?.body ?? null;
   const [term, trend] = [text(0), text(2)];
   // one that fails must not stop the other
@@ -95,6 +103,7 @@ export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "
     view ? whaleAlerts(view) : ("no answer from the chain" as const),
   ]);
   if (bags.status === "rejected") console.warn(`[hub] bags: ${(bags.reason as Error)?.message} ${String((bags.reason as Error)?.cause ?? "")}`);
-  if (alerts.status === "rejected") throw alerts.reason;
-  return { desks: done.filter(Boolean).length, alerts: alerts.value, bags: bags.status === "fulfilled" ? bags.value : "failed" };
+  // nor may it stop what comes after (the teams' posts, their code, the trades): the move is told next time, for only what Discord took counts as told
+  if (alerts.status === "rejected") console.warn(`[hub] whales: ${(alerts.reason as Error)?.message}`);
+  return { desks: done.filter(Boolean).length, alerts: alerts.status === "fulfilled" ? alerts.value : "failed", bags: bags.status === "fulfilled" ? bags.value : "failed" };
 }

@@ -61,6 +61,7 @@ function follow(key: string): () => void {
   if (!mine) {
     const names = key.split(",").filter(Boolean);
     const seen = new Map<string, string>();
+    const bad = new Set<string>();
     const mark = (a: { signed: number; free: number }) => `${a.signed} ${a.free}`;
     let turn = 0;
     const read = (ws: readonly string[]) => {
@@ -68,12 +69,16 @@ function follow(key: string): () => void {
         readWallet(w).then(
           (got) => {
             seen.set(w, mark(got));
+            bad.delete(w);
             const r = short({ t: Date.now(), x: got.signed, f: got.free, h: holdingsOf(got.free, got.stakes) });
             const now = new Map(heldNow().now).set(w, r);
             keep(NOW_KEY, Object.fromEntries(names.flatMap((x) => (now.has(x) ? [[x, [now.get(x)]]] : []))));
-            say({ now, failed: false });
+            say({ now, failed: bad.size > 0 });
           },
-          () => say({ failed: true }),
+          () => {
+            bad.add(w);
+            say({ failed: true });
+          },
         );
     };
     const all = () => {

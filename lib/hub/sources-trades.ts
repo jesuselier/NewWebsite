@@ -66,7 +66,8 @@ async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: A
 
 /** Reads the blocks nobody read yet, the newest first, until `until` or for so many parts. One server at a time; the others go without. */
 async function grow(until: number, parts = Infinity): Promise<void> {
-  const [mine] = await storeRun([["SET", LOCK, 1, "NX", "EX", 60]]);
+  // held for as long as this can take: two at once each lose what the other wrote
+  const [mine] = await storeRun([["SET", LOCK, 1, "NX", "EX", Math.max(60, Math.ceil((until - Date.now()) / 1_000) + 10)]]);
   if (mine !== "OK") return;
   try {
     const rpc = createRpc({ urls: [BT_ARCHIVE], gapMs: 0, deadline: until });
