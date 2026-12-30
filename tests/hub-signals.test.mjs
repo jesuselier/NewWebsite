@@ -1,0 +1,69 @@
+// The Terminal's Signals tile (Dec 30, 2026; Jesus: "there should be a spot there where they can get alerts from my signals
+// tab on discord automatically sent there once I publish them" / "it should publish bittensor feed too there").
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import * as S from "../lib/hub/signals.ts";
+
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const NOW = Date.UTC(2026, 11, 30, 12);
+/** A Discord number made at a moment. */
+const id = (ms, n = 0) => String(((BigInt(ms) - 1_420_070_400_000n) << 22n) + BigInt(n));
+const HOUR = 3_600_000;
+const post = (o) => ({ id: id(NOW - HOUR), type: 0, content: "", author: { username: "someone" }, ...o });
+const PIC = "https://cdn.discordapp.com/attachments/1/2/chart.png?ex=1&is=2&hm=3";
+const file = (o) => ({ id: id(NOW - HOUR, 7), url: PIC, content_type: "image/png", size: 90_000, width: 1200, height: 800, ...o });
+
+test("everything posted in the channel shows, the newest on top, for a month", () => {
+  const got = S.selectSignals([
+    post({ id: id(NOW - 2 * HOUR), content: "**LONG** SN64\n<:up:900000000000000001> entry 0.05 <@900000000000000055>", mentions: [{ id: "900000000000000055", username: "ana" }] }),
+    post({ id: id(NOW - HOUR), content: "Take profit", type: 19 }),
+    post({ id: id(NOW - 31 * 24 * HOUR), content: "Old" }),
+    post({ id: id(NOW - HOUR, 3), content: "joined", type: 7 }),
+    post({ id: id(NOW - HOUR, 4), content: "  " }),
+    7,
+  ], NOW);
+  assert.deepEqual(got.map((s) => s.at), [NOW - HOUR, NOW - 2 * HOUR]);
+  assert.match(got[1].text, /^LONG SN64\n.*entry 0\.05 @ana$/, "its words without Discord's own marks");
+  assert.equal(got[0].by, "someone");
+  assert.throws(() => S.selectSignals({ message: "Missing Access" }, NOW), /not a list/);
+  assert.equal(S.selectSignals(Array.from({ length: 99 }, (_, i) => post({ id: id(NOW - i * 1000), content: "x" })), NOW).length, S.MOST);
+});
+
+test("a bot's card is a signal too, a link's preview is not, and a forwarded post counts as one", () => {
+  const card = S.signalOf(post({ embeds: [{ type: "rich", title: "BTC long", description: "Entry 61,000", fields: [{ name: "Stop", value: "59,500" }] }] }));
+  assert.equal(card.text, "BTC long\nEntry 61,000\nStop: 59,500");
+  assert.equal(S.signalOf(post({ content: "See this", embeds: [{ type: "article", title: "A page" }] })).text, "See this");
+  assert.equal(S.signalOf(post({ message_reference: { type: 1 }, message_snapshots: [{ message: { content: "From another channel", attachments: [file()] } }] })).pics.length, 1);
+});
+
+test("a picture is asked for from our own route: its Discord address stays on the server, and nothing else is ever opened", () => {
+  const s = S.signalOf(post({ attachments: [file(), file({ id: id(NOW, 1), url: "https://evil.example/attachments/1/2/a.png" }), file({ content_type: "image/svg+xml" }), file({ size: 9e9 }), file({ content_type: "video/mp4" })] }));
+  assert.equal(s.pics.length, 1);
+  const view = S.signalsView({ at: 1, signals: [s], talks: [] }, "https://discord.com/channels/123456/654321");
+  assert.deepEqual(view.signals[0].pics, [[s.pics[0].id, 1200, 800]]);
+  assert.ok(!JSON.stringify(view).includes("discordapp"));
+  for (const bad of ["http://cdn.discordapp.com/attachments/1", "https://cdn.discordapp.com:8443/attachments/1", "https://cdn.discordapp.com.evil.example/attachments/1", "https://a@cdn.discordapp.com/attachments/1", "https://cdn.discordapp.com/avatars/1", "file:///etc/passwd", ""]) assert.equal(S.isPic(bad), false, bad);
+  const route = read("app/(swarm)/swarm/api/hub/signals/[id]/[pic]/route.ts");
+  const server = read("lib/hub/sources-signals.ts");
+  assert.match(server, /find\(\(p\) => p\.id === pic\)\?\.url;\n {2}if \(!url \|\| !isPic\(url\)\) return null;/, "only a picture of a post that is up");
+  assert.match(server, /redirect: "error"/);
+  assert.match(route, /X-Content-Type-Options": "nosniff"/);
+});
+
+test("members only, never on a free page, and the bot's token never leaves the server", () => {
+  for (const f of ["signals/route.ts", "signals/[id]/[pic]/route.ts"]) {
+    const route = read(`app/(swarm)/swarm/api/hub/${f}`);
+    assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);\n/);
+    assert.match(route, /"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"/);
+  }
+  assert.match(read("lib/hub/sources-signals.ts"), /^import "server-only";/);
+  assert.ok(!/DISCORD_BOT_TOKEN|discord\.com\/api|discordapp/.test(read("app/(swarm)/swarm/terminal/_components/signals.ts") + read("app/(swarm)/swarm/terminal/_components/Signals.tsx")));
+});
+
+test("the channel is the one of the link; the channel is asked a little more often than a browser looks", () => {
+  assert.equal(S.channelOf("https://discord.com/channels/1234567890/9876543210"), "9876543210");
+  for (const bad of [null, "", "https://discord.com/channels/@me/9876543210", "https://discord.com/channels/1234567890/9876543210/5", "https://evil.example/channels/1234567890/9876543210"]) assert.equal(S.channelOf(bad), null);
+  assert.ok(S.SIGNALS_LINK === null || S.channelOf(S.SIGNALS_LINK));
+  assert.ok(S.POLL_MS >= 20_000 && S.ASK_MS < S.POLL_MS && S.POLL_MS < 2 * S.ASK_MS);
+});

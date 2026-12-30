@@ -1,0 +1,74 @@
+import "server-only";
+import { readChannel, readFeed } from "./discord";
+import { putReady, takeReady } from "./ready";
+import { ASK_MS, PIC_MOST, SIGNALS_LINK, channelOf, isPic, selectSignals, signalsView, type SignalsBook, type SignalsView } from "./signals";
+import { getTalks, token } from "./sources-discord";
+
+// The Swarm Discord's signals and Bittensor's announcements (signals.ts), read with the token of the bot (sources-discord.ts,
+// sent from the server only): Discord is asked for the first browser that comes when this server's last answer is ASK_MS
+// old, and for nobody when no Terminal is open. It costs nothing, so each server asks for itself and the store is written
+// only when something changed: it holds what a server that just woke up shows while Discord does not answer.
+
+const NAME = "signals";
+const NONE: SignalsBook = { at: 0, signals: [], talks: [] };
+let held: { at: number; book: SignalsBook } | null = null;
+let reading: Promise<SignalsBook> | null = null;
+/** Whether Discord gave the channel the last time it was asked. */
+let open = true;
+
+const same = (a: SignalsBook, b: SignalsBook): boolean => JSON.stringify([a.signals, a.talks]) === JSON.stringify([b.signals, b.talks]);
+/** A picture's address on Discord is signed again every time; the one that was there works as long as the new one is not needed. */
+const SIGN_MS = 6 * 3600_000;
+
+async function readNow(): Promise<SignalsBook> {
+  let was = held?.book ?? null;
+  if (!was) {
+    const [ready] = await takeReady([NAME]);
+    was = ready ? (JSON.parse(ready.body) as SignalsBook) : NONE;
+  }
+  const key = token();
+  if (!key) return was;
+  const channel = channelOf(SIGNALS_LINK);
+  const now = Date.now();
+  const [signals, feed] = await Promise.allSettled([channel ? readChannel(fetch, key, channel, 5_000).then((m) => selectSignals(m, now)) : [], readFeed(fetch, key, 5_000)]);
+  open = signals.status === "fulfilled";
+  for (const r of [signals, feed]) if (r.status === "rejected") console.warn(`[hub] signals: ${String((r.reason as Error)?.message).split(key).join("[token]")}`);
+  const book: SignalsBook = {
+    at: now,
+    signals: signals.status === "fulfilled" ? signals.value : was.signals,
+    talks: feed.status === "fulfilled" ? await getTalks(async () => feed.value) : was.talks,
+  };
+  if (was.at && now - was.at < SIGN_MS && same(unsigned(was), unsigned(book))) return was;
+  await putReady([{ name: NAME, at: now, body: JSON.stringify(book) }]);
+  return book;
+}
+const unsigned = (b: SignalsBook): SignalsBook => ({ ...b, signals: b.signals.map((s) => ({ ...s, pics: s.pics.map((p) => ({ ...p, url: p.url.split("?")[0] })) })) });
+
+async function getBook(): Promise<SignalsBook> {
+  if (held && Date.now() - held.at < ASK_MS) return held.book;
+  reading ??= readNow()
+    .then((book) => (held = { at: Date.now(), book }).book)
+    .finally(() => (reading = null));
+  return reading.catch(() => held?.book ?? NONE);
+}
+export const getSignals = async (): Promise<SignalsView> => signalsView(await getBook());
+/** For whoever looks after the site: how many posts are up, or that there is no token or no way into the channel. */
+export async function signalsState(): Promise<number | "off" | "refused"> {
+  if (!token() || !channelOf(SIGNALS_LINK)) return "off";
+  const { signals } = await getBook();
+  return open ? signals.length : "refused";
+}
+
+/** One posted picture, through our own server, so Discord hears nothing from a member; null: no such one, or Discord did not give it. */
+export async function getPicture(id: string, pic: string): Promise<{ type: string; body: ArrayBuffer } | null> {
+  const url = (await getBook()).signals.find((s) => s.id === id)?.pics.find((p) => p.id === pic)?.url;
+  if (!url || !isPic(url)) return null;
+  const res = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(10_000) }).catch(() => null);
+  const type = /^image\/(png|jpeg|webp|gif)\b/.exec(res?.headers.get("content-type") ?? "")?.[0];
+  if (!res?.ok || !type || Number(res.headers.get("content-length") ?? 0) > PIC_MOST) {
+    await res?.body?.cancel();
+    return null;
+  }
+  const body = await res.arrayBuffer();
+  return body.byteLength <= PIC_MOST ? { type, body } : null;
+}

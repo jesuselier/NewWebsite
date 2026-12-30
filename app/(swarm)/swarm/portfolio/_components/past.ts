@@ -105,6 +105,9 @@ export function useHeldNow(wallets: readonly string[]): HeldNow {
   return useSyncExternalStore(hear, heldNow, () => NOTHING);
 }
 
+/** The same, without asking for anything: what another part of the page has read. */
+export const useHeldKnown = (): HeldNow => useSyncExternalStore(hear, heldNow, () => NOTHING);
+
 type Answer = { id: number; result?: unknown; error?: unknown };
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 /**

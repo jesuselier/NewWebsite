@@ -262,7 +262,7 @@ export function noteOf(news: readonly News[], name: (n: number) => string, money
 /** What a trade is in the chart's unit. `gain`: what a sale made. `up`: what a buy is up or down by now, and what it cost. */
 export type Done = { n: number; buy: boolean; t: number; tokens: number; worth: number | null; gain: number | null; up: { gain: number; cost: number } | null };
 /** The trades at one mark of the chart as its card says them: a subnet's buys as one and its sells as one, at the price they came to; no gain where that of one of them is not known. The largest `most`, the newest on top. */
-export function atMark<T extends Done>(on: readonly T[], most: number): { rows: { last: T; times: number; price: number | null; gain: number | null; by: number | null }[]; more: number } {
+export function atMark<T extends Done>(on: readonly T[], most: number): { rows: { last: T; times: number; /** What it all came to. */ worth: number | null; price: number | null; gain: number | null; by: number | null }[]; more: number } {
   const by = new Map<string, T[]>();
   for (const d of on) by.set(`${d.n}${d.buy}`, [...(by.get(`${d.n}${d.buy}`) ?? []), d]);
   const all = [...by.values()].map((ds) => {
@@ -271,8 +271,8 @@ export function atMark<T extends Done>(on: readonly T[], most: number): { rows: 
     const worth = sum((d) => d.worth);
     const gain = sum((d) => (d.buy ? (d.up?.gain ?? null) : d.gain));
     const cost = last.buy ? sum((d) => d.up?.cost ?? null) : worth === null || gain === null ? null : worth - gain;
-    return { last, times: ds.length, worth: worth ?? 0, price: worth === null ? null : worth / ds.reduce((s, d) => s + d.tokens, 0), gain, by: gain !== null && cost !== null && cost > 0 ? gain / cost : null };
+    return { last, times: ds.length, worth, price: worth === null ? null : worth / ds.reduce((s, d) => s + d.tokens, 0), gain, by: gain !== null && cost !== null && cost > 0 ? gain / cost : null };
   });
-  const rows = all.sort((a, b) => b.worth - a.worth).slice(0, most).sort((a, b) => b.last.t - a.last.t).map(({ last, times, price, gain, by }) => ({ last, times, price, gain, by }));
+  const rows = all.sort((a, b) => (b.worth ?? 0) - (a.worth ?? 0)).slice(0, most).sort((a, b) => b.last.t - a.last.t);
   return { rows, more: all.length - rows.length };
 }

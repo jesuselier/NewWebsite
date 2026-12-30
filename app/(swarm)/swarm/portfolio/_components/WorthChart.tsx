@@ -1,22 +1,22 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { utcClock, utcDay } from "@/lib/hub/format";
 import { heaps, spaced } from "@/lib/hub/chartTools";
-import TradeMark, { TradeKey } from "../../subnets/_components/TradeMark";
+import TradeMark, { MARK_PX, TradeKey } from "../../subnets/_components/TradeMark";
 import MarkCard, { markWords } from "./MarkCard";
 import type { Bagful, Trade } from "./useBags";
 
 const H = 300;
 const PAD = 16;
 /** Marks nearer to each other than this, of a hundred, are one. */
-const LEAST = 2.5;
+const LEAST = 3;
 /** How near to a mark a finger or the mouse has to be for its card, in pixels. */
 const near = (e: PointerEvent): number => (e.pointerType === "mouse" ? 14 : 22);
 const idOf = (d: Trade): string => `${d.b} ${d.n} ${d.buy}`;
 
-/** What it was all worth over the range, with every entry (up, in green) and sell (down, in red) on it. Slide over it and the page's number becomes that moment's; at a mark a card says which coin, at what price, and what it is up or down. */
-export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful, "grid" | "w" | "trades" | "unit" | "signed">; up: boolean; at: number | null; onAt: (i: number | null) => void; words: string }) {
+/** What it was all worth over the range, with every purchase (a green B) and sale (a red S) on it. Slide over it and the page's number becomes that moment's; at a mark a card says which coin, at what price, and what it is up or down. */
+export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful, "grid" | "w" | "trades" | "unit" | "signed" | "money">; up: boolean; at: number | null; onAt: (i: number | null) => void; words: string }) {
   const { grid, trades } = b;
   const { worth } = b.w;
   const plot = useRef<HTMLDivElement>(null);
@@ -80,10 +80,10 @@ export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful,
           <path className="pf-area" d={`${line}L1000 ${H}L0 ${H}Z`} />
           <path className="pf-line" d={line} />
         </svg>
-        {marks.map((k) => <span key={idOf(k.d)} className="td-at" data-buy={k.buy || undefined} data-on={on?.on.includes(k) || undefined} style={{ left: `${k.x}%`, top: `${k.y}%` }}><TradeMark buy={k.buy} /></span>)}
+        {marks.map((k) => <span key={idOf(k.d)} className="td-at" data-buy={k.buy || undefined} data-on={on?.on.includes(k) || undefined} style={{ "--x": `${k.x}%`, "--y": `${k.y}%` } as CSSProperties}><TradeMark buy={k.buy} size={MARK_PX} /></span>)}
         {at === null && !on ? null : <i className="pf-cut" style={{ left: `${cx}%` }} />}
         <i className="pf-dot" style={{ left: `${cx}%`, top: `${cy}%` }} />
-        {on ? <MarkCard on={on.on.map((k) => k.d)} x={cx} y={cy} b={b} /> : null}
+        {on ? <MarkCard on={on.on.map((k) => k.d)} x={cx} low={cy < 50} b={b} /> : null}
       </div>
       <p className="pf-dates" aria-hidden="true">{ticks.map((t) => <span key={t}>{day ? utcDay(t) : utcClock(t).slice(0, 5)}</span>)}</p>
       {marks.length ? <TradeKey /> : null}

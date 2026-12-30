@@ -11,7 +11,7 @@ import type { Bagful } from "./useBags";
 
 const FACES = [
   { key: "holds", label: "Holdings" },
-  { key: "trades", label: "Recent trades" },
+  { key: "trades", label: "Recent trades", short: "Trades" },
 ] as const;
 export type Face = (typeof FACES)[number]["key"];
 /** What is held, or what was bought and sold (Jesus, Dec 29, 2026: "it should also have recent trades w/ something to indicate entries and something to indicate sells"). */

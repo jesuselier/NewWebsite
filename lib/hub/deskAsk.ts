@@ -3,7 +3,7 @@
 
 export type DeskPage = "terminal" | "whales" | "trending" | "crypto";
 /** Goes up whenever the browser's side needs something an older answer does not have: older ones are not read any more. */
-export const DESK = 6;
+export const DESK = 7;
 export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`;
 export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;
@@ -11,11 +11,12 @@ export const tradesUrl = (n: number): string => `/swarm/api/hub/trades/${n}`;
 /** One coin's candles (sources-coins.ts). */
 export const coinUrl = (s: string): string => `/swarm/api/hub/coin/${s}`;
 export const NEWS_URL = "/swarm/api/hub/news";
+export const SIGNALS_URL = "/swarm/api/hub/signals";
 
-/** Where the Terminal writes what its open screen reads besides its own numbers, for the next visit's first request. */
+/** Where the Terminal writes what its tiles read besides its own numbers, for the next visit's first request. */
 export const NEXT_KEY = "swarm-terminal-next";
-/** Before it has: what the first screen shows. */
-const START = [NEWS_URL, chartUrl(64), deskUrl("trending"), tradesUrl(64)];
+/** Before it has: what the start shows (terminal.ts START). */
+const START = [chartUrl(64), deskUrl("trending"), tradesUrl(64), ownersUrl(64), NEWS_URL, SIGNALS_URL];
 
 declare global {
   interface Window {
@@ -26,7 +27,7 @@ declare global {
 
 /** The page's first script: it asks while the code is still on its way. Only addresses of the shapes above are asked for. */
 export function firstScript(page: DeskPage, next = false): string {
-  const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|news|(chart|whales|trades)\\/\\d{1,4})$/.test(u))a(u)})}catch(e){}` : "";
+  const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|news|signals|(chart|whales|trades)\\/\\d{1,4})$/.test(u))a(u)})}catch(e){}` : "";
   return `(function(){var f=window.swarmFirst={};function a(u){(f[u]=fetch(u)).catch(function(){})}a("${deskUrl(page)}");${more}})()`;
 }
 

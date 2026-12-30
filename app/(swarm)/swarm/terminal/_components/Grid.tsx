@@ -173,7 +173,7 @@ export default function Grid({ layout, narrow, big, onLayout, title, bare, head,
   return (
     <div ref={box} className="tm-grid" data-big={big ? "" : undefined} data-busy={lifted || sizing ? "" : undefined}>
       {layout.tiles.map((t) => (
-        <section key={t.id} data-id={t.id} data-kind={t.kind} data-lift={lifted === t.id || undefined} data-full={big === t.id || undefined} data-bare={(narrow && bare(t)) || undefined} className="tm-tile" aria-label={title(t)} style={{ "--w": t.w, "--h": t.h } as CSSProperties}>
+        <section key={t.id} data-id={t.id} data-kind={t.kind} data-lift={lifted === t.id || undefined} data-full={big === t.id || undefined} data-slim={t.w < 3 || undefined} data-bare={(narrow && bare(t)) || undefined} className="tm-tile" aria-label={title(t)} style={{ "--w": t.w, "--h": t.h } as CSSProperties}>
           <header className="tm-head" onPointerDown={take(t.id)}>{head(t)}</header>
           <div className="tm-body">{body(t)}</div>
           {narrow || big ? null : <button type="button" className="tm-size" onPointerDown={stretch(t)} onKeyDown={nudge(t)}><span className="sr-only">Resize {title(t)}: {t.w} of {COLUMNS} columns, {t.h} rows. Use the arrow keys.</span></button>}

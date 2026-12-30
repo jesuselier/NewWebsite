@@ -470,7 +470,8 @@ test("discord.com: a data host, named only in lib/hub/discord.ts; the token read
   const files = [...walk("app/(swarm)/"), ...walk("lib/hub/")].filter((f) => /\.(tsx?|css|mjs)$/.test(f));
   assert.ok(files.length > 50);
   const naming = files.filter((f) => /https?:\/\/(?:[a-z0-9-]+\.)*discord\.com/i.test(read(f)));
-  assert.deepEqual(naming, ["lib/hub/discord.ts"]);
+  assert.deepEqual(naming, ["lib/hub/discord.ts", "lib/hub/signals.ts"]); // the second only links to its channel
+  assert.doesNotMatch(read("lib/hub/signals.ts"), /discord\.com\/api|fetch\(/);
   const token = files.filter((f) => /DISCORD_BOT_TOKEN/.test(read(f)));
   assert.deepEqual(token, ["lib/hub/sources-discord.ts"]);
   const loader = read("lib/hub/sources-discord.ts");

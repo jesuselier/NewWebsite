@@ -5,9 +5,9 @@ import { BAG_RANGES, addUp, crumbsOf, gridOf, heldAt, priceFrom, worthOver, type
 import { num, usdAmount } from "@/lib/hub/format";
 import type { TapeCodes } from "@/lib/hub/tape";
 import type { TermView } from "@/lib/hub/terminal";
-import { beganWith, heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Kept, type Story } from "@/lib/hub/walletBook";
+import { beganWith, heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Fate, type Kept, type Story } from "@/lib/hub/walletBook";
 import { useCharts, useNows } from "../../terminal/_components/live";
-import { useBooks, useHeldNow, usePast } from "./past";
+import { useBooks, useHeldKnown, useHeldNow, usePast } from "./past";
 import { usePriceAt } from "./prices";
 import { useHidden, useOwn, useRange, useWallets } from "./store";
 
@@ -22,6 +22,32 @@ function readingsOf(k: Kept | undefined, is: Reading | undefined, same: boolean)
   const past: Reading[] = (k ? pointsOf(k) : []).filter((r) => r.t < is.t);
   const last = past[past.length - 1];
   return [...past, ...(last && !same ? [{ ...last, t: Math.max(last.t, is.t - 1) }] : []), is];
+}
+
+type PriceAt = (n: number, t: number) => number | null;
+type Unit = "usd" | "tao";
+/** What was paid for what is still held, and what every sale made; each found by its trade. */
+function bookOf(story: Story, mine: readonly Kept[], priceAt: PriceAt) {
+  const all = lotsOf(story, beganWith(mine), (n, b) => mine.reduce((s, k) => s + (heldIn(k, b - 1).get(n) ?? 0), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
+  return { ...all, sold: new Map(all.closed.map((c) => [`${c.b} ${c.n}`, c])), bought: new Map(all.buys.map((f) => [`${f.b} ${f.n}`, f])) };
+}
+/** A trade with what it came to and at which price, what a sale made, and what a buy is up or down: what its tokens were
+ * sold for and what is left of them is worth, less what they cost. `left`: that worth now; null: not every trade since is known. */
+function tradeOf(d: Deed, unit: Unit, priceAt: PriceAt, book: ReturnType<typeof bookOf> | null, left: ((f: Fate) => number) | null) {
+  const r = unit === "usd" ? priceAt(0, d.t) : 1;
+  const c = d.buy ? undefined : book?.sold.get(`${d.b} ${d.n}`);
+  const f = d.buy && left ? book?.bought.get(`${d.b} ${d.n}`) : undefined;
+  const now = f?.left ? left!(f) : 0;
+  const [cost, back] = f ? (unit === "usd" ? [f.usd, f.backUsd] : [f.tao, f.backTao]) : [0, 0];
+  const up = cost > 0 && Number.isFinite(back + now) ? { gain: back + now - cost, cost } : null;
+  return { ...d, worth: r === null ? null : d.tao * r, price: r === null ? null : (d.tao / d.tokens) * r, gain: c ? (unit === "usd" ? c.usd : c.tao) : null, by: c ? (unit === "usd" ? c.byUsd : c.byTao) : null, up };
+}
+/** An amount in the chosen unit, and the same with its sign; dots while the member hides them. */
+function wordsOf(unit: Unit, hide: boolean) {
+  const money = (x: number, exact = false): string => (hide ? "\u2022\u2022\u2022\u2022\u2022" : unit === "usd" ? (exact || Math.abs(x) < 100_000 ? `$${num(x, Math.abs(x) < 1_000 ? 2 : 0)}` : usdAmount(x)) : `${num(x, Math.abs(x) < 1 ? 3 : Math.abs(x) < 100 ? 2 : 0)} TAO`);
+  const least = unit === "usd" ? 0.005 : 0.0005;
+  const signed = (x: number): string => `${x >= least ? "+" : x <= -least ? "-" : ""}${money(Math.abs(x))}`;
+  return { money, signed };
 }
 
 /** What the member holds, now and over a range, with every trade and what it made: the page's (Portfolio.tsx) and the Terminal's (Tiles.tsx). */
@@ -90,16 +116,12 @@ export function useBags(view: TermView, codes: TapeCodes) {
   const drawn = loaded && past.line && (total > 0 || w.worth.some((v) => v > 0));
   const sure = drawn && past.busy === null;
 
-  const money = (x: number, exact = false): string => (hide ? "\u2022\u2022\u2022\u2022\u2022" : unit === "usd" ? (exact || Math.abs(x) < 100_000 ? `$${num(x, Math.abs(x) < 1_000 ? 2 : 0)}` : usdAmount(x)) : `${num(x, Math.abs(x) < 1 ? 3 : Math.abs(x) < 100 ? 2 : 0)} TAO`);
-  const least = unit === "usd" ? 0.005 : 0.0005;
-  const signed = (x: number): string => `${x >= least ? "+" : x <= -least ? "-" : ""}${money(Math.abs(x))}`;
+  const { money, signed } = wordsOf(unit, hide);
 
   // what was paid for what is still held, and what every sale made
   const book = useMemo(() => {
     if (!story || !charts.has(0)) return null;
-    const mine = wallets.flatMap((x) => books.get(x) ?? []);
-    const all = lotsOf(story, beganWith(mine), (n, b) => mine.reduce((s, k) => s + (heldIn(k, b - 1).get(n) ?? 0), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
-    return { ...all, sold: new Map(all.closed.map((c) => [`${c.b} ${c.n}`, c])), bought: new Map(all.buys.map((f) => [`${f.b} ${f.n}`, f])) };
+    return bookOf(story, wallets.flatMap((x) => books.get(x) ?? []), priceAt);
   }, [story, charts, wallets, books, priceAt]);
   const added = new Map(own);
   const mixed = new Set(added.keys());
@@ -121,16 +143,8 @@ export function useBags(view: TermView, codes: TapeCodes) {
   const open = { gain: made, by: paid > 0 ? made / paid : null, known: known.length, of: nets.length };
   const sold = (book?.closed ?? []).filter((c) => c.t >= now - spec.span);
   const closed = { gain: sold.reduce((s, c) => s + (unit === "usd" ? c.usd : c.tao), 0), known: sold.length, of: sold.length + (book?.blind ?? []).filter((d) => d.t >= now - spec.span).length };
-  const trades = (story?.deeds ?? NO_DEEDS).map((d) => {
-    const r = unit === "usd" ? priceAt(0, d.t) : 1;
-    const c = d.buy ? undefined : book?.sold.get(`${d.b} ${d.n}`);
-    // what a buy is up or down: what its tokens were sold for and what is left of them is worth, less what they cost. Every trade since has to be known
-    const f = d.buy && past.busy === null ? book?.bought.get(`${d.b} ${d.n}`) : undefined;
-    const left = f?.left ? ((is.get(d.n) ?? 0) - (added.get(d.n) ?? 0)) * f.left * (px(d.n) ?? NaN) * rate : 0;
-    const [cost, back] = f ? (unit === "usd" ? [f.usd, f.backUsd] : [f.tao, f.backTao]) : [0, 0];
-    const up = cost > 0 && Number.isFinite(back + left) ? { gain: back + left - cost, cost } : null;
-    return { ...d, row: byN.get(d.n) ?? null, worth: r === null ? null : d.tao * r, price: r === null ? null : (d.tao / d.tokens) * r, gain: c ? (unit === "usd" ? c.usd : c.tao) : null, by: c ? (unit === "usd" ? c.byUsd : c.byTao) : null, up };
-  });
+  const left = past.busy === null ? (f: Fate) => ((is.get(f.n) ?? 0) - (added.get(f.n) ?? 0)) * f.left * (px(f.n) ?? NaN) * rate : null;
+  const trades = (story?.deeds ?? NO_DEEDS).map((d) => ({ ...tradeOf(d, unit, priceAt, book, left), row: byN.get(d.n) ?? null }));
   /** Not one of the wallets was read yet. */
   const waiting = wallets.some((x) => !heldNow.has(x)) && !own.length;
   /** Something is still being read that a number waits for. */
@@ -141,16 +155,33 @@ export type Bagful = ReturnType<typeof useBags>;
 export type Bag = Bagful["rows"][number];
 export type Trade = Bagful["trades"][number];
 
-/** The member's own trades of one subnet, for the marks on its chart: what this browser already knows, nothing is asked for. `px`: each token's price in TAO, about. */
-export function useMarks(n: number, px: (n: number) => number): readonly Deed[] {
+const NO_TRADES: readonly Trade[] = [];
+/** The member's own trades of one subnet, for the marks on its chart and the card at one: what this browser already knows,
+ * nothing is asked for but the prices of those days. `px`: each token's price in TAO, about; `now` and `usd`: its own now, and TAO's in dollars. */
+export function useMarks(n: number, px: (n: number) => number, { now, usd, unit }: { now: number | null; usd: number | null; unit: Unit }) {
   const wallets = useWallets();
+  const hide = useHidden();
   const books = useBooks();
-  const deeds = useMemo(() => {
-    const mine = wallets.flatMap((w) => books.get(w) ?? []);
-    return mine.length ? storyOf(mine, px).deeds : NO_DEEDS;
-  }, [wallets, books, px]);
-  return useMemo(() => deeds.filter((d) => d.n === n), [deeds, n]);
+  const held = useHeldKnown().now;
+  const mine = useMemo(() => wallets.flatMap((w) => books.get(w) ?? []), [wallets, books]);
+  const story = useMemo((): Story | null => {
+    if (!mine.length) return null;
+    const all = storyOf(mine, px);
+    const deeds = all.deeds.filter((d) => d.n === n);
+    return deeds.length ? { ...all, deeds, flows: all.flows.filter((f) => f.n === n) } : null;
+  }, [mine, px, n]);
+  const charts = useCharts(story ? [0, n] : NO_NETS);
+  const old = useMemo(() => (story && Math.min(...[...story.deeds, ...story.flows].map((x) => x.t)) < (charts.get(0)?.at ?? 0) - CHARTS_MS ? [n] : null), [story, charts, n]);
+  const priceAt = usePriceAt(charts, old);
+  const book = useMemo(() => (story && charts.has(0) && charts.has(n) && mine.length === wallets.length ? bookOf(story, mine, priceAt) : null), [story, charts, n, mine, wallets, priceAt]);
+  /** What the wallets hold of it now; null: a trade of the last moments may not have been read yet. */
+  const has = useMemo(() => (wallets.every((w) => { const [k, is] = [books.get(w), held.get(w)]; return !!k && !!is && upToDate(k, is, px); }) ? wallets.reduce((s, w) => s + (new Map(held.get(w)!.h).get(n) ?? 0), 0) : null), [wallets, books, held, px, n]);
+  // the price now moves with every block, and a mark does not
+  const worth = now === null || has === null || (unit === "usd" && usd === null) ? null : Number((has * now * (unit === "usd" ? usd! : 1)).toPrecision(4));
+  const trades = useMemo((): readonly Trade[] => (story ? story.deeds.map((d) => ({ ...tradeOf(d, unit, priceAt, book, worth === null ? null : (f) => worth * f.left), row: null })) : NO_TRADES), [story, unit, priceAt, book, worth]);
+  return { trades, b: useMemo(() => ({ unit, ...wordsOf(unit, hide) }), [unit, hide]) };
 }
+const NO_NETS: readonly number[] = [];
 /** Keeps the trades up to date while a page shows them on its charts. */
 export function useKeepTrades(view: TermView, codes: TapeCodes, on: boolean): void {
   const all = useWallets();

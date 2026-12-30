@@ -363,7 +363,7 @@ test("a fresh trade is a step, not a slope: buying makes nothing by itself", () 
   assert.equal(W.putsOf(s, Infinity, grid, () => null, () => 0.1).filter((x) => x === null).length, 1);
 });
 
-test("marks: an entry up in green under its candle, a sell down in red over it, and never on top of each other", () => {
+test("marks: a buy is a B in a green circle under its candle, a sell an S in a red one over it, and never on top of each other", () => {
   // the newest trade stands at the right edge, where a box without its own width shrinks to nothing
   assert.match(read("app/(swarm)/swarm/subnets/_components/subnets.css"), /\.td-at \{[^}]*width: max-content;/);
   assert.deepEqual(spaced([{ buy: true, x: 10 }, { buy: true, x: 11 }, { buy: false, x: 11 }, { buy: true, x: 20 }], 2.5), [{ buy: true, x: 20 }, { buy: true, x: 11 }, { buy: false, x: 11 }]);
@@ -373,7 +373,7 @@ test("marks: an entry up in green under its candle, a sell down in red over it, 
   assert.deepEqual(heaps([], 2.5), []);
   const mark = read("app/(swarm)/swarm/subnets/_components/TradeMark.tsx");
   assert.match(mark, /buy \? "up" : "dn"/);
-  assert.match(mark, /buy \? "M7 1\.500 13 10\.500H1z" : "M7 10\.500 1 1\.500h12z"/);
+  assert.match(mark, /<circle cx="10" cy="10" r="10" \/><text[^>]*>\{buy \? "B" : "S"\}<\/text>/);
   const view = read("app/(swarm)/swarm/subnets/_components/CandleView.tsx");
   assert.match(mark, /You bought<\/span>.*You sold<\/span>/);
   for (const f of ["subnets/_components/CandleView.tsx", "portfolio/_components/WorthChart.tsx"]) assert.match(read(`app/(swarm)/swarm/${f}`), /<TradeKey \/>/, f);

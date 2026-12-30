@@ -16,6 +16,8 @@ export const DISCORD_API = "https://discord.com/api/v10";
 /** Bittensor's Discord server and its #announce channel ("📣・announce"). */
 export const BT_GUILD = "799672011265015819";
 export const ANNOUNCE_CHANNEL = "830075335084474390";
+/** #subnet-feed in JM Crypto HQ (Jesus, Dec 30, 2026): what the subnets' teams post on X goes there (sources-feed.ts). */
+export const SUBNET_FEED = "1569545587823747182";
 /** #bittensor-feed in JM Crypto HQ (private; it follows #announce). */
 export const FEED_CHANNEL = "1569545710943076452";
 /** One read: the channel's newest messages. */
@@ -73,7 +75,7 @@ export function userName(u: unknown): string | null {
   return null;
 }
 
-function namesFrom(list: unknown, pick: (o: Obj) => string | null): Record<string, string> {
+export function namesFrom(list: unknown, pick: (o: Obj) => string | null): Record<string, string> {
   const out: Record<string, string> = {};
   if (!Array.isArray(list)) return out;
   for (const x of list) {
@@ -85,7 +87,7 @@ function namesFrom(list: unknown, pick: (o: Obj) => string | null): Record<strin
   return out;
 }
 
-const channelName = (o: Obj) => {
+export const channelName = (o: Obj) => {
   const v = str(o.name);
   return v && v.trim() ? v.trim().slice(0, 100) : null;
 };
@@ -146,7 +148,7 @@ export function selectAnnouncements(messages: unknown): RawPost[] {
 }
 
 /** What a read needs of fetch (the global fetch fits). */
-export type Fetcher = (url: string, init: { headers: Record<string, string>; signal: AbortSignal }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
+export type Fetcher = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; method?: "POST"; body?: string }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
 export class DiscordHttp extends Error {
   status: number;
@@ -172,11 +174,20 @@ async function getJson(fetcher: Fetcher, url: string, token: string, timeoutMs: 
   }
 }
 
-/** The feed channel's last READ_LIMIT messages, as announcements. Throws on any failure (no retry; a 429 included). */
-export async function readFeed(fetcher: Fetcher, token: string, timeoutMs = FEED_TIMEOUT_MS): Promise<RawPost[]> {
+/** A channel's last READ_LIMIT messages, as Discord has them. Throws on any failure (no retry; a 429 included). */
+export async function readChannel(fetcher: Fetcher, token: string, channel: string, timeoutMs = FEED_TIMEOUT_MS): Promise<unknown> {
   if (!token) throw new Error("discord: no bot token");
-  const body = await getJson(fetcher, `${DISCORD_API}/channels/${FEED_CHANNEL}/messages?limit=${READ_LIMIT}`, token, timeoutMs, "channel read");
-  return selectAnnouncements(body);
+  return getJson(fetcher, `${DISCORD_API}/channels/${channel}/messages?limit=${READ_LIMIT}`, token, timeoutMs, "channel read");
+}
+/** The feed channel's, as announcements. */
+export const readFeed = async (fetcher: Fetcher, token: string, timeoutMs = FEED_TIMEOUT_MS): Promise<RawPost[]> => selectAnnouncements(await readChannel(fetcher, token, FEED_CHANNEL, timeoutMs));
+
+/** Posts a message as the bot. `once`: Discord makes no second message of the same number for some minutes. Nobody is pinged. Throws on any failure. */
+export async function sendMessage(fetcher: Fetcher, token: string, channel: string, content: string, once: string, timeoutMs = FEED_TIMEOUT_MS): Promise<void> {
+  if (!token) throw new Error("discord: no bot token");
+  const body = JSON.stringify({ content, nonce: once, enforce_nonce: true, allowed_mentions: { parse: [] } });
+  const res = await fetcher(`${DISCORD_API}/channels/${channel}/messages`, { method: "POST", headers: { ...headers(token), "content-type": "application/json" }, body, signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new DiscordHttp("message", res.status);
 }
 
 /** A user's shown name (GET /users/{id}), null for an unknown user (404). Throws on any other failure. */

@@ -22,15 +22,17 @@ const MOST = 200;
 const EACH_MS = 8_000;
 const TURN = "posts:turn";
 const TURN_S = 12 * 3600;
+/** A turn for a longer or shorter list of accounts: one that was just added is asked about at once, not half a day later. */
+const turnOf = (handles: readonly string[]): string => `${TURN}:${new Set(handles).size}`;
 /** After X said no, which costs nothing: a key or credit that is there by then is not waited for half a day. */
 const NO_S = 25 * 60;
 const KEEP_S = 45 * 86_400;
 
-async function ask(handles: readonly string[], token: string): Promise<{ posts: PostBook; faces: Faces }> {
+async function ask(handles: readonly string[], token: string, turn: string): Promise<{ posts: PostBook; faces: Faces }> {
   const url = `${USERS}?usernames=${handles.join(",")}&user.fields=most_recent_tweet_id,profile_image_url`;
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(EACH_MS) });
   if (!res.ok) {
-    await storeRun([["EXPIRE", TURN, NO_S]]);
+    await storeRun([["EXPIRE", turn, NO_S]]);
     throw new Error(`X answered ${res.status}`);
   }
   const json: unknown = await res.json();
@@ -53,12 +55,12 @@ export async function postTick(handles: readonly string[], until: number): Promi
       return 0;
     }
     // it costs money: one caller at a time, twice a day, also when it fails or the answer can't be kept
-    const [mine] = await storeRun([["SET", TURN, 1, "NX", "EX", TURN_S]]);
+    const [mine] = await storeRun([["SET", turnOf(handles), 1, "NX", "EX", TURN_S]]);
     if (mine !== "OK") return 0;
     const next: PostBook = {};
     for (const h of new Set(handles.map((x) => x.toLowerCase()))) if (book[h]) next[h] = book[h];
     for (let i = 0; i < due.length && Date.now() < until; i += AT_ONCE) {
-      const { posts: got, faces: seen } = await ask(due.slice(i, i + AT_ONCE), token);
+      const { posts: got, faces: seen } = await ask(due.slice(i, i + AT_ONCE), token, turnOf(handles));
       Object.assign(faces, seen);
       good += Object.keys(got).length;
       // one X names no post for is not known, and is asked about again in three days, not in twelve hours

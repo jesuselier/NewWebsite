@@ -85,14 +85,6 @@ test("a post's words stay as they are; links, names, tags and tickers go where X
   assert.equal(parts(all).map((x) => (typeof x === "string" ? x : x[0].startsWith("t.co") ? x[1] : x[0])).join(""), all);
 });
 
-test("a browser looks again when X can be asked again, then twice soon for what that brought, and does not hurry when X is silent", () => {
-  assert.deepEqual(N.nextNews(0, 0), { wait: N.NEWS_MS, tries: 0 });
-  assert.deepEqual(N.nextNews(100_000, 1), { wait: 81_000, tries: 0 });
-  assert.deepEqual(N.nextNews(179_900, 0), { wait: 15_000, tries: 0 });
-  assert.deepEqual(N.nextNews(-600_000, 0), { wait: N.NEWS_MS, tries: 0 }, "a clock that is off");
-  assert.deepEqual([0, 1, 2].map((t) => N.nextNews(181_000, t)), [{ wait: 15_000, tries: 1 }, { wait: 15_000, tries: 2 }, { wait: N.NEWS_MS, tries: 0 }]);
-});
-
 // ---------- asking X
 
 process.env.KV_REST_API_URL = "https://store.test";
@@ -100,10 +92,12 @@ process.env.KV_REST_API_TOKEN = "t";
 process.env.X_API_TOKEN = "k";
 register("./hub-node-hooks.mjs", import.meta.url);
 
-test("X is asked once in three minutes, only for what is new, and never past the month's limit; without a key not at all", async () => {
+test("X is asked every NEWS_MS at most, only for what is new, and never past the month's limit; without a key not at all", async () => {
   const kept = new Map();
+  const hash = new Map();
   const asked = [];
   const looked = [];
+  const told = [];
   const began = Date.now();
   let answer = () => ({ data: [{ id: idAt(began - 60_000), author_id: "1", text: "New" }], meta: { result_count: 1 } });
   let looks = () => 200;
@@ -111,11 +105,16 @@ test("X is asked once in three minutes, only for what is new, and never past the
     const u = new URL(url);
     if (u.host === "publish.x.com") return looked.push(u.searchParams.get("url")), new Response("{}", { status: looks(u.searchParams.get("url")) });
     if (u.host !== "api.x.com") {
-      return Response.json(JSON.parse(init.body).map(([c, k, v, nx]) => {
+      return Response.json(JSON.parse(init.body).map(([c, k, ...v]) => {
+        told.push([c, k, ...v.map((x) => String(x).slice(0, 20))].join(" "));
         if (c === "GET") return { result: kept.get(k) ?? null };
-        if (c === "INCRBY") return kept.set(k, String(Number(kept.get(k) ?? 0) + v)), { result: Number(kept.get(k)) };
+        if (c === "HGET") return { result: hash.get(v[0]) ?? null };
+        if (c === "HMGET") return { result: v.map((f) => hash.get(f) ?? null) };
+        if (c === "HSET") return hash.set(v[0], String(v[1])), { result: 1 };
+        if (c === "HINCRBY") return hash.set(v[0], String(Number(hash.get(v[0]) ?? 0) + v[1])), { result: 1 };
         if (c === "EXPIRE") return { result: 1 };
-        return { result: nx === "NX" && kept.has(k) ? null : (kept.set(k, v), "OK") };
+        assert.equal(c, "SET");
+        return { result: v[1] === "NX" && kept.has(k) ? null : (kept.set(k, v[0]), "OK") };
       }));
     }
     asked.push(u.searchParams);
@@ -127,16 +126,20 @@ test("X is asked once in three minutes, only for what is new, and never past the
   const said = [];
   console.warn = (x) => said.push(x);
   const turn = () => kept.delete("smart:local:news:turn");
-  const spentKey = `smart:local:news:spent:${new Date().toISOString().slice(0, 7)}`;
+  const month = new Date().toISOString().slice(0, 7);
+  const none = () => ({ meta: { result_count: 0 } });
+  // another server: it wrote something, and says so
+  const elsewhere = async (put, book) => (await put([{ name: "news", at: 1, body: JSON.stringify(book) }]), hash.set("made", `${Math.random()}`));
   try {
-    const { newsTick, getNews, newsOn, MONTH_MOST } = await import("../lib/hub/sources-news.ts");
+    const { newsTick, newsLooks, newsDue, getNews, newsOn, MONTH_MOST } = await import("../lib/hub/sources-news.ts");
     const { putReady, takeReady } = await import("../lib/hub/ready.ts");
     const book = async () => JSON.parse((await takeReady(["news"]))[0].body);
     const teams = [[64, "Chutes_ai"], [51, "lium_io"], [4, "nobody"]];
     const go = (all = teams) => newsTick(all, Date.now() + 9_000);
-    assert.equal(newsOn(), true);
+    assert.deepEqual([newsOn(), newsDue()], [true, true]);
     assert.equal(await go(), 0, "whose a post is is not known yet");
     assert.equal(asked.length, 0);
+    assert.equal(newsDue(), false, "this server just asked");
     const face = (id, h) => [id, h, h, "", S(Date.now())];
     await putReady([{ name: "faces", at: 1, body: JSON.stringify({ chutes_ai: face("1", "Chutes_ai"), lium_io: face("2", "lium_io") }) }]);
     turn();
@@ -148,24 +151,33 @@ test("X is asked once in three minutes, only for what is new, and never past the
     assert.equal(asked.length, 1);
     const view = await getNews();
     assert.deepEqual([view.posts.length, view.who.chutes_ai[3]], [1, [64]]);
-    assert.equal(kept.get(spentKey), "1");
-    // the same post again is not counted again; the question begins where the last one ended
+    assert.equal(hash.get(month), "1");
+    // the same post again is not counted again; the question begins where the last one ended; and a round without a post is two commands
     turn();
+    const [was, before] = [told.length, await book()];
+    const from = told.length;
     assert.equal(await go(), 0);
+    assert.deepEqual(told.slice(from).map((x) => x.split(" ")[0]), ["SET", "HMGET"], `${was}`);
     assert.ok(Date.now() - Date.parse(asked[1].get("start_time")) < 130_000);
-    assert.equal(kept.get(spentKey), "1");
-    // X says no: what is there stays, and the time is asked about again
+    assert.equal(hash.get(month), "1");
+    assert.deepEqual(await book(), before, "nothing is written when nothing is new");
+    // what another server read is here with the next question, whoever's turn it is
+    await elsewhere(putReady, { ...before, posts: [{ ...before.posts[0], id: idAt(began - 50_000), at: began - 50_000, text: "Theirs" }, ...before.posts] });
+    assert.equal(await go(), 0);
+    assert.deepEqual((await getNews()).posts.map((p) => p.text), ["Theirs", "New"]);
+    await elsewhere(putReady, before);
+    // X says no: what is there stays, the time is asked about again, and X is left alone for a while
     answer = () => 402;
     turn();
-    const before = await book();
     assert.equal(await go(), 0);
-    assert.deepEqual([(await book()).read, (await book()).posts.length, (await book()).at], [before.read, 1, before.at]);
+    assert.deepEqual(await book(), before);
     assert.match(said.at(-1), /X answered 402/);
+    assert.equal(told.at(-2), "EXPIRE smart:local:news:turn 900");
     // one bad name: the others are still read
     answer = (q) => (q.get("query").includes("lium_io") ? 400 : { data: [{ id: idAt(began - 30_000), author_id: "1", text: "Two" }, { id: idAt(began - 31_000), author_id: "77", text: "not ours" }], meta: { result_count: 2 } });
     turn();
     assert.equal(await go(), 1);
-    assert.equal(kept.get(spentKey), "3", "one that is not ours to show was paid for too");
+    assert.equal(hash.get(month), "3", "one that is not ours to show was paid for too");
     // a second page that does not come: the first is kept, and that time asked about again
     const held = (await book()).read;
     answer = (q) => (q.has("next_token") ? 503 : { data: [{ id: idAt(began - 20_000), author_id: "2", text: "Three" }], meta: { result_count: 1, next_token: "p2" } });
@@ -173,29 +185,32 @@ test("X is asked once in three minutes, only for what is new, and never past the
     assert.equal(await go(), 1);
     assert.deepEqual([(await book()).posts.length, (await book()).read], [3, held]);
     // a post X no longer has
-    answer = () => ({ meta: { result_count: 0 } });
+    answer = none;
     const aged = await book();
-    await putReady([{ name: "news", at: 1, body: JSON.stringify({ ...aged, posts: aged.posts.map((p, i) => (i === 2 ? { ...p, ok: p.ok - 50_000 } : p)) }) }]);
+    await elsewhere(putReady, { ...aged, posts: aged.posts.map((p, i) => (i === 2 ? { ...p, ok: p.ok - 50_000 } : p)) });
     looks = (u) => (u.endsWith(aged.posts[2].id) ? 404 : 200);
-    turn();
-    await go();
+    assert.equal(await newsLooks(), 1);
     assert.deepEqual((await book()).posts.map((p) => p.text), ["Three", "Two"]);
+    assert.equal(looked.length, 3);
+    assert.equal(await newsLooks(), 0, "a few, now and then");
     assert.equal(looked.length, 3);
     // a team that left takes its posts with it
     turn();
     await go([[51, "lium_io"]]);
     assert.deepEqual((await book()).posts.map((p) => p.text), ["Three"]);
     // the month's limit
-    kept.set(spentKey, String(MONTH_MOST));
+    hash.set(month, String(MONTH_MOST));
     turn();
     const n = asked.length;
     assert.equal(await go(), 0);
     assert.equal(asked.length, n);
     assert.match(said.at(-1), /used up/);
     assert.ok(MONTH_MOST * 0.005 <= 25);
+    // X takes 450 questions a quarter of an hour: every account's, asked this often, are half of them
+    assert.ok((900_000 / N.NEWS_MS) * 5 <= 225);
     delete process.env.X_API_TOKEN;
     turn();
-    assert.equal(newsOn(), false);
+    assert.deepEqual([newsOn(), newsDue()], [false, false]);
     assert.equal(await go(), 0);
     assert.equal(asked.length, n);
   } finally {
@@ -204,9 +219,23 @@ test("X is asked once in three minutes, only for what is new, and never past the
   }
 });
 
+test("an answer is said once: a browser that has it gets nothing but that it has", async () => {
+  const { answerOnce } = await import("../lib/hub/sameAnswer.ts");
+  const ask = (have) => new Request("https://x.test", have ? { headers: { "X-Have": have } } : {});
+  const head = { "Cache-Control": "private, no-store" };
+  const one = answerOnce(ask(), { a: 1 }, head);
+  const mark = one.headers.get("X-Mark");
+  assert.deepEqual([one.status, await one.json(), one.headers.get("Cache-Control"), one.headers.get("Content-Type")], [200, { a: 1 }, "private, no-store", "application/json"]);
+  const same = answerOnce(ask(mark), { a: 1 }, head);
+  assert.deepEqual([same.status, await same.text(), same.headers.get("X-Mark"), same.headers.get("Cache-Control")], [204, "", mark, "private, no-store"]);
+  assert.equal(answerOnce(ask(mark), { a: 2 }, head).status, 200);
+});
+
 test("members only, and not from their browsers: the route's door, the server's key, the pictures through our own address", () => {
   const route = read(`${W}api/hub/news/route.ts`);
-  assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);\s*const view = await getNews\(\);/);
+  assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);\s*if \(newsDue\(\)\)/);
+  // the first question waits for nobody; one that comes again waits for X, but not long
+  assert.match(route, /if \(request\.headers\.has\(HAVE\)\) await Promise\.race\(\[asked, new Promise/);
   assert.match(route, /"private, no-store", "X-Robots-Tag": "noindex"/);
   assert.ok(read("lib/hub/sources-news.ts").startsWith('import "server-only";'));
   const tile = read(`${W}terminal/_components/News.tsx`);
@@ -219,58 +248,18 @@ test("members only, and not from their browsers: the route's door, the server's 
 
 test("a new answer is never taken for the one before it: whether it is the same is decided before the state is set", () => {
   // found Dec 29, 2026: inside setState's function it was asked after `shown` had become the new answer, whenever React ran it later
-  for (const f of ["_member/useDesk.ts", "terminal/_components/news.ts"]) {
+  for (const f of ["_member/useDesk.ts"]) {
     const src = read(`${W}${f}`);
     assert.match(src, /const same = text === shown;\s*shown = text;\s*if \((?:on|here)\) setState\(\(was\) => \(same && /, f);
     assert.equal([...src.matchAll(/shown/g)].length, src.match(/`shown`/g).length + 3, f);
   }
 });
 
-// ---------- the screens
+// ---------- the screen
 
-test("the Trader's start has the news whether X is asked or not, the Radar's once it is; still one screen without a hole", () => {
-  const packed = ({ tiles }) => {
-    const taken = new Set();
-    let rows = 0;
-    for (const t of tiles) {
-      const free = (x, y) => Array.from({ length: t.w * t.h }, (_, i) => `${x + (i % t.w)},${y + Math.floor(i / t.w)}`).every((c) => !taken.has(c));
-      let [x, y] = [0, 0];
-      while (!free(x, y)) if (++x + t.w > T.COLUMNS) [x, y] = [0, y + 1];
-      for (let i = 0; i < t.w * t.h; i++) taken.add(`${x + (i % t.w)},${y + Math.floor(i / t.w)}`);
-      rows = Math.max(rows, y + t.h);
-    }
-    return { rows, empty: rows * T.COLUMNS - taken.size };
-  };
-  const has = (l) => l.tiles.some((t) => t.kind === "news");
-  for (const { key } of T.SCREENS) {
-    const l = T.startOf(key, true);
-    assert.deepEqual(packed(l), { rows: T.FIT, empty: 0 }, key);
-    assert.deepEqual(T.parseLayout(JSON.parse(JSON.stringify(l))), l, key);
-    assert.equal(has(l), key === "trader" || key === "radar", key);
-    for (const t of l.tiles) assert.ok(t.w >= T.TILES[t.kind].minW && t.h >= T.TILES[t.kind].minH, `${key} ${t.kind}`);
-    assert.equal(T.startOf(key, false), T.STARTS[key]);
-    assert.equal(has(T.STARTS[key]), key === "trader", key);
-  }
-  assert.equal(T.layoutOf(T.FRESH, "trader", true), T.startOf("trader", true));
-  const own = T.addTile(T.STARTS.holder, "news");
-  const saved = { v: 1, on: "holder", screens: { holder: own } };
-  for (const x of [true, false]) assert.equal(T.layoutOf(saved, "holder", x), own, "it has something to say without X too");
-});
-
-test("a kept screen nobody arranged gets the news once, with what was chosen in it; an arranged one, and one it was taken off, never", () => {
-  const radar = T.STARTS.radar;
-  const mine = { ...radar, tiles: radar.tiles.map((t) => (t.kind === "feed" ? { ...t, min: "1000" } : t)) };
-  const saved = T.parseSaved(JSON.stringify({ v: 1, on: "radar", screens: { radar: mine } }));
-  const next = T.withNews(saved);
-  const l = next.screens.radar;
-  assert.deepEqual(l.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.startOf("radar", true).tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
-  const of = (k) => l.tiles.filter((t) => t.kind === k);
-  assert.equal(new Set(l.tiles.map((t) => t.id)).size, l.tiles.length);
-  assert.deepEqual(T.parseSaved(JSON.stringify(next)), next, "kept, and read back the same");
-  const off = { ...next, screens: { radar: T.dropTile(l, of("news")[0].id) } };
-  assert.equal(T.withNews(off), off);
-  const own = { v: 1, on: "radar", screens: { radar: { ...radar, tiles: radar.tiles.map((t) => (t.kind === "feed" ? { ...t, w: 5 } : t)) }, trader: T.dropTile(T.STARTS.trader, T.STARTS.trader.tiles[0].id) } };
-  assert.deepEqual(T.withNews(own).screens, own.screens, "nor a Trader it was taken off");
+test("the Terminal's start has the news, whether X is asked or not", () => {
+  assert.equal(T.START.tiles.filter((t) => t.kind === "news").length, 1);
+  assert.match(read(`${W}terminal/_components/news.ts`), /data\.off \? SLOW_MS : NEWS_MS/, "nothing from X to wait for: no hurried second look");
 });
 
 test("whose posts a tile shows is kept with it, and it follows the subnet on the chart when told to", () => {
@@ -302,9 +291,7 @@ test("the news has announcements and trades whether there is a key for X or not,
   const route = read(`${W}api/hub/news/route.ts`);
   assert.match(route, /getTalks\(\)\.catch\(\(\) => \[\]\)/);
   assert.match(route, /bigTrades\(\)\.catch\(/);
-  assert.match(route, /if \(newsOn\(\) && began - view\.at >= NEWS_MS\) after\(/, "without a key X is never asked");
-  // nothing from X to wait for: no hurried second look
-  assert.match(read(`${W}terminal/_components/news.ts`), /data\.off \? \{ wait: SLOW_MS, tries: 0 \} : nextNews\(/);
+  assert.match(read("lib/hub/sources-news.ts"), /newsDue = \(\): boolean => newsOn\(\) && /, "without a key X is never asked");
   const tile = read(`${W}terminal/_components/News.tsx`);
   assert.match(tile, /View on Discord/);
   assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && known\.has\(o\.w\)\)/);

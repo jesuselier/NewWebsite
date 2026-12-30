@@ -2,8 +2,10 @@ import { after } from "next/server";
 import { windClock } from "@/lib/hub/clock";
 import { codeTick } from "@/lib/hub/sources-code";
 import { deskTick } from "@/lib/hub/sources-desk";
-import { newsTick } from "@/lib/hub/sources-news";
+import { feedState } from "@/lib/hub/sources-feed";
+import { newsLooks, newsOn, newsTick } from "@/lib/hub/sources-news";
 import { postTick } from "@/lib/hub/sources-posts";
+import { signalsState } from "@/lib/hub/sources-signals";
 import { factsTick } from "@/lib/hub/sources-subnet-facts";
 import { getAccounts, getRepos } from "@/lib/hub/sources-subnet-pages";
 import { growBook } from "@/lib/hub/sources-trades";
@@ -33,8 +35,8 @@ export async function GET(): Promise<Response> {
     // the news knows whose a post is from the reading before it
     const news = posts.then(async () => newsTick(await teams, until)).catch(() => 0);
     // the subnets' trades since the last time (lib/hub/sources-trades.ts), once this is answered
-    after(() => growBook(until + 8_000));
-    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code, posts: await posts, news: await news }, { headers: HEAD });
+    after(() => Promise.all([growBook(until + 8_000), newsLooks()]));
+    return Response.json({ alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code, ...(newsOn() ? { posts: await posts, news: await news } : { posts: "off", news: "off" }), feed: feedState(), signals: await signalsState() }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);
     return Response.json({ alerts: "failed" }, { status: 503, headers: HEAD });

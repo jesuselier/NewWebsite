@@ -12,10 +12,13 @@ import type { TrendPage, TrendRow } from "@/lib/hub/trendPage";
 import { SPANS, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import { useLiveBars } from "../../hub/_components/liveData";
 import { AlertsTile, BagsTile } from "../../portfolio/_components/Tiles";
+import MarkCard from "../../portfolio/_components/MarkCard";
 import { useKeepTrades, useMarks } from "../../portfolio/_components/useBags";
 import CandleView from "../../subnets/_components/CandleView";
+import LinkIcons from "../../subnets/_components/LinkIcons";
 import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
+import { setUnit } from "../../subnets/_components/unit";
 import { HotList, NewList } from "../../trending/_components/TrendLists";
 import { Change, Net, NetStar, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
@@ -25,13 +28,17 @@ import type { Look } from "../../whales/_components/Sheet";
 import { Candles, Ten, warmNet } from "../../whales/_components/SubnetCard";
 import Tape from "../../whales/_components/Tape";
 import WhaleList from "../../whales/_components/WhaleList";
-import { Choose, Mark, Pct, Tick, Toned } from "./bits";
+import { Choose, Mark, Pct, Tick, Toned, UNITS } from "./bits";
+import Board, { BoardHead } from "./Board";
 import { useChartTools } from "./ChartTools";
 import Feed from "./Feed";
 import Icon from "./Icon";
 import NetMenu from "./NetMenu";
 import News from "./News";
 import { useChart, useNows } from "./live";
+import Signals from "./Signals";
+import type { Signals as SignalsState } from "./signals";
+import Swap, { SwapHead } from "./Swap";
 import { useTravel } from "./useTravel";
 import WatchWallets from "./WatchWallets";
 import { MonthsTile, TrendTile } from "./TaoTiles";
@@ -43,6 +50,8 @@ export type Desk = {
   trend: { data: TrendPage | null; failed: boolean };
   /** What our server has of the news, the same way. */
   news: { data: NewsView | null; failed: boolean };
+  /** And of what is posted on Discord. */
+  signals: SignalsState;
   base: string;
   narrow: boolean;
   /** The tile that has the whole window: a watchlist shows every number there. */
@@ -52,8 +61,6 @@ export type Desk = {
   /** A subnet was tapped: the charts go to it, or its window opens where there is none. The same function for as long as
    * the page is open, like the four below: a tile whose own numbers stand still is not drawn again (Terminal.tsx). */
   focus: (n: number) => void;
-  /** The same from a list of what moves: where nothing on the screen would follow, on the Trader screen. */
-  trade: (n: number) => void;
   /** A tile's own name was used to go to a subnet (0: TAO): every tile that follows goes along, and a pinned one goes alone. */
   pick: (id: string, n: number) => void;
   look: (l: Look) => void;
@@ -72,6 +79,8 @@ export type Desk = {
   charts: readonly number[];
   /** What happens on the chain has a tile of its own here (Activity). */
   told: boolean;
+  /** So do the posts on Discord (Signals). */
+  posted: boolean;
 };
 type Props = { t: TileState; desk: Desk };
 
@@ -85,7 +94,7 @@ export function titleOf(t: TileState, desk: Desk): string {
   const row = rowOf(desk, t.n);
   if (t.kind === "chart") return t.n ? (row?.name ?? `Subnet ${t.n}`) : "TAO";
   if (t.kind === "stats") return row?.name ?? "Pick a subnet";
-  if (t.kind === "holders" && row) return `${row.name} wallets`;
+  if (t.kind === "holders" && row) return `${row.name} holders`;
   if (t.kind === "tape" && row) return `${row.name} trades`;
   if (t.kind === "moves" && row) return `${row.name} whales`;
   if (t.kind === "news" && row) return `${row.name} news`;
@@ -94,24 +103,34 @@ export function titleOf(t: TileState, desk: Desk): string {
 }
 
 /** Whether a title bar has more to say than the tile's name: a price, a subnet, or a choice of its own. */
-export const hasHead = (t: TileState, desk: Desk): boolean => ["movers", "moves", "whales", "teams", "news"].includes(t.kind) || titleOf(t, desk) !== TILES[t.kind].name;
+export const hasHead = (t: TileState, desk: Desk): boolean => ["board", "swap", "tape", "movers", "moves", "whales", "teams", "news"].includes(t.kind) || titleOf(t, desk) !== TILES[t.kind].name;
 
 /** The title bar's words and its one choice. */
 export function TileHead({ t, desk }: Props) {
   const title = titleOf(t, desk);
   if (t.kind === "chart" || t.kind === "stats") return <PriceHead t={t} desk={desk} title={title} />;
+  if (t.kind === "board") return <BoardHead t={t} desk={desk} />;
+  if (t.kind === "swap") return <SwapHead />;
   const back = t.back ?? (t.kind === "teams" ? "d7" : "d1");
   const pick = (key: Back) => desk.set(t.id, { back: key });
   return (
     <>
-      <h2>{title}</h2>
+      {t.kind === "tape" || t.kind === "moves" ? <Scope t={t} desk={desk} /> : <h2>{title}</h2>}
       {t.kind === "tape" && t.n ? <Choose label="Smallest trade shown" value={t.min ?? SIZES[0].key} options={SIZES} onPick={(min) => desk.set(t.id, { min: min === SIZES[0].key ? undefined : min })} /> : null}
       {t.kind === "news" ? <Choose label="Whose news" value={t.n ? "one" : t.stars ? "stars" : "all"} options={desk.on || t.n ? WHOSE : WHOSE.slice(0, 2)} onPick={(k) => desk.set(t.id, { stars: k === "stars" || undefined, ...(k === "one" ? { go: true, n: desk.on || t.n } : { go: undefined, n: undefined }) })} /> : null}
       {t.kind === "list" && !t.all && !desk.narrow ? <Sides t={t} desk={desk} /> : null}
       {t.kind === "movers" ? <Choose label="How far back" value={back} options={backs(["h1", "d1", "d7", "d30", "d90"])} onPick={pick} /> : null}
-      {t.kind === "moves" || t.kind === "whales" || t.kind === "teams" ? <Choose label="How far back" value={t.kind === "teams" && !t.back ? "7d" : spanOf(t)} options={SPANS} onPick={(k) => pick(SPAN_BACK[k])} /> : null}
+      {t.kind === "moves" || t.kind === "whales" || t.kind === "teams" ? <Choose label="How far back" value={t.kind === "teams" && !t.back ? "7d" : spanOf(t)} options={t.kind === "moves" ? SPANS.map((x) => ({ key: x.key, label: x.short })) : SPANS} onPick={(k) => pick(SPAN_BACK[k])} /> : null}
     </>
   );
+}
+
+/** The trades' and the whale moves' own name is the choice between the subnet on the chart and all of them. */
+function Scope({ t, desk }: Props) {
+  const row = rowOf(desk, t.n) ?? rowOf(desk, desk.on);
+  const [one, all] = t.kind === "tape" ? ["trades", "All trades"] : ["whales", TILES.moves.name];
+  if (!row) return <h2>{all}</h2>;
+  return <Choose name label="Which subnets" value={t.n ? "one" : "all"} options={[{ key: "one", label: `${row.name} ${one}` }, { key: "all", label: all }]} onPick={(k) => desk.set(t.id, k === "one" ? { go: true, n: row.n } : { go: undefined, n: undefined })} />;
 }
 
 const WHOSE = [
@@ -147,6 +166,7 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
       <NetMenu view={desk.view} n={t.n ?? 0} title={title} zero={t.kind === "chart"} onPick={(n) => desk.pick(t.id, n)}>
         {px !== null && !said ? <span className="tm-px"><Tick value={tao ? usd : now!.px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
       </NetMenu>
+      {row && t.kind === "chart" ? <LinkIcons links={row.links} name={row.name} /> : null}
       {row && said ? <Faces t={t} desk={desk} /> : null}
     </>
   );
@@ -166,11 +186,14 @@ const Holders = ({ n, desk }: { n: number; desk: Desk }) => <Ten key={n} bare n=
 export function TileBody({ t, desk }: Props) {
   const { view, whales, narrow } = desk;
   if (t.kind === "chart") return <ChartTile t={t} desk={desk} />;
+  if (t.kind === "board") return <Board t={t} desk={desk} />;
+  if (t.kind === "swap") return <Swap name={rowOf(desk, desk.on)?.name ?? "subnets"} />;
+  if (t.kind === "signals") return <Signals {...desk.signals} rows={narrow ? 15 : 40} />;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
   if (t.kind === "holders") return t.n ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">Tap a subnet to see who owns it.</p>;
-  if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.trade} />;
-  if (t.kind === "news") return <News key={t.n ?? 0} view={view} whales={whales} fresh={desk.trend.data?.fresh} {...desk.news} n={t.n} stars={t.stars} posts={desk.told} rows={narrow ? 15 : 40} onNet={desk.trade} onStars={desk.stars} />;
+  if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.focus} />;
+  if (t.kind === "news") return <News key={t.n ?? 0} view={view} whales={whales} fresh={desk.trend.data?.fresh} {...desk.news} n={t.n} stars={t.stars} posts={desk.told} quiet={desk.posted} rows={narrow ? 15 : 40} onNet={desk.focus} onStars={desk.stars} />;
   if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return t.n ? <NetTrades view={whales} n={t.n} min={t.min} rows={narrow ? 30 : 60} onWallet={desk.wallet} /> : <Tape view={whales} rows={narrow ? 12 : 60} onNet={desk.focus} />;
@@ -185,6 +208,27 @@ export function TileBody({ t, desk }: Props) {
 }
 
 // ---------- a chart
+
+/** Over the chart, two rows of six: the market, then what the score goes by (Jesus, Dec 30, 2026: "the important scoring notes u can have where it says market cap, etc. up there"). */
+const STRIP: readonly (ColKey | "liquid" | "own" | "top10")[] = ["cap", "vol", "liquid", "own", "top10", "score", "revenue", "inflation", "team", "holders", "pool", "removal"];
+const STRIP_WORDS = { liquid: ["Liquidity", "The TAO in its pool"], own: ["Holders", "Wallets with at least one of its tokens"], top10: ["Top 10 hold", "The ten biggest wallets\u2019 part of all its tokens"] } as const;
+function Strip({ row, desk }: { row: TermRow; desk: Desk }) {
+  const { live, usd, unit } = useNows(desk.view);
+  const now = live(row);
+  const said = (key: (typeof STRIP)[number]) => {
+    if (key === "liquid") return amountText(unit === "usd" ? row.pool * usd! : row.pool, unit).replace(" TAO", "");
+    if (key === "own" || key === "top10") return row.own === null ? <i className="tm-none">Not known</i> : key === "own" ? row.own[0].toLocaleString("en-US") : `${Math.round(row.own[1] * 100)}%`;
+    return <Cell r={row} col={key} now={now} view={desk.view} />;
+  };
+  return (
+    <dl className="tm-strip">
+      {STRIP.map((key) => {
+        const [word, title] = key === "liquid" || key === "own" || key === "top10" ? STRIP_WORDS[key] : [colOf(key).short, colOf(key).label];
+        return <div key={key}><dt title={title}>{word}</dt><dd>{said(key)}</dd></div>;
+      })}
+    </dl>
+  );
+}
 
 const NO_LEAD: readonly number[] = [];
 const NO_INDS: readonly IndKey[] = [];
@@ -203,12 +247,14 @@ function ChartTile({ t, desk }: Props) {
   const p = (v: number) => priceText(v, unit, true);
   useKeepTrades(desk.view, desk.whales.codes, n > 0);
   const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);
-  const marks = useMarks(n, about);
+  const { trades, b } = useMarks(n, about, { now: n === 0 ? 1 : now, usd, unit });
   const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: (!trip.whole && got?.lead?.[unit][trip.key]) || NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p });
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
   if (!trip.ranges.length) return <p className="tm-note">Too new for a chart. It needs a few more hours of prices.</p>;
   return (
+    <>
+    {row ? <Strip row={row} desk={desk} /> : null}
     <CandleView
       key={`${n}${unit}`}
       name={titleOf(t, desk)}
@@ -220,13 +266,16 @@ function ChartTile({ t, desk }: Props) {
       p={p}
       full={(v) => priceText(v, unit)}
       amount={(v) => amountText(v, unit)}
-      aside={aside}
+      aside={<>{desk.narrow || usd === null ? null : <Pick label="Prices in" value={chosen} options={UNITS} onPick={setUnit} />}{aside}</>}
       tools={tools}
       roam={trip.roam}
-      marks={marks}
+      frames
+      marks={trades}
+      card={(on, x, low) => <MarkCard one on={on.map((i) => trades[i])} x={x} low={low} b={b} />}
     >
       {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The older prices didn\u2019t load. Trying again." : "Reading the prices"}</p>}
     </CandleView>
+    </>
   );
 }
 
@@ -237,11 +286,11 @@ function PairsTile({ t, desk }: Props) {
   const { cut } = t;
   const keep = useMemo(() => cut && ((r: TrendRow, now: Pick<Live, "px" | "usd">) => keeps(r, cut, now)), [cut]);
   if (!data) return <p className="tm-note">{failed ? "The chain didn\u2019t answer. Trying again." : "Reading the chain"}</p>;
-  if (t.kind === "fresh") return <NewList page={data} base={desk.base} onLook={desk.trade} />;
+  if (t.kind === "fresh") return <NewList page={data} base={desk.base} onLook={desk.focus} />;
   return (
     <>
       <CutLine t={t} desk={desk} left={data.rows.filter((r) => keeps(r, t.cut, { px: r.px, usd: data.taoUsd })).length} of={data.rows.length} />
-      <HotList page={data} base={desk.base} onLook={desk.trade} keep={keep} />
+      <HotList page={data} base={desk.base} onLook={desk.focus} keep={keep} />
     </>
   );
 }
@@ -374,7 +423,7 @@ function StatsTile({ t, desk }: Props) {
         {STAT_COLS.map((c) => <div key={c}><dt title={colOf(c).label}>{colOf(c).short}</dt><dd><Cell r={row} col={c} now={now} view={view} gone="Not known" /></dd></div>)}
       </dl>
       {/* its candles fill the room a tall tile has left, where no chart of it stands beside it (terminal.css) */}
-      {said || desk.narrow || now.px === null ? null : <Candles key={row.n} bare first="90d" n={row.n} name={row.name} now={now.unit === "usd" ? now.px * now.usd! : now.px} unit={now.unit} from={view.at} prices={desk.whales.price} />}
+      {said || desk.narrow || now.px === null ? null : <Candles key={row.n} bare first="90d" n={row.n} name={row.name} now={now.unit === "usd" ? now.px * now.usd! : now.px} unit={now.unit} usd={view.taoUsd} from={view.at} prices={desk.whales.price} />}
     </div>
   );
 }

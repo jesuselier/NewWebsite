@@ -164,15 +164,18 @@ export function newsView(book: NewsBook, faces: Faces): NewsView {
   return { at: book.at, posts: posts.map(({ id, by, at, text, links }) => ({ id, by, at, text, ...(links ? { links } : {}) })), who };
 }
 
-/** X is asked at most this often while a member has the news open. */
-export const NEWS_MS = 180_000;
-const SOON_MS = 15_000;
+/** What is told in Discord's #subnet-feed: the posts of the past three hours, the oldest first. Older ones are no news there. */
+const FEED_MS = 3 * 3600_000;
+export const feedOf = (posts: readonly NewsPost[], now: number): NewsPost[] => posts.filter((p) => now - p.at < FEED_MS).reverse();
+/** One post there: whose it is, and the way to it on X, of which Discord itself makes the words, the picture and the video. */
+export const feedText = (post: Pick<NewsPost, "id" | "by">, handle: string, nets: readonly (readonly [n: number, name: string])[]): string =>
+  `${nets.map(([n, name]) => `**${name.replace(/[*_~`|\\<>@]/g, "")}**${n ? ` SN${n}` : ""}`).join(", ")}\n${postUrl(handle, post.id)}`;
+
+/** X is asked this often while a member has the news open (Jesus, Dec 30, 2026: "ideally we get the posts as they go live"):
+ * its search knows a post some 12 seconds after it was made, and an answer without one costs nothing. */
+export const NEWS_MS = 20_000;
 /** Without X there is less to wait for: the big trades come from the chain itself. */
 export const SLOW_MS = 600_000;
-/** When a browser looks again after an answer this old: when X can be asked again, which its question then brings about. The
- * newer one is there a moment after that, so it looks twice more, soon; then X is not answering, and there is no hurry. */
-export const nextNews = (age: number, tries: number): { wait: number; tries: number } =>
-  age < NEWS_MS ? { wait: Math.min(NEWS_MS, Math.max(SOON_MS, NEWS_MS - age + 1_000)), tries: 0 } : tries < 2 ? { wait: SOON_MS, tries: tries + 1 } : { wait: NEWS_MS, tries: 0 };
 
 export const faceUrl = (pic: string): string => `https://pbs.twimg.com/profile_images/${pic.replace(/_normal(?=\.\w+$)/, "_bigger")}`;
 export const accountUrl = (handle: string): string => `https://x.com/${handle}`;

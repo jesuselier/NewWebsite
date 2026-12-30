@@ -9142,3 +9142,25 @@ Jesus: "for port maybe we should have the logo of the coin you bought and at wha
 Jesus: "If I'm on radar and I click on a trending subnet it should take me to it on the trader tab". So do the new subnets, Activity and the news, on every screen without a chart; on a phone the chart's tab opens. Whales keeps its quick card.
 
 "also the chart seems to be spazzing out or something": the candles of the Long term rating are shown by their tile's height, so the browser hid and showed them again at every price and every move of the mouse, and their fade-in began anew each time, some 20 times in ten seconds. They have no fade-in now (`terminal.css`); measured 0 times. No other chart did it.
+
+## Dec 30, 2026: The Terminal is one screen
+
+Jesus, with a picture of FOMO's terminal: "Trader terminal should also look like this [...] the idea is the same / U can have live trades under the trader section / about btc can be whale moves / your position can be portfolio, what you have open / and buy/sell you can have a "coming soon" teaser", "u should be able to choose between trending, most holders, top subnets there", "the important scoring notes u can have where it says market cap, etc. up there", and "the tabs on terminal seem to repeat themselves?".
+
+- The five screens and their row of tabs are gone. One screen: the subnets on the left (Trending, Holders, Top, starred; `Board.tsx`), the chart with twelve numbers over it, its trades beside it, whale moves, the portfolio, its holders, News, Signals, and a picture of Buy and Sell (`Swap.tsx`, "Coming soon", nothing to press). A tap on any subnet anywhere brings it to the chart, and the trades and holders along.
+- What somebody had arranged on the old Trader screen is kept: Add a tile, Back to my old layout (`terminal.ts` fromFive). Wallets and subnets typed into the other screens moved into the Portfolio and the stars.
+- A tile's own two buttons drop from under its title bar. They lay over what is on its right side ("$100+", "24H", "All subnets"), which a mouse could not reach.
+
+The chart: "having the chart w/ volume, the little line dragging across current price", "price in $ and price in TAO", "people can change time frames on that 30m there instead of it showing the different time frames", "the socials for the project attached should be next to it", "the little white dot on the current price isn't useful". Volume bars, a line at the price now with its number, `$ | TAO`, one button for the time frame, the links beside the name, no dot.
+
+"the buys should be big B's that are green circle and sells big S's that have red circle like this with buy amount and price" (`TradeMark.tsx`, `MarkCard.tsx`): on the Portfolio's line and on every candle chart of a member's own coin.
+
+Optia (SN47) is called Fuse now: name, site, X account and logo.
+
+## Dec 30, 2026: Posts as they go live, his signals, and #subnet-feed
+
+"ideally we get the posts as they go live": X is asked every 20 seconds while a member has the Terminal open (`sources-news.ts`). Its search knows a post some 12 seconds after it was made, an answer without one costs nothing, and a post is paid for once ($0.005), so this costs no more than every three minutes did. A round without a post takes two store commands. A browser says which answer it has and gets 204 when there is no other (`sameAnswer.ts`, `answer.ts`). "add const_reborn" and "opentensor": Bittensor's own accounts, as subnet 0's (`subnetX.ts` BITTENSOR_X).
+
+"there should be a spot there where they can get alerts from my signals tab on discord automatically sent there once I publish them", "it should publish bittensor feed too there": the Signals tile (`signals.ts`, `sources-signals.ts`) reads #jms-signals and #bittensor-feed with the same bot, as often. Everything posted in #jms-signals shows, for members only; its pictures come through our own route. The bot needs View Channel and Read Message History there.
+
+"maybe we can have a channel that feeds to x data to it as well / like a subnet feed" / "throw it here": the same posts go to Discord's #subnet-feed (`sources-feed.ts`), one message each: the subnet and the link, of which Discord makes the words and the picture itself. No more is asked of X for it. `.github/workflows/subnet-feed.yml` has the site look every five minutes when no member is there. The live site only. The bot needs View Channel, Send Messages and Embed Links there. `api/hub/news/tick` says how it goes: `feed` is "on", "refused" (no way in) or "off".

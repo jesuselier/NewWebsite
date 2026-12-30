@@ -17,7 +17,7 @@ import pastIndex from "./pastIndex.json";
 import { packSince, type Since } from "./pastChart";
 import { CANDLE_RANGES, closesBefore, DAY, dayShape, HOUR, inUsd, openAt, taoAt, type Point, type TaoRate } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
-import { factsOf, type Fact } from "./subnetFacts";
+import { factsOf, type Fact, type HolderRow } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
 import type { WhaleView, Who } from "./whales";
 import type { NameRow } from "./subnetNames";
@@ -32,7 +32,7 @@ import { trendMoves, type TrendReading } from "./trending";
 import { newest, type TrendPage, type TrendRow } from "./trendPage";
 import { repoOf, type CodeSeen } from "./codeFeed";
 import { flagsOf, linkRow, whaleSums } from "./glance";
-import { xHandle, xUrl } from "./subnetX";
+import { BITTENSOR_X, xHandle, xUrl } from "./subnetX";
 import { daysQuiet } from "./xPosts";
 import type { SubnetIdentity } from "./bittensorIdentity";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
@@ -75,13 +75,15 @@ export async function getRepos(): Promise<string[]> {
   return got ? got.rows.flatMap((r) => repoIn(linksOf(r, got.ids[r.netuid])) ?? []) : [];
 }
 
-/** Every subnet's X account, for the tick that asks when each last posted. */
-export async function getAccounts(): Promise<[n: number, handle: string][]> {
+/** Every subnet's X account, for the tick that asks when each last posted, and Bittensor's own as subnet 0's. */
+export async function getAccounts(): Promise<[n: number, handle: string, name: string][]> {
   const got = await read();
-  return got ? got.rows.flatMap((r): [number, string][] => {
+  if (!got) return [];
+  const teams = got.rows.flatMap((r): [number, string, string][] => {
     const handle = xHandle(r.netuid, r.registeredAt);
-    return handle ? [[r.netuid, handle]] : [];
-  }) : [];
+    return handle ? [[r.netuid, handle, nameOf(r)]] : [];
+  });
+  return [...BITTENSOR_X.map((handle): [number, string, string] => [0, handle, "Bittensor"]), ...teams];
 }
 
 const nameOf = (r: SubnetRow): string => storyOf(r.netuid, r.registeredAt)?.name ?? r.name;
@@ -410,9 +412,11 @@ function pricesAt(readings: readonly TrendReading[], steps: readonly number[]): 
   });
 }
 
+const ownOf = (h: HolderRow | undefined): [number, number] | null => (h && h[1] ? [h[1], h[2] > 0 ? Number((h[3] / h[2]).toPrecision(3)) : 0] : null);
+
 /** The members' terminal: every subnet's numbers in one list, and TAO's own weeks and months. No reading of its own. */
 export const getTerminal = cache(async (): Promise<TermView | null> => {
-  const [got, scores, recent, days, price, snap, raw] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice(), getBittensor(), getScoreRaw()]);
+  const [got, scores, recent, days, price, snap, raw, held] = await Promise.all([read(), getScores(), getSubnetRecent(), getTaoDays(), getPrice(), getBittensor(), getScoreRaw(), getHolders()]);
   if (!got || !snap.ok) return null;
   const { rows, book, ids } = got;
   const { at, rate } = book;
@@ -421,6 +425,7 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
   const spans = [1, 7, 30, 90].map((d) => d * DAY);
   const five = (x: number | null) => (x === null ? null : Number(x.toPrecision(5)));
   const flows = recent.ok ? recent.data.flows : null;
+  const own = new Map(held.ok ? held.data.map((h) => [h[0], h]) : []);
   const { months, from } = monthsOf(days);
   return {
     at,
@@ -458,6 +463,9 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
           verdict: s?.verdict ?? null,
           ...(s?.verdict === "high" && s.why ? { why: s.why } : {}),
           marks: s ? MARKS.map((k) => { const p = s.parts[SCORE_PARTS.findIndex((x) => x.key === k)]; return { x: p.x === null ? null : Number(p.x.toPrecision(4)), ...(p.tone ? { tone: p.tone } : {}), text: p.w.map((w) => (typeof w === "string" ? w : "")).join("") }; }) : null,
+          pool: Math.round(r.poolTao),
+          own: ownOf(own.get(r.netuid)),
+          links: linkRow(linksOf(r, ids[r.netuid])),
         },
       ];
     }),
