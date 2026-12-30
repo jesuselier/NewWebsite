@@ -76,7 +76,7 @@ export default function VeniceHero({ view, now }: { view: VeniceView; now: Venic
           {now.on ? null : <span>{` · ${stamp(view.head.ts)}`}</span>}
         </p>
         <h1 className="gh-h1" id="venice-h1">
-          VVV burned by Venice AI
+          VVV Burned by Venice AI
         </h1>
         <p className="gh-n ve-n" ref={num} style={{ "--n": first.len } as CSSProperties}>
           <span className="gh-int" ref={int}>

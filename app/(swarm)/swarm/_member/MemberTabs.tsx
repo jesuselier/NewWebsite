@@ -10,7 +10,7 @@ export default function MemberTabs({ links, here }: { links: HubLinks; here: "po
     { key: "portfolio", label: "Portfolio", href: links.portfolio },
     { key: "hub", label: "Hub", href: links.hub },
     { key: "trending", label: "Trending", href: links.trending },
-    { key: "whales", label: "Whale watch", href: links.whales },
+    { key: "whales", label: "Whale Watch", href: links.whales },
     { key: "crypto", label: "Crypto", href: links.crypto },
     { key: "scores", label: "Scores", href: `${links.subnets}/scores` },
     { key: "affiliate", label: "Affiliate", href: links.affiliate },

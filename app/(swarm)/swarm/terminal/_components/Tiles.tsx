@@ -417,7 +417,7 @@ function StatsTile({ t, desk }: Props) {
     <div className="tm-stats">
       {faces}
       {row.score !== null && row.verdict ? (
-        <p className="tm-score" data-v={row.verdict}><b>{row.score}</b><span>{VERDICTS[row.verdict]}<i>{row.why ?? "Trade or hold score"}</i></span><a href={`${base}/${row.slug}`}>Open page</a></p>
+        <p className="tm-score" data-v={row.verdict}><b>{row.score}</b><span>{VERDICTS[row.verdict]}<i>{row.why ?? "Trade or Hold score"}</i></span><a href={`${base}/${row.slug}`}>Open page</a></p>
       ) : <p className="tm-score"><span>No score yet</span><a href={`${base}/${row.slug}`}>Open page</a></p>}
       <dl>
         {STAT_COLS.map((c) => <div key={c}><dt title={colOf(c).label}>{colOf(c).short}</dt><dd><Cell r={row} col={c} now={now} view={view} gone="Not known" /></dd></div>)}

@@ -76,7 +76,7 @@ export default function SmartPage() {
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd() }} />
         <section className="sm" aria-labelledby="smart-h1">
           <h1 className="sm-h1" id="smart-h1">
-            How smart is your bag?
+            How Smart Is Your Bag?
           </h1>
           <SmartGame open={smartOpen} />
           <noscript>

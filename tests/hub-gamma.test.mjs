@@ -267,7 +267,7 @@ test("the page: ISR at an hour, its own entries only, the share card in place, n
   const src = read("lib/hub/sources-gamma.ts");
   assert.ok(src.startsWith('import "server-only";'));
   assert.match(src, /\["hub-gamma-head-v1"\],\s*\{ revalidate: 3600, tags: \["hub-gamma"\] \}/);
-  assert.match(src, /\["hub-gamma-names-v1"\],\s*\{ revalidate: 21600,/);
+  assert.match(src, /\["hub-gamma-names-v2"\],\s*\{ revalidate: 21600,/);
   assert.match(src, /\["hub-gamma-day-v1"\],\s*\{ revalidate: false, tags: \["hub-gamma-day"\] \}/);
   // the committed days are the server's alone: no client file reaches them
   for (const f of SHOWN) assert.doesNotMatch(read(f), /gammaDaySeed|sources-gamma/, f);

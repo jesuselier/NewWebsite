@@ -19,10 +19,10 @@ import SiteFoot from "../../_member/SiteFoot";
 export default function Scores({ rows, through, taoUsd, links, at }: { rows: BoardRow[]; through: string; taoUsd: number | null; links: HubLinks; at: number }) {
   return (
     <div className="gam sn">
-      <GammaBarTop links={links} here="subnets" title="Trade or hold" />
+      <GammaBarTop links={links} here="subnets" title="Trade or Hold" />
       <main>
         <header className="sn-top sn-mb">
-          <h1>Trade or hold?</h1>
+          <h1>Trade or Hold?</h1>
           <p>Every Bittensor subnet, scored out of 100 on what matters if you hold its token for years.</p>
           <MemberTabs links={links} here="scores" />
           <SubnetTabs base={links.subnets} here="scores" member phone />

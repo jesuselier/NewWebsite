@@ -15,11 +15,13 @@ export const CONTACT_EMAIL = "JMCrypto@wealthgardenent.com";
 
 /**
  * `hub`, `burns` (Dec 17, 2026), `gamma` (Dec 21), `venice` (Venice AI's token burns, Dec 28), `smart` (the quiz, Dec 22), `tierlist` (Dec 24) and `subnets` (Dec 26):
- * the hub and its pages link to each other. Since Dec 28, 2026 `home` is the free price page and `hub` the members' hub
+ * the hub and its pages link to each other. `home` is the front page, which says what Swarm is (Dec 30, 2026: "Ultimate
+ * Bittensor Trading Terminal / something like that for base site"), `price` the free price page, the front page from Dec 28
+ * to 30 and at /bittensor since ("putting the price one on a side tab joinswarm.ai/bittensor"), and `hub` the members' hub
  * (Jesus: "just have the page be a general Bittensor price watch ... and the rest of the info gated into the swarm
  * subscription"); `whales`, `terminal`, `trending`, `portfolio`, `crypto` (the main coins, Dec 29) and `affiliate` (Dec 30) are the members' too. On joinswarm.ai they are /, /hub, /burns, /gamma, /venice, /smart, /tierlist and /subnets (host rewrites in next.config.ts), on previews their files' paths.
  */
-export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; home: string; hub: string; burns: string; gamma: string; venice: string; smart: string; tierlist: string; subnets: string; whales: string; terminal: string; trending: string; portfolio: string; crypto: string; affiliate: string };
+export type HubLinks = { join: string; terms: string; privacy: string; refunds: string; home: string; price: string; hub: string; burns: string; gamma: string; venice: string; smart: string; tierlist: string; subnets: string; whales: string; terminal: string; trending: string; portfolio: string; crypto: string; affiliate: string };
 
 export function hubLinks(env: string | undefined): HubLinks {
   if (env === "preview") {
@@ -28,7 +30,8 @@ export function hubLinks(env: string | undefined): HubLinks {
       terms: "/swarm-site/terms.html",
       privacy: "/swarm-site/privacy.html",
       refunds: "/swarm-site/refunds.html",
-      home: "/swarm/price",
+      home: "/swarm/front",
+      price: "/swarm/price",
       hub: "/swarm/hub",
       burns: "/swarm/burns",
       gamma: "/swarm/gamma",
@@ -44,7 +47,7 @@ export function hubLinks(env: string | undefined): HubLinks {
       affiliate: "/swarm/affiliate",
     };
   }
-  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", hub: "/hub", burns: "/burns", gamma: "/gamma", venice: "/venice", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending", portfolio: "/portfolio", crypto: "/crypto", affiliate: "/affiliate" };
+  return { join: "/join", terms: "/terms", privacy: "/privacy", refunds: "/refunds", home: "/", price: "/bittensor", hub: "/hub", burns: "/burns", gamma: "/gamma", venice: "/venice", smart: "/smart", tierlist: "/tierlist", subnets: "/subnets", whales: "/whales", terminal: "/terminal", trending: "/trending", portfolio: "/portfolio", crypto: "/crypto", affiliate: "/affiliate" };
 }
 
 /** Where "Sign in with Whop" starts, and the page it comes back to (lib/member). */

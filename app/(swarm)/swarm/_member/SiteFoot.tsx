@@ -11,9 +11,9 @@ import "./site.css";
  */
 export default function SiteFoot({ links, children }: { links: HubLinks; children?: ReactNode }) {
   const lists = [
-    { name: "Free", items: [["TAO price", links.home], ["TAO burns", links.burns], ["Gamma", links.gamma], ["Venice burns", links.venice], ["Subnets", links.subnets]] },
-    { name: "Members", items: [["Portfolio", links.portfolio], ["Swarm hub", links.hub], ["Trending", links.trending], ["Terminal", links.terminal], ["Whale watch", links.whales], ["Crypto", links.crypto], ["Affiliate", links.affiliate]] },
-    { name: "Fun corner", items: [["Tier list", links.tierlist], ["Quiz", links.smart]] },
+    { name: "Free", items: [["TAO Price", links.price], ["TAO Burns", links.burns], ["Gamma", links.gamma], ["Venice Burns", links.venice], ["Subnets", links.subnets]] },
+    { name: "Members", items: [["Portfolio", links.portfolio], ["Swarm Hub", links.hub], ["Trending", links.trending], ["Terminal", links.terminal], ["Whale Watch", links.whales], ["Crypto", links.crypto], ["Affiliate", links.affiliate]] },
+    { name: "Fun Corner", items: [["Tier List", links.tierlist], ["Quiz", links.smart]] },
   ] as const;
   return (
     <footer className="ftr">

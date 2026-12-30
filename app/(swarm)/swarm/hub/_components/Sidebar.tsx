@@ -24,7 +24,7 @@ function Socials() {
 
 /**
  * The sidebar at 1024px and wider, a sticky top bar below that (one element, two layouts).
- * - The sidebar: the logo (to the price page), the quick subnet search (QuickFind), the members' other pages, the free
+ * - The sidebar: the logo (to the front page), the quick subnet search (QuickFind), the members' other pages, the free
  *   pages two by two, Sign out, the fun corner (Jesus, Dec 28, 2026: the tier list is "just bloat on
  *   paid", "You can have a fun corner or something"; the quiz was already "on a smaller section") and the social links.
  * - The top bar: the logo's mark, the parts' switch and the search. Every other page is in the bar at the foot of the
@@ -46,13 +46,13 @@ export default function Sidebar({ links }: { links: HubLinks }) {
         <a href={links.portfolio}>Portfolio</a>
         <a href="#top" aria-current="page">Hub</a>
         <a href={links.trending}>Trending</a>
-        <a href={links.whales}>Whale watch</a>
+        <a href={links.whales}>Whale Watch</a>
         <a href={links.crypto}>Crypto</a>
-        <a href={`${links.subnets}/scores`}>Trade or hold</a>
+        <a href={`${links.subnets}/scores`}>Trade or Hold</a>
         <a href={links.affiliate}>Affiliate</a>
       </nav>
       <nav className="pg" aria-label="Swarm pages">
-        <a className="pg-price" href={links.home}>
+        <a className="pg-price" href={links.price}>
           Price
         </a>
         <a className="pg-burns" href={links.burns}>
@@ -68,9 +68,9 @@ export default function Sidebar({ links }: { links: HubLinks }) {
           Subnets
         </a>
       </nav>
-      <nav className="fun" aria-label="Fun corner">
-        <span>Fun corner</span>
-        <a href={links.tierlist}>Tier list</a>
+      <nav className="fun" aria-label="Fun Corner">
+        <span>Fun Corner</span>
+        <a href={links.tierlist}>Tier List</a>
         <a href={links.smart}>Quiz</a>
       </nav>
       <div className="side-soc">

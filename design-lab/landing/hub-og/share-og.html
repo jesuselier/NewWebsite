@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Swarm Data Hub share image (1200x630 source)</title>
-<!-- Source for public/brand/swarm/social/swarm-{hub,whales,terminal,trending,portfolio,crypto,scores,subnets}-share-1200x630.png: the share cards
+<!-- Source for public/brand/swarm/social/swarm-{front,hub,whales,terminal,trending,portfolio,crypto,scores,subnets}-share-1200x630.png: the share cards
      of the members' pages and of the subnet list (Dec 28, 2026: the hub is for members now, so its card may no longer say
      "Free crypto charts"). Rendered in Chrome by render.mjs at exactly 1200x630, device scale 1; ?card= picks the words
      from CARDS below. The site's own two fonts (Jesus, Dec 28, 2026: "Yes, new font everywhere"), ink ground, the official
@@ -35,16 +35,18 @@
 </div>
 <script>
   const CARDS = {
-    hub: { h: "Bittensor analytics", line: "Heatmaps, stake flow and shorts", who: "For Swarm members", url: "joinswarm.ai/hub" },
-    whales: { h: "Whale watch", line: "The biggest Bittensor wallets and every move over $100,000", who: "For Swarm members", url: "joinswarm.ai/whales" },
-    terminal: { h: "Bittensor terminal", line: "Build your own trading screen", who: "For Swarm members", url: "joinswarm.ai/terminal" },
-    portfolio: { h: "Your Bittensor portfolio", line: "What your wallet made or lost, with alerts on what you hold", who: "For Swarm members", url: "joinswarm.ai/portfolio" },
-    trending: { h: "Trending subnets", line: "What moved over 5% in an hour, and what is new", who: "For Swarm members", url: "joinswarm.ai/trending" },
-    crypto: { h: "Risk on or risk off?", line: "Momentum and trade or hold for the main coins", who: "For Swarm members", url: "joinswarm.ai/crypto" },
-    scores: { h: "Trade or hold?", line: "Every Bittensor subnet scored out of 100", who: "For Swarm members", url: "joinswarm.ai/subnets/scores" },
-    subnets: { h: "Bittensor subnets", line: "Prices, real charts and what each one does", who: "Free", url: "joinswarm.ai/subnets" },
+    front: { h: "The Ultimate Bittensor Trading Terminal", line: "Every subnet, whale and chart on one screen", who: "", url: "joinswarm.ai", size: 88 },
+    hub: { h: "Bittensor Analytics", line: "Heatmaps, stake flow and shorts", who: "For Swarm members", url: "joinswarm.ai/hub" },
+    whales: { h: "Whale Watch", line: "The biggest Bittensor wallets and every move over $100,000", who: "For Swarm members", url: "joinswarm.ai/whales" },
+    terminal: { h: "Bittensor Terminal", line: "Build your own trading screen", who: "For Swarm members", url: "joinswarm.ai/terminal" },
+    portfolio: { h: "Your Bittensor Portfolio", line: "What your wallet made or lost, with alerts on what you hold", who: "For Swarm members", url: "joinswarm.ai/portfolio" },
+    trending: { h: "Trending Subnets", line: "What moved over 5% in an hour, and what is new", who: "For Swarm members", url: "joinswarm.ai/trending" },
+    crypto: { h: "Risk On or Risk Off?", line: "Momentum and trade or hold for the main coins", who: "For Swarm members", url: "joinswarm.ai/crypto" },
+    scores: { h: "Trade or Hold?", line: "Every Bittensor subnet scored out of 100", who: "For Swarm members", url: "joinswarm.ai/subnets/scores" },
+    subnets: { h: "Bittensor Subnets", line: "Prices, real charts and what each one does", who: "Free", url: "joinswarm.ai/subnets" },
   };
   const words = CARDS[new URLSearchParams(location.search).get("card")] ?? CARDS.hub;
+  if (words.size) document.querySelector(".h").style.fontSize = `${words.size}px`;
   for (const k of ["h", "line", "who", "url"]) document.querySelector("." + k).textContent = words[k];
   // The kit's honeycomb: pointy-top hex outlines in #1C1C21 on the mark's own grid (cell radius 20u, columns 39u apart,
   // rows 33.775u apart, odd rows offset by half a column; the mark draws its lit cell and six #55555B neighbours).

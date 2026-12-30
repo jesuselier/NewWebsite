@@ -6,6 +6,7 @@
 // never fails the snapshot.
 // Pure: its only run-time import is the pure staking module (the tests load it with Node's type stripping).
 import { gammaOf, gateOf, lockCost, rolesOf, splitOf, type RoleSubnet } from "./staking.ts";
+import { spelled } from "./subnetPages.ts";
 import type { BittensorData, BittensorNetwork, BtRegistration, BtStaking, SubnetRow } from "./types";
 
 /** 1 TAO = 1e9 rao; alpha amounts use the same 1e9 base unit. */
@@ -338,7 +339,7 @@ export function buildBittensor(raw: RawChainSnapshot): { data: BittensorData; as
     });
     const fee = maps ? softBig(maps.feeRate) : null;
     const identity = d.subnet_identity as { subnet_name?: unknown } | undefined | null;
-    const name = cleanName(chainText(identity?.subnet_name) || chainText(d.subnet_name)) || `SN${n}`;
+    const name = spelled(n, cleanName(chainText(identity?.subnet_name) || chainText(d.subnet_name))) || `SN${n}`;
     rows.push({
       netuid: n,
       name,

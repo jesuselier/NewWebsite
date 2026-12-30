@@ -4,7 +4,7 @@ import { previewSwitch } from "@/lib/member/session";
 import "../../_member/member.css";
 
 /** The pitch page's revolving ring around a gold button (core-glow.css, ported in hub.css). */
-function Ring() {
+export function Ring() {
   return (
     <span className="ring" aria-hidden="true">
       <svg focusable="false">

@@ -104,7 +104,7 @@ export const COLS: readonly { key: ColKey; label: string; short: string; kind: C
   { key: "vol", label: "Volume, 24 hours", short: "Volume", kind: "amount" },
   { key: "in1", label: "Token inflows, 24 hours", short: "Inflow 24H", kind: "signed" },
   { key: "in7", label: "Token inflows, 7 days", short: "Inflow 7D", kind: "signed" },
-  { key: "score", label: "Trade or hold score", short: "Score", kind: "score" },
+  { key: "score", label: "Trade or Hold score", short: "Score", kind: "score" },
   { key: "revenue", label: "Revenue a year", short: "Revenue", kind: "mark" },
   { key: "inflation", label: "Inflation a year", short: "Inflation", kind: "mark" },
   { key: "team", label: "Team tokens locked", short: "Team lock", kind: "mark" },

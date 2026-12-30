@@ -2,9 +2,9 @@
     they were that day (Crypto: Dec 29), a name under each. Pictures only: nothing of today's numbers is on this page. */
 const REEL = [
   { file: "terminal", name: "Terminal" },
-  { file: "whales", name: "Whale watch" },
+  { file: "whales", name: "Whale Watch" },
   { file: "crypto", name: "Crypto momentum" },
-  { file: "scores", name: "Trade or hold scores" },
+  { file: "scores", name: "Trade or Hold scores" },
   { file: "heatmap", name: "Heatmaps" },
   { file: "compare", name: "Compare subnets" },
   { file: "flow", name: "Stake flow" },

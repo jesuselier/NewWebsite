@@ -14,7 +14,7 @@ import "../../_member/member.css";
  * in the bar, beside the logo's mark, as an app does (`title`, or the page's own), and not once more under it (tabbar.css).
  * `tabs`: what stands there instead of the pages (the Terminal's members' pages, so its tiles start higher). A server component.
  */
-const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale watch", crypto: "Crypto", affiliate: "Affiliate" } as const;
+const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale Watch", crypto: "Crypto", affiliate: "Affiliate" } as const;
 export default function GammaBarTop({ links, name, title, tabs, here = "gamma" }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
@@ -30,7 +30,7 @@ export default function GammaBarTop({ links, name, title, tabs, here = "gamma" }
         <nav className="ga-r" aria-label="Swarm">
           {name ? null : <Finder base={links.subnets} bar />}
           <a className="btn-out ga-back hub-go" href={links.hub}>
-            <span className="ga-l">Swarm hub</span>
+            <span className="ga-l">Swarm Hub</span>
             <span className="ga-s">Hub</span>
           </a>
           <a className="join-side ga-join" href={links.join} data-join="">

@@ -35,7 +35,7 @@ export default function TierList() {
   return (
     <>
       <section className="tl-top" aria-labelledby="tl-h1">
-        <h1 id="tl-h1">Crypto tier list</h1>
+        <h1 id="tl-h1">Crypto Tier List</h1>
         <p className="tl-sub">Tap a coin, then pick its tier.</p>
         <noscript>
           <p className="tl-sub">Turn on JavaScript to use it.</p>

@@ -24,7 +24,7 @@ export default function BurnsBar({ links }: { links: HubLinks }) {
         <nav className="bb-r" aria-label="Swarm">
           <Finder base={links.subnets} bar />
           <a className="btn-out bb-back hub-go" href={links.hub}>
-            <span className="bb-l">Swarm hub</span>
+            <span className="bb-l">Swarm Hub</span>
             <span className="bb-s">Hub</span>
           </a>
           <a className="join-side bb-join" href={links.join} data-join="">

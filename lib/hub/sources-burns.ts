@@ -13,6 +13,7 @@ import { POOL_TAX_START_META, POOL_TAX_START_POOLS } from "./poolTaxStart";
 import { BURNS_SEED } from "./burnsSeed";
 import { headKeys, headOf, issuanceCheck, type BurnsHead, type HeadFrom, type PoolTaxBySubnet } from "./burns";
 import { MAP, emissionKeys, netuidOf, readEmissions, type StorageSet } from "./burnsLive";
+import { spelled } from "./subnetPages";
 
 // The burns page's server data (joinswarm.ai/burns, Dec 17, 2026; design-lab/landing/HUB-NOTES.md "Dec 17, 2026: Burns
 // page"). The page (app/(swarm)/swarm/burns/page.tsx, revalidate 86400) reads only these, and Next lowers a page's
@@ -49,7 +50,7 @@ async function readBurnsHead(): Promise<BurnsHead> {
     const ids = buildIdentities(raw);
     names = new Map(
       raw.map((r) => {
-        return [r.netuid, { name: cleanName(chainText(r.fields.subnet_name)), logoV: logoOf(r.netuid, ids[String(r.netuid)]) ?? "" }];
+        return [r.netuid, { name: spelled(r.netuid, cleanName(chainText(r.fields.subnet_name))), logoV: logoOf(r.netuid, ids[String(r.netuid)]) ?? "" }];
       }),
     );
   } catch (error) {
@@ -58,7 +59,9 @@ async function readBurnsHead(): Promise<BurnsHead> {
   const seedNames = new Map(BURNS_SEED.subnets.map((s) => [s[0], { name: s[5], logoV: s[6] }]));
   const head = headOf(sets[0], netuids, (n) => {
     const own = names.get(n);
-    return own && own.name ? own : (seedNames.get(n) ?? { name: `SN${n}`, logoV: "" });
+    if (own && own.name) return own;
+    const seed = seedNames.get(n);
+    return seed ? { ...seed, name: spelled(n, seed.name) } : { name: `SN${n}`, logoV: "" };
   });
   head.emitted = (readEmissions(sets, netuids) ?? []).filter(([n]) => n !== 0).map(([n, rao]) => [n, String(rao)]);
   const off = issuanceCheck(head);

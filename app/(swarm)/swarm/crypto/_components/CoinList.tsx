@@ -12,7 +12,7 @@ import { CoinLogo, Momentum, Move, useCoinPrice } from "./bits";
 const SORTS: readonly { key: CoinSort; label: string; short?: string }[] = [
   { key: "size", label: "Largest" },
   { key: "mom", label: "Momentum" },
-  { key: "score", label: "Trade or hold", short: "Hold" },
+  { key: "score", label: "Trade or Hold", short: "Hold" },
 ];
 const FIRST = 20;
 
@@ -29,7 +29,7 @@ export default function CoinList({ view, onOpen }: { view: CoinsView; onOpen: (s
         <Pick label="Which first" value={by} options={SORTS} onPick={setBy} />
       </div>
       <div className="cy-cols" aria-hidden="true">
-        <span>Coin</span><span>Price</span><span>24 hours</span><span>7 days</span><span>30 days</span><span>Past month</span><span>Momentum</span><span>Market cap</span><span>Trade or hold</span>
+        <span>Coin</span><span>Price</span><span>24 hours</span><span>7 days</span><span>30 days</span><span>Past month</span><span>Momentum</span><span>Market cap</span><span>Trade or Hold</span>
       </div>
       <ul>
         {(all ? rows : rows.slice(0, FIRST)).map((r) => <li key={r.s}><Row r={r} px={price(r)} onOpen={onOpen} /></li>)}

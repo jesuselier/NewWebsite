@@ -14,7 +14,7 @@ export default function MembersOnly({ show, name, links, back, renderedAt }: { s
   const rows = ROWS[show];
   return (
     <section className="mo" aria-labelledby="mo-h">
-      <h2 id="mo-h"><i className="mo-lock" aria-hidden="true" />{name ? `The rest of ${name}` : "Inside Swarm"}</h2>
+      <h2 id="mo-h"><i className="mo-lock" aria-hidden="true" />{name ? `The rest of ${name}` : show === "front" ? "Also inside" : "Inside Swarm"}</h2>
       {tiles ? (
         <ul className="mo-tiles">
           {tiles.map((t) => (

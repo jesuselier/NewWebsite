@@ -35,7 +35,7 @@ export default function Trending({ links }: { links: HubLinks }) {
               <div><dt>Live trades</dt><dd>Every purchase and sale of a subnet&rsquo;s token, as its block arrives.</dd></div>
               <div><dt>New subnets</dt><dd>The latest ones registered on Bittensor, newest first. The change is over the past day, or since trading opened when it is younger.</dd></div>
               <div><dt>Candles</dt><dd>The past 24 hours, one candle an hour.</dd></div>
-              <div><dt>Score</dt><dd>Trade or hold, out of 100. 60 and over is a long-term hold, under 40 a trade.</dd></div>
+              <div><dt>Score</dt><dd>Trade or Hold, out of 100. 60 and over is a long-term hold, under 40 a trade.</dd></div>
             </dl>
           </details>
           <SiteFoot links={links}>

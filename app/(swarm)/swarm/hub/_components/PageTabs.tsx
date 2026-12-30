@@ -1,7 +1,7 @@
 import "../page-tabs.css";
 import type { HubLinks } from "@/lib/hub/links";
 
-export type SwarmTab = "price" | "burns" | "gamma" | "venice" | "tierlist" | "subnets";
+export type SwarmTab = "home" | "price" | "burns" | "gamma" | "venice" | "tierlist" | "subnets";
 
 /**
  * Burns and Gamma side by side in the bar of both pages (Dec 22, 2026, Jesus: "on the burn site at the top where it says
@@ -18,7 +18,7 @@ export default function PageTabs({ links, here }: { links: HubLinks; here: Swarm
       <a className="pt-term" href={links.terminal} aria-current={here === "terminal" ? "page" : undefined}>
         Terminal
       </a>
-      <a className="pt-price" href={links.home} aria-current={here === "price" ? "page" : undefined}>
+      <a className="pt-price" href={links.price} aria-current={here === "price" ? "page" : undefined}>
         Price
       </a>
       <a className="pt-burns" href={links.burns} aria-current={here === "burns" ? "page" : undefined}>
@@ -34,7 +34,7 @@ export default function PageTabs({ links, here }: { links: HubLinks; here: Swarm
         Subnets
       </a>
       <a className="pt-tiers" href={links.tierlist} aria-current={here === "tierlist" ? "page" : undefined}>
-        Tier list
+        Tier List
       </a>
     </nav>
   );

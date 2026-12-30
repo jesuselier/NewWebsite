@@ -22,7 +22,7 @@ export default function Whales({ links }: { links: HubLinks }) {
       <GammaBarTop links={links} here="whales" />
       <main>
         <header className="sn-top wh-hero">
-          <h1>Whale watch</h1>
+          <h1>Whale Watch</h1>
           <MemberTabs links={links} here="whales" />
         </header>
         <div className="sn-in">

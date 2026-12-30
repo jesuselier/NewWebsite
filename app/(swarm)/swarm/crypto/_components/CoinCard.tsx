@@ -60,8 +60,8 @@ export default function CoinCard({ row, at }: { row: CoinRow; at: number }) {
         </section>
       )}
       {row.score ? (
-        <section className="cy-part" aria-label="Trade or hold">
-          <h3>Trade or hold</h3>
+        <section className="cy-part" aria-label="Trade or Hold">
+          <h3>Trade or Hold</h3>
           <div className="cy-score"><Ring score={row.score.score} verdict={row.score.verdict} /><strong>{VERDICTS[row.score.verdict]}</strong></div>
           <ul className="cy-parts">
             {COIN_PARTS.map((p, i) => {

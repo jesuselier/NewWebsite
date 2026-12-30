@@ -80,7 +80,7 @@ export function SubnetCard({ n, row, view, base, onWhale, extra }: Props & { row
           <div><dt><Term label="Market cap">{NOTES.cap}</Term></dt><dd>{cap === null ? <i className="wh-flat">Not known</i> : amount(cap)}</dd></div>
           <div><dt><Term label="Volume, 24h">{NOTES.vol}</Term></dt><dd>{row.vol === null ? <i className="wh-flat">Not known</i> : amount(row.vol)}{row.busy === null ? null : <small>{usualWords(row.busy)}</small>}</dd></div>
           <div><dt><Term label="Inflows, 24h">{NOTES.in1}</Term></dt><dd><Change tao={row.in1} amount={amount} none="None" /></dd></div>
-          <div><dt><Term label="Trade or hold">{NOTES.score}</Term></dt><dd className="wh-score">{row.score !== null && row.verdict ? <><ScoreChip score={row.score} verdict={row.verdict} />{row.why ?? VERDICTS[row.verdict]}</> : <i className="wh-flat">No score yet</i>}</dd></div>
+          <div><dt><Term label="Trade or Hold">{NOTES.score}</Term></dt><dd className="wh-score">{row.score !== null && row.verdict ? <><ScoreChip score={row.score} verdict={row.verdict} />{row.why ?? VERDICTS[row.verdict]}</> : <i className="wh-flat">No score yet</i>}</dd></div>
           {extra?.cells}
         </dl>
       ) : null}
