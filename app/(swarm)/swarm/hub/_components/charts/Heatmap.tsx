@@ -312,10 +312,12 @@ export function openTable(from: HTMLElement | null) {
   const body = from ? from.closest(".c-body") : null;
   const details = body ? body.querySelector<HTMLDetailsElement>("details.tv") : null;
   if (!details) return;
-  details.open = true;
-  const wrap = details.querySelector<HTMLElement>(".tv-wrap");
-  if (wrap) wrap.focus();
-  if (typeof details.scrollIntoView === "function") details.scrollIntoView({ block: "nearest" });
+  // by its button, as a reader does: the table is made by that press (TableView.tsx), and is there at the next frame
+  if (!details.open) details.querySelector<HTMLElement>("summary")?.click();
+  requestAnimationFrame(() => {
+    details.querySelector<HTMLElement>(".tv-wrap")?.focus();
+    details.scrollIntoView({ block: "nearest" });
+  });
 }
 
 /** A Top mover's chip; it updates live, so its number keeps the width of "+000.0%" (StatDelta.room). */

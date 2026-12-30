@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, memo, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
+import { Fragment, memo, startTransition, useCallback, useDeferredValue, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from "react";
 import type { AnchorTimes, RecentKey } from "@/lib/hub/bittensorRecent";
 import {
   MONTH_COLS,
@@ -44,6 +44,7 @@ import ScreenerLogo from "./ScreenerLogo";
 import SubnetDetail, { type Daily, type TaoUsd } from "./SubnetDetail";
 import { setOpenCost } from "./costStore";
 import { goFind, landRow, markRow, onQuickGo, publishQuickRows, type QuickGo } from "./quickFindStore";
+import { whenIdle } from "./whenIdle";
 
 /**
  * The 5-minute archive read behind 1H, 4H and 1D: its head block's time, and each anchor's block and time; and the
@@ -72,7 +73,7 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * Below a 600 px panel (phones) it shows Cap #, Subnet, Price and one more column (data-phone: the sorted one when it is
  * a change, emission share, volume, Vol/Cap, liquidity or Root Prop, else 1D), so a change (the sorted one, or 1D) is
  * always on screen. The top 10 by the chosen sort and direction first, at every width, the rest with "Show all" (Dec 16,
- * 2026; 30 before); without JavaScript every row shows in the default order.
+ * 2026; 30 before), which are the ones that come with the page (Dec 30, 2026).
  * 1H, 4H, 1D, Vol 24H, Vol/Cap and Root Prop read n/a only when the server has no archive read for them at all, 1W, 1M
  * and Last 7 days only without the 30-day history: an old read still shows its numbers (the age of data never hides a
  * column). The change headers' hover titles name their comparison block and its time.
@@ -90,7 +91,7 @@ export type MonthAnchors = { w1: { block: number; ts: number } | null; m1: { blo
  * row, after the τ or $ switch in the markup and on screen alike (its own full-width line under 1,024 px, right of the
  * switch in the panel's header from 1,024 px). While it has text, every subnet that matches (its number, or part of its
  * name: bittensorScreener.ts screenerFold) shows in the current order, the fold and its button set aside; one line says
- * when none does, and a polite live region gives the count. Every row stays mounted: a search hides the others with a
+ * when none does, and a polite live region gives the count. Every row stays mounted once made: a search hides the others with a
  * class, as the fold does, so an open detail keeps its range and a logo its state, and each row is memoized, so a key
  * press redraws only the rows whose class changes (the filter runs on a deferred copy of the text). An open detail shows
  * only with its row. Clearing it (its clear button, Escape or deleting the text) brings back the fold as it was. Hidden
@@ -177,6 +178,9 @@ export default function ScreenerTable({
   // keep them from then on (Dec 30, 2026: on a phone the button took half a second to answer)
   const [more, setMore] = useState(false);
   const weeks = useDeferredValue(more);
+  // the rows behind "Show all" are not in the page: they are made in the browser's spare time, or when they are asked for
+  const [rest, setRest] = useState(false);
+  useEffect(() => whenIdle(() => startTransition(() => setRest(true))), []);
   // the search field's text (empty on the server and at hydration); while it has any, the matches replace the fold
   const [find, setFind] = useState("");
   const findRef = useRef<HTMLInputElement>(null);
@@ -399,6 +403,7 @@ export default function ScreenerTable({
           </thead>
           <tbody>
             {sorted.map((r, i) => {
+              if (!rest && !all && fold[i]) return null;
               const open = openId === r.netuid;
               return (
                 <Row

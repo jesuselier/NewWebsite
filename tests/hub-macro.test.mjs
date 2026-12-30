@@ -207,5 +207,7 @@ test("its place (Jesus, Dec 21, 2026: 'put us macro under the crypto bubbles'): 
     assert.equal(html.split(x).length, 2, `${x} once`);
     return html.indexOf(x);
   };
-  assert.ok(at('id="crypto-heatmap"') < at('id="mv-down-t"') && at('id="mv-down-t"') < at('id="mac-t"') && at('id="mac-t"') < at('id="exchanges"'));
+  assert.ok(at('id="crypto-heatmap"') < at('id="exchanges"'));
+  // the inside of a panel is made in the browser (panelOpen.ts, Dec 30, 2026): the lists and the calendar come with theirs
+  for (const x of ['id="mv-down-t"', 'id="mac-t"']) assert.ok(!html.includes(x), x);
 });

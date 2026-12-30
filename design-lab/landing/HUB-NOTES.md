@@ -9273,3 +9273,24 @@ Jesus: "the join swarm button should just take them straight to the whop". Every
 /swarm/api/join, which sends the visitor on to Swarm's page on Whop (`lib/hub/joinWhop.ts`): the early bird until Jan 1, 2027,
 12:00 AM ET, Swarm Monthly from then on. ?a= and utm_* come along. The CDN keeps the answer for up to an hour, never past
 that instant. The pitch page, /join, and the checkout on it are as they were; members' affiliate links still open it.
+
+## Dec 30, 2026: Members' pages load crisp
+
+Jesus: "optimize the website as a whole, make sure loading times are crisp for members". Measured on a production build, a
+440 by 956 phone with the processor slowed 4 times, 10 Mbps, 60 ms: lab numbers, no real iPhone.
+
+- The Hub sent all 17 panels whole, with a closed table behind every chart and 146 rows of the screener: 1.65 MB of HTML,
+  25,000 elements. It sends the screener's first 10 rows and the other panels' titles now (554 KB, 153 KB on the wire); first
+  paint 0.77 to 0.53 s, ready 2.8 to 2.0 s, the time a tap can be held up from 0.45 s to under 0.3 s. On a computer it is ready in 0.6 s, from 1.2 s. The rest is made while the browser is idle:
+  - `panelOpen.ts` and React's `Activity` in PanelShell.tsx: a panel's inside is left out of the HTML, made in the background, and
+    its effects run from the first time it is on screen. So nothing another panel needs may hang on an effect in a panel. The
+    screener is always open for that reason: the bar's search takes its list from it.
+  - `charts/TableView.tsx`: the table is made by the press of its button. Code that opens it presses the button (Heatmap.tsx
+    openTable), it never sets `open`.
+  - `whenIdle.ts`: the screener's other rows, once the page has loaded; "Show all" and the search bring them at once.
+- The members' Hub without JavaScript now shows the screener's first 10 rows and the other panels' titles only. Numbers stay in the server's
+  HTML on the free pages.
+- Tabs (`Opening.tsx`): the tapped tab is the open one at once, on every page, and its page is asked for when a mouse rests on
+  it, on a phone as the finger lands (Chrome and Edge; Safari does nothing). Prefetched, never prerendered: that would run the page.
+- From tab to tab with the app already on the phone: painted in 0.2 to 0.4 s, the numbers there by 0.2 to 0.4 s, on that same
+  slowed phone.

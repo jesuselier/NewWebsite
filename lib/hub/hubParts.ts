@@ -73,7 +73,8 @@ export const PART_OF: Readonly<Record<string, PartKey>> = Object.fromEntries(Obj
 /**
  * Run at the page's start, before anything is drawn: the panel the address names and its part (html[data-panel],
  * html[data-seg]), and from then on the one a link is about, shown before the browser looks for it. That panel is the only
- * one on screen (parts.css), so the change is never animated. Without JavaScript every panel shows, one under the other.
+ * one on screen (parts.css), so the change is never animated. Without JavaScript the
+ * screener's first rows show, and every other panel's title under them (panelOpen.ts).
  */
 export function partsScript(): string {
   return `(function(d){var m=${JSON.stringify(PANEL_OF)},r=${JSON.stringify(PART_AT)},s=function(h){var x=m[h.slice(1)||"top"],n=x&&x!==d.dataset.panel;if(n){d.dataset.panel=x;d.dataset.seg=r[x];d.style.scrollBehavior="auto";setTimeout(function(){d.style.scrollBehavior=""},200)}return n};s("");s(location.hash);addEventListener("click",function(e){var a=e.target.closest&&e.target.closest('a[href^="#"]');if(a)s(a.getAttribute("href"))},true);addEventListener("hashchange",function(){var e=s(location.hash)&&document.getElementById(location.hash.slice(1)||"top");if(e)e.scrollIntoView()})})(document.documentElement)`;
