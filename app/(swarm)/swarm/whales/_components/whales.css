@@ -86,6 +86,8 @@
 .wh-star { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
 .wh-star path { fill: none; stroke: var(--swarm-text-muted); stroke-width: 1.5; stroke-linejoin: round; }
 .wh-star[aria-pressed="true"] path { fill: var(--on); stroke: var(--on); }
+.wh-star .al-i { color: var(--swarm-text-muted); } .wh-star .al-i path { stroke: currentColor; stroke-width: 1.8; } .wh-star:is([data-has], [data-on]) .al-i { color: var(--on); } .wh-star:is([data-has], [data-on]) .al-i path { fill: currentColor; }
+.wh-acts { display: flex; flex: none; gap: 4px; }
 @media (hover: hover) { .wh-star:hover { background: var(--ctl); } }
 
 /* ---------- the live tape ---------- */

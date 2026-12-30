@@ -1,18 +1,19 @@
 import type { NextRequest } from "next/server";
+import { wantsIn } from "@/lib/hub/alerts";
 import { dropDevice, keepDevice, pushKey } from "@/lib/hub/bagAlerts";
 import { endpointIn, subIn } from "@/lib/hub/webPush";
 import { isMember } from "@/lib/member/request";
 
-// A member's device turns its Portfolio alerts on (POST: where they go, and for which coins) and off (DELETE), Dec 28, 2026.
-// GET: the site's public key, which a browser needs before it may subscribe. Only the coins' numbers come here: never an
-// address or an amount. Turning off asks for no membership, so someone who left can still do it.
+// A member's device turns its alerts on (POST: where they go, for which coins, whether it wants the signals, and the prices
+// it set, Dec 30, 2026) and off (DELETE), Dec 28, 2026. A POST is answered with the prices that were reached since.
+// GET: the site's public key, which a browser needs before it may subscribe. Only the coins' numbers and those prices come
+// here: never an address or an amount. Turning off asks for no membership, so someone who left can still do it.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 15;
 
 const HEAD = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
 const say = (body: object, status = 200): Response => Response.json(body, { status, headers: HEAD });
-const MOST_COINS = 200;
 
 async function bodyOf(request: NextRequest): Promise<Record<string, unknown> | null> {
   const text = await request.text();
@@ -46,9 +47,9 @@ export async function POST(request: NextRequest): Promise<Response> {
   return run(async () => {
     const got = await bodyOf(request);
     const sub = subIn(got?.sub);
-    const ns = Array.isArray(got?.ns) ? [...new Set(got.ns.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < 10_000))].slice(0, MOST_COINS) : [];
     if (!sub) return say({ error: "not a device" }, 400);
-    return (await keepDevice(sub, ns)) ? say({ on: true }) : say({ error: "off" }, 503);
+    const told = await keepDevice(sub, wantsIn(got));
+    return told ? say({ on: true, told }) : say({ error: "off" }, 503);
   });
 }
 

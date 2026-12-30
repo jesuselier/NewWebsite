@@ -10,6 +10,7 @@ import { amountText, priceText } from "@/lib/hub/subnetView";
 import type { TopTen } from "@/lib/hub/subnetWallets";
 import type { NetRow } from "@/lib/hub/terminal";
 import type { WhaleView } from "@/lib/hub/whales";
+import { LevelButton, LevelForm } from "../../_member/Alerts";
 import TopTenList from "../../_member/TopTenList";
 import { whileSeen } from "../../_member/whileSeen";
 import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
@@ -56,11 +57,16 @@ export type Extra = { links: ReactNode; cells: ReactNode; under: ReactNode };
 
 function Head({ n, view }: Pick<Props, "n" | "view">) {
   const net = view.nets[n];
+  const px = usePrices(view).price(n);
+  const [open, setOpen] = useState(false);
   return (
-    <header className="mw-top">
-      <Net n={n} nets={view.nets} size={48} />
-      {net ? <NetStar n={n} name={net.name} /> : null}
-    </header>
+    <>
+      <header className="mw-top">
+        <Net n={n} nets={view.nets} size={48} />
+        {net ? <span className="wh-acts"><LevelButton n={n} name={net.name} className="wh-star" open={open} onTap={() => setOpen(!open)} /><NetStar n={n} name={net.name} /></span> : null}
+      </header>
+      {net && open ? <LevelForm n={n} name={net.name} now={px && view.taoUsd !== null ? px * view.taoUsd : null} /> : null}
+    </>
   );
 }
 

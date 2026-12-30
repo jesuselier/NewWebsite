@@ -222,7 +222,7 @@ test("the day's top posts are told once, in #bittensor-feed, and X is asked once
 
 test("the tick says only how it went, and Vercel's clock asks for it every minute", () => {
   const route = read("app/(swarm)/swarm/api/hub/news/tick/route.ts");
-  assert.match(route, /Response\.json\(\{ last, news, feed: feedState\(\), day: dayState\(\), talk: talkState\(\) \}, \{ headers: HEAD \}\)/);
+  assert.match(route, /Response\.json\(\{ last, news, feed: feedState\(\), day: dayState\(\), talk: talkState\(\), phones: await phones \}, \{ headers: HEAD \}\)/);
   assert.doesNotMatch(route, /request|getNews/);
   // two commands of the store a minute, not five: this server's own copy of the accounts, and X not asked twice
   assert.match(route, /newsDue\(\) \? await accountsNow\(\)/);

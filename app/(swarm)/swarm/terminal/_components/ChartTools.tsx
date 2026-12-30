@@ -37,6 +37,8 @@ type Props = {
   inds: readonly IndKey[];
   onInds: (next: IndKey[]) => void;
   p: (v: number) => string;
+  /** A button of the tile's own, beside these two. */
+  more?: ReactNode;
 };
 
 /**
@@ -44,7 +46,7 @@ type Props = {
  * for their charts on the swarm terminal"). Hands CandleView its two buttons, what lies over the candles and the panels
  * under them. While Draw is on the chart belongs to the finger: a tool draws, and without one a line is picked and moved.
  */
-export function useChartTools({ n, unit, candles, row, from, lead, inds, onInds, p }: Props) {
+export function useChartTools({ n, unit, candles, row, from, lead, inds, onInds, p, more }: Props) {
   const key = bookKey(n, unit);
   const lines = useBook()[key] ?? NONE;
   const [draw, setDraw] = useState(false);
@@ -128,6 +130,7 @@ export function useChartTools({ n, unit, candles, row, from, lead, inds, onInds,
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 17l1-4L13.5 3.5l3 3L7 16z" /><path d="M11.5 5.5l3 3" /></svg>
         <span>Draw</span>
       </button>
+      {more}
       <Window open={menu} label="Indicators" at="indicators" onClose={() => setMenu(false)}>
         <header className="mw-top"><h2>Indicators</h2></header>
         {INDICATORS.map((x) => (

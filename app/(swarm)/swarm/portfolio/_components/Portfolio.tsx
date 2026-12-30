@@ -6,6 +6,7 @@ import { etClock, etDay, num } from "@/lib/hub/format";
 import type { TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
+import { AlertsBell } from "../../_member/Alerts";
 import Peek from "../../_member/Peek";
 import { useDesk } from "../../_member/useDesk";
 import Waiting from "../../_member/Waiting";
@@ -21,7 +22,6 @@ import Safe from "../../terminal/_components/Safe";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import Alerts from "./Alerts";
-import Bell from "./Bell";
 import First from "./First";
 import { useAny } from "./Tiles";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
@@ -121,7 +121,7 @@ function Side({ view, whales, ns, part, now, onLook }: Desk & { ns: readonly num
   const { data } = useDesk<TrendPage>("trending");
   return (
     <div className="pf-side">
-      <Bell ns={part ? null : ns} />
+      <AlertsBell className="pf-bell" coins={part ? null : ns} name={(n) => (n ? (view.rows.find((r) => r.n === n)?.name ?? `Subnet ${n}`) : "TAO")} />
       <Alerts page={data} view={view} whales={whales} ns={ns} now={now} onLook={onLook} />
     </div>
   );
