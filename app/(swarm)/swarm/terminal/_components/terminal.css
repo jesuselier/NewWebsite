@@ -446,6 +446,10 @@
 @container tile (max-width: 279px) { .tm-table :is(th, td):nth-child(n + 4) { display: none; } .tm-table :is(th, td):nth-child(3) { padding-right: 12px; }
   .tm-body .tr-in { grid-template-columns: minmax(0, 1fr) auto; } .tm-body .tr-in > span + span:not(.tr-so) { display: none; } .tm-body .tr-in > .tr-so { grid-column: 2; } }
 
+/* the bar of a small window: no room for its last tab, and while the tiles are arranged none for the other pages */
+@media (min-width: 1024px) and (max-width: 1119px) { .tmv .ga-bar .mb-tabs a:last-child { display: none; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .tmv .ga-bar:has(.tm-done) .mb-tabs a:not(.pt-term) { display: none; } }
+
 /* a small window: the narrow tiles are a quarter of it, not a sixth, and the chart is half */
 @media (min-width: 1024px) and (max-width: 1279px) { .tm-tile:is([data-kind="chart"], [data-kind="wallet"]):not([data-full]) { grid-column: span max(var(--w), 6); } .tm-tile[data-kind="news"]:not([data-full]) { grid-row: span min(var(--h), 6); }
   .tm-tile[data-slim]:not([data-full]) { grid-column: span 3; } .tm-tile[data-slim][data-kind="wallet"]:not([data-full]) { grid-row: span max(var(--h), 6); } }

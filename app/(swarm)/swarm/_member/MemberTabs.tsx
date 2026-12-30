@@ -2,7 +2,7 @@ import type { HubLinks } from "@/lib/hub/links";
 
 /**
  * The members' pages side by side (Dec 28, 2026). The Terminal has its own tab at the top of every page (PageTabs.tsx), so it
- * is not here once more; on the Terminal itself these stand in the bar, where it comes first and Affiliate has no room (Dec 30, 2026). A server
+ * is not here once more; on the Terminal itself these stand in the bar, where it comes first. A server
  * component of plain links.
  */
 export default function MemberTabs({ links, here }: { links: HubLinks; here: "portfolio" | "hub" | "trending" | "terminal" | "whales" | "scores" | "crypto" | "affiliate" }) {
@@ -18,7 +18,7 @@ export default function MemberTabs({ links, here }: { links: HubLinks; here: "po
   return (
     <nav className="sn-tabs mb-tabs" aria-label="Members' pages">
       {here === "terminal" ? <a className="pt-term" href={links.terminal} aria-current="page">Terminal</a> : null}
-      {tabs.filter((t) => here !== "terminal" || t.key !== "affiliate").map((t) => <a key={t.key} href={t.href} aria-current={t.key === here ? "page" : undefined}>{t.label}</a>)}
+      {tabs.map((t) => <a key={t.key} href={t.href} aria-current={t.key === here ? "page" : undefined}>{t.label}</a>)}
     </nav>
   );
 }

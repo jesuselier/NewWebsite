@@ -68,7 +68,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
           All subnets
         </a>
         <a className="tb-price" href={links.price}>
-          TAO price
+          TAO Price
         </a>
         <a className="tb-burns" href={links.burns}>
           Burns
