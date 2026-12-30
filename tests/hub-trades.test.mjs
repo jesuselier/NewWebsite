@@ -366,6 +366,12 @@ test("a fresh trade is a step, not a slope: buying makes nothing by itself", () 
 test("marks: a buy is a B in a green circle under its candle, a sell an S in a red one over it, and never on top of each other", () => {
   // the newest trade stands at the right edge, where a box without its own width shrinks to nothing
   assert.match(read("app/(swarm)/swarm/subnets/_components/subnets.css"), /\.td-at \{[^}]*width: max-content;/);
+  // a count in a column's style must never take the name of a colour: --up is the green of a buy (it drew them black)
+  const column = read("app/(swarm)/swarm/subnets/_components/TradeMark.tsx");
+  assert.match(column, /"--above": mid \? n \/ 2 : up, "--all": n/);
+  assert.ok(!/"--(?:up|dn|mid|ink|line|card|on)"/.test(column));
+  // on the line of what a wallet was worth the circles stand on the line itself (Jesus, Dec 30, 2026)
+  assert.match(read("app/(swarm)/swarm/portfolio/_components/WorthChart.tsx"), /<MarkStack [^>]*\bmid\b/);
   // "I just wanna see it if I put my mouse over the circle B/S": trades close to each other stand in one column with a
   // circle for each coin's buys and one for its sells, and every trade is behind one of them
   const [p, q, r, s, u] = [{ n: 4, buy: true, x: 10 }, { n: 8, buy: true, x: 11 }, { n: 4, buy: false, x: 11.5 }, { n: 4, buy: true, x: 20 }, { n: 4, buy: true, x: 10.5 }];

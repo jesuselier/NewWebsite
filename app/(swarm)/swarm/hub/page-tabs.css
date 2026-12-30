@@ -21,11 +21,20 @@
 .pt .pt-tiers[aria-current]::after { background: #A78BFA; }
 .pt .pt-subs[aria-current]::after { background: #35B4A7; }
 .pt a:focus-visible { outline-offset: -4px; }
+/* the Terminal, filled in: what a subscription is for (Dec 30, 2026) */
+.pt .pt-term, .mb-tabs .pt-term {
+  display: flex; flex: none; align-items: center; align-self: center; gap: 8px; height: 36px; margin-right: 8px; padding: 0 16px 0 12px; border-radius: 999px;
+  background: #F5F5F7; color: #0B0B0D; font: 600 15px/1 var(--swarm-font-body); text-decoration: none;
+}
+.pt .pt-term::before, .mb-tabs .pt-term::before { content: ""; display: block; flex: none; width: 18px; height: 18px; background: var(--term-mark) center / contain no-repeat; filter: none; opacity: 1; }
+.pt .pt-term::after { display: none; }
+@media (hover: hover) { .pt .pt-term:hover, .mb-tabs .pt-term:hover { background: #fff; color: #0B0B0D; } }
 /* the marks are quiet until their page is open or under the pointer, so the numbers are the color on the screen (Dec 29, 2026) */
 .pt a::before { filter: grayscale(1) brightness(1.3); opacity: .7; transition: filter .16s ease, opacity .16s ease; }
 .pt :is(a:hover, a:focus-visible, [aria-current])::before { filter: none; opacity: 1; }
-/* six words and no marks where the bar is short (Dec 28, 2026) */
-@media (max-width: 1199px) { .pt a { padding: 0 10px; } .pt a::before { display: none; } }
+/* words and no marks where the bar is short (Dec 28, 2026), and the shortest has no second way in for a visitor: the Terminal has the same door as the hub */
+@media (max-width: 1365px) { .pt a { padding: 0 10px; } .pt a:not(.pt-term)::before { display: none; } }
+@media (max-width: 1119px) { html:not([data-in]) .pt-bar .hub-go { display: none; } }
 
 /* signed in, the tier list is in the Fun corner (Jesus, Dec 28, 2026: "it's just bloat on paid") */
 html[data-in] .pt-tiers:not([aria-current]) { display: none; }

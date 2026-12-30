@@ -51,7 +51,7 @@ test("a new signal is lit for a while, for whoever comes a little later too, and
   const css = read("app/(swarm)/swarm/terminal/_components/terminal.css");
   assert.match(css, /\.ts li\[data-hot\] \{[^}]*background: color-mix\(in srgb, var\(--up\) 20%, transparent\); \}/);
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{ \.tm-tile:has\(\.ts li\[data-just\]\) \{ animation: ts-lit/);
-  assert.match(read("app/(swarm)/swarm/terminal/_components/Terminal.tsx"), /t\.kind === "signals" && t\.id !== on \? <Lit at=\{lit\} \/> : null/);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Terminal.tsx"), /t\.kind === "signals" && t\.id !== on && lit > seen \? <Lit at=\{lit\} \/> : null/, "and no more once the tab was open");
 });
 
 test("a picture is asked for from our own route: its Discord address stays on the server, and nothing else is ever opened", () => {

@@ -309,6 +309,11 @@ test("a subnet's page has its own account's last three posts, and asks X for not
   const route = read(`${W}api/hub/news/[n]/route.ts`);
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
   assert.doesNotMatch(route, /newsTick|newsDue/);
+  // a store that did not answer is not a team without posts: the page keeps the ones it came with
+  assert.match(route, /if \(!news\) return Response\.json\(\{ error: "not now" \}, \{ status: 503, headers: HEAD \}\);/);
+  assert.match(read("lib/hub/sources-news.ts"), /return now\?\.faces \? netNews\(now\.book, now\.faces, n\) : null;/);
+  // X counts a post once a UTC day, and so does the month's budget, however often the day's list is tried again
+  assert.match(read("lib/hub/sources-news.ts"), /\["SET", `news:likes:\$\{today\}`, 1, "NX", "EX", 90_000\]\]\);\s*if \(first === "OK"\) await storeRun\(\[\["HINCRBY", STATE, month\(\), again\]\]\);/);
   const pages = read("lib/hub/sources-subnet-pages.ts");
   assert.doesNotMatch(pages.slice(pages.indexOf("export const getSubnetPage"), pages.indexOf("export const getMemberSubnetPage")), /getNetNews/, "the free page holds none of it");
   assert.match(read(`${W}subnets/_views/SubnetOne.tsx`), /\{member \? <LatestNews n=\{view\.n\} first=\{member\.news\} \/> : null\}/);

@@ -71,7 +71,7 @@ const plain = (s: string): string => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">
 function shorter(s: string): string {
   if (s.length <= TEXT_MOST) return s;
   const cut = s.slice(0, TEXT_MOST);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), TEXT_MOST - 100)).trimEnd()}\u2026`;
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), TEXT_MOST - 100)).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}\u2026`;
 }
 
 /** One page of a search: its posts, the older versions of edited ones, and the next page. Throws when it is not such an answer. */
@@ -174,9 +174,10 @@ export function netNews(book: NewsBook, faces: Faces, n: number): NetNews {
 
 // ---------- what is told in Discord (sources-feed.ts)
 
-/** In #subnet-feed: the posts of the past hour, the oldest first, so the newest is the one at the bottom, where Discord
- * opens. Older ones are no news there (Jesus, Dec 30, 2026: "only put new ones"). */
-const FEED_MS = 3600_000;
+/** In #subnet-feed: what was not told yet, the oldest first, so the newest is the one at the bottom, where Discord opens.
+ * Older than this is no news there (Jesus, Dec 30, 2026: "only put new ones"); it is long enough for a night in which
+ * nobody had the site open and GitHub's clock came late. */
+const FEED_MS = 12 * 3600_000;
 export const feedOf = (posts: readonly NewsPost[], now: number): NewsPost[] => posts.filter((p) => now - p.at < FEED_MS).reverse();
 
 export type Nets = readonly (readonly [n: number, name: string])[];
@@ -186,7 +187,8 @@ export type Told = { content: string } | { embeds: [Card] };
 
 /** Words as Discord shows them: none of their signs makes them bold, a quote, a heading or a mention. */
 const calm = (s: string): string => s.replace(/[\\*_~`|[\]<>]/g, "\\$&").replace(/^(?=#{1,3} |-# )/gm, "\\");
-const cutTo = (s: string, most: number): string => (s.length <= most ? s : `${s.slice(0, Math.max(s.lastIndexOf(" ", most - 1), most - 60)).trimEnd()}\u2026`);
+/** Never through the middle of an emoji: Discord takes no half ones. */
+const cutTo = (s: string, most: number): string => (s.length <= most ? s : `${s.slice(0, Math.max(s.lastIndexOf(" ", most - 1), most - 60)).replace(/[\uD800-\uDBFF]$/, "").trimEnd()}\u2026`);
 const tag = (nets: Nets, bold: (s: string) => string): string => nets.map(([n, name]) => `${bold(name)}${n ? ` SN${n}` : ""}`).join(", ");
 /** A post's words, its links by where they go; the address of its own picture or video stays out, as it does on X. */
 function wordsOf(post: Pick<NewsPost, "text" | "links">, most: number, link: boolean): string {
@@ -209,13 +211,20 @@ export function feedText(post: Pick<NewsPost, "id" | "by" | "at" | "text" | "lin
 const DAY_TOP = 5;
 /** From this hour of the day on in New York. X counts a post once a UTC day, and here the day in UTC is still the same. */
 const DAY_HOUR = 18;
-/** The day it is there, "2026-12-30", once it is time for its top posts; null before. */
-export function dayDue(now: number): string | null {
-  const [day, hour] = new Date(now).toLocaleString("sv-SE", { timeZone: "America/New_York" }).split(" ");
-  return Number(hour.slice(0, 2)) >= DAY_HOUR ? day : null;
+/** Until this hour of the next day it can still be told, when nobody was there in the evening. */
+const LATE_HOUR = 12;
+/** The day in New York whose top posts are due, "2026-12-30", and up to when its posts count; null when none is. */
+export function dayDue(now: number): { day: string; until: number } | null {
+  const inNewYork = (t: number): string[] => new Date(t).toLocaleString("sv-SE", { timeZone: "America/New_York" }).split(" ");
+  const [day, clock] = inNewYork(now);
+  const [h, min] = clock.split(":").map(Number);
+  // from six to six however late it is told, so a post is in one day's list and never in two
+  const until = now - (((h + 24 - DAY_HOUR) % 24) * 60 + min) * 60_000;
+  if (h >= DAY_HOUR) return { day, until };
+  return h < LATE_HOUR ? { day: inNewYork(until)[0], until } : null;
 }
-/** The past day's posts, the ones to ask X about: a hundred at most, as many as it takes at once. */
-export const dayPosts = (posts: readonly NewsPost[], now: number): NewsPost[] => posts.filter((p) => now - p.at < DAY).slice(0, 100);
+/** That day's posts, the ones to ask X about: a hundred at most, as many as it takes at once. */
+export const dayPosts = (posts: readonly NewsPost[], until: number): NewsPost[] => posts.filter((p) => p.at <= until && until - p.at < DAY).slice(0, 100);
 /** How often each post was liked, from X's answer. Throws when it is not such an answer. */
 export function readLikes(json: unknown): Map<string, number> {
   const { data } = (json ?? {}) as { data?: unknown };

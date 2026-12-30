@@ -391,18 +391,18 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   const SW = HUB.replace(/hub\/$/, "");
   const src = read(`${SW}_member/TabBar.tsx`);
   assert.ok(!/use client/.test(src), "plain links and a native popover, no script");
-  // five places at most, Apple's own limit: a visitor's four and More, a member's five with the rest behind the button at the
-  // top (the look only: proxy.ts opens the members' pages)
-  assert.match(src, /\["out", \["price", "burns", "gamma", "subnets"\]\],\s*\["in", \["portfolio", "hub", "trending", "terminal", "whales"\]\],/);
+  // five places, Apple's own limit, the Terminal in the middle and filled in for everyone (Dec 30, 2026); the rest behind the
+  // button at the top (the look only: proxy.ts opens the members' pages)
+  assert.match(src, /\["out", \["price", "burns", "terminal", "gamma", "subnets"\]\],\s*\["in", \["portfolio", "hub", "terminal", "trending", "whales"\]\],/);
   // Venice's burns are in both lists (Dec 28, 2026): the bar has its five
   assert.equal(src.split('className="tb-venice" href={links.venice}').length, 3);
   assert.match(src, /aria-current=\{k === here \? "page" : undefined\}/);
-  assert.match(src, /className="tb-more" popoverTarget="tb-out"/);
-  assert.match(src, /export function MoreButton\(\) \{\s*return \(\s*<button type="button" className="tb-menu" popoverTarget="tb-in">/);
+  assert.match(src, /export function MoreButton\(\) \{\s*return \(\["out", "in"\] as const\)\.map\(\(who\) => \(\s*<button key=\{who\} type="button" className=\{`tb-menu tb-menu-\$\{who\}`\} popoverTarget=\{`tb-\$\{who\}`\}>/);
   for (const f of [`${HUB}_components/Sidebar.tsx`, `${SW}burns/_components/BurnsBar.tsx`, `${SW}gamma/_components/GammaBarTop.tsx`]) assert.equal(read(f).split("<MoreButton />").length, 2, f);
   assert.match(src, /<form action=\{SIGN_OUT\} method="post">/, "no link signs anyone out");
   const css = read(`${SW}_member/tabbar.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /html:not\(\[data-in\]\) \.tb-out, html\[data-in\] \.tb-in \{ display: grid; \}/);
+  assert.match(css, /html\[data-in\] \.tb-menu-out, html:not\(\[data-in\]\) \.tb-menu-in \{ display: none; \}/);
   // the page ends above it, on phones with a home bar too, and from 1,024 px there is none
   assert.match(css, /html:has\(\.tb\) \{ --tabbar: calc\(57px \+ env\(safe-area-inset-bottom, 0px\)\); \}\s*html:has\(\.tb\) body \{ padding-bottom: var\(--tabbar\); \}/);
   assert.match(css, /^html \{ --tabbar: 0px; \}$/m);
@@ -416,7 +416,7 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
 test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of those pages (Dec 22, 24, 26 and 28, 2026), the open one marked; the quiz keeps its name", () => {
   const tabs = read(`${HUB}_components/PageTabs.tsx`);
   // Price first since Dec 28, 2026 (Jesus: "just have the page be a general Bittensor price watch")
-  assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-price" href=\{links\.home\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
+  assert.match(tabs, /<nav className="pt" aria-label="Swarm pages">\s*<a className="pt-term" href=\{links\.terminal\} aria-current=\{here === "terminal" \? "page" : undefined\}>\s*Terminal\s*<\/a>\s*<a className="pt-price" href=\{links\.home\} aria-current=\{here === "price" \? "page" : undefined\}>\s*Price\s*<\/a>/);
   assert.match(tabs, /className="pt-burns" href=\{links\.burns\} aria-current=\{here === "burns" \? "page" : undefined\}>\s*Burns\s*<\/a>\s*<a className="pt-gamma" href=\{links\.gamma\} aria-current=\{here === "gamma" \? "page" : undefined\}>\s*Gamma\s*<\/a>\s*<a className="pt-venice" href=\{links\.venice\} aria-current=\{here === "venice" \? "page" : undefined\}>\s*Venice\s*<\/a>\s*<a className="pt-subs" href=\{links\.subnets\} aria-current=\{here === "subnets" \? "page" : undefined\}>\s*Subnets\s*<\/a>\s*<a className="pt-tiers" href=\{links\.tierlist\} aria-current=\{here === "tierlist" \? "page" : undefined\}>\s*Tier list\s*</);
   assert.ok(!/use client/.test(tabs), "plain links, no script");
   const SW = HUB.replace(/hub\/$/, "");
@@ -434,10 +434,15 @@ test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of tho
   assert.match(read(`${SW}terminal/_views/TerminalView.tsx`), /<GammaBarTop links=\{links\} here="terminal" tabs=\{<MemberTabs links=\{links\} here="terminal" \/>\} \/>/);
   assert.match(read(`${SW}tierlist/page.tsx`), /<GammaBarTop links=\{links\} here="tierlist" \/>/);
   assert.match(read(`${SW}smart/page.tsx`), /<GammaBarTop links=\{links\} name="Quiz" \/>/);
+  // the Terminal is what a subscription is for: filled in, first on every page, and never twice on one (Dec 30, 2026)
+  const mem = read(`${SW}_member/MemberTabs.tsx`);
+  assert.ok(!/label: "Terminal"/.test(mem));
+  assert.match(mem, /\{here === "terminal" \? <a className="pt-term" href=\{links\.terminal\} aria-current="page">Terminal<\/a> : null\}/);
+  assert.equal(read(`${HUB}_components/Sidebar.tsx`).split("links.terminal").length, 2);
   // the marks are the hub's, drawn once, and no gold
   const css = read(`${HUB}page-tabs.css`);
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
+  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.tb, \.tb-sheet, \.mb-tabs \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
 });
 
 test("the panels' list is the row under the switch alone: the sidebar no longer repeats it (Dec 29, 2026)", () => {

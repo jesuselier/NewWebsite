@@ -240,6 +240,9 @@ function Soon({ children }: { children: ReactNode }) {
 /** One tile at a time on a phone: every tile's name in a row that stays under the bar, what the prices are in, and the open one's own choices. */
 function Tabs({ tiles, on, word, unit, lit, onPick, onEdit }: { tiles: readonly TileState[]; on: string; /** When the last signal was posted. */ lit: number; word: (t: TileState) => string; unit: "usd" | "tao" | null; onPick: (id: string) => void; onEdit: () => void }) {
   const row = useRef<HTMLDivElement>(null);
+  // the last signal that was there while Signals was open: no news on its tab any more
+  const [seen, setSeen] = useState(0);
+  if (lit > seen && tiles.some((t) => t.id === on && t.kind === "signals")) setSeen(lit);
   // the open one is brought into the row, which a tap on a subnet can change too
   useEffect(() => {
     const el = row.current?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -248,7 +251,7 @@ function Tabs({ tiles, on, word, unit, lit, onPick, onEdit }: { tiles: readonly 
   return (
     <div className="tm-tabs">
       <div ref={row} role="group" aria-label="Tiles">
-        {[...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap")).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}{t.kind === "signals" && t.id !== on ? <Lit at={lit} /> : null}</button>)}
+        {[...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap")).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}{t.kind === "signals" && t.id !== on && lit > seen ? <Lit at={lit} /> : null}</button>)}
       </div>
       {unit ? <button type="button" className="tm-unit" onClick={() => setUnit(unit === "usd" ? "tao" : "usd")}><span className="sr-only">Prices in </span>{unit === "usd" ? "$" : "TAO"}</button> : null}
       <button type="button" className="tm-more" onClick={onEdit}><span className="sr-only">Change this tile</span><Icon of="edit" size={20} /></button>

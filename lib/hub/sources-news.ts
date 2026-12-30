@@ -85,8 +85,13 @@ async function likesOf(posts: NewsPost[]): Promise<Map<string, number>> {
   const res = await fetch(`${POSTS}?${new URLSearchParams({ ids: posts.map((p) => p.id).join(","), "tweet.fields": "public_metrics" })}`, { headers: { Authorization: `Bearer ${key()}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(EACH_MS) });
   if (!res.ok) throw new Refused(res.status);
   const likes = readLikes(await res.json());
-  const again = posts.filter((p) => p.at < Math.floor(Date.now() / 86_400_000) * 86_400_000).length;
-  if (again) await storeRun([["HINCRBY", STATE, month(), again]]);
+  const today = Math.floor(Date.now() / 86_400_000);
+  const again = posts.filter((p) => p.at < today * 86_400_000).length;
+  // asked twice on one UTC day, it is paid for once, and counted once (a list that Discord did not take is made again)
+  if (again) {
+    const [first] = await storeRun([["SET", `news:likes:${today}`, 1, "NX", "EX", 90_000]]);
+    if (first === "OK") await storeRun([["HINCRBY", STATE, month(), again]]);
+  }
   return likes;
 }
 
@@ -224,15 +229,19 @@ export async function newsLooks(): Promise<number> {
 const HOLD_MS = 10_000;
 /** The news as it is kept. `at` 0: X has not been asked yet. */
 export const getNews = async (): Promise<NewsView> => (await latest())?.view ?? NOTHING;
-/** The last posts of one subnet's own account. */
-export async function getNetNews(n: number): Promise<NetNews> {
+/** The last posts of one subnet's own account; null when the store did not say, which is not the same as none. */
+export async function getNetNews(n: number): Promise<NetNews | null> {
   const now = await latest();
-  return now?.faces ? netNews(now.book, now.faces, n) : { handle: "", posts: [] };
+  return now?.faces ? netNews(now.book, now.faces, n) : null;
 }
+/** Who comes while the store is being asked waits for the same answer. */
+let asking: Promise<void> | null = null;
 async function latest(): Promise<Kept | null> {
-  if (storeOpen && Date.now() - sure >= HOLD_MS) {
-    const made = await storeRun([["HGET", STATE, "made"]]).then(([x]) => String(x ?? ""), () => null);
-    if (made !== null) await current(made);
-  }
+  if (storeOpen && Date.now() - sure >= HOLD_MS)
+    asking ??= storeRun([["HGET", STATE, "made"]])
+      .then(async ([made]) => void (await current(String(made ?? ""))))
+      .catch(() => {})
+      .finally(() => (asking = null));
+  await asking;
   return kept;
 }

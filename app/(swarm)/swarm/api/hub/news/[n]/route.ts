@@ -16,5 +16,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { n } = await params;
   if (!/^[1-9][0-9]{0,3}$/.test(n)) return Response.json({ error: "no such subnet" }, { status: 404, headers: HEAD });
   keepTime();
-  return answerOnce(request, await getNetNews(Number(n)), HEAD);
+  const news = await getNetNews(Number(n));
+  // the page keeps the posts it has
+  if (!news) return Response.json({ error: "not now" }, { status: 503, headers: HEAD });
+  return answerOnce(request, news, HEAD);
 }

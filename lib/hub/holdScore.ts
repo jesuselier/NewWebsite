@@ -115,7 +115,7 @@ export type ScoreInput = { row: Row; raw: ScoreRaw | null; money: Revenue | null
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 
 /** Yearly inflation in words: young subnets make more tokens in a year than there are today. */
-export const inflationWords = (x: number): string => (x >= 10 ? "Over 1,000%" : `${Math.round(x * 100).toLocaleString("en-US")}%`);
+export const inflationWords = (x: number): string => (x >= 10 ? "1,000%+" : `${Math.round(x * 100).toLocaleString("en-US")}%`);
 export const priceTone = (x: number): Tone => (x > -0.1 ? "good" : x > -0.4 ? "mid" : "risk");
 export const inflationTone = (x: number): Tone => (x < 0.25 ? "good" : x < 0.6 ? "mid" : "risk");
 export const coverTone = (x: number): Tone => (x >= 0.05 ? "good" : x >= 0.01 ? "mid" : "risk");

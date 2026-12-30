@@ -411,9 +411,8 @@
   .tmv { --col: 100%; --pad: 16px; --ga-h: 56px; --foot: 44px; }
   .tmv .ga-bar .hub-go { display: none; }
   .tmv .ga-bar .mb-tabs { gap: 0; margin: 0 0 0 8px; padding: 0; background: none; }
-  .tmv .ga-bar .mb-tabs a { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
-  .tmv .ga-bar .mb-tabs a:hover { color: var(--swarm-text); }
-  .tmv .ga-bar .mb-tabs a[aria-current] { background: var(--ctl); color: var(--swarm-text); }
+  .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
+  .tmv .ga-bar .mb-tabs a:not(.pt-term):hover { color: var(--swarm-text); }
   .tm-tabs { display: none; }
   .tm-foot { min-height: var(--foot); }
   .tm-grid { grid-auto-rows: minmax(44px, 1fr); min-height: calc(100vh - var(--ga-h) - var(--foot) - 12px); min-height: calc(100dvh - var(--ga-h) - var(--foot) - 12px); }
@@ -439,7 +438,7 @@
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .tmv { --foot: 28px; }
   .tm-foot button { min-height: 28px; }
-  .tmv .ga-bar .mb-tabs a { height: 36px; }
+  .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 36px; }
   .tm-head { min-height: 44px; padding: 0 4px 0 12px; }
   .wh .tm-head h2 { font-size: 15px; }
   .tm-name { min-height: 36px; } .tm-name:focus-visible { outline-offset: -2px; }

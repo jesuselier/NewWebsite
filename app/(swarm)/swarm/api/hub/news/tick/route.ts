@@ -7,7 +7,7 @@ import { getAccounts } from "@/lib/hub/sources-subnet-pages";
 // second call finds the turn taken (lib/hub/sources-news.ts).
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const HEAD = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 

@@ -18,7 +18,7 @@ export function MarkStack({ x, y, sold = NOTHING, bought = NOTHING, on, mid }: {
   const up = sold.ids.length + (sold.more ? 1 : 0);
   const n = up + bought.ids.length + (bought.more ? 1 : 0);
   return (
-    <span className="td-at" style={{ "--x": `${x}%`, "--y": `${y}%`, "--up": mid ? n / 2 : up, "--n": n } as CSSProperties}>
+    <span className="td-at" style={{ "--x": `${x}%`, "--y": `${y}%`, "--above": mid ? n / 2 : up, "--all": n } as CSSProperties}>
       {sold.more ? <small>+{sold.more}</small> : null}
       {row([...sold.ids].reverse(), false)}
       {row(bought.ids, true)}

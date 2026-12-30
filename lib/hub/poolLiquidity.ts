@@ -22,4 +22,4 @@ export function liquidityOf(poolTao: number | null, emitted: number, tax: number
 export const poolTone = ({ emitted, taxed }: Liquidity): Tone => (emitted >= taxed ? "good" : emitted >= taxed / 2 ? "mid" : "risk");
 
 /** The pool's gain or loss a year: "+75%", "-18%". */
-export const poolWords = (year: number): string => (year >= 10 ? "Over 1,000%" : Math.abs(year) < 0.005 ? "0%" : `${year > 0 ? "+" : "-"}${Math.round(Math.abs(year) * 100)}%`);
+export const poolWords = (year: number): string => (year >= 10 ? "1,000%+" : Math.abs(year) < 0.005 ? "0%" : `${year > 0 ? "+" : "-"}${Math.round(Math.abs(year) * 100)}%`);

@@ -95,7 +95,7 @@ test("a pool gains or loses: what emissions put in it against what the pool tax 
   close(liquidityOf(197_053, 551.37, tax).year, pool / 197_053 - 1, 0.001);
   const tones = [1, 0.99, 0.5, 0.49, 0].map((x) => poolTone(liquidityOf(10_000, 10_000 * tax * x, tax)));
   assert.deepEqual(tones, ["good", "mid", "mid", "risk", "risk"]);
-  assert.deepEqual([12, 0.004, -0.004, 0.516, -0.0951].map(poolWords), ["Over 1,000%", "0%", "0%", "+52%", "-10%"]);
+  assert.deepEqual([12, 0.004, -0.004, 0.516, -0.0951].map(poolWords), ["1,000%+", "0%", "0%", "+52%", "-10%"]);
   for (const bad of [[0, 1, tax], [null, 1, tax], [5, 1, null], [5, NaN, tax], [5, -1, tax]]) assert.equal(liquidityOf(...bad), null);
   assert.deepEqual([part(scoreOf({ ...IN, raw: { ...RAW, emitted: 0 } }), "pool").got, part(scoreOf({ ...IN, raw: { ...RAW, tax: null } }), "pool").w], [0, ["Not known"]]);
 });

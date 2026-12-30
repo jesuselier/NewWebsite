@@ -18,7 +18,8 @@ const face = ["1", "Chutes", "Chutes_ai", "2041904385530425344/fzMNWtZv_bigger.p
 
 test("only what is new is told, the oldest first, so the newest stands at the bottom (Jesus, Dec 30, 2026: \"only put new ones\")", () => {
   const now = Date.now();
-  assert.deepEqual(N.feedOf([post(3, "a", 1000), post(2, "a", H / 2), post(1, "a", H + 1000)], now).map((p) => p.id), ["2", "3"]);
+  // half a day: a night in which nobody had the site open and GitHub's clock came late loses nothing
+  assert.deepEqual(N.feedOf([post(3, "a", 1000), post(2, "a", 11 * H), post(1, "a", 12 * H + 1000)], now).map((p) => p.id), ["2", "3"]);
 });
 
 test("a post is shown, not only linked (\"I don't actually see the post at glance though just the link\"): whose, its words, the way to it", () => {
@@ -41,10 +42,17 @@ test("a post is shown, not only linked (\"I don't actually see the post at glanc
   const long = N.feedText({ ...p, text: "word ".repeat(400) }, face, [[64, "C"]]).embeds[0].description;
   assert.match(long, /word…\n\n\[Open on X\]/);
   assert.ok(long.length < 800 && N.feedText({ ...p, text: "*".repeat(2_000) }, face, [[64, "C"]], true).content.length < 2_000, "under what Discord takes");
+  // no half of an emoji at the cut: Discord refuses those
+  for (const n of [639, 640, 641]) assert.ok(N.feedText({ ...p, text: "x".repeat(n) + "\u{1F680}".repeat(80), links: {} }, face, [[64, "C"]]).embeds[0].description.isWellFormed());
 });
 
 test("the day's most liked: from six in the evening in New York, one of each team, five at most and never a list of two", () => {
-  assert.deepEqual(["2026-12-30T22:59:59Z", "2026-12-30T23:00:00Z", "2026-12-31T04:59:00Z", "2026-12-31T05:01:00Z", "2027-07-01T22:00:00Z"].map((t) => N.dayDue(Date.parse(t))), [null, "2026-12-30", "2026-12-30", null, "2027-07-01"]);
+  assert.deepEqual(["2026-12-30T22:59:59Z", "2026-12-30T23:00:00Z", "2026-12-31T04:59:00Z", "2026-12-31T05:01:00Z", "2027-07-01T22:00:00Z"].map((t) => N.dayDue(Date.parse(t))?.day ?? null), [null, "2026-12-30", "2026-12-30", "2026-12-30", "2027-07-01"]);
+  // nobody there in the evening: told the next morning, with the posts it would have had, and at noon the day is over
+  assert.deepEqual(N.dayDue(Date.parse("2026-12-31T16:59:20Z")), { day: "2026-12-30", until: Date.parse("2026-12-30T23:00:20Z") });
+  assert.equal(N.dayDue(Date.parse("2026-12-31T17:00:00Z")), null);
+  // told late in the evening, the day still ends at six: no post is in two days' lists
+  assert.equal(N.dayDue(Date.parse("2026-12-31T03:10:20Z")).until, Date.parse("2026-12-30T23:00:20Z"));
   const list = ["a", "a", "b", "c", "d", "e", "f"].map((by, i) => post(i + 1, by, i * 1000));
   const likes = N.readLikes({ data: list.map((p, i) => ({ id: p.id, public_metrics: { like_count: [5, 90, 40, 1200, 0, 7, 1][i] } })) });
   const top = N.dayTop(list, likes);
@@ -52,6 +60,7 @@ test("the day's most liked: from six in the evening in New York, one of each tea
   assert.deepEqual(N.dayTop(list.slice(0, 3), likes), [], "two teams are no list");
   assert.throws(() => N.readLikes({ errors: [] }), /not a list/);
   assert.equal(N.dayPosts([post(1, "a", 1000), post(2, "a", 25 * H)], Date.now()).length, 1);
+  assert.deepEqual(N.dayPosts([post(1, "a", 1000), post(2, "a", 2 * H)], Date.now() - H).map((p) => p.id), ["2"]);
   const { embeds: [card] } = N.dayText(top.slice(0, 3), "2026-12-30", { c: face }, (by) => [[4, by.toUpperCase()]]);
   assert.equal(card.title, "Top subnet posts, Dec 30");
   assert.deepEqual(card.fields[0], { name: "1. C SN4", value: "words\n[1,200 likes on X](https://x.com/Chutes_ai/status/4)" });
@@ -61,14 +70,20 @@ test("the day's most liked: from six in the evening in New York, one of each tea
 /** The store and Discord, as far as the feed uses them. `answer(body)`: what Discord says to a message. */
 function fake(answer) {
   const keys = new Map();
+  const ends = new Map();
   const [sent, gone] = [[], []];
   let id = 900_000;
+  const at = (k) => {
+    if (Date.now() >= (ends.get(k) ?? Infinity)) keys.delete(k);
+    return keys.get(k) ?? null;
+  };
   const run = ([c, k, v, ...more]) => {
-    if (c === "GET") return keys.get(k) ?? null;
-    if (c === "DEL") return Number(keys.delete(k));
-    assert.equal(c, "SET");
-    if (more.includes("NX") && keys.has(k)) return null;
+    if (c === "GET") return at(k);
+    if (c === "MGET") return [k, v, ...more].filter(Boolean).map(at);
+    assert.equal(c, "SET", "a claim is never taken away: it ends by itself");
+    if (more.includes("NX") && at(k) !== null) return null;
     keys.set(k, String(v));
+    ends.set(k, Date.now() + more.at(-1) * 1000);
     return "OK";
   };
   globalThis.fetch = async (url, init) => {
@@ -79,7 +94,8 @@ function fake(answer) {
     assert.equal(init.method, "POST");
     const body = JSON.parse(init.body);
     const status = answer(body);
-    if (status === 200) sent.push({ channel, ...body });
+    if (status === 200 || status === "late") if (!sent.some((m) => m.channel === channel && m.nonce === body.nonce)) sent.push({ channel, ...body });
+    if (typeof status !== "number") throw new Error("timeout");
     return Response.json({ id: String(++id) }, { status });
   };
   return { keys, sent, gone };
@@ -90,7 +106,7 @@ const book = (...posts) => ({ at: 1, posts, read: {}, nets: { chutes_ai: [64], b
 
 test("each post is told once, nobody is pinged, and what Discord refused is told the next time; a preview never posts", async () => {
   let answer = 200;
-  const { keys, sent, gone } = fake(() => answer);
+  const { keys, sent, gone } = fake((body) => (typeof answer === "function" ? answer(body) : answer));
   const warn = console.warn;
   const said = [];
   console.warn = (x) => said.push(x);
@@ -116,19 +132,34 @@ test("each post is told once, nobody is pinged, and what Discord refused is told
     assert.equal(await feedTick(book(...many), faces, names), 5);
     assert.equal(await feedTick(book(...many), faces, names), 2);
     assert.deepEqual(sent.slice(1).map((m) => m.nonce), ["13", "14", "15", "16", "17", "18", "19"]);
-    // too many: again the next time. No way in: left alone for a while, and said so
+    // too many: again once the claim has ended, a minute later. No way in: left alone for a while, and said so
     answer = 429;
-    assert.equal(await feedTick(book(post(30, "chutes_ai", 10)), faces, names), 0);
+    const p30 = post(30, "chutes_ai", 10);
+    assert.equal(await feedTick(book(p30), faces, names), 0);
     assert.equal(feedState(), "on");
     answer = 403;
-    assert.equal(await feedTick(book(post(30, "chutes_ai", 10)), faces, names), 0);
+    Date.now = () => real() + 61_000;
+    assert.equal(await feedTick(book(p30), faces, names), 0);
     assert.equal(feedState(), "refused");
     answer = 200;
-    assert.equal(await feedTick(book(post(30, "chutes_ai", 10)), faces, names), 0);
-    Date.now = () => real() + 11 * 60_000;
-    assert.equal(await feedTick(book(post(30, "chutes_ai", 10)), faces, names), 1);
-    assert.equal(feedState(), "on");
-    assert.ok(said.length === 2 && !said.join().includes("bot-secret"));
+    assert.equal(await feedTick(book(p30), faces, names), 0);
+    Date.now = () => real() + 12 * 60_000;
+    // it was up, only the answer came too late: sent again with the same number, of which Discord makes no second one
+    answer = () => (answer = 200, "late");
+    const before = sent.length;
+    assert.equal(await feedTick(book(p30), faces, names), 1);
+    assert.deepEqual([feedState(), sent.length - before, /^9\d{5}$/.test(keys.get(claim.replace(/1$/, "30")))], ["on", 1, true]);
+    // another server is just telling the older one: this round stops, so they stand in their order; if that server is gone, a minute later
+    keys.set(claim.replace(/1$/, "31"), "telling");
+    const two = book(post(32, "chutes_ai", 10), post(31, "chutes_ai", 20));
+    assert.deepEqual([await feedTick(two, faces, names), sent.length - before], [0, 1]);
+    keys.delete(claim.replace(/1$/, "31"));
+    assert.deepEqual([await feedTick(two, faces, names), sent.slice(-2).map((m) => m.nonce)], [2, ["31", "32"]]);
+    // one that is wrong for Discord holds up nothing behind it, and is not tried again
+    answer = (body) => (body.nonce === "33" ? 400 : 200);
+    const bad = book(post(34, "chutes_ai", 10), post(33, "chutes_ai", 20));
+    assert.deepEqual([await feedTick(bad, faces, names), feedState(), await feedTick(bad, faces, names)], [1, "on", 0]);
+    assert.ok(said.length === 3 && !said.join().includes("bot-secret"));
   } finally {
     Date.now = real;
     console.warn = warn;
@@ -176,9 +207,12 @@ test("the day's top posts are told once, in #bittensor-feed, and X is asked once
     assert.equal(await dayTick(day, faces, names, async () => { throw new Error("x"); }), false);
     console.warn = warn;
     assert.deepEqual([await dayTick(day, faces, names, likesOf), asked], [false, 0]);
-    for (const k of keys.keys()) if (k.endsWith(":turn")) keys.delete(k);
+    at("2026-12-30T23:16:00Z");
     assert.deepEqual([await dayTick(day, faces, names, likesOf), asked, dayState()], [true, 1, "on"]);
     assert.deepEqual([sent[0].channel, sent[0].embeds[0].title, sent[0].embeds[0].fields.map((f) => f.name)], ["1569545710943076452", "Top subnet posts, Dec 30", ["1. Vanta SN8", "2. Targon SN4", "3. Chutes SN64"]]);
+    assert.deepEqual([await dayTick(day, faces, names, likesOf), asked, sent.length], [false, 1, 1]);
+    // the next morning, for a server that knows nothing of it: the store does
+    at("2026-12-31T13:00:00Z");
     assert.deepEqual([await dayTick(day, faces, names, likesOf), asked, sent.length], [false, 1, 1]);
   } finally {
     Date.now = real;
