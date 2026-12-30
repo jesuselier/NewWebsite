@@ -11,16 +11,17 @@ const isSite = (r) => JSON.stringify(r.has) === JSON.stringify(SITE);
 const redirects = await config.redirects();
 const rewrites = await config.rewrites();
 
-test("joinswarm.ai: / is the front page, /bittensor the free price page, /hub the hub, /join the pitch, the legal pages and /welcome from their files", () => {
+test("joinswarm.ai: / is the front page, /bittensor the free price page, /hub the hub, /join the pitch, the legal pages from their files, /welcome its own page", () => {
   const before = rewrites.beforeFiles;
   assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/front" });
   assert.deepEqual(before.find((r) => r.source === "/bittensor" && isSwarm(r)), { source: "/bittensor", has: SWARM, destination: "/swarm/price" });
   // everyone's /hub is its locked door; proxy.ts shows a member the hub (tests/member.test.mjs)
   assert.deepEqual(before.find((r) => r.source === "/hub" && isSwarm(r)), { source: "/hub", has: SWARM, destination: "/swarm/hub" });
   assert.deepEqual(before.find((r) => r.source === "/join" && isSwarm(r)), { source: "/join", has: SWARM, destination: "/swarm-site/index.html" });
-  assert.deepEqual(before.find((r) => r.source === "/:page(terms|privacy|refunds|welcome)"), {
-    source: "/:page(terms|privacy|refunds|welcome)", has: SWARM, destination: "/swarm-site/:page.html",
+  assert.deepEqual(before.find((r) => r.source === "/:page(terms|privacy|refunds)"), {
+    source: "/:page(terms|privacy|refunds)", has: SWARM, destination: "/swarm-site/:page.html",
   });
+  assert.deepEqual(before.filter((r) => r.source.includes("welcome") && r.source !== before.at(-1).source).map((r) => r.destination), ["/swarm/:page"]);
   // every beforeFiles rule is for the Swarm host only, so none can touch the main site
   for (const r of before) assert.ok(isSwarm(r), r.source);
 });
@@ -127,7 +128,7 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     // and the subnet pages, the list and each one (Dec 26, 2026)
     { source: "/swarm/subnets/:path*", has: SITE, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
     // and whale watch and the terminal (Dec 28, 2026)
-    { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
+    { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate|welcome)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
     { source: "/swarm/api/:path((?!hub/(?:news|whales)/tick$).*)", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },

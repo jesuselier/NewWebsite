@@ -3,7 +3,7 @@ import type { HubLinks } from "@/lib/hub/links";
 import PageTabs, { type SwarmTab } from "../../hub/_components/PageTabs";
 import Finder from "../../subnets/_components/Finder";
 import StillRoom from "../../_member/StillRoom";
-import TabBar, { MoreButton } from "../../_member/TabBar";
+import TabBar, { ClaimLink, MoreButton } from "../../_member/TabBar";
 import "../../_member/member.css";
 
 /**
@@ -15,10 +15,11 @@ import "../../_member/member.css";
  * in the bar, beside the logo's mark, as an app does (`title`, or the page's own), and not once more under it (tabbar.css).
  * `tabs`: what stands there instead of the pages (the Terminal's members' pages, so its tiles start higher), `tools`: what stands
  * where the search does (the Terminal's Edit; Jesus, Dec 30, 2026: "the search on the top right isn't useful because people can
- * just switch subnets by clicking on the subnet"). A server component.
+ * just switch subnets by clicking on the subnet"). Whoever paid and has not got in finds the way here ("Member? Claim your
+ * access", Dec 30, 2026, for a visitor only; on phones it is behind the button at the end of the bar). A server component.
  */
 const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale Watch", crypto: "Crypto", affiliate: "Affiliate" } as const;
-export default function GammaBarTop({ links, name, title, tabs, tools, here = "gamma", live = false }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate"; /** The page has the live prices (SubnetLife). */ live?: boolean }) {
+export default function GammaBarTop({ links, name, title, tabs, tools, here = "gamma", live = false }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome"; /** The page has the live prices (SubnetLife). */ live?: boolean }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>
@@ -36,6 +37,7 @@ export default function GammaBarTop({ links, name, title, tabs, tools, here = "g
             <span className="ga-l">Swarm Hub</span>
             <span className="ga-s">Hub</span>
           </a>
+          <ClaimLink links={links} />
           <a className="join-side ga-join" href={links.join} data-join="">
             Join Swarm
           </a>

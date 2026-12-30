@@ -345,7 +345,7 @@ test("the page: the fallback is in the HTML and hidden only while a checkout is 
 test("no built page or script fires a Whop Pixel event but the page view (a Whop sale would count twice)", () => {
   const dir = new URL("../public/swarm-site/", import.meta.url);
   const files = readdirSync(dir).filter((f) => /\.(html|js)$/.test(f));
-  assert.ok(files.includes("index.html") && files.includes("welcome.html") && files.includes("checkout.js"));
+  assert.ok(files.includes("index.html") && files.includes("terms.html") && files.includes("checkout.js"));
   for (const f of files) {
     const text = readFileSync(new URL(f, dir), "utf8");
     const calls = [...text.matchAll(/\bwhop\s*(?:\.\s*track|\[\s*["'`]track["'`]\s*\])\s*\(([^)]*)\)/g)].map((m) => m[1].trim());

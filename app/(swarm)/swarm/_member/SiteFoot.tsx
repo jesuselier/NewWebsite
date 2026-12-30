@@ -48,6 +48,7 @@ export default function SiteFoot({ links, children }: { links: HubLinks; childre
           <h2>Swarm</h2>
           <ul>
             <li className="ftr-join"><a href={links.join} data-join="">Join Swarm</a></li>
+            <li><a href={links.welcome}>Claim access</a></li>
             <li><a href={links.terms}>Terms</a></li>
             <li><a href={links.privacy}>Privacy</a></li>
             <li><a href={links.refunds}>Refund policy</a></li>
