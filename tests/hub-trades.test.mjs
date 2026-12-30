@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as W from "../lib/hub/walletBook.ts";
 import { heldAt, worthOver, addUp } from "../lib/hub/bags.ts";
-import { heaps, spaced } from "../lib/hub/chartTools.ts";
+import { spots } from "../lib/hub/chartTools.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const near = (a, b, by = 1e-9) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
@@ -366,11 +366,12 @@ test("a fresh trade is a step, not a slope: buying makes nothing by itself", () 
 test("marks: a buy is a B in a green circle under its candle, a sell an S in a red one over it, and never on top of each other", () => {
   // the newest trade stands at the right edge, where a box without its own width shrinks to nothing
   assert.match(read("app/(swarm)/swarm/subnets/_components/subnets.css"), /\.td-at \{[^}]*width: max-content;/);
-  assert.deepEqual(spaced([{ buy: true, x: 10 }, { buy: true, x: 11 }, { buy: false, x: 11 }, { buy: true, x: 20 }], 2.5), [{ buy: true, x: 20 }, { buy: true, x: 11 }, { buy: false, x: 11 }]);
-  // pointed at, every trade is in one heap, those whose own mark was left out too, and a heap stands where a mark does
-  const [p, q, r, s] = [{ buy: true, x: 10 }, { buy: true, x: 11 }, { buy: false, x: 11.5 }, { buy: true, x: 20 }];
-  assert.deepEqual(heaps([p, q, r, s], 2.5), [{ at: s, on: [s] }, { at: r, on: [p, q, r] }]);
-  assert.deepEqual(heaps([], 2.5), []);
+  // "I just wanna see it if I put my mouse over the circle B/S": trades close to each other stand in one column with a
+  // circle for each coin's buys and one for its sells, and every trade is behind one of them
+  const [p, q, r, s, u] = [{ n: 4, buy: true, x: 10 }, { n: 8, buy: true, x: 11 }, { n: 4, buy: false, x: 11.5 }, { n: 4, buy: true, x: 20 }, { n: 4, buy: true, x: 10.5 }];
+  assert.deepEqual(spots([p, q, r, s, u], 2.5, (m) => `${m.n}${m.buy}`), [{ at: s, on: [[s]] }, { at: r, on: [[p, u], [q], [r]] }]);
+  assert.deepEqual(spots([p, u, s], 0.2, () => ""), [{ at: s, on: [[s]] }, { at: u, on: [[u]] }, { at: p, on: [[p]] }]);
+  assert.deepEqual(spots([], 2.5, () => ""), []);
   const mark = read("app/(swarm)/swarm/subnets/_components/TradeMark.tsx");
   assert.match(mark, /buy \? "up" : "dn"/);
   assert.match(mark, /<circle cx="10" cy="10" r="10" \/><text[^>]*>\{buy \? "B" : "S"\}<\/text>/);

@@ -3,11 +3,13 @@
 import { useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { NEWS_URL, NEXT_KEY, SIGNALS_URL, chartUrl, deskUrl, ownersUrl, tradesUrl } from "@/lib/hub/deskAsk";
 import { KINDS, MAX_TILES, START, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type Saved, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { isFresh } from "@/lib/hub/signals";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useDesk } from "../../_member/useDesk";
 import Window from "../../_member/Window";
 import Wallets from "../../portfolio/_components/Wallets";
+import { useNow } from "../../hub/_components/clock";
 import Pick from "../../subnets/_components/Pick";
 import { LinkSprite } from "../../subnets/_components/LinkIcons";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
@@ -175,7 +177,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   return (
     <div className="tm" data-on={ready || undefined}>
       <LinkSprite />
-      {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} unit={view.taoUsd === null ? null : unit} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
+      {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} unit={view.taoUsd === null ? null : unit} lit={signals.data?.signals[0]?.at ?? 0} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
 
       {layout.tiles.length ? (
         <Grid
@@ -188,10 +190,8 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
           head={(t) => narrow ? <TileHead t={t} desk={desk} /> : (
             <>
               <TileHead t={t} desk={desk} />
-              <span className="tm-acts">
-                <button type="button" onClick={() => desk.edit(t.id)}><span className="sr-only">Change {titleOf(t, desk)}</span><Icon of="edit" size={20} /></button>
-                <button type="button" onClick={() => setFull(big ? null : t.id)}><span className="sr-only">{big ? "Show every tile again" : `Give ${titleOf(t, desk)} the whole screen`}</span><Icon of={big ? "small" : "big"} size={20} /></button>
-              </span>
+              {/* it has its own place, always: nothing comes up over a tile when the mouse passes (Jesus, Dec 30: "it blocks out the top subnet"). The other tiles' is in Arrange */}
+              {big || t.kind === "chart" ? <button type="button" className="tm-big" onClick={() => setFull(big ? null : t.id)}><span className="sr-only">{big ? "Show every tile again" : `Give ${titleOf(t, desk)} the whole screen`}</span><Icon of={big ? "small" : "big"} size={20} /></button> : null}
             </>
           )}
           body={(t) => <Safe key={`${t.id}${t.n ?? ""}`}>{narrow ? <TileBody t={t} desk={desk} /> : <Soon><TileBody t={t} desk={desk} /></Soon>}</Safe>}
@@ -223,7 +223,7 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
         {open?.is === "wallets" ? <><header className="mw-top"><h2>Watchlist</h2></header><WalletStars view={whales} /></> : null}
         {open?.is === "hold" ? <Wallets rows={view.rows} by={open.by} /> : null}
         {open?.is === "help" ? <><header className="mw-top"><h2>How to read this</h2></header>{help}</> : null}
-        {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} /> : null}
+        {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} onEdit={edit} onBig={narrow ? null : (id) => { setFull(id); close(); }} /> : null}
       </Window>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
 
@@ -238,7 +238,7 @@ function Soon({ children }: { children: ReactNode }) {
 }
 
 /** One tile at a time on a phone: every tile's name in a row that stays under the bar, what the prices are in, and the open one's own choices. */
-function Tabs({ tiles, on, word, unit, onPick, onEdit }: { tiles: readonly TileState[]; on: string; word: (t: TileState) => string; unit: "usd" | "tao" | null; onPick: (id: string) => void; onEdit: () => void }) {
+function Tabs({ tiles, on, word, unit, lit, onPick, onEdit }: { tiles: readonly TileState[]; on: string; /** When the last signal was posted. */ lit: number; word: (t: TileState) => string; unit: "usd" | "tao" | null; onPick: (id: string) => void; onEdit: () => void }) {
   const row = useRef<HTMLDivElement>(null);
   // the open one is brought into the row, which a tap on a subnet can change too
   useEffect(() => {
@@ -248,12 +248,18 @@ function Tabs({ tiles, on, word, unit, onPick, onEdit }: { tiles: readonly TileS
   return (
     <div className="tm-tabs">
       <div ref={row} role="group" aria-label="Tiles">
-        {[...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap")).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}</button>)}
+        {[...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap")).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}{t.kind === "signals" && t.id !== on ? <Lit at={lit} /> : null}</button>)}
       </div>
       {unit ? <button type="button" className="tm-unit" onClick={() => setUnit(unit === "usd" ? "tao" : "usd")}><span className="sr-only">Prices in </span>{unit === "usd" ? "$" : "TAO"}</button> : null}
       <button type="button" className="tm-more" onClick={onEdit}><span className="sr-only">Change this tile</span><Icon of="edit" size={20} /></button>
     </div>
   );
+}
+
+/** A green dot on the Signals tab while there is a new one. */
+function Lit({ at }: { at: number }) {
+  const now = useNow();
+  return now !== null && isFresh(at, now) ? <i className="ts-dot"><span className="sr-only">, new signal</span></i> : null;
 }
 
 /** Every kind of tile: its mark, its name, what it shows. */
@@ -269,8 +275,8 @@ function Gallery({ onAdd }: { onAdd: (kind: TileKind) => void }) {
   );
 }
 
-/** The tiles in a list, up and down: how a phone changes their order. */
-function Order({ layout, name, onLayout, onDrop }: { layout: Layout; name: (t: TileState) => string; onLayout: (next: Layout) => void; onDrop: (t: TileState) => void }) {
+/** The tiles in a list: what each shows, the whole screen for one (`onBig`: a computer's), their order. */
+function Order({ layout, name, onLayout, onDrop, onEdit, onBig }: { layout: Layout; name: (t: TileState) => string; onLayout: (next: Layout) => void; onDrop: (t: TileState) => void; onEdit: (id: string) => void; onBig: ((id: string) => void) | null }) {
   return (
     <>
       <header className="mw-top"><h2>Arrange</h2></header>
@@ -279,6 +285,8 @@ function Order({ layout, name, onLayout, onDrop }: { layout: Layout; name: (t: T
           <li key={t.id}>
             <Icon of={t.kind} />
             <b>{name(t)}</b>
+            <button type="button" onClick={() => onEdit(t.id)}><span className="sr-only">Change {name(t)}</span><Icon of="edit" size={20} /></button>
+            {onBig ? <button type="button" onClick={() => onBig(t.id)}><span className="sr-only">Give {name(t)} the whole screen</span><Icon of="big" size={20} /></button> : null}
             <button type="button" disabled={i === 0} onClick={() => onLayout(moveTile(layout, t.id, i - 1))}><span className="sr-only">Move {name(t)} up</span><Icon of="up" size={20} /></button>
             <button type="button" disabled={i === layout.tiles.length - 1} onClick={() => onLayout(moveTile(layout, t.id, i + 1))}><span className="sr-only">Move {name(t)} down</span><Icon of="down" size={20} /></button>
             <button type="button" onClick={() => onDrop(t)}><span className="sr-only">Remove {name(t)}</span><Icon of="close" size={20} /></button>

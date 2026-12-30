@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
-import { daysQuiet, dueOf, facesDue, newerPosts, postShare, postTime, postTone, postWords, readPosts } from "../lib/hub/xPosts.ts";
+import { daysQuiet, dueOf, facesDue, newerPosts, pointWords, postShare, postTime, postTone, postWords, readPosts } from "../lib/hub/xPosts.ts";
 import { scoreOf, SCORE_PARTS } from "../lib/hub/holdScore.ts";
 import { aheadOf, compareRows } from "../lib/hub/subnetCompare.ts";
 
@@ -32,7 +32,8 @@ test("X's answer: the newest post of each account that has one, and nothing made
 
 test("green for two weeks, orange to a month, then red; the words and the points say the same", () => {
   assert.deepEqual([0, 13, 14, 29, 30, 400].map(postTone), ["good", "good", "mid", "mid", "risk", "risk"]);
-  assert.deepEqual([0, 13, 14, 47, 60, 400].map((d) => postWords(d)[0]), ["Recent", "Recent", "14 days ago", "47 days ago", "2 months ago", "13 months ago"]);
+  assert.deepEqual([0, 13, 14, 47, 60, 400].map((d) => postWords(d)), ["Active on X", "Active on X", "Quiet for 14 days", "Quiet for 47 days", "Quiet for 2 months", "Quiet for 13 months"]);
+  assert.deepEqual([0, 13, 14, 29, 30, 59, 60, 400].map(pointWords), ["+10", "+10", "0", "0", "-10", "-10", "-20", "-20"]);
   assert.deepEqual([0, 14, 22, 30, 90].map(postShare), [1, 1, 0.5, 0, 0]);
 });
 
@@ -47,7 +48,7 @@ test("nobody is called quiet on a missing or an old reading", () => {
   const of = (quiet) => scoreOf({ row, raw: { n: 1, reg: 5, perDay: 2_000, team: [1_000, 1_000, 0], whale: 10, emitted: 100, tax: 0.0005, gamma: 0 }, money: null, change: 0, flow7d: 0, quiet, line: 120, taoUsd: 200 });
   const i = SCORE_PARTS.findIndex((p) => p.key === "posts");
   assert.deepEqual([of(null).parts[i].got, of(null).parts[i].tone, of(null).parts[i].w], [null, undefined, ["Not known"]]);
-  assert.ok(of(null).score >= of(47).score && of(3).score - of(47).score === SCORE_PARTS[i].max, "all of its points are lost, and only those");
+  assert.deepEqual([of(3).score - of(null).score, of(47).score - of(null).score, of(77).score - of(null).score], [SCORE_PARTS[i].max, -10, SCORE_PARTS[i].off], "on top of the rest, or off it");
   assert.equal(of(47).parts[i].tone, "risk");
 });
 
@@ -68,9 +69,9 @@ test("a team the news saw posting is not asked about, and a name or a picture is
 });
 
 test("on the comparison the one that posted recently is ahead", () => {
-  const side = (size) => ({ tiles: [], facts: [{ key: "posts", label: "Last X post", tone: postTone(size), value: postWords(size), size, note: [] }], score: null });
+  const side = (size) => ({ tiles: [], facts: [{ key: "posts", label: "Social score", tone: postTone(size), value: [pointWords(size)], size, note: [] }], score: null });
   const row = compareRows(side(3), side(47)).know[0];
-  assert.deepEqual([row.label, row.more, row.a.w, row.b.w, row.b.tone, row.b.level], ["Last X post", -1, ["Recent"], ["47 days ago"], "risk", 1]);
+  assert.deepEqual([row.label, row.more, row.a.w, row.b.w, row.b.tone, row.b.level], ["Social score", -1, ["+10"], ["-10"], "risk", 1]);
   const say = (w) => w.join("");
   assert.deepEqual([aheadOf(row, say), aheadOf(compareRows(side(33), side(47)).know[0], say), aheadOf(compareRows(side(3), side(9)).know[0], say)], ["a", null, null], "of two silent ones neither is ahead, nor of two recent ones");
 });
@@ -79,7 +80,7 @@ test("silence is red in words, not only in its bar (his words: \"inactivity shou
   const css = read("app/(swarm)/swarm/subnets/_components/subnets.css");
   assert.match(css, /\.sb-c b\[data-hot\], \.sn \.vs-g td b\[data-hot\], \.sn \.sf-list strong\[data-hot\] \{ color: var\(--dn\); \}/);
   for (const f of ["ScoreBoard", "Compare", "SubnetFacts"]) assert.match(read(`app/(swarm)/swarm/subnets/_components/${f}.tsx`), /data-hot=\{/, f);
-  assert.match(read("app/(swarm)/swarm/subnets/_components/Glance.tsx"), /<b data-tone=\{postTone\(s\.post\)\}>/);
+  assert.match(read("app/(swarm)/swarm/subnets/_components/Glance.tsx"), /<b data-tone=\{postTone\(s\.post\)\}>\{pointWords\(s\.post\)\}/);
 });
 
 process.env.KV_REST_API_URL = "https://store.test";
@@ -135,10 +136,10 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
 
 test("before the first reading nothing of it is on a page: no column, row or rule that only says Not known", () => {
   const dir = "app/(swarm)/swarm/subnets/";
-  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = COLS\.filter\(\(c\) => c\.key !== "posts" \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\);/);
+  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = COLS\.filter\(\(c\) => !ON_TOP\.includes\(c\.key\) \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\);/);
   assert.doesNotMatch(read(`${dir}_components/ScoreBoard.tsx`), /\{COLS\.map/);
-  assert.match(read(`${dir}_components/SubnetFacts.tsx`), /filter\(\(p\) => p\.key !== "posts" \|\| p\.tone\)/);
-  assert.match(read(`${dir}_views/Scores.tsx`), /filter\(\(p, i\) => p\.key !== "posts" \|\| rows\.some/);
+  assert.match(read(`${dir}_components/SubnetFacts.tsx`), /filter\(\(p\) => !ON_TOP\.includes\(p\.key\) \|\| p\.x !== null\)/);
+  assert.match(read(`${dir}_views/Scores.tsx`), /filter\(\(p, i\) => !ON_TOP\.includes\(p\.key\) \|\| rows\.some/);
   assert.match(read(`${dir}_components/Glance.tsx`), /s\?\.post == null \? null : <div>/);
 });
 

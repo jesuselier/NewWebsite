@@ -8,7 +8,7 @@ import {
 import { STORIES, clock, sameNameAsUs, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug, videoHref } from "../lib/hub/subnetPages.ts";
 import { chainLine } from "../lib/hub/bittensorIdentity.ts";
 import { factsOf, foldHolders, minersOf, payout, pct, sale } from "../lib/hub/subnetFacts.ts";
-import { bigWallets, domainOf, kindOf, unlockPlan, walletRows } from "../lib/hub/subnetWallets.ts";
+import { bigWallets, couldSell, domainOf, kindOf, unlockPlan, walletRows } from "../lib/hub/subnetWallets.ts";
 import { aheadOf, barsOf, compareRows } from "../lib/hub/subnetCompare.ts";
 import { findNames } from "../lib/hub/subnetNames.ts";
 import { axisTicks, changeNow, chartOf, ordinal, overviewUnit, priceText } from "../lib/hub/subnetView.ts";
@@ -248,13 +248,16 @@ test("whose a big wallet is: the team's only when the chain says so, else what t
   assert.deepEqual(["https://www.a.co/x", "a.b.co", "", null, "https://github.com/x", "not a site"].map(domainOf), ["a.co", "b.co", null, null, null, null]);
 });
 
-test("the biggest wallets: the team's as one, the first three, the team's own and the one that could sell the most", () => {
+test("the biggest wallets: the team's as one, the first three, the team's own and the biggest whale with nothing locked", () => {
   const w = (wallet, total, locked = 0, endless = false) => ({ wallet, total, locked, endless });
   const kinds = (x) => (x.startsWith("t") ? ["team", null] : ["whale", null]);
   const got = bigWallets([w("t1", 5, 5, true), w("t2", 4, 2), w("a", 90, 90), w("b", 80, 70), w("c", 70, 69), w("d", 60, 10)], kinds, 60);
   assert.deepEqual(got.team, { total: 9, locked: 7, fades: 2 });
-  assert.equal(got.whale, 50, "locked tokens can't be sold, so they don't count");
-  assert.deepEqual(got.wallets.map((x) => [x.kind, x.total, x.place]), [["whale", 90, 1], ["whale", 80, 2], ["whale", 70, 3], ["whale", 60, 4], ["team", 9, null]]);
+  // Jesus, Dec 30, 2026: "just 0% locked wallets that are whales"
+  assert.equal(got.whale, 0, "each of them has tokens locked");
+  assert.deepEqual(got.wallets.map((x) => [x.kind, x.total, x.place]), [["whale", 90, 1], ["whale", 80, 2], ["whale", 70, 3], ["team", 9, null]]);
+  const more = bigWallets([w("t1", 5), w("a", 90, 90), w("b", 80, 70), w("c", 70, 69), w("d", 60, 10), w("e", 50), w("f", 40)], kinds, 40);
+  assert.deepEqual([more.whale, more.wallets.map((x) => x.ws[0])], [50, ["a", "b", "c", "e", "t1"]]);
   assert.deepEqual(bigWallets([w("t1", 0)], kinds, 0), { wallets: [], team: { total: 0, locked: 0, fades: 0 }, whale: null });
   const rows = walletRows([...LIUM, { ws: ["d"], kind: "peer", of: 64, total: 10, locked: 0, fades: 0, place: 4 }], 2_969_694, POOL, (n) => (n === 64 ? "Chutes" : null));
   assert.deepEqual(rows.map((r) => [r.who, r.words, r.tone]), [
@@ -264,6 +267,12 @@ test("the biggest wallets: the team's as one, the first three, the team's own an
     ["Chutes team", "Owns under 0.1% of all tokens, nothing locked", "good"],
   ]);
   close(rows[1].fall, sale(POOL, 321_789).fall);
+});
+
+test("the whale the score asks about: nobody we know, nothing locked", () => {
+  assert.deepEqual(["whale", "miner", "team", "likely", "peer", "exchange", "foundation", "validator", "chain"].filter((k) => couldSell("x", k, 100, 0)), ["whale", "miner"]);
+  assert.deepEqual([0, 0.4, 0.5, 90].map((locked) => couldSell("x", "whale", 100, locked)), [true, true, false, false]);
+  assert.equal(couldSell("5GZJzCoZ6PcWjDtGp6gKSh7rHgpMxWgd6vHMq8rUq6eKSsBs", "whale", 100, 0), false, "Algod works with the subnet");
 });
 
 test("the team's unlock schedule: flat with no unlock date, half every 90 days once it runs", () => {
@@ -300,9 +309,10 @@ test("the findings: each from its own reading, none made up, plain words with no
     assert.ok(!x.sub || say(x.sub).length <= 40, `${x.label}: a few words, not a sentence`);
   }
   assert.equal(say(f.holders.sub), `Price falls to <${(POOL.price * (1 - sale(POOL, 321_789).fall)).toFixed(2)}>`);
-  // whose it is, when the chain says it is more than a whale; and when the team's tokens come free
-  const free = LIUM.map((w) => (w.kind === "whale" && w.locked === 0 ? { ...w, kind: "exchange" } : w));
-  assert.match(say(by({ ...all, raw: { ...raw, wallets: free } }).holders.sub), /^Exchange\. Price falls to </);
+  // none of the ten biggest is a whale that could sell it all: said so, and nothing to warn of
+  const none = by({ ...all, raw: { ...raw, whale: 0 } }).holders;
+  assert.deepEqual([none.value, none.tone, none.sub], ["None", "good", undefined]);
+  assert.match(none.note, /^None of the ten biggest wallets is a whale/);
   assert.equal(say(f.team.sub), "No unlock date");
   const fading = by({ ...all, raw: { ...raw, team: { ...raw.team, fades: raw.team.locked } } }).team;
   assert.deepEqual([say(fading.sub), fading.value, fading.tone], ["Half unlocks every 90 days", "91%", "mid"]);

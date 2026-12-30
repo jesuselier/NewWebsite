@@ -9,6 +9,7 @@ import type { Since, SinceTao } from "./pastChart.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import type { Tone } from "./subnetFacts.ts";
 import { SIZES, type SizeKey } from "./tape.ts";
+import { movedAt } from "./trending.ts";
 
 // ---------- what the screen is given
 
@@ -118,13 +119,23 @@ export function hourStep(readAt: number, now: number): number | null {
   return i > HOUR_STEPS ? null : Math.max(0, i);
 }
 
+/** Which of the hour's prices a change is measured from at the price now. A reading that did not come through left every
+ * subnet's hour blank for ten minutes: the one next to it stands in. */
+function hourFrom(r: Pick<TermRow, "hour">, live: Pick<Live, "unit" | "at">, view: Pick<TermView, "at" | "taoHour">): number | undefined {
+  const s = hourStep(view.at, live.at);
+  return s === null ? undefined : [s, s + 1, s - 1].find((x) => r.hour[x] && (live.unit === "tao" || view.taoHour[x]));
+}
+/** When a price that is up or down by `ch` over the past hour, in TAO, got there (trending.ts movedAt); null: just now. */
+export function hourMoved(r: Pick<TermRow, "hour">, ch: number, at: number, view: Pick<TermView, "at" | "taoHour">): number | null {
+  const i = hourFrom(r, { unit: "tao", at }, view);
+  return i === undefined ? null : movedAt(r.hour[i]!, ch, r.hour.slice(i + 1).map((p, k) => [view.at - (HOUR_STEPS - i - 1 - k) * STEP_MS, p] as const));
+}
+
 /** A row's change over one of BACKS, at the price now, in the chosen unit. */
 export function changeOf(r: Pick<TermRow, "hour" | "was">, back: Back, live: Live, view: Pick<TermView, "at" | "taoHour">): number | null {
   let was: number | null = null;
   if (back === "h1") {
-    // a reading that did not come through left every subnet's hour blank for ten minutes: the one next to it stands in
-    const s = hourStep(view.at, live.at);
-    const i = s === null ? undefined : [s, s + 1, s - 1].find((x) => r.hour[x] && (live.unit === "tao" || view.taoHour[x]));
+    const i = hourFrom(r, live, view);
     was = i === undefined ? null : live.unit === "usd" ? r.hour[i]! * view.taoHour[i]! : r.hour[i];
   } else was = (live.unit === "usd" ? r.was.usd : r.was.tao)[BACKS.findIndex((b) => b.key === back) - 1];
   const now = live.px === null ? null : live.unit === "usd" ? (live.usd === null ? null : live.px * live.usd) : live.px;
@@ -398,25 +409,26 @@ export const FIT = 10;
  * What a member starts with, theirs to change (Jesus, Dec 30, 2026, with a picture of FOMO's terminal: "Trader terminal
  * should also look like this ... live trades under the trader section / about btc can be whale moves / your position can be
  * portfolio, what you have open / and buy/sell you can have a coming soon teaser"): the subnets to pick from on the left,
- * the one that is picked in the middle with its own trades beside it, what to do with it on the right. One screen: the
+ * the one that is picked in the middle with its own trades beside it, the news on the right (Dec 30: "take off whale moves
+ * from terminal tab and instead put news on where the buy and sell is / it needs more space"). One screen: the
  * four others said what Trending, Whale watch, Portfolio and Scores in the bar over it say ("the tabs on terminal seem to
  * repeat themselves?").
  */
 export const START: Layout = make([
   { kind: "board", w: 2, h: 10 },
-  { kind: "chart", w: 6, h: 7, n: 64 },
+  { kind: "chart", w: 5, h: 7, n: 64 },
   { kind: "tape", w: 2, h: 7, n: 64, go: true },
+  { kind: "news", w: 3, h: 7 },
   { kind: "swap", w: 2, h: 3 },
-  { kind: "moves", w: 2, h: 3 },
-  { kind: "wallet", w: 2, h: 4 },
-  { kind: "holders", w: 2, h: 3, n: 64 },
-  { kind: "news", w: 3, h: 3 },
   { kind: "signals", w: 3, h: 3 },
+  { kind: "holders", w: 2, h: 3, n: 64 },
+  { kind: "wallet", w: 3, h: 3 },
 ]);
 
 /** What is kept in the browser: the layout, null when it is the start; and the one the member had before. */
 export type Saved = { v: 2; layout: Layout | null; old?: Layout; /** Wallets and subnets once typed into a tile, until the browser has put them where they are now (_components/store.ts moveIn). */ typed?: { addr: string[]; ns: number[] } };
 export const FRESH: Saved = { v: 2, layout: null };
+const isStart = (l: Layout): boolean => l.tiles.length === START.tiles.length && l.tiles.every((t, i) => Object.entries({ ...START.tiles[i], ...t }).every(([k, x]) => START.tiles[i][k as keyof TileState] === x && t[k as keyof TileState] === x));
 const shape = (l: Layout): string => l.tiles.map((t) => `${t.kind}${t.w}x${t.h}`).join();
 /** How the first of five screens started until Dec 30, 2026. A tap on a subnet was enough to keep one, so one with these tiles at these sizes was never arranged by anybody. */
 const BEFORE: ReadonlySet<string> = new Set([
@@ -425,6 +437,14 @@ const BEFORE: ReadonlySet<string> = new Set([
   "list3x10,chart6x6,trending3x5,tape3x5,stats3x4,tape3x4",
   "news3x7,chart6x6,trending3x5,tape3x5,stats3x4,tape3x4,list3x3",
 ]);
+/** And how the one screen started. */
+const BEFORE_ONE: ReadonlySet<string> = new Set(["board2x10,chart6x7,tape2x7,swap2x3,moves2x3,wallet2x4,holders2x3,news3x3,signals3x3"]);
+/** The start of now for a layout nobody arranged, with what was chosen in its tiles. */
+function renewed(l: Layout | null): Layout | null {
+  if (!l || !BEFORE_ONE.has(shape(l))) return l;
+  const tiles = START.tiles.map((t) => ({ ...(l.tiles.find((x) => x.kind === t.kind) ?? t), id: t.id, w: t.w, h: t.h }));
+  return isStart({ v: 1, tiles }) ? null : { v: 1, tiles };
+}
 
 /** Everybody gets the new start once, on the subnet they were on, with their range and lines; what somebody arranged stays theirs to go back to. */
 function fromFive(screens: Record<string, unknown>): Saved {
@@ -437,7 +457,7 @@ function fromFive(screens: Record<string, unknown>): Saved {
   const ns = [...new Set(all.flatMap((t) => (Array.isArray(t?.ns) ? t.ns.filter((n): n is number => isNet(n) && n > 0) : [])))].slice(0, 200);
   return {
     v: 2,
-    layout: JSON.stringify(next) === JSON.stringify(START) ? null : next,
+    layout: isStart(next) ? null : next,
     ...(was?.tiles.length && !BEFORE.has(shape(was)) ? { old: was } : {}),
     ...(addr.length || ns.length ? { typed: { addr, ns } } : {}),
   };
@@ -449,7 +469,7 @@ export function parseSaved(text: string | null): Saved {
     if (raw?.v === 1) return fromFive(raw.screens ?? {});
     if (raw?.v !== 2) return FRESH;
     const old = parseLayout(raw.old);
-    return { v: 2, layout: parseLayout(raw.layout), ...(old ? { old } : {}) };
+    return { v: 2, layout: renewed(parseLayout(raw.layout)), ...(old ? { old } : {}) };
   } catch {
     return FRESH;
   }

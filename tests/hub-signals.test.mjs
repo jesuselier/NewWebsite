@@ -25,7 +25,6 @@ test("everything posted in the channel shows, the newest on top, for a month", (
   ], NOW);
   assert.deepEqual(got.map((s) => s.at), [NOW - HOUR, NOW - 2 * HOUR]);
   assert.match(got[1].text, /^LONG SN64\n.*entry 0\.05 @ana$/, "its words without Discord's own marks");
-  assert.equal(got[0].by, "someone");
   assert.throws(() => S.selectSignals({ message: "Missing Access" }, NOW), /not a list/);
   assert.equal(S.selectSignals(Array.from({ length: 99 }, (_, i) => post({ id: id(NOW - i * 1000), content: "x" })), NOW).length, S.MOST);
 });
@@ -35,6 +34,24 @@ test("a bot's card is a signal too, a link's preview is not, and a forwarded pos
   assert.equal(card.text, "BTC long\nEntry 61,000\nStop: 59,500");
   assert.equal(S.signalOf(post({ content: "See this", embeds: [{ type: "article", title: "A page" }] })).text, "See this");
   assert.equal(S.signalOf(post({ message_reference: { type: 1 }, message_snapshots: [{ message: { content: "From another channel", attachments: [file()] } }] })).pics.length, 1);
+});
+
+test("a person's post in his channel is his, with his picture; a bot's keeps the bot's name (Jesus, Dec 30, 2026)", () => {
+  const who = (o) => { const s = S.signalOf(post({ content: "x", ...o })); return [s.by, s.me]; };
+  assert.deepEqual(who({}), ["Jesus Martinez", true]);
+  assert.deepEqual(who({ author: { username: "Trade Bot", bot: true } }), ["Trade Bot", undefined]);
+  assert.deepEqual(who({ webhook_id: "900000000000000001", author: { username: "Alerts" } }), ["Alerts", undefined]);
+  assert.deepEqual(S.signalsView({ at: 1, signals: [S.signalOf(post({ content: "x" }))], talks: [] }).signals.map((s) => s.me), [true], "a member's browser is told");
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Signals.tsx"), /s\.me \? <Image unoptimized className="ts-him" src=\{jesus\}/);
+  assert.ok(readFileSync(new URL("../app/(swarm)/swarm/terminal/_components/jesus.webp", import.meta.url)).length < 6_000);
+});
+
+test("a new signal is lit for a while, for whoever comes a little later too, and its tab has a dot", () => {
+  assert.deepEqual([0, 9 * 60_000, 10 * 60_000, HOUR].map((ms) => S.isFresh(NOW - ms, NOW)), [true, true, false, false]);
+  const css = read("app/(swarm)/swarm/terminal/_components/terminal.css");
+  assert.match(css, /\.ts li\[data-hot\] \{[^}]*background: color-mix\(in srgb, var\(--up\) 20%, transparent\); \}/);
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{ \.tm-tile:has\(\.ts li\[data-just\]\) \{ animation: ts-lit/);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Terminal.tsx"), /t\.kind === "signals" && t\.id !== on \? <Lit at=\{lit\} \/> : null/);
 });
 
 test("a picture is asked for from our own route: its Discord address stays on the server, and nothing else is ever opened", () => {

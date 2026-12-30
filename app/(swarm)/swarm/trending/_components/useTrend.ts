@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { changeOf } from "@/lib/hub/terminal";
+import { changeOf, hourMoved } from "@/lib/hub/terminal";
 import { mergeTrend, stepTrend, type TrendMove } from "@/lib/hub/trending";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import { useLiveChain } from "../../hub/_components/liveData";
@@ -28,7 +28,10 @@ function useMoves(page: TrendPage, t: number, hour: Map<number, number>): TrendM
   const [seen, setSeen] = useState<Seen>({ page, t: page.readAt, moves: page.moves });
   let cur = seen;
   if (cur.page !== page) cur = { page, t: Math.max(cur.t, page.readAt), moves: mergeTrend(page.moves, page.readAt, cur.moves) };
-  if (t > cur.t) cur = { ...cur, t, moves: stepTrend(cur.moves, hour, t, cur.t) };
+  if (t > cur.t) {
+    const rows = new Map(page.rows.map((r) => [r.n, r]));
+    cur = { ...cur, t, moves: stepTrend(cur.moves, hour, t, cur.t, (n, ch) => hourMoved(rows.get(n)!, ch, t, page)) };
+  }
   if (cur !== seen) setSeen(cur);
   return cur.moves;
 }

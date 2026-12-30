@@ -11,6 +11,7 @@ export const tradesUrl = (n: number): string => `/swarm/api/hub/trades/${n}`;
 /** One coin's candles (sources-coins.ts). */
 export const coinUrl = (s: string): string => `/swarm/api/hub/coin/${s}`;
 export const NEWS_URL = "/swarm/api/hub/news";
+export const netNewsUrl = (n: number): string => `${NEWS_URL}/${n}`;
 export const SIGNALS_URL = "/swarm/api/hub/signals";
 
 /** Where the Terminal writes what its tiles read besides its own numbers, for the next visit's first request. */

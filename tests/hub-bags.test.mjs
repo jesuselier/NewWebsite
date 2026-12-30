@@ -163,19 +163,16 @@ test("a hundred crumbs do not keep the page waiting: only what is worth somethin
   assert.doesNotMatch(readFileSync("app/(swarm)/swarm/portfolio/_components/useBags.ts", "utf8"), /slice\(0, 60\)/);
 });
 
-test("the card at a mark of the chart: each coin once a side, at the price its trades came to, and no gain that is not known", () => {
+test("the card at a circle on the chart: one coin's buys or its sells, at the price they came to, and no gain that is not known", () => {
   const buy = (n, t, tokens, worth, gain) => ({ n, buy: true, t, tokens, worth, gain: null, up: gain === null ? null : { gain, cost: worth } });
   const sell = (n, t, tokens, worth, gain) => ({ n, buy: false, t, tokens, worth, gain, up: null });
-  const rowsOf = (x) => x.rows.map((r) => [r.last.n, r.last.buy, r.times, r.price, r.gain, r.by]);
-  assert.deepEqual(rowsOf(B.atMark([buy(4, 1, 100, 200, 50)], 3)), [[4, true, 1, 2, 50, 0.25]]);
-  // a switch: the sale made 20 on what had cost 180
-  assert.deepEqual(rowsOf(B.atMark([sell(4, 1, 100, 200, 20), buy(8, 1, 10, 200, -50)], 3)), [[4, false, 1, 2, 20, 20 / 180], [8, true, 1, 20, -50, -0.25]]);
+  const said = (on) => ((r) => [r.last.n, r.last.t, r.times, r.price, r.gain, r.by])(B.atMark(on));
+  assert.deepEqual(said([buy(4, 1, 100, 200, 50)]), [4, 1, 1, 2, 50, 0.25]);
+  // the sale made 20 on what had cost 180
+  assert.deepEqual(said([sell(4, 1, 100, 200, 20)]), [4, 1, 1, 2, 20, 20 / 180]);
   // three buys of one coin: 60 tokens for 90
-  assert.deepEqual(rowsOf(B.atMark([buy(4, 1, 10, 10, 1), buy(4, 3, 20, 20, 2), buy(4, 2, 30, 60, 6)], 3)), [[4, true, 3, 1.5, 9, 0.1]]);
+  assert.deepEqual(said([buy(4, 1, 10, 10, 1), buy(4, 3, 20, 20, 2), buy(4, 2, 30, 60, 6)]), [4, 3, 3, 1.5, 9, 0.1]);
   // one of them unknown: no gain is said of both
-  assert.deepEqual(rowsOf(B.atMark([sell(4, 1, 10, 10, null), sell(4, 3, 10, 20, 2)], 3)), [[4, false, 2, 1.5, null, null]]);
-  assert.deepEqual(rowsOf(B.atMark([{ ...buy(4, 1, 10, 10, 1), worth: null }], 3)), [[4, true, 1, null, 1, 0.1]]);
-  // the largest three, the newest on top
-  const four = B.atMark([buy(1, 1, 1, 50, 0), buy(2, 2, 1, 5, 0), buy(3, 3, 1, 40, 0), buy(5, 4, 1, 60, 0)], 3);
-  assert.deepEqual([four.rows.map((r) => r.last.n), four.more], [[5, 3, 1], 1]);
+  assert.deepEqual(said([sell(4, 1, 10, 10, null), sell(4, 3, 10, 20, 2)]), [4, 3, 2, 1.5, null, null]);
+  assert.deepEqual(said([{ ...buy(4, 1, 10, 10, 1), worth: null }]), [4, 1, 1, null, 1, 0.1]);
 });

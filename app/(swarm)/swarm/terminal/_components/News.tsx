@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { memo, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { memo, useMemo, useState } from "react";
 import { orders, since, type Act } from "@/lib/hub/activity";
 import { accountUrl, faceUrl, partsOf, postUrl, type NewsView, type Talk } from "@/lib/hub/news";
 import { rawOfAddress } from "@/lib/hub/tape";
@@ -10,6 +10,7 @@ import { BIG_TAO, tradeOf } from "@/lib/hub/tradeBook";
 import type { NewNet } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useNow } from "../../hub/_components/clock";
+import { useCut } from "../../subnets/_components/cut";
 import { DISCORD_MARK } from "../../subnets/_components/LinkIcons";
 import Logo from "../../subnets/_components/Logo";
 import Pick from "../../subnets/_components/Pick";
@@ -25,19 +26,6 @@ import { useNows } from "./live";
 
 type Post = NewsView["posts"][number];
 
-/** Whether its tile cuts a text short: how much fits is the tile's width. */
-export function useCut(open: boolean): [RefObject<HTMLParagraphElement | null>, boolean] {
-  const [cut, setCut] = useState(false);
-  const text = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    const el = text.current;
-    if (!el || open) return;
-    const seen = new ResizeObserver(() => setCut(el.scrollHeight > el.clientHeight + 2));
-    seen.observe(el);
-    return () => seen.disconnect();
-  }, [open]);
-  return [text, cut];
-}
 export const More = ({ open, onTap }: { open: boolean; onTap: () => void }) => <button type="button" className="tn-more" onClick={onTap}>{open ? "Show less" : "Show more"}</button>;
 
 /** An account's picture on X, through our own image route, so X hears nothing from a member; its subnet's logo, or Bittensor's, when it has changed since. */

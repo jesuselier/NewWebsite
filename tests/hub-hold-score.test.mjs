@@ -16,19 +16,20 @@ const close = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 const ROW = { netuid: 51, started: true, priceTao: 0.124511593, marketCapTao: 838_388, poolTao: 197_053, alphaInTao: 1_582_613, feeRate: 33, registeredAt: 3_966_206, protectedDaysLeft: null, deregRank: 116, thinPool: false };
 const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349, 0], whale: 321_822, emitted: 551.37, tax: -Math.log(0.82) / 365, gamma: 3_017_000 };
 const MONEY = { n: 51, reg: 3_966_206, company: 41_947_200, year: 14_206_225, total: 6_807_552 };
-const IN = { row: ROW, raw: RAW, money: MONEY, change: -0.18, flow7d: 22_145, quiet: 13, line: 116, taoUsd: 180.9 };
+const IN = { row: ROW, raw: RAW, money: MONEY, change: -0.18, flow7d: 22_145, quiet: 13, code: 0, line: 116, taoUsd: 180.9 };
 const at = (key) => SCORE_PARTS.findIndex((p) => p.key === key);
 const part = (s, key) => s.parts[at(key)];
 
 test("the score: out of 100, each part from its own reading, the best held first", () => {
-  assert.equal(SCORE_PARTS.reduce((a, p) => a + p.max, 0), 100);
+  const hundred = SCORE_PARTS.filter((p) => p.off === undefined);
+  assert.equal(hundred.reduce((a, p) => a + p.max, 0), 100);
   const s = scoreOf(IN);
   close(s.inflation, (7_200 * 365 * ROW.priceTao) / ROW.marketCapTao, 1e-9);
   close(s.cover, 14_206_225 / (7_200 * 365 * ROW.priceTao * 180.9), 1e-9);
-  assert.deepEqual(s.parts.map((p) => p.w.map((x) => (typeof x === "string" ? x : Math.round(x.tao))).join("")), ["$14.2M", "-18%", "39%", "90%", "-31%", "Recent", "+22145", "+75%", "Lowest"]);
-  assert.deepEqual(s.parts.map((p) => p.tone), ["good", "mid", "mid", "good", "risk", "good", "good", "good", "good"]);
+  assert.deepEqual(s.parts.map((p) => p.w.map((x) => (typeof x === "string" ? x : Math.round(x.tao))).join("")), ["$14.2M", "-18%", "39%", "90%", "-31%", "+10", "+5", "+22145", "+75%", "Lowest"]);
+  assert.deepEqual(s.parts.map((p) => p.tone), ["good", "mid", "mid", "good", "risk", "good", "good", "good", "good", "good"]);
   assert.equal(s.verdict, "hold");
-  close(s.score, SCORE_PARTS.reduce((a, p, i) => a + p.max * s.parts[i].got, 0), 0.51);
+  close(s.score, hundred.reduce((a, p) => a + p.max * part(s, p.key).got, 0) + 15, 0.51);
   // the same subnet with nothing coming in, everything loose and money leaving is one to trade
   const low = scoreOf({ ...IN, money: null, raw: { ...RAW, team: [577_331, 0, 0], gamma: 0 }, change: -0.6, flow7d: -22_000 });
   assert.ok(low.score < MIXED_FROM && low.verdict === "trade", String(low.score));
@@ -44,6 +45,7 @@ test("each reading moves the score the right way, and only its own part", () => 
     team: { raw: { ...RAW, team: [577_331, 100_000, 0] } },
     holders: { raw: { ...RAW, whale: 400_000 } },
     posts: { quiet: 25 },
+    code: { code: 12 },
     flow: { flow7d: -5_000 },
     pool: { raw: { ...RAW, emitted: 40 } },
     removal: { row: { ...ROW, deregRank: 20 } },
@@ -52,6 +54,31 @@ test("each reading moves the score the right way, and only its own part", () => 
     const s = scoreOf({ ...IN, ...change });
     assert.ok(part(s, key).got < part(base, key).got && s.score <= base.score, key);
   }
+});
+
+test("a team that posts gets points on top, one silent for a month loses some (Jesus, Dec 30, 2026)", () => {
+  const of = (quiet, more = {}) => scoreOf({ ...IN, ...more, quiet });
+  const plain = of(null).score;
+  assert.deepEqual([0, 13, 14, 29, 30, 59, 60, 200].map((d) => of(d).score - plain), [10, 10, 0, 0, -10, -10, -20, -20]);
+  assert.deepEqual([0, 14, 30, 60].map((d) => part(of(d), "posts").w), [["+10"], ["0"], ["-10"], ["-20"]]);
+  // never over 100 and never under 0
+  const best = { money: { ...MONEY, year: 90_000_000, total: 90_000_000 }, raw: { ...RAW, perDay: 10, whale: 0, team: [577_331, 577_331, 0] }, change: 1, flow7d: 90_000 };
+  assert.deepEqual([of(null, best).score, of(1, best).score], [100, 100]);
+  const worst = { money: null, change: -0.9, flow7d: -90_000, raw: { ...RAW, perDay: 90_000, gamma: 0, whale: 9e6, team: [9e6, 0, 0], emitted: 0 }, row: { ...ROW, deregRank: 1 } };
+  assert.equal(of(99, worst).score, 0);
+});
+
+test("a team that ships code gets points on top; an old date takes nothing off (Jesus, Dec 30, 2026)", () => {
+  const of = (code) => scoreOf({ ...IN, code });
+  const plain = of(null).score;
+  assert.deepEqual([0, 6, 7, 29, 30, 218].map((d) => of(d).score - plain), [5, 5, 2, 2, 0, 0]);
+  assert.deepEqual([0, 12, 218, null].map((d) => part(of(d), "code")).map((p) => [p.w[0], p.tone, p.x]), [["+5", "good", 0], ["+2", "good", 12], ["0", undefined, 218], ["Not known", undefined, null]]);
+});
+
+test("a week's flows and the pool tax count for little, nothing for more than a third (Jesus, Dec 30, 2026)", () => {
+  const max = Object.fromEntries(SCORE_PARTS.map((p) => [p.key, p.max]));
+  assert.deepEqual([max.flow, max.pool], [2, 2]);
+  assert.ok(Math.max(...Object.values(max)) === max.revenue && max.revenue <= 33);
 });
 
 test("a pool gains or loses: what emissions put in it against what the pool tax burns, a year from now", () => {
@@ -105,8 +132,8 @@ test("revenue that only began last month counts half; a number that changed hand
 test("no score is made up: a missing reading leaves its points out, and without the chain or a price there is none", () => {
   const s = scoreOf({ ...IN, flow7d: null, raw: { ...RAW, whale: null } });
   assert.deepEqual([part(s, "flow").w, part(s, "holders").w, part(s, "flow").tone], [["Not known"], ["Not known"], undefined]);
-  const known = SCORE_PARTS.filter((p) => p.key !== "flow" && p.key !== "holders");
-  close(s.score, (known.reduce((a, p) => a + p.max * part(s, p.key).got, 0) / known.reduce((a, p) => a + p.max, 0)) * 100, 0.51);
+  const known = SCORE_PARTS.filter((p) => p.off === undefined && p.key !== "flow" && p.key !== "holders");
+  close(s.score, (known.reduce((a, p) => a + p.max * part(s, p.key).got, 0) / known.reduce((a, p) => a + p.max, 0)) * 100 + 15, 0.51);
   for (const none of [{ raw: null }, { taoUsd: null }, { row: { ...ROW, started: false } }, { row: { ...ROW, priceTao: null } }]) assert.equal(scoreOf({ ...IN, ...none }), null);
 });
 

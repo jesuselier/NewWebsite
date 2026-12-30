@@ -1,4 +1,4 @@
-import { feedState } from "@/lib/hub/sources-feed";
+import { dayState, feedState } from "@/lib/hub/sources-feed";
 import { newsOn, newsTick } from "@/lib/hub/sources-news";
 import { getAccounts } from "@/lib/hub/sources-subnet-pages";
 
@@ -14,5 +14,5 @@ const HEAD = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 export async function GET(): Promise<Response> {
   if (!newsOn()) return Response.json({ news: "off" }, { headers: HEAD });
   const news = await getAccounts().then((all) => newsTick(all, Date.now() + 15_000)).catch(() => 0);
-  return Response.json({ news, feed: feedState() }, { headers: HEAD });
+  return Response.json({ news, feed: feedState(), day: dayState() }, { headers: HEAD });
 }

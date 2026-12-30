@@ -27,6 +27,8 @@ export type Roam = {
 const HOLD = 320;
 /** A finger or a mouse that moved less than this has not moved (px). */
 const SLOP = 5;
+/** Where a hand is on the chart. */
+export type Spot = { clientX: number; clientY: number; pointerType: string };
 type Hand = { at: Map<number, { x: number; y: number }>; mode: "none" | "press" | "pan" | "read" | "pinch"; from: { x: number; y: number }; hold: number; glide: number; gap: number; v: number; t: number };
 
 /**
@@ -34,7 +36,7 @@ type Hand = { at: Map<number, { x: number; y: number }>; mode: "none" | "press" 
  * A mouse: drag moves it, the wheel zooms, pointing reads a candle. A finger: drag moves it and it glides on, two fingers
  * zoom, a tap or a held finger reads a candle; up and down still scrolls the page. Hands CandleView its pointer events.
  */
-export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | undefined, { find, clear, on }: { find: (e: { clientX: number }) => void; clear: () => void; /** A candle is being read. */ on: boolean }) {
+export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | undefined, { find, clear, on }: { find: (e: Spot) => void; clear: () => void; /** A candle is being read. */ on: boolean }) {
   const hand = useRef<Hand | null>(null);
   const [grab, setGrab] = useState(false);
   const has = roam !== undefined;
@@ -42,7 +44,7 @@ export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | und
     const w = plot.current?.clientWidth;
     if (roam && w) roam.move((px / w) * roam.n);
   });
-  const read = useSteady((x: number) => find({ clientX: x }));
+  const read = useSteady((e: Spot) => find(e));
   const wheel = useSteady((e: WheelEvent) => {
     const r = plot.current?.getBoundingClientRect();
     if (!roam || !r) return;
@@ -95,12 +97,12 @@ export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | und
     h.mode = "press";
     h.from = { x: e.clientX, y: e.clientY };
     h.v = 0;
-    const x = e.clientX;
+    const spot = { clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType };
     if (e.pointerType !== "mouse")
       h.hold = window.setTimeout(() => {
         if (h.mode !== "press") return;
         h.mode = "read";
-        read(x);
+        read(spot);
       }, HOLD);
   };
   const drag = (e: PointerEvent<HTMLDivElement>) => {

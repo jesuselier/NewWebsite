@@ -58,9 +58,13 @@ export function kindOf(wallet: string, team: SubnetTeam, profile: Profile | unde
   return profile?.name && !/^owner\d*$/.test(plain(profile.name)) ? ["validator", null] : ["whale", null];
 }
 
+/** A whale that could sell all it holds today (Jesus, Dec 30, 2026: "it should be the biggest wallet that isn't identified as
+ * team or algod for example if he has most of his alpha locked / just 0% locked wallets that are whales"). */
+export const couldSell = (wallet: string, kind: WalletKind, total: number, locked: number): boolean => (kind === "whale" || kind === "miner") && !KNOWN[wallet] && locked < total * 0.005;
+
 type Held = { wallet: string; total: number; locked: number; endless: boolean };
 
-/** The biggest wallets, the team's as one: the first three, the team's, and the one that could sell the most. */
+/** The biggest wallets, the team's as one: the first three, the team's, and the biggest whale that could sell it all. */
 export function bigWallets(held: readonly Held[], kinds: (wallet: string) => [WalletKind, number | null, ...unknown[]], known: number): { wallets: BigWallet[]; team: { total: number; locked: number; fades: number }; whale: number | null } {
   const team = { total: 0, locked: 0, fades: 0 };
   const mine: string[] = [];
@@ -79,10 +83,9 @@ export function bigWallets(held: readonly Held[], kinds: (wallet: string) => [Wa
   const all = [...rest, ...(ours ? [ours] : [])].sort((a, b) => b.total - a.total);
   // under the tenth wallet's size its place is not known: only the first ten are read
   all.forEach((w, i) => (w.place = w.total >= known ? i + 1 : null));
-  const free = (w: BigWallet) => w.total - w.locked;
-  // the pile kept for root stakers is paid out bit by bit, claim by claim: nobody can sell it at once
-  const most = rest.filter((w) => w.kind !== "chain").reduce<BigWallet | null>((m, w) => (m === null || free(w) > free(m) ? w : m), null);
-  return { wallets: all.filter((w, i) => i < 3 || w === ours || w === most), team, whale: most ? Math.max(0, free(most)) : null };
+  const most = all.find((w) => couldSell(w.ws[0], w.kind, w.total, w.locked));
+  // 0: none of the ten biggest is such a whale; null: nobody's wallets were read
+  return { wallets: all.filter((w, i) => i < 3 || w === ours || w === most), team, whale: most?.total ?? (rest.length ? 0 : null) };
 }
 
 /** How much of today's locked tokens is still locked after `days`: a lock with no end stays, the rest halves every `half` days. */

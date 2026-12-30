@@ -188,16 +188,17 @@ export function shift(d: Drawn, dt: number, dp: number): Drawn {
   return d[2] + dp > 0 && d[4] + dp > 0 ? [d[0], d[1] + dt, d[2] + dp, d[3] + dt, d[4] + dp] : d;
 }
 
-/** Marks for a chart: of the same kind and closer than `least` to the one after it, a mark is left out. `x`: where each stands, 0 to 100. */
-export function spaced<T extends { buy: boolean; x: number }>(marks: readonly T[], least: number): T[] {
-  const out: T[] = [];
-  for (const m of [...marks].sort((a, b) => b.x - a.x)) if (!out.some((o) => o.buy === m.buy && o.x - m.x < least)) out.push(m);
-  return out;
-}
-/** The same marks in heaps to point at, from the right: each heap stands where one of the marks that are drawn does, and every mark, drawn or left out, is in the nearest one. */
-export function heaps<T extends { buy: boolean; x: number }>(marks: readonly T[], least: number): { at: T; on: T[] }[] {
-  const out: { at: T; on: T[] }[] = [];
-  for (const m of spaced(marks, least)) if (!out.some((o) => Math.abs(o.at.x - m.x) < least)) out.push({ at: m, on: [] });
-  for (const m of marks) out.reduce((best, o) => (Math.abs(o.at.x - m.x) < Math.abs(best.at.x - m.x) ? o : best)).on.push(m);
-  return out;
+/**
+ * A chart's trades as circles to point at (Jesus, Dec 30, 2026: "I just wanna see it if I put my mouse over the circle
+ * B/S"): from the right, spots at least `least` apart, each where one of the marks is, and at each a circle for every `of`.
+ * Every mark is behind one of them. `x`: 0 to 100.
+ */
+export function spots<T extends { x: number }>(marks: readonly T[], least: number, of: (m: T) => string): { at: T; on: T[][] }[] {
+  const out: { at: T; on: Map<string, T[]> }[] = [];
+  for (const m of [...marks].sort((a, b) => b.x - a.x)) if (!out.some((o) => o.at.x - m.x < least)) out.push({ at: m, on: new Map() });
+  for (const m of marks) {
+    const { on } = out.reduce((best, o) => (Math.abs(o.at.x - m.x) < Math.abs(best.at.x - m.x) ? o : best));
+    on.set(of(m), [...(on.get(of(m)) ?? []), m]);
+  }
+  return out.map(({ at, on }) => ({ at, on: [...on.values()] }));
 }

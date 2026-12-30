@@ -10,7 +10,7 @@ import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittensor, latestBui
 import { foldHolders, minersOf, type FactsRaw, type HolderRow } from "./subnetFacts";
 import { getSubnetIdentities } from "./sources-subnets";
 import { VALUE_NETUID, poolTaxFractionQ64 } from "./subnetFlows";
-import { bigWallets, kindOf, type Profile, type WalletKind } from "./subnetWallets";
+import { bigWallets, couldSell, kindOf, type Profile, type WalletKind } from "./subnetWallets";
 import { readStakes } from "./sources-whales";
 import { addressFrom, rawFrom } from "./ss58";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "./whaleNames";
@@ -221,11 +221,13 @@ async function readFacts(netuid: number): Promise<{ data: FactsRaw; asOf: number
     };
     return sized("btfacts", { data, asOf: data.at });
 }
-const factsCached = cached(readFacts, ["hub-bt-facts-v4"], { revalidate: 3600, tags: ["hub-bt-facts"] });
+const factsCached = cached(readFacts, ["hub-bt-facts-v5"], { revalidate: 3600, tags: ["hub-bt-facts"] });
 
 /** A ready reading older than this is not shown: the page asks the chain itself. */
 const FACTS_OLD_MS = 12 * 3_600_000;
-const readyFacts = (n: number) => `facts:${n}`;
+/** Another name whenever a reading means something else than before: the old ones are not read any more. */
+const READY = "facts2";
+const readyFacts = (n: number) => `${READY}:${n}`;
 
 /** One subnet's readings, the ready ones when there are any (ready.ts); null when the chain did not answer (the page then goes without them). */
 export async function getSubnetFacts(netuid: number, top: HolderRow | null): Promise<FactsRaw | null> {
@@ -246,7 +248,7 @@ const FACTS_LOT = 6;
 /** Twice an hour (api/hub/whales/tick): the oldest readings made again until `until`, so that a member who opens a subnet never
  * waits for the chain. Says how many it made. */
 export async function factsTick(until: number): Promise<number> {
-  const [[list], held] = await Promise.all([takeReady(["facts"]), getHolders()]);
+  const [[list], held] = await Promise.all([takeReady([READY]), getHolders()]);
   if (!held.ok) return 0;
   await loadWho();
   const made = new Map<string, number>(list ? Object.entries(JSON.parse(list.body) as Record<string, number>) : []);
@@ -260,7 +262,7 @@ export async function factsTick(until: number): Promise<number> {
     if (!good.length) break;
     for (const { n, data } of good) made.set(String(n), data.at);
     count += good.length;
-    await putReady([...good.map(({ n, data }) => ({ name: readyFacts(n), at: data.at, body: JSON.stringify(data) })), { name: "facts", at: Date.now(), body: JSON.stringify(Object.fromEntries(made)) }]);
+    await putReady([...good.map(({ n, data }) => ({ name: readyFacts(n), at: data.at, body: JSON.stringify(data) })), { name: READY, at: Date.now(), body: JSON.stringify(Object.fromEntries(made)) }]);
   }
   return count;
 }
@@ -307,7 +309,10 @@ const scoreCached = cached(
         reg: Number(regs.get(a.n)),
         perDay: Math.round(tokens(blocks.get(a.n) ?? 0) * 7_200 * kept),
         team: [sum("total"), sum("locked"), sum("locked", a.team.filter((w) => fading.has(`${a.n} ${w}`)))],
-        whale: a.others.length ? Math.round(Math.max(0, ...a.others.map((x) => tokens(by.get(x)?.available ?? BigInt(0))))) : null,
+        whale: a.others.length ? Math.round(Math.max(0, ...a.others.flatMap((w) => {
+          const [total, locked] = [tokens(by.get(w)?.total ?? 0), tokens(by.get(w)?.locked ?? 0)];
+          return couldSell(w, knownKind(w, a.n)?.[0] ?? marked.get(a.n)?.get(w)?.[0] ?? "whale", total, locked) ? [total] : [];
+        }))) : null,
         // what the chain adds to the pool each block, and what it buys the token with: both end up in the pool
         emitted: Math.round((tokens(added.get(a.n) ?? 0) + tokens(bought.get(a.n) ?? 0)) * 7_200 * 100) / 100,
         tax,
@@ -318,7 +323,7 @@ const scoreCached = cached(
     if (data.length < 50) throw new Error(`scores: only ${data.length} subnets`);
     return sized("btscore", { data, asOf: Date.now() });
   },
-  ["hub-bt-score-v5"],
+  ["hub-bt-score-v6"],
   { revalidate: 3600, tags: ["hub-bt-score"] },
 );
 

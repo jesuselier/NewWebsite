@@ -255,7 +255,8 @@ test("members only: the desk's numbers and the wallets ask who is there first, a
   // a turn GitHub skips is asked for by whoever has the site open: once, on the live site, by the light file
   const clock = read("lib/hub/clock.ts");
   assert.match(clock, /if \(process\.env\.VERCEL_ENV !== "production" \|\| !storeOpen \|\| Date\.now\(\) < next\) return;/);
-  assert.match(clock, /\["SET", CLOCK, 1, "NX", "EX", DUE_S\]/);
+  assert.match(clock, /\["whales\/tick", CLOCK, DUE_S\]/);
+  assert.match(clock, /\["SET", key, 1, "NX", "EX", due\]/);
   assert.ok(!/sources|whaleAlerts|bagAlerts/.test(clock.replace(/\/\/[^\n]*/g, "")), "the prices' route stays light");
   assert.match(read("app/(swarm)/swarm/api/hub/live/route.ts"), /GET\(\): Promise<Response> \{\n  keepTime\(\);/);
   assert.match(read("app/(swarm)/swarm/api/hub/whales/tick/route.ts"), /await windClock\(\);\n    const desk = await deskTick\(\);/);

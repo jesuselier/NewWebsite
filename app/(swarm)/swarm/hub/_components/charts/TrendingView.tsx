@@ -6,7 +6,7 @@ import { hourAt, type AnchorTimes } from "@/lib/hub/bittensorRecent";
 import { compactUsd, utcTime } from "@/lib/hub/format";
 import { liveScreenerItems, liveTaoUsd, type LiveChain } from "@/lib/hub/live";
 import { LOW_VOLUME_USD, lowVolume } from "@/lib/hub/marketDay";
-import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, stepTrend, trendFits, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
+import { TREND_ROWS, TREND_ROWS_PHONE, TREND_SPANS, mergeTrend, moveAge, movedAt, stepTrend, trendFits, type TrendKey, type TrendMove, type TrendMoves } from "@/lib/hub/trending";
 import { useUnit } from "../../../subnets/_components/unit";
 import { useNow } from "../clock";
 import { useLiveChain, useLiveMids } from "../liveData";
@@ -44,6 +44,13 @@ const SPAN_OPTIONS = TREND_SPANS.map((s) => ({ value: s.key, label: s.label }));
 function rowClass(i: number, isNew: boolean): string | undefined {
   const c = [i >= TREND_ROWS ? "trd-more" : i >= TREND_ROWS_PHONE ? "trd-more9" : "", isNew ? "trd-new" : ""].filter(Boolean).join(" ");
   return c || undefined;
+}
+
+/** When a price up or down by `ch` over the past hour got there, by the readings the page has of that hour; null: just now. */
+function movedIn(it: ScreenerItem | undefined, ch: number, anchorTs: AnchorTimes, now: number): number | null {
+  const { i } = hourAt(anchorTs, now);
+  const then = i >= 0 ? it?.hs?.[i] : it?.a?.[0];
+  return then ? movedAt(then, ch, (anchorTs.hour ?? []).flatMap((t, k) => (k > i ? [[t, it?.hs?.[k]] as const] : []))) : null;
 }
 
 /** `t`: the newest reading's time so far, the server's or a live one. */
@@ -96,6 +103,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
           }),
           bt.t,
           prev,
+          k === "h1" ? (n, ch) => movedIn(items.find((it) => it.netuid === n), ch, anchorTs, bt.t) : undefined,
         ),
       ),
     };

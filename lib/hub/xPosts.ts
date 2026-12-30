@@ -68,7 +68,16 @@ export function daysQuiet(seen: PostSeen | undefined, now: number): number | nul
 }
 
 export const postTone = (days: number): Tone => (days < QUIET_FROM ? "good" : days < SILENT_FROM ? "mid" : "risk");
-/** "Recent", "23 days ago", "4 months ago". */
-export const postWords = (days: number): [string] => [days < QUIET_FROM ? "Recent" : days < 60 ? `${days} days ago` : `${Math.floor(days / 30)} months ago`];
-/** How much of the points: all of them up to two weeks, none from 30 days on. */
+/** "Active on X", "Quiet for 23 days", "Quiet for 4 months". */
+export const postWords = (days: number): string => (days < QUIET_FROM ? "Active on X" : `Quiet for ${days < 60 ? `${days} days` : `${Math.floor(days / 30)} months`}`);
+/** Points on top of the score while it is green, off it once it is red (Jesus, Dec 30, 2026: "take off points for teams that havent posted in a month on the long term score and add some points for teams that are active"). */
+export const ACTIVE_POINTS = 10;
+export const SILENT_POINTS = -10;
+/** "if it's 2 months + you should take off extra points". */
+export const GONE_FROM = 60;
+export const GONE_POINTS = -20;
+export const postPoints = (days: number): number => (days < QUIET_FROM ? ACTIVE_POINTS : days < SILENT_FROM ? 0 : days < GONE_FROM ? SILENT_POINTS : GONE_POINTS);
+/** "+10", "0", "-10", "-20": the social score (Jesus, Dec 30, 2026: "instead of last x post you can just put social score"). */
+export const pointWords = (days: number): string => `${postPoints(days) > 0 ? "+" : ""}${postPoints(days)}`;
+/** How long its bar is: whole for two weeks, gone from 30 days on. */
 export const postShare = (days: number): number => Math.max(0, Math.min(1, (SILENT_FROM - days) / (SILENT_FROM - QUIET_FROM)));

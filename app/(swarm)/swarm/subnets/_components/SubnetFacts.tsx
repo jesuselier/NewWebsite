@@ -1,6 +1,6 @@
 "use client";
 
-import { levelOf, SCORE_PARTS, type ScoreCard, type ScoreKey } from "@/lib/hub/holdScore";
+import { levelOf, ON_TOP, SCORE_PARTS, type ScoreCard, type ScoreKey } from "@/lib/hub/holdScore";
 import type { Fact } from "@/lib/hub/subnetFacts";
 import { Meter, ToneKey } from "./Mark";
 import { useSay } from "./say";
@@ -8,7 +8,7 @@ import Score from "./Score";
 import Term from "./Term";
 import { useNow } from "./useNow";
 
-const SCORED: readonly string[] = ["revenue", "price", "inflation", "team", "holders", "posts", "flow", "pool", "removal"] satisfies ScoreKey[];
+const SCORED: readonly string[] = ["revenue", "price", "inflation", "team", "holders", "posts", "code", "flow", "pool", "removal"] satisfies ScoreKey[];
 
 /** What someone deciding on a subnet asks: its score, then one line a question: a number and a bar. What a line means is a tap on its label away. */
 export default function SubnetFacts({ netuid, name, score, scores, facts, server }: { netuid: number; name: string; score: ScoreCard | null; /** The scoreboard's address. */ scores: string; facts: Fact[]; server: { tao: number | null; taoUsd: number | null; at: number } }) {
@@ -19,7 +19,7 @@ export default function SubnetFacts({ netuid, name, score, scores, facts, server
   const note = (key: string) => (fact(key) ? say(fact(key)!.note) : SCORE_PARTS.find((p) => p.key === key)?.rule);
   // who the miners are is one of the page's plain numbers (its tile), not part of the score
   const rows = [
-    ...(score?.parts ?? []).filter((p) => p.key !== "posts" || p.tone).map((p) => ({ key: p.key as string, label: p.label, w: fact(p.key)?.value ?? p.w, sub: fact(p.key)?.sub, tone: p.tone, level: p.level })),
+    ...(score?.parts ?? []).filter((p) => !ON_TOP.includes(p.key) || p.x !== null).map((p) => ({ key: p.key as string, label: p.label, w: fact(p.key)?.value ?? p.w, sub: fact(p.key)?.sub, tone: p.tone, level: p.level })),
     ...facts.filter((f) => f.key !== "miners" && (!score || !SCORED.includes(f.key))).map((f) => ({ key: f.key as string, label: f.label, w: f.value, sub: f.sub, tone: f.tone, level: levelOf(f.tone, null) })),
   ];
   return (

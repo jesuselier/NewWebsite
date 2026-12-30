@@ -1,7 +1,7 @@
 import "server-only";
-import { asksOf, checksOf, goneOf, keepNews, newsView, queryOf, readNews, NEWS_MS, NO_NEWS, type Ask, type Faces, type NewsBook, type NewsPost, type NewsView } from "./news";
+import { asksOf, checksOf, goneOf, keepNews, netNews, newsView, queryOf, readLikes, readNews, NEWS_MS, NO_NEWS, type Ask, type Faces, type NetNews, type NewsBook, type NewsPost, type NewsView } from "./news";
 import { putReady, takeReady } from "./ready";
-import { feedTick } from "./sources-feed";
+import { dayTick, feedGone, feedTick } from "./sources-feed";
 import { storeOpen, storeRun } from "./store";
 
 // The teams' own posts on X (Jesus, Dec 29, 2026; news.ts), from X's search, for every member at once. X charges for each
@@ -13,6 +13,7 @@ import { storeOpen, storeRun } from "./store";
 // whether another server wrote since (STATE). What was read stays in this server's memory until then.
 
 const SEARCH = "https://api.x.com/2/tweets/search/recent";
+const POSTS = "https://api.x.com/2/tweets";
 /** X's own page for sites that show a post: free, no key, and it does not know a post that was deleted. */
 const LOOK = "https://publish.x.com/oembed";
 const EACH_MS = 8_000;
@@ -76,6 +77,17 @@ async function askX(ask: Ask, handleOf: ReadonlyMap<string, string>): Promise<Go
     if (!next) break;
   }
   return out;
+}
+
+/** How often each of these posts was liked by now. X counts a post once a UTC day, so only the ones of the UTC day before are paid for again. */
+async function likesOf(posts: NewsPost[]): Promise<Map<string, number>> {
+  if (!posts.length) return new Map();
+  const res = await fetch(`${POSTS}?${new URLSearchParams({ ids: posts.map((p) => p.id).join(","), "tweet.fields": "public_metrics" })}`, { headers: { Authorization: `Bearer ${key()}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(EACH_MS) });
+  if (!res.ok) throw new Refused(res.status);
+  const likes = readLikes(await res.json());
+  const again = posts.filter((p) => p.at < Math.floor(Date.now() / 86_400_000) * 86_400_000).length;
+  if (again) await storeRun([["HINCRBY", STATE, month(), again]]);
+  return likes;
 }
 
 /** Whether X still has a post: 200, 404, or 0 when it did not say. */
@@ -173,7 +185,12 @@ export async function newsTick(teams: readonly (readonly [n: number, handle: str
     if (changed || (answered && now - book.at >= OLD_MS)) await write(next, faces);
     // nothing new: this server alone remembers up to when it asked
     else if (kept) kept = { ...kept, book: { ...kept.book, read } };
-    if (kept?.faces) await feedTick(kept.book, kept.faces, new Map(teams.map(([n, , name]) => [n, name ?? `Subnet ${n}`])));
+    if (kept?.faces) {
+      const names = new Map(teams.map(([n, , name]) => [n, name ?? `Subnet ${n}`]));
+      await feedGone([...gone].filter((id) => had.has(id)));
+      await feedTick(kept.book, kept.faces, names);
+      if (left > 0) await dayTick(kept.book, kept.faces, names, likesOf);
+    }
   } catch (e) {
     console.warn(`[hub] news: ${(e as Error)?.message}`);
   }
@@ -195,6 +212,7 @@ export async function newsLooks(): Promise<number> {
     const { book, faces } = kept?.faces ? { book: kept.book, faces: kept.faces } : { book: was.book, faces: was.faces };
     const now = Math.floor(Date.now() / 1000);
     await write({ ...book, posts: book.posts.filter((p) => !gone.has(p.id)).map((p) => (there.has(p.id) ? { ...p, ok: now } : p)) }, faces);
+    await feedGone([...gone]);
     return gone.size;
   } catch (e) {
     console.warn(`[hub] news: ${(e as Error)?.message}`);
@@ -205,11 +223,16 @@ export async function newsLooks(): Promise<number> {
 /** What is in memory is taken at its word for this long. */
 const HOLD_MS = 10_000;
 /** The news as it is kept. `at` 0: X has not been asked yet. */
-export async function getNews(): Promise<NewsView> {
-  if (!storeOpen) return NOTHING;
-  if (Date.now() - sure >= HOLD_MS) {
+export const getNews = async (): Promise<NewsView> => (await latest())?.view ?? NOTHING;
+/** The last posts of one subnet's own account. */
+export async function getNetNews(n: number): Promise<NetNews> {
+  const now = await latest();
+  return now?.faces ? netNews(now.book, now.faces, n) : { handle: "", posts: [] };
+}
+async function latest(): Promise<Kept | null> {
+  if (storeOpen && Date.now() - sure >= HOLD_MS) {
     const made = await storeRun([["HGET", STATE, "made"]]).then(([x]) => String(x ?? ""), () => null);
     if (made !== null) await current(made);
   }
-  return kept?.view ?? NOTHING;
+  return kept;
 }

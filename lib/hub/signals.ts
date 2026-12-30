@@ -13,8 +13,8 @@ export const SIGNALS_LINK: string | null = "https://discord.com/channels/1569540
 export const channelOf = (link: string | null): string | null => /^https:\/\/discord\.com\/channels\/\d{5,22}\/(\d{5,22})$/.exec(link ?? "")?.[1] ?? null;
 
 export type Pic = { id: string; w: number; h: number; url: string };
-/** `by`: who posted it, as Discord shows them. `pics`: Discord's own signed links, which end after a day and never leave our server. */
-export type Signal = { id: string; at: number; by: string; text: string; pics: Pic[] };
+/** `by`: who posted it. `me`: a person did, and the channel is his own; a bot's keeps the bot's name. `pics`: Discord's own signed links, which end after a day and never leave our server. */
+export type Signal = { id: string; at: number; by: string; me?: true; text: string; pics: Pic[] };
 /** What is kept: when Discord was last asked, the posts, and Bittensor's announcements. */
 export type SignalsBook = { at: number; signals: Signal[]; talks: Talk[] };
 /** What a member's browser gets: a picture is its number and its size, asked for from our own route. */
@@ -26,6 +26,10 @@ export const signalsView = (b: SignalsBook, link = SIGNALS_LINK): SignalsView =>
 export const POLL_MS = 20_000;
 export const ASK_MS = 15_000;
 export const MOST = 30;
+/** A signal is lit this long (Jesus, Dec 30, 2026: "give a little green color alert like a highlight or something once I do one"). */
+export const FRESH_MS = 600_000;
+export const isFresh = (at: number, now: number): boolean => now - at < FRESH_MS;
+const HIS_NAME = "Jesus Martinez";
 const KEEP_MS = 30 * 86_400_000;
 const PICS = 4;
 /** A larger picture stays on Discord. */
@@ -72,7 +76,8 @@ export function signalOf(m: Obj): Signal | null {
   const raw = [str(src.content), ...list(src.embeds).filter((e) => e.type === "rich").map(cardText)].filter(Boolean).join("\n");
   const text = raw ? blocksLines(parseBlocks(linesApart(raw), { user: (x) => users[x] ?? null, channel: (x) => channels[x] ?? null })).slice(0, TEXT_MOST) : "";
   const pics = picsOf(src);
-  return text || pics.length ? { id, at, by: userName(m.author) ?? "Swarm", text, pics } : null;
+  const who = m.webhook_id || obj(m.author)?.bot === true ? { by: userName(m.author) ?? "Swarm" } : { by: HIS_NAME, me: true as const };
+  return text || pics.length ? { id, at, ...who, text, pics } : null;
 }
 
 /** A channel as Discord sends it (the newest first), as the signals of the past month. Throws when it is not a list. */

@@ -11,6 +11,7 @@ import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
 import CandleChart from "../_components/CandleChart";
 import Finder from "../_components/Finder";
+import LatestNews from "../_components/LatestNews";
 import Logo from "../_components/Logo";
 import PriceNow from "../_components/PriceNow";
 import SubnetDay from "../_components/SubnetDay";
@@ -24,7 +25,7 @@ import SiteFoot from "../../_member/SiteFoot";
 
 /**
  * One subnet's page. `view` is what anyone may read; `member` (the members' address only, Dec 28, 2026) adds its score,
- * its readings and its biggest wallets. Without it the page says what members see there and holds none of it.
+ * its readings, its team's latest posts and its biggest wallets. Without it the page says what members see there and holds none of it.
  */
 export default function SubnetOne({ view, member, links, renderedAt }: { view: SubnetPageView; member?: MemberSubnetView; links: HubLinks; renderedAt: number }) {
   const { story } = view;
@@ -62,6 +63,7 @@ export default function SubnetOne({ view, member, links, renderedAt }: { view: S
           <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={member?.side ?? null} />
           <SubnetTiles tiles={miners ? [...tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: miners.note.join("").replace(/\.$/, "") }] : tiles} taoUsd={view.server.taoUsd} />
           {member?.facts.length ? <SubnetFacts netuid={view.n} name={view.name} score={member.score} scores={`${links.subnets}/scores`} facts={member.facts} server={view.server} /> : null}
+          {member ? <LatestNews n={view.n} first={member.news} /> : null}
           {member ? <Wallets rows={member.wallets} top={member.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={member.unlock} taoUsd={view.server.taoUsd} /> : <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />}
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>

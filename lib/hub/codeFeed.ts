@@ -27,9 +27,23 @@ export function readFeed(xml: string, now: number): CodeSeen | null {
   return [Math.floor(Math.max(...times) / 1000), times.filter((t) => now - t < 7 * DAY).length];
 }
 
+/** Whole days since its newest change; null: not known. */
+export const daysCode = (seen: CodeSeen | undefined, now: number): number | null => (seen ? Math.max(0, Math.floor((now - seen[0] * 1000) / DAY)) : null);
+
+/** Points on top of the long-term score for a team that ships (Jesus, Dec 30, 2026: "what other weights can we give"). An
+ * old date takes nothing off: a team can work in another project than the one it lists (the one Chutes lists was last
+ * changed 218 days before that day). */
+export const CODE_WEEK = 7;
+export const CODE_MONTH = 30;
+export const CODE_POINTS = 5;
+export const CODE_SOME = 2;
+export const codePoints = (days: number): number => (days < CODE_WEEK ? CODE_POINTS : days < CODE_MONTH ? CODE_SOME : 0);
+/** "+5", "+2", "0". */
+export const codeWords = (days: number): string => (codePoints(days) ? `+${codePoints(days)}` : "0");
+
 /** "Past day", "3 days ago", "5 weeks ago", "4 months ago". */
-export function agoDays(at: number, now: number): string {
-  const d = Math.floor((now - at * 1000) / DAY);
+export const agoDays = (at: number, now: number): string => daysAgo(Math.floor((now - at * 1000) / DAY));
+export function daysAgo(d: number): string {
   if (d < 1) return "Past day";
   const [n, unit] = d < 14 ? [d, "day"] : d < 60 ? [Math.floor(d / 7), "week"] : [Math.floor(d / 30), "month"];
   return `${n} ${unit}${n === 1 ? "" : "s"} ago`;

@@ -8,7 +8,7 @@ import { NOTES } from "@/lib/hub/labelNotes";
 import { amountText, changeNow, priceText, upDown, type OverviewItem, type Unit } from "@/lib/hub/subnetView";
 import type { NetRow } from "@/lib/hub/terminal";
 import { money } from "@/lib/hub/whales";
-import { postTone, postWords } from "@/lib/hub/xPosts";
+import { pointWords, postTone, postWords } from "@/lib/hub/xPosts";
 import { useLiveChain } from "../../hub/_components/liveData";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet, type NetView } from "../../whales/_components/SubnetCard";
@@ -265,7 +265,7 @@ function Cells({ x, unit, usd, at }: { x: OverviewItem; unit: Unit; usd: number 
       <div><dt><Term label="Inflows, 7 days">{NOTES.in7}</Term></dt><dd>{s?.in7 == null ? none : <Net tao={s.in7} unit={unit} usd={usd} />}</dd></div>
       <div><dt><Term label="Emissions">{NOTES.emissions}</Term></dt><dd>{s?.em == null ? none : <>{times(s.em)} <small>its size</small></>}</dd></div>
       <div><dt><Term label="Last code">{NOTES.code}</Term></dt><dd>{x.code ? agoDays(x.code[0], at) : none}</dd></div>
-      {s?.post == null ? null : <div><dt><Term label="Last X post">{NOTES.posts}</Term></dt><dd><b data-tone={postTone(s.post)}>{postWords(s.post)}</b></dd></div>}
+      {s?.post == null ? null : <div><dt><Term label="Social score">{NOTES.posts}</Term></dt><dd><b data-tone={postTone(s.post)}>{pointWords(s.post)}</b> <small>{postWords(s.post)}</small></dd></div>}
     </>
   );
 }
