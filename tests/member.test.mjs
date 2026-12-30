@@ -24,7 +24,10 @@ const quiet = async (f) => {
 };
 
 test("the settings: the three there must be, or none; without them production has no members at all", () => {
-  assert.deepEqual(S.whopSettings(ENV).products, ["prod_one", "prod_two"]);
+  assert.deepEqual(S.whopSettings(ENV).products, ["prod_one", "prod_two", ...S.SWARM_PRODUCTS]);
+  assert.equal(S.SWARM_PRODUCTS.length, 3);
+  // named in the setting too, each is asked about once
+  assert.deepEqual(S.whopSettings({ ...ENV, WHOP_PRODUCT_IDS: S.SWARM_PRODUCTS.slice(0, 2).join(",") }).products, [...S.SWARM_PRODUCTS]);
   for (const k of ["WHOP_CLIENT_ID", "WHOP_API_KEY", "WHOP_PRODUCT_IDS"]) {
     const env = { ...ENV, [k]: " " };
     assert.equal(S.whopSettings(env), null, k);
@@ -207,6 +210,17 @@ test("a refused API key keeps no member out: Whop is asked with their own sign-i
   for (const [own, ours, want] of [[true, 401, "yes"], [false, true, "yes"], [401, true, "yes"], [false, false, "no"], [false, 401, "no"], [403, false, "no"], [401, 401, "key"], [403, 403, "scope"], [500, 401, "key"], [500, 500, "down"], [401, 500, "down"]]) {
     assert.equal(await ask(own, ours), want, `${own} ${ours}`);
   }
+});
+
+test("a member of any one of Swarm's own products gets in, with only the first of them in the setting", async () => {
+  const { products } = S.whopSettings({ ...ENV, WHOP_PRODUCT_IDS: S.SWARM_PRODUCTS[0] });
+  const has = (mine) => async (url) => Response.json({ has_access: url.endsWith(`/access/${mine}`) });
+  const ask = (mine) => memberNow({ user: "user_a", token: "t", products, apiKey: "k" }, has(mine));
+  for (const id of S.SWARM_PRODUCTS) {
+    assert.equal(await ask(id), "yes", id);
+    assert.equal(await hasAccess("user_a", products, "k", has(id)), "yes", `${id}, asked again a day later`);
+  }
+  assert.equal(await ask("prod_another"), "no");
 });
 
 test("the API key: found in whatever was pasted, and its check never tells any part of it", async () => {

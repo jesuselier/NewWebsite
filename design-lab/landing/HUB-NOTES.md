@@ -9440,3 +9440,10 @@ Jesus passed on what his business partner found: Whop gives the Swarm role only 
 - What Whop says of the payment (`?status=`) still picks the words: failed or canceled, processing, or the welcome.
 - **"Member? Claim your access"** stands in a visitor's bar from 1,024 px, where the hub's lock was (the Terminal is the same door, and both do not fit). On a phone it is behind the button at the end of the bar and under the front page's sign-in. "Claim access" is at the foot of every page.
 - Not indexed, not in the sitemap, asks no server for anything.
+
+## Dec 30, 2026: every product on Swarm's Whop opens the site
+
+A paying member read "That Whop account isn't in Swarm" while Discord had given them the roles. Their product, the second trader's early bird, was not among the ones the site asks Whop about. Jesus: it "should be included there".
+
+- The three products (Early Bird Special, Swarm Monthly, that one) are in `lib/member/session.ts` SWARM_PRODUCTS and always count. `WHOP_PRODUCT_IDS` in Vercel can still add another.
+- Nothing else about the sign-in changed: Whop's yes or no decides, and nobody without one of the products gets in.

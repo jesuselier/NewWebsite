@@ -35,6 +35,14 @@ export function whopKeyIn(value: string | undefined): string {
   return /apik_[^\s"'`,;]+/.exec(v)?.[0] ?? v.replace(/^(?:export\s+)?WHOP_API_KEY\s*=\s*/, "").replace(/^Bearer\s+/i, "").replace(/^["'`]|["'`]$/g, "").trim();
 }
 
+/**
+ * The products on Swarm's own Whop whose members get in, whatever else WHOP_PRODUCT_IDS names: Early Bird Special, Swarm
+ * Monthly, and the early bird sold there by the group's second trader. That one was not in the setting, and its members
+ * read "That Whop account isn't in Swarm" while Discord let them in (Jesus, Dec 30, 2026: it "should be included there").
+ * The ids are in the public pages at whop.com/swarmai. A new product goes here, or in the setting alone.
+ */
+export const SWARM_PRODUCTS = ["prod_6cmBjMSAZ0Kv3", "prod_dOFRwWQSb3gtf", "prod_AbLFnAQGwecN4"] as const;
+
 /** The Whop settings, or null while they are not all set (the gate then stays shut). `clientSecret` is null for an app Whop holds as "Public": the sign-in then rests on PKCE alone, as in Whop's own guide. */
 export type WhopSettings = { clientId: string; clientSecret: string | null; apiKey: string; products: string[] };
 export function whopSettings(env: Env): WhopSettings | null {
@@ -42,7 +50,7 @@ export function whopSettings(env: Env): WhopSettings | null {
   const clientSecret = env.WHOP_CLIENT_SECRET?.trim() || null;
   const apiKey = whopKeyIn(env.WHOP_API_KEY);
   const products = (env.WHOP_PRODUCT_IDS ?? "").split(/[\s,]+/).filter((p) => /^prod_[A-Za-z0-9]+$/.test(p));
-  return clientId && apiKey && products.length ? { clientId, clientSecret, apiKey, products } : null;
+  return clientId && apiKey && products.length ? { clientId, clientSecret, apiKey, products: [...new Set([...products, ...SWARM_PRODUCTS])] } : null;
 }
 
 /** A Vercel preview without the Whop settings opens the member view with one click, so the pages can be looked at. Never in production. */
