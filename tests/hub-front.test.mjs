@@ -103,3 +103,8 @@ test("the built page (when present): the words and every link are in the server'
   const links = [hubLinks("production"), hubLinks("preview")].find((l) => html.includes(`href="${l.price}"`));
   for (const k of ["join", "price", "burns", "gamma", "venice", "subnets", "terminal", "portfolio", "whales", "trending"]) assert.ok(html.includes(`href="${links[k]}"`), k);
 });
+
+test("the ring round Join Swarm is whole: the box it stands in, which cuts at its edge, leaves room under it", () => {
+  const css = read("app/(swarm)/swarm/front/_components/front.css");
+  assert.match(css, /\.fp-door \{ [^}]*overflow: hidden; padding: calc\(212 \* var\(--u\)\) var\(--pad\) 16px;/);
+});
