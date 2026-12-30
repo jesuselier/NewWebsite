@@ -45,7 +45,7 @@ test("nobody is called quiet on a missing or an old reading", () => {
   assert.equal(daysQuiet(seen(47, 8), NOW), null, "asked too long ago to say so");
   assert.equal(daysQuiet(seen(12, 11), NOW), 12, "a post 12 days ago is recent whenever it was read");
   const row = { netuid: 1, started: true, priceTao: 0.1, marketCapTao: 100_000, poolTao: 50_000, alphaInTao: 500_000, feeRate: 33, registeredAt: 5, protectedDaysLeft: null, deregRank: 100, thinPool: false };
-  const of = (quiet) => scoreOf({ row, raw: { n: 1, reg: 5, perDay: 2_000, team: [1_000, 1_000, 0], whale: 10, emitted: 100, tax: 0.0005, gamma: 0 }, money: null, change: 0, flow7d: 0, quiet, line: 120, taoUsd: 200 });
+  const of = (quiet) => scoreOf({ row, raw: { n: 1, reg: 5, perDay: 2_000, team: [1_000, 1_000, 0], whale: 10, emitted: 100, tax: 0.0005, gamma: 0, used: 0 }, money: null, change: 0, flow7d: 0, quiet, line: 120, taoUsd: 200 });
   const i = SCORE_PARTS.findIndex((p) => p.key === "posts");
   assert.deepEqual([of(null).parts[i].got, of(null).parts[i].tone, of(null).parts[i].w], [null, undefined, ["Not known"]]);
   assert.deepEqual([of(3).score - of(null).score, of(47).score - of(null).score, of(77).score - of(null).score], [SCORE_PARTS[i].max, -10, SCORE_PARTS[i].off], "on top of the rest, or off it");
@@ -136,7 +136,7 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
 
 test("before the first reading nothing of it is on a page: no column, row or rule that only says Not known", () => {
   const dir = "app/(swarm)/swarm/subnets/";
-  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = COLS\.filter\(\(c\) => !ON_TOP\.includes\(c\.key\) \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\);/);
+  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = useMemo\(\(\) => COLS\.filter\(\(c\) => !ON_TOP\.includes\(c\.key\) \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\), \[rows\]\);/);
   assert.doesNotMatch(read(`${dir}_components/ScoreBoard.tsx`), /\{COLS\.map/);
   assert.match(read(`${dir}_components/SubnetFacts.tsx`), /filter\(\(p\) => !ON_TOP\.includes\(p\.key\) \|\| p\.x !== null\)/);
   assert.match(read(`${dir}_views/Scores.tsx`), /filter\(\(p, i\) => !ON_TOP\.includes\(p\.key\) \|\| rows\.some/);

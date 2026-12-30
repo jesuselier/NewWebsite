@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { inHurry } from "@/lib/hub/cached";
 import { getTopTen } from "@/lib/hub/sources-subnet-pages";
 import { isMember } from "@/lib/member/request";
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!isMember(request)) return Response.json({ error: "members only" }, { status: 403, headers: HEAD });
   const { n } = await params;
   if (!/^[1-9][0-9]{0,3}$/.test(n)) return Response.json({ error: "no such subnet" }, { status: 404, headers: HEAD });
-  const top = await getTopTen(Number(n)).catch((e: unknown) => {
+  const top = await inHurry(() => getTopTen(Number(n))).then((r) => r.got, (e: unknown) => {
     console.warn(`[hub] top ten of ${n}: ${(e as Error)?.message}`);
     return null;
   });

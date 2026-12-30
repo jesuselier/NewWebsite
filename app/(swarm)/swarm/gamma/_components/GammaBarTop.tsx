@@ -12,10 +12,12 @@ import "../../_member/member.css";
  * here on every page but the quiz. Under 1,024 px the pages are in the bar at the foot of the screen instead (TabBar,
  * beside the header: a fixed box inside its blurred glass would stick to the header). There a members' page has its name
  * in the bar, beside the logo's mark, as an app does (`title`, or the page's own), and not once more under it (tabbar.css).
- * `tabs`: what stands there instead of the pages (the Terminal's members' pages, so its tiles start higher). A server component.
+ * `tabs`: what stands there instead of the pages (the Terminal's members' pages, so its tiles start higher), `tools`: what stands
+ * where the search does (the Terminal's Edit; Jesus, Dec 30, 2026: "the search on the top right isn't useful because people can
+ * just switch subnets by clicking on the subnet"). A server component.
  */
-const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale watch", crypto: "Crypto" } as const;
-export default function GammaBarTop({ links, name, title, tabs, here = "gamma" }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" }) {
+const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale Watch", crypto: "Crypto", affiliate: "Affiliate" } as const;
+export default function GammaBarTop({ links, name, title, tabs, tools, here = "gamma" }: { links: HubLinks; name?: string; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>
@@ -28,9 +30,9 @@ export default function GammaBarTop({ links, name, title, tabs, here = "gamma" }
         {now ? <span className="ga-name" aria-hidden="true">{now}</span> : null}
         {name ? <span className="ga-tag">{name}</span> : (tabs ?? <PageTabs links={links} here={here} />)}
         <nav className="ga-r" aria-label="Swarm">
-          {name ? null : <Finder base={links.subnets} bar />}
+          {name ? null : (tools ?? <Finder base={links.subnets} bar />)}
           <a className="btn-out ga-back hub-go" href={links.hub}>
-            <span className="ga-l">Swarm hub</span>
+            <span className="ga-l">Swarm Hub</span>
             <span className="ga-s">Hub</span>
           </a>
           <a className="join-side ga-join" href={links.join} data-join="">

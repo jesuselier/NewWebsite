@@ -142,7 +142,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
                   {`MCap ${sign}`}
                 </th>
                 <th scope="col" className="n trd-x">
-                  {`Vol 24h ${sign}`}
+                  {`Vol 24H ${sign}`}
                 </th>
                 <th scope="col" className="n">
                   Moved
@@ -199,7 +199,7 @@ export default function TrendingView({ moves, items, block, readAt, anchorTs, si
               { term: "Order", text: "the newest move on top, one row a subnet" },
               { term: "Move", text: "the TAO price's largest change while the move lasts; it ends back under 3%" },
               { term: "Moved", text: "the first reading past 5%; <12 min ago: some time since then" },
-              { term: "Price", text: "each subnet's alpha price; MCap and Vol 24h as in the Subnet screener" },
+              { term: "Price", text: "each subnet's alpha price; MCap and Vol 24H as in the Subnet screener" },
               { term: "Low volume", text: `under ${compactUsd(LOW_VOLUME_USD)} traded in 24 hours: a few trades can move the price` },
               { term: "Readings since", text: utcTime(since) },
             ]}

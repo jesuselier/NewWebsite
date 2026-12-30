@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import "./tabbar.css";
 
-type TabKey = "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio" | "crypto";
+type TabKey = "home" | "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | "hub" | "terminal" | "whales" | "trending" | "portfolio" | "crypto" | "affiliate";
 
 /**
  * Under 1,024 px every Swarm page has the same bar at the foot of the screen (Jesus, Dec 28, 2026: "On mobile I should
@@ -14,7 +14,7 @@ type TabKey = "price" | "burns" | "gamma" | "venice" | "subnets" | "tierlist" | 
  */
 export default function TabBar({ links, here }: { links: HubLinks; here: TabKey }) {
   const page = {
-    price: { href: links.home, label: "Price" },
+    price: { href: links.price, label: "Price" },
     burns: { href: links.burns, label: "Burns" },
     gamma: { href: links.gamma, label: "Gamma" },
     venice: { href: links.venice, label: "Venice" },
@@ -25,7 +25,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
     trending: { href: links.trending, label: "Trending" },
     portfolio: { href: links.portfolio, label: "Portfolio" },
     crypto: { href: links.crypto, label: "Crypto" },
-    tierlist: { href: links.tierlist, label: "Tier list" },
+    tierlist: { href: links.tierlist, label: "Tier List" },
   } as const;
   return (
     <>
@@ -45,13 +45,13 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
       ))}
       <Sheet id="tb-out">
         <a className="tb-venice" href={links.venice}>
-          Venice burns
+          Venice Burns
         </a>
         <a className="tb-hub" href={links.hub}>
-          Swarm hub
+          Swarm Hub
         </a>
         <a className="tb-tiers" href={links.tierlist}>
-          Tier list
+          Tier List
         </a>
         <a className="tb-quiz" href={links.smart}>
           Quiz
@@ -67,8 +67,8 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         <a className="tb-subnets" href={links.subnets}>
           All subnets
         </a>
-        <a className="tb-price" href={links.home}>
-          TAO price
+        <a className="tb-price" href={links.price}>
+          TAO Price
         </a>
         <a className="tb-burns" href={links.burns}>
           Burns
@@ -77,14 +77,17 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
           Gamma
         </a>
         <a className="tb-venice" href={links.venice}>
-          Venice burns
+          Venice Burns
         </a>
         <a className="tb-scores" href={`${links.subnets}/scores`}>
-          Trade or hold
+          Trade or Hold
         </a>
-        <p>Fun corner</p>
+        <a className="tb-affiliate" href={links.affiliate}>
+          Affiliate
+        </a>
+        <p>Fun Corner</p>
         <a className="tb-tiers" href={links.tierlist}>
-          Tier list
+          Tier List
         </a>
         <a className="tb-quiz" href={links.smart}>
           Quiz

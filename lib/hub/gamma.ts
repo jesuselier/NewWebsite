@@ -309,19 +309,20 @@ export function gammaView(head: GammaHead, days: readonly GammaDay[], names: Gam
   return { block: head.block, at: head.ts, users: head.users, ...all, tao, bars, rows: gammaTable(head, days, names), names: Object.fromEntries(shown) };
 }
 
-/** Each subnet's gamma bought over the last 30 days, as dollars a year (the scores, lib/hub/holdScore.ts): from the day
- * nearest 30 days back in the days given. A count that fell (the subnet changed hands) starts from nothing. */
-export function gammaPace(days: readonly GammaDay[], head: { rows: readonly GammaRow[]; ts: number }): Map<number, number> {
+/** Each subnet's gamma bought over the last 30 days and gamma used in them, as dollars a year (the scores,
+ * lib/hub/holdScore.ts): from the day nearest 30 days back in the days given. A count that fell (the subnet changed
+ * hands) starts from nothing. */
+export function gammaPace(days: readonly GammaDay[], head: { rows: readonly GammaRow[]; ts: number }): Map<number, { bought: number; used: number }> {
   const want = head.ts - 30 * 86_400_000;
   const from = days.reduce((best, d) => (Math.abs(d.ts - want) < Math.abs(best.ts - want) ? d : best), days[0]);
   const span = (head.ts - from.ts) / 86_400_000;
   if (!(span >= 7)) return new Map();
-  const then = new Map(from.rows.map((r) => [r[0], r[1] + r[2]]));
+  const then = new Map(from.rows.map((r) => [r[0], r]));
   return new Map(
     head.rows.map((r) => {
-      const now = r[1] + r[2];
-      const was = then.get(r[0]) ?? 0;
-      return [r[0], ((now >= was ? now - was : now) / 1000) * (365 / span)];
+      const [, held, spent] = then.get(r[0]) ?? [0, 0, 0];
+      const pace = (now: number, was: number) => ((now >= was ? now - was : now) / 1000) * (365 / span);
+      return [r[0], { bought: pace(r[1] + r[2], held + spent), used: pace(r[2], spent) }];
     }),
   );
 }

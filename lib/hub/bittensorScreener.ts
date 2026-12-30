@@ -8,14 +8,14 @@
 // snapshot's, against the block closest in time to 1 hour, 4 hours and 1 day before the archive head,
 // lib/hub/bittensorRecent.ts: one basis with the Price column and with the browser's live prices), 1W and 1M (the 30-day history's 7D and
 // 30D: the 5-minute snapshot against the blocks exactly 50,400 and 216,000 before the history's head,
-// lib/hub/btHistory.ts), MCap τ (market cap), Vol 24h τ and Vol/Cap (the TAO swapped through the subnet's pool in the
+// lib/hub/btHistory.ts), MCap τ (market cap), Vol 24H τ and Vol/Cap (the TAO swapped through the subnet's pool in the
 // 24 hours to the archive head, and that over market cap), Liquidity τ (the TAO in the subnet's pool, the chain's
-// tao_in), Root Prop (the chain's root proportion; Vol 24h, Vol/Cap and Root Prop come with the 1H to 1D read,
-// lib/hub/subnetFlows.ts flowCells), Flow 1D τ after Vol 24h (stake in minus stake out over the same 24 hours, from the
+// tao_in), Root Prop (the chain's root proportion; Vol 24H, Vol/Cap and Root Prop come with the 1H to 1D read,
+// lib/hub/subnetFlows.ts flowCells), Flow 1D τ after Vol 24H (stake in minus stake out over the same 24 hours, from the
 // same read; Dec 14, 2026), and Last 7 days (candlesticks since Dec 28, 2026, `k`;
 // not a sort column).
 //
-// A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24h, Liquidity and Flow in dollars at the page's live TAO price
+// A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24H, Liquidity and Flow in dollars at the page's live TAO price
 // (MONEY_COLS, moneyText), and its changes in dollars too (Dec 29, 2026: live.ts inDollars; the hub said 19 subnets were
 // up while every other page, in dollars, said 3). A change that could not be measured in dollars says τ (colLabel).
 import { RECENT_SPANS, hourAt, priceOf, recentChanges, spanFits, type AnchorTimes, type PriceReading, type SubnetRecent } from "./bittensorRecent.ts";
@@ -52,7 +52,7 @@ export type ScreenerItem = {
   vol24h: number | null;
   volCap: number | null;
   rootProp: number | null;
-  /** TAO flow (SubtensorModule.SubnetTaoFlow: stake in minus stake out) over the 24 hours of Vol 24h and over 7 days,
+  /** TAO flow (SubtensorModule.SubnetTaoFlow: stake in minus stake out) over the 24 hours of Vol 24H and over 7 days,
    * signed; "new" for a subnet registered after the window started; "out" for a subnet the window's pool check left out
    * (an empty cell); null for n/a or a window no subnet passed (lib/hub/subnetFlows.ts). */
   flow1d: FlowValue;
@@ -128,7 +128,7 @@ export const SCR_COLUMNS: { key: ColKey; label: string; option: string; first: S
   { key: "w1", label: "1W", option: "1W change", first: "desc" },
   { key: "m1", label: "1M", option: "1M change", first: "desc" },
   { key: "marketCapTao", label: "MCap τ", option: "Market cap", first: "desc" },
-  { key: "vol24h", label: "Vol 24h τ", option: "Volume 24h", first: "desc" },
+  { key: "vol24h", label: "Vol 24H τ", option: "Volume 24H", first: "desc" },
   { key: "flow1d", label: "Flow 1D τ", option: "Flow 1D", first: "desc" },
   { key: "volCap", label: "Vol/Cap", option: "Volume over market cap", first: "desc" },
   { key: "poolTao", label: "Liquidity τ", option: "Liquidity", first: "desc" },
@@ -409,8 +409,8 @@ export function ranks(rows: { netuid: number; marketCapTao: number | null }[]): 
 
 /** The screener's rows, in the snapshot's order. A change is null (n/a) when its source is missing; 1H, 4H and 1D also
  * when the subnet's registration block is unknown (it decides "new"), and are measured from the row's own price (the
- * Price column), so a row's changes always match its price. Vol 24h, Vol/Cap, Root Prop and the 1D and 7D flows come
- * from the archive read's flows (flowCells: null without them, Vol 24h and Vol/Cap also for a subnet registered after
+ * Price column), so a row's changes always match its price. Vol 24H, Vol/Cap, Root Prop and the 1D and 7D flows come
+ * from the archive read's flows (flowCells: null without them, Vol 24H and Vol/Cap also for a subnet registered after
  * the 1D block, whose flows read "new"), to six significant digits. */
 export function screenerItems(input: ScreenerInput): ScreenerItem[] {
   const rank = ranks(input.rows);

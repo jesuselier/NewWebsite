@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
-import { quickly } from "@/lib/hub/cached";
+import { forNow, quickly } from "@/lib/hub/cached";
 import { hubLinks } from "@/lib/hub/links";
 import { getMemberSubnetPage, getSubnetPair } from "@/lib/hub/sources-subnet-pages";
 import { slugNetuid, slugPair } from "@/lib/hub/subnetPages";
@@ -48,11 +48,11 @@ export default async function MemberSubnet({ params }: Props) {
     if (pair[0] === pair[1]) permanentRedirect(`${links.subnets}/${pair[0]}`);
     const two = await getSubnetPair(...pair);
     if (!two) notFound();
-    return <SubnetPair view={two} links={links} />;
+    return <SubnetPair view={two} links={links} soon={await forNow()} />;
   }
   const n = slugNetuid(slug);
   const view = n === null ? null : await getMemberSubnetPage(n);
   if (!view) notFound();
   if (slug !== view.slug) permanentRedirect(`${links.subnets}/${view.slug}`);
-  return <SubnetOne view={view} member={view} links={links} renderedAt={now()} />;
+  return <SubnetOne view={view} member={view} links={links} renderedAt={now()} soon={await forNow()} />;
 }

@@ -20,14 +20,13 @@ import "../gamma/_components/gamma.css";
 import SubnetLife from "../subnets/_components/SubnetLife";
 import "../subnets/_components/subnets.css";
 import Narratives from "./_components/Narratives";
-import OldAnchors from "./_components/OldAnchors";
 import PriceHero from "./_components/PriceHero";
 import SubnetPrices from "./_components/SubnetPrices";
 import TaoChart from "./_components/TaoChart";
 import "./_components/price.css";
 import SiteFoot from "../_member/SiteFoot";
 
-// The free front page: joinswarm.ai/ (a host rewrite in next.config.ts), /swarm/price on Vercel preview deployments
+// The free price page: joinswarm.ai/bittensor (a host rewrite in next.config.ts; the front page until Dec 30, 2026), /swarm/price on Vercel preview deployments
 // (Jesus, Dec 28, 2026: "Maybe just have the page be a general Bittensor price watch kind of vibe and the rest of the info
 // gated into the swarm subscription / So people can check burns gamma and Bittensor price which are general things";
 // "I'd want the Bittensor price watch to look like the gamma, burn pages / Design wise"; "Track AI Crypto market cap as a
@@ -49,9 +48,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: TITLE,
     description: DESCRIPTION,
-    alternates: { canonical: "/" },
+    alternates: { canonical: "/bittensor" },
     robots: { index: true, follow: true, "max-image-preview": "large" },
-    openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title: TITLE, description: DESCRIPTION, url: "/", images: [image] },
+    openGraph: { siteName: "Swarm", locale: "en_US", type: "website", title: TITLE, description: DESCRIPTION, url: "/bittensor", images: [image] },
     twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [image] },
   };
 }
@@ -63,8 +62,8 @@ function jsonLd(at: number): string {
     .map((n) => (n["@type"] === "WebSite" ? { ...n, alternateName: [...(n.alternateName ?? []), "Swarm Data Hub"] } : n));
   const page = {
     "@type": "WebPage",
-    "@id": `${SWARM_ORIGIN}/#webpage`,
-    url: `${SWARM_ORIGIN}/`,
+    "@id": `${SWARM_ORIGIN}/bittensor#webpage`,
+    url: `${SWARM_ORIGIN}/bittensor`,
     name: TITLE,
     description: DESCRIPTION,
     inLanguage: "en",
@@ -105,7 +104,7 @@ export default async function PricePage() {
           <PriceHero view={view} orbit={orbitOf(subnets.items.map((x) => ({ n: x.n, cap: x.cap, open: x.open, day: x.usd.sp[0]?.[2] ?? null })))} asOf={when(view.at)} />
         ) : (
           <header className="sn-top">
-            <h1>Bittensor price today</h1>
+            <h1>Bittensor Price Today</h1>
             <p>The price isn&rsquo;t answering right now. Please try again in a few minutes.</p>
           </header>
         )}
@@ -159,7 +158,6 @@ export default async function PricePage() {
           </SiteFoot>
         </div>
       </main>
-      <OldAnchors hub={links.hub} />
       <SubnetLife live />
     </div>
   );

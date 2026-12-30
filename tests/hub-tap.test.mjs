@@ -1,0 +1,156 @@
+// A tap on a subnet (Jesus, Dec 30, 2026: "biggest subnets when i go to click on a subnet it takes forever to actually
+// load the subnet page"): the page is made of what is kept, whatever has to be read is read once it is on its way, and
+// the tap is answered on the page it was made on.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { register } from "node:module";
+import { packPrice, packVol, sinceAfter, unpackPrice, unpackVol } from "../lib/hub/subnetCandles.ts";
+
+register("./hub-node-hooks.mjs", import.meta.url);
+const { afterwards, cached, gaveOld, hurried, inHurry, within } = await import("../lib/hub/cached.ts");
+const { entryKey } = await import("./hub-node-stubs.mjs");
+const stub = globalThis.__hubStub;
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const W = "app/(swarm)/swarm/";
+/** What after() keeps runs once the answer has gone out. */
+const sent = () => Promise.all(stub.afters.splice(0).map((run) => run()));
+
+/** A cached reading and how often it was read; `kept`: what the Data Cache has, past its time. */
+function reading(key, revalidate, kept) {
+  const of = { reads: 0 };
+  of.ask = cached(async () => ((of.reads += 1), { data: `new ${of.reads}`, asOf: Date.now() }), [key], { revalidate });
+  if (kept) {
+    stub.store.set(entryKey([key], []), kept);
+    stub.old.add(entryKey([key], []));
+  }
+  return of;
+}
+
+test("a page somebody waits for gets the last reading at once; it is read again when the page is on its way, once", async () => {
+  const of = reading("tap-1", 1800, { data: "kept", asOf: Date.now() - 35 * 60_000 });
+  const pages = await Promise.all([1, 2, 3].map(() => inHurry(of.ask)));
+  assert.deepEqual(pages.map((p) => [p.got.data, p.old]), [["kept", false], ["kept", false], ["kept", false]]);
+  assert.equal(of.reads, 0, "nothing was read while they waited");
+  assert.equal(stub.afters.length, 1, "three pages in a row are one reading");
+  await sent();
+  assert.equal(of.reads, 1);
+  assert.equal((await inHurry(of.ask)).got.data, "new 1");
+});
+
+test("nobody waiting, the page is made of new readings, as before; and with nothing kept there is only the new one", async () => {
+  const of = reading("tap-2", 1800, { data: "kept", asOf: 0 });
+  assert.equal((await of.ask()).data, "new 1");
+  const none = reading("tap-3", 1800);
+  assert.equal((await inHurry(none.ask)).got.data, "new 1");
+  stub.afters.length = 0;
+});
+
+test("made of prices over forty minutes old, an answer says so", async () => {
+  const at = (min) => ({ data: "kept", asOf: Date.now() - min * 60_000 });
+  assert.equal((await inHurry(reading("tap-4", 1800, at(41)).ask)).old, true);
+  // what is read once an hour or once a day may be that old
+  assert.equal((await inHurry(reading("tap-5", 3600, at(41)).ask)).old, false);
+  assert.equal((await inHurry(async () => gaveOld())).old, true);
+  // said for one answer, never for the next
+  assert.equal((await inHurry(async () => 1)).old, false);
+  stub.afters.length = 0;
+});
+
+test("what is done afterwards takes its time, and what fails there breaks nothing", async () => {
+  const warn = console.warn;
+  const said = [];
+  console.warn = (x) => said.push(x);
+  let rushed = null;
+  try {
+    await inHurry(async () => {
+      assert.equal(hurried(), true);
+      afterwards("a", async () => void (rushed = hurried()));
+      afterwards("b", async () => {
+        throw new Error("no node");
+      });
+    });
+    await sent();
+  } finally {
+    console.warn = warn;
+  }
+  assert.equal(rushed, false);
+  assert.deepEqual(said, ["[hub] b: no node"]);
+  assert.equal(await within(5, new Promise(() => {}), "late"), "late");
+  assert.equal(await within(1_000, Promise.resolve("here"), "late"), "here");
+});
+
+test("the half hour's candles: the first page of a new one takes the last ones gathered, never the fifteen seconds", () => {
+  const src = read("lib/hub/sources-candles.ts");
+  assert.match(src, /const last = hurried\(\) \? await lastSince\(slot\) : null;\n {2}if \(!last\) return gatherNow\(head, slot\);\n {2}afterwards\(`candles \$\{slot\}`, \(\) => gatherNow\(head, slot\)\);\n {2}return last;/);
+  // whoever gathers keeps them for the servers that come after
+  assert.match(src, /since\.t\.length \? putReady\(\[\{ name: LAST, at: Date\.now\(\), body: JSON\.stringify\(since\) \}\]\)/);
+});
+
+test("kept candles fit a newer seed: what it holds is cut off, and the first rise after it is not known", () => {
+  const since = { t: [10, 20, 30], p: { 64: packPrice(1) + packPrice(2) + packPrice(3) }, v: { 64: packVol(5) + packVol(6) + packVol(7) } };
+  assert.equal(sinceAfter(since, 9), since);
+  const cut = sinceAfter(since, 10);
+  assert.deepEqual(cut.t, [20, 30]);
+  assert.deepEqual([0, 1].map((i) => Math.round(unpackPrice(cut.p[64], i))), [2, 3]);
+  assert.equal(unpackVol(cut.v[64], 0), null);
+  assert.equal(Math.round(unpackVol(cut.v[64], 1)), 7);
+  assert.deepEqual(sinceAfter(since, 30), { t: [], p: { 64: "" }, v: { 64: "" } });
+});
+
+test("a subnet nobody has opened: the page does not wait for the chain, says so, and asks again soon", () => {
+  const facts = read("lib/hub/sources-subnet-facts.ts");
+  assert.match(facts, /const FACTS_WAIT_MS = 400;/);
+  assert.match(facts, /if \(whole \|\| !hurried\(\)\) return now;\n {2}after\(\(\) => now\);\n {2}const got = await within\(FACTS_WAIT_MS, now, undefined\);/);
+  const pages = read("lib/hub/sources-subnet-pages.ts");
+  // whale watch's window is nothing but them: it waits
+  assert.match(pages, /getSubnetFacts\(netuid, got\.holders, true\);\n {2}if \(!raw\?\.top\) return null;/);
+  assert.match(pages, /within\(NEWS_WAIT_MS, getNetNews\(netuid\)\.catch\(\(\) => null\), null\)/);
+  assert.match(pages, /late: raw === undefined/);
+  // no box is left behind when the chain never answers
+  assert.match(read(`${W}subnets/_components/Wallets.tsx`), /return late && wait \? \(/);
+  // the copy of old readings is kept for five seconds, and a member's page asks for the next one
+  assert.match(read("lib/hub/cached.ts"), /\["hub-moment-v1"\], \{ revalidate: 5 \}/);
+  for (const f of ["page.tsx", "scores/page.tsx", "[slug]/page.tsx"]) assert.match(read(`${W}m/[pass]/subnets/${f}`), /soon=\{await forNow\(\)\}/, f);
+  assert.match(read(`${W}_member/KeepFresh.tsx`), /const wait = soon \|\| [^\n]*SOON_S\.map/);
+  // the page anyone may read is made the same way
+  const free = read(`${W}subnets/[slug]/page.tsx`);
+  assert.match(free, /quickly\(`free \$\{slug\}`\);/);
+  assert.match(free, /\n {2}await forNow\(\);\n/);
+  assert.doesNotMatch(free, /soon=/);
+  // the terminal's chart, made of old candles, is not kept for ten minutes
+  assert.match(read(`${W}api/hub/chart/[n]/route.ts`), /json\(200, chart, old \? 30 : 600\)/);
+});
+
+test("a tap on a subnet is answered at once, from every list", () => {
+  const src = read(`${W}subnets/_components/Opening.tsx`);
+  // on every Swarm page
+  assert.match(read("app/(swarm)/layout.tsx"), /\{children\}\s*(?:\{\/\*[^\n]*\*\/\}\s*)?<Opening \/>/);
+  const page = new RegExp(/const PAGE = \/(.+)\/;/.exec(src)[1]);
+  const n = (p) => page.exec(p)?.[1] ?? null;
+  assert.deepEqual(["/subnets/64-chutes", "/swarm/subnets/4-targon", "/subnets/7-vs-code"].map(n), ["64", "4", "7"]);
+  for (const p of ["/subnets", "/subnets/scores", "/subnets/64-vs-51", "/subnets/64-chutes/x", "/hub/subnets/64-chutes", "/subnets/0-x"]) assert.equal(n(p), null, p);
+  // a new tab, and a tap the page answers itself, are not its business
+  assert.match(src, /e\.defaultPrevented \|\| e\.button \|\| e\.metaKey \|\| e\.ctrlKey \|\| e\.shiftKey \|\| e\.altKey \|\| \(a\.target && a\.target !== "_self"\)/);
+  assert.doesNotMatch(src, /preventDefault|location\.(?:href|assign)\s*[=(][^=]/);
+  // gone when the page is left, and when the new one never comes
+  assert.match(src, /addEventListener\("pagehide", close\);/);
+  assert.match(src, /setTimeout\(close, LONGEST_MS\)/);
+  // the bars at the top and the bottom stay; over an open window (the search) it covers everything
+  assert.match(src, /const over = !!document\.querySelector\("dialog\[open\]"\);\n\s*const bar = over \? 0 :/);
+  assert.match(read(`${W}subnets/_components/opening.css`), /\.op\[data-over\] \{ bottom: 0; \}/);
+  // the logo and the name are the tapped row's
+  assert.match(read(`${W}subnets/_components/Logo.tsx`), /className="sn-logo" data-n=\{netuid\} data-name=\{name\}/);
+});
+
+test("a subnet page is only ever asked for by a tap: no list in view and no scrolling finger costs a page", () => {
+  const src = read(`${W}subnets/_components/Opening.tsx`);
+  const rules = new Function(`return ${/const ASK_SOONER = JSON\.stringify\((\{.+\})\);/.exec(src)[1]}`)();
+  assert.deepEqual(rules.prefetch.map((r) => r.eagerness), ["conservative"]);
+  assert.match(src, /!matchMedia\("\(hover: hover\) and \(pointer: fine\)"\)\.matches\) return;/);
+  // whoever leaves for a subnet without a link says it first
+  const all = readdirSync(new URL(`../${W}`, import.meta.url), { recursive: true }).filter((f) => f.endsWith(".tsx"));
+  const leaves = all.filter((f) => /location\.href = (?!=)/.test(read(W + f)));
+  assert.deepEqual(leaves.filter((f) => /subnets/.test(f)), ["subnets/_components/CandleField.tsx"]);
+  assert.match(read(`${W}subnets/_components/CandleField.tsx`), /dispatchEvent\(new CustomEvent\(OPENING, \{ detail: \[href, list\[i\]\.it\.name\] \}\)\);\s*location\.href = href;/);
+});

@@ -1,7 +1,7 @@
 // The free price page's numbers (joinswarm.ai/, Dec 28, 2026; Jesus: "just have the page be a general Bittensor price
 // watch", "to look like the gamma, burn pages"; design-lab/landing/HUB-NOTES.md "Dec 28, 2026"). Pure: type-only imports
 // besides the subnet charts' own spans. Every candle is Hyperliquid's (TAO's perpetual), and MEXC's before Feb 19, 2024.
-import { DAY, HOUR, type SubCandle } from "./subnetCandles.ts";
+import { DAY, HOUR, startOf, type SubCandle } from "./subnetCandles.ts";
 
 export type TaoRange = "1d" | "7d" | "30d" | "90d" | "1y" | "all";
 /** The chart's ranges, as the subnet charts' (subnetCandles.ts CANDLE_RANGES) and two longer ones. `span` 0: everything. */
@@ -19,12 +19,12 @@ export type Bar = readonly [t: number, o: number, h: number, l: number, c: numbe
 /** One of the share picture's candles (api/hub/tao/card). */
 export type ArtBar = [o: number, h: number, l: number, c: number];
 
-/** Hourly or daily candles put together into longer ones, aligned to UTC, from `from` on; a gap stays a gap. */
+/** Hourly or daily candles put together into longer ones, from `from` on; a gap stays a gap. */
 export function joinBars(bars: readonly Bar[], step: number, from: number): SubCandle[] {
   const out: SubCandle[] = [];
   for (const [t, o, h, l, c] of bars) {
-    const at = Math.floor(t / step) * step;
-    if (at < Math.floor(from / step) * step) continue;
+    const at = startOf(t, step);
+    if (at < startOf(from, step)) continue;
     const last = out[out.length - 1];
     if (last && last[0] === at) {
       last[2] = Math.max(last[2], h);
@@ -65,7 +65,8 @@ export function rangeOf(bars: readonly Bar[], from: number): { hi: number; lo: n
  * was made, and the ones that have started since are added. Past a gap nothing is.
  */
 export function withBars(c: readonly SubCandle[] | null, step: number, bars: readonly Bar[] | null | undefined): readonly SubCandle[] | null {
-  if (!c?.length || !bars?.length) return c;
+  // an hour's highest is in none of its minutes that we could name
+  if (!c?.length || !bars?.length || step < HOUR) return c;
   const out = [...c];
   for (const [t, o, h, l, close] of joinBars(bars, step, c[c.length - 1][0])) {
     const last = out[out.length - 1];

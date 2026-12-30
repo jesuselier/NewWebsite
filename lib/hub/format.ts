@@ -71,14 +71,14 @@ export function compact(x: number | null | undefined): string {
 }
 
 /** A TAO amount that never reads 0 when it is not: compact, but a positive amount under 0.005 reads "<0.01", not
- * "0.00" (the screener's Vol 24h: 0.0037 -> "<0.01", 8619.4 -> "8.62K", 0 -> "0.00"). */
+ * "0.00" (the screener's Vol 24H: 0.0037 -> "<0.01", 8619.4 -> "8.62K", 0 -> "0.00"). */
 export function compactAmount(x: number | null | undefined): string {
   if (ok(x) && x > 0 && x < 0.005) return "<0.01";
   return compact(x);
 }
 
 /** A dollar amount that never reads $0 when it is not: compactUsd, but a positive amount under half a cent reads
- * "<$0.01" (the screener's Vol 24h in dollars). */
+ * "<$0.01" (the screener's Vol 24H in dollars). */
 export function usdAmount(x: number | null | undefined): string {
   if (ok(x) && x > 0 && x < 0.005) return "<$0.01";
   return compactUsd(x);

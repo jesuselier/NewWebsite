@@ -9200,3 +9200,64 @@ Subnet 46's Discord link lacks its "invite" (discord.com/BJ7DkeUmFm): read as th
 "the b on the right on portfolio for some reason is like under where the line is on the chart its kinda annoying to look at": on the Portfolio's line the middle of a spot's circles stands on the line itself (`MarkStack` mid), so a lone B or S sits right on it. On candles a buy stays under the low and a sale over the high, as traders know it.
 
 "Terminal should have a special tab on the top side of the page so people know the terminal is the main feature for the subscription": a filled white tab with three candles, first in the bar at the top of every page (`PageTabs.tsx`, `page-tabs.css` .pt-term), first in the hub's sidebar, and the middle one of the bar at the foot of a phone's screen, for visitors too. It is not in the row of the members' pages any more, so it is never there twice. To make room a visitor's More went from the foot of a phone's screen to the button at the top, where a member's was already.
+
+## Dec 30, 2026: The front page, an Edit button on the Terminal, a buy and sell box, and seven time frames
+
+"Ultimate Bittensor Trading Terminal / something like that for base site / with the features of the site in a easy to understand well designed manner" and "putting the price one on a side tab joinswarm.ai/bittensor": joinswarm.ai opens on `/swarm/front` (one h1, Join Swarm as the one gold button, Sign in with Whop, the Terminal, four of the members' pages, what is free). TAO's price page is at /bittensor, and /tao goes there. A member who opens joinswarm.ai lands on Portfolio (`proxy.ts`). The pictures in `public/brand/swarm/front/` are cut from the real pages (a public wallet, no address, nobody's posts); make them again when those pages look different.
+
+"take off: Swarm is education and research, not financial advice. From the Bittensor chain, X and Hyperliquid." / "it should be modular, maybe the top right have an edit button where people can edit what they want on the terminal" / "the search on the top right isn't useful because people can just switch subnets by clicking on the subnet": nothing stands under the tiles, and Edit is where the search was (`EditBar.tsx`; `editing.ts` joins the bar the server draws to the tiles). Edit covers each tile with its name, a button to change it and one to take it off; the whole tile is a hand and its corner resizes it. Add a tile, Start over and Done stand at the top. On a phone Edit is a list. The line stays at the foot of the other pages.
+
+"the buy/sell looks quite ugly on the terminal. it's jus ta giant 0" / "how much in alpha ur receiving, etc.": the box starts with 1 TAO and says what a trade gets now: both amounts, dollars, what the wallet holds, the price impact and the fee (`tradeCost.ts` quote, from the pool as the live read has it). The button stays "Coming soon": nothing is sent anywhere.
+
+"the pnl is overlapping here also what is 2 for or 10 for" / "if i sold then why did it go up more then": the card over a B or S is the amount at its price and nothing else. The line is the profit now (`bags.ts` worthOver), not the wallet's worth, so money added or taken out is no jump in it.
+
+"i'm a bit confused on how layer 1 (sn 135) is at 1m arr / they barely have any activity at all on discord": the $1M was gamma, credit for a subnet's services paid in advance. Two wallets had bought $81,845 of it since Nov 20 and none was ever used. Only gamma that was used counts as revenue now (`gamma.ts` gammaPace, `holdScore.ts` paidOf); what lies unused is said beside it. The same took it from SN112, SN99, SN136, SN57 and part of SN41.
+
+"make sure the capitalizations are correct": page names and titles have capitals (Whale Watch, Tier List, Swarm Hub, TAO Price, TAO Burns, Venice Burns, Trade or Hold, Fun Corner); headings and buttons inside a page are plain sentences. A subnet is spelled as on its own page wherever its name stands (`subnetPages.ts` spelled, on the server only: with it the stories, 250 KB, had come into the browser's files, and a test now holds that they don't). Names that are addresses keep their team's spelling (bitts.io, ms.computer).
+
+"its 30% recurring revenue, have it build the tab": /affiliate for members (`lib/hub/affiliate.ts`): their own link, joinswarm.ai/join?a=<their Whop name>, a copy button and what it pays. Whop keeps count and pays; the rate itself is set in Whop (Dashboard, Marketing, Affiliates).
+
+"all subnets should have 1m, 30m, 1h, 4h, 1d, 30d, 1w timeframes":
+
+- Every subnet and TAO: 1m, 30m, 1h, 4h, 1D, 1W, 30D (`lib/hub/frames.ts`). A frame is the length of a candle; it opens on so many of the newest ones (4h first, 7 days) and dragging goes back. What a member had kept maps over: 1d to 1h, 7d to 4h, 30d and 90d to 1D, 1y and all to 1W.
+- 1m and 30m of a subnet are made in the member's browser from the public Bittensor nodes, only while such a chart is open (`lib/hub/fineCandles.ts`, `terminal/_components/fine.ts`): the price and the traded counter in the last block before each candle, and every block of a minute in which the counter rose. A minute without a trade is flat, one nobody answered for is a gap. 1m goes back 24 hours, 30m 14 days.
+- TAO's 1m and 30m, and the dollar rate for the subnets', come from Hyperliquid through `/swarm/api/hub/tao/[frame]`, kept by the CDN for 15 seconds (1m) and 10 minutes (the rest).
+- 1h, 4h, 1D, 1W and 30D are the readings and files there were already. 1h goes back to about Dec 20, 4h to Nov 27, the longer ones to the first trading day.
+- Before Sep 28, 2026 one price a day was kept: a day's candle runs from one of them to the next and has no wicks. More would need a new run over the archive node for `public/swarm/past`.
+- Weeks start on Monday now, on TAO's price page too (1 year).
+- The free subnet pages keep their four ranges: the rest would add the past files and node reads to a page that has to stay light.
+
+## Dec 30, 2026: A tap on a subnet is answered at once
+
+"when i go to click on a subnet it takes forever to actually load the subnet page". The candles' readings since the seed are one entry for every half hour of the clock (`hub-sub-since-v1`), so the first page of each half hour found none, and `quickly` had no last one to give: it waited for the whole gathering (7.0 s for a free page on the live site at 03:00 UTC, up to 16 s for a member page here). Every deploy also starts with no page made, and each first page waited half a second for what was past its time.
+
+- `lib/hub/cached.ts`: a page somebody waits for takes the last readings at once, whatever their age, and what is past its time is read again once the page is on its way (`afterwards`). A page made of prices over 40 minutes old is kept for five seconds only (`forNow`), and asks for the next copy itself (`KeepFresh soon`).
+- The last candles gathered are also in the store (`ready:since`, about 15 KB, one write a gathering). The first deploy with this still gathers once.
+- A subnet whose wallets nobody has read yet: the page does not wait for the chain, says "Reading the chain" there, and fills in after about 10 s. Its score is worked out alone, not with all the others.
+- `Opening.tsx`: a tap on a subnet, from any list, shows its logo and name where the page is going to have them. With a mouse the page is asked for at the press (Chrome and Edge). Links in view are never asked for ahead: a page made costs about 25 write units.
+- Safari on an iPhone was not tried: there was only Chromium.
+
+## Dec 30, 2026: Drawings in place of screenshots on the front page and the sign-in page
+
+- Jesus: "maybe don't leak the exact screenshots of the features on swarm so competitors can't easily copy it". No page open to
+  everyone shows a members' page any more. `scripts/build-feature-art.mjs` draws the swarm's own cells lit in the shape of what each
+  page is for (candles, a rising line, a whale, arrows, a score ring, a coin, posts, a signal): no name, no number, no layout.
+  Run it with `NODE_PATH=$(npm root -g) node scripts/build-feature-art.mjs`; it writes `public/brand/swarm/{front,reel}`.
+- The Terminal's candles are of no market: a wave that ends where it starts, so the strip runs round without a seam (one
+  transform, still under reduced motion).
+- `tests/hub-front.test.mjs` holds that both folders carry only what the script draws. Never put a picture of a members' page in
+  `public/`, a share card or a note here.
+
+## Dec 30, 2026: Scores, the Hub's screener and Trending on phones
+
+Measured on a production build, 440 by 956, the processor slowed 4 times: lab numbers, no real iPhone.
+
+- Scores: "Show all" drew 139 large cards at once (1.1 s from tap to screen). Twenty come with the tap and the rest right behind
+  them (0.17 s); a pick redraws one row; a card is laid out when it comes near (`content-visibility`).
+- Scores on a phone: the bar with Compare stood behind the bottom tab bar and could not be tapped. It stands over it now.
+- Screener: each live answer redrew all 146 rows, 136 of them out of sight. Those wait, and are drawn with the newest numbers
+  when they come in (`unseen` in ScreenerTable.tsx).
+- Trending on a phone was 711 px wide: a rule of Whale watch reached its currency switch. Fixed at 440, 390 and 360.
+- Venice: one number formatter for each number of decimals, kept, in place of about 900 made anew.
+- Left for later, largest first: the Hub is 1.69 MB of HTML; its charts are laid out in two or three widths at the start; the
+  subnet window's code loads up front on Whale Watch and Trending.

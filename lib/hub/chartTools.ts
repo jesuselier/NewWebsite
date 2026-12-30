@@ -1,7 +1,7 @@
 // What a member puts on the Terminal's charts (Dec 28, 2026; Jesus: "people should be able to draw indicators for their
 // charts on the swarm terminal"): the indicators' arithmetic, and the lines they draw. Pure; the screen is
 // terminal/_components/ChartTools.tsx, and what is kept in the browser is terminal/_components/lines.ts.
-import type { SubCandle } from "./subnetCandles.ts";
+import { startOf, type SubCandle } from "./subnetCandles.ts";
 
 // ---------- indicators, each with its usual settings
 
@@ -170,7 +170,7 @@ export function farFrom(d: Drawn, at: Spot, g: Geo, s: Size): number {
 /** A spot on the chart as a time and a price: the nearest candle, and its open, high, low or close when that close. */
 export function pinTo(at: Spot, g: Geo, s: Size, candles: readonly SubCandle[], reach = 12): [t: number, p: number] {
   // every candle starts on a whole step of the clock, wherever the chart's own side is
-  const t = Math.floor(g.time(Math.min(99.99, Math.max(0, (at.x / s.w) * 100))) / g.step) * g.step;
+  const t = startOf(g.time(Math.min(99.99, Math.max(0, (at.x / s.w) * 100))), g.step);
   const p = Math.max(Number.MIN_VALUE, g.price((at.y / s.h) * 100));
   const c = candles.find((k) => k[0] === t);
   let best = p;

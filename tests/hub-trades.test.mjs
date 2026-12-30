@@ -371,7 +371,16 @@ test("marks: a buy is a B in a green circle under its candle, a sell an S in a r
   assert.match(column, /"--above": mid \? n \/ 2 : up, "--all": n/);
   assert.ok(!/"--(?:up|dn|mid|ink|line|card|on)"/.test(column));
   // on the line of what a wallet was worth the circles stand on the line itself (Jesus, Dec 30, 2026)
-  assert.match(read("app/(swarm)/swarm/portfolio/_components/WorthChart.tsx"), /<MarkStack [^>]*\bmid\b/);
+  const chart = read("app/(swarm)/swarm/portfolio/_components/WorthChart.tsx");
+  assert.match(chart, /<MarkStack [^>]*\bmid\b/);
+  // that line is what was made, so that money put in is no climb: "if i sold then why did it go up more then"
+  assert.match(chart, /const line = made\.map\(/);
+  assert.ok(!/worth\[/.test(chart));
+  // the card at a circle: the amount and the price, never how many trades it stands for, and nothing runs over the profit
+  const card = read("app/(swarm)/swarm/portfolio/_components/MarkCard.tsx");
+  assert.match(card, /`\$\{b\.money\(worth\)\} at \$\{priceWords\(price, b\.unit\)\}`/);
+  assert.ok(!/times|avg/.test(card.replace(/\/\*[\s\S]*?\*\//g, "")));
+  assert.match(read("app/(swarm)/swarm/subnets/_components/subnets.css"), /\.td-tip i span \{ overflow: hidden; text-overflow: ellipsis; \}/);
   // "I just wanna see it if I put my mouse over the circle B/S": trades close to each other stand in one column with a
   // circle for each coin's buys and one for its sells, and every trade is behind one of them
   const [p, q, r, s, u] = [{ n: 4, buy: true, x: 10 }, { n: 8, buy: true, x: 11 }, { n: 4, buy: false, x: 11.5 }, { n: 4, buy: true, x: 20 }, { n: 4, buy: true, x: 10.5 }];

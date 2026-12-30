@@ -20,9 +20,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   const nowS = Math.floor(Date.now() / 1000);
   const session = readSession(key, request.cookies.get(MEMBER_COOKIE)?.value, nowS);
   // a member who comes to joinswarm.ai itself sees what they hold first (Jesus, Dec 28, 2026: "make it the first thing
-  // people see on swarm"); from one of our own pages the same address stays the price page they asked for
+  // people see on swarm"): the front page is for people who are not in yet. The logo on every page leads here too
   if (pathname === "/") {
-    if (!session || !stillGood(session, nowS) || !arrives(request)) return NextResponse.next();
+    if (!session || !stillGood(session, nowS) || !ours(request)) return NextResponse.next();
     const first = NextResponse.redirect(new URL("/portfolio", request.url), 307);
     first.headers.set("Cache-Control", "private, no-store");
     return first;
@@ -50,9 +50,9 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   return out;
 }
 
-/** joinswarm.ai typed, bookmarked, or opened from another site or app. */
-function arrives(request: NextRequest): boolean {
-  return /^(?:www\.)?joinswarm\.ai$/i.test(request.headers.get("host") ?? "") && /^(?:none|cross-site)$/.test(request.headers.get("sec-fetch-site") ?? "") && request.headers.get("sec-fetch-dest") === "document";
+/** joinswarm.ai's own front page, opened as a page (on a preview "/" is the other site's). */
+function ours(request: NextRequest): boolean {
+  return /^(?:www\.)?joinswarm\.ai$/i.test(request.headers.get("host") ?? "") && request.headers.get("sec-fetch-dest") === "document";
 }
 
 function clear(res: NextResponse): NextResponse {
@@ -77,6 +77,7 @@ export const config = {
     { source: "/whales", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/trending", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/portfolio", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
+    { source: "/affiliate", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/crypto", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/terminal", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/subnets/:path*", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
@@ -84,6 +85,7 @@ export const config = {
     { source: "/swarm/whales", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/trending", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/portfolio", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
+    { source: "/swarm/affiliate", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/crypto", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/terminal", has: [{ type: "cookie", key: "__Host-swarm-member" }] },
     { source: "/swarm/subnets/:path*", has: [{ type: "cookie", key: "__Host-swarm-member" }] },

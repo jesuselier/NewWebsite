@@ -16,7 +16,7 @@ export default function WorthNow({ b, side }: { b: Bagful; side?: ReactNode }) {
   const done = Math.round((past.busy ?? 0.97) * 100);
   const slow = past.failed ? "The chain is slow, asking again" : null;
   const shown = at === null || at >= grid.length ? null : { worth: w.worth[at], made: w.made[at], t: grid[at] };
-  // a line that falls beside a gain: money went out. Said from a hundredth of the most there was
+  // the total moved by more than what was made: money came in or went out. Said from a hundredth of the most there was
   const moved = Math.abs(w.moved) >= Math.max(...w.worth) / 100;
   const words = `${money(shown?.worth ?? total)}${shown ? `, ${utcDay(shown.t)}, ${utcClock(shown.t)}` : ""}`;
   return (
@@ -31,7 +31,7 @@ export default function WorthNow({ b, side }: { b: Bagful; side?: ReactNode }) {
           : drawn && !sure ? <><i role="status">{slow ?? "Finding your trades"}</i><s aria-hidden="true"><u style={{ width: `${done}%` }} /></s></>
           : drawn ? <><b className={w.gain >= 0 ? "up" : "dn"}>{signed(w.gain)}</b><Pct by={w.by} none="" /><i>{spec.label}</i>{moved ? <i>{money(Math.abs(w.moved))} {w.moved > 0 ? "added" : "taken out"}</i> : null}</> : <i>&nbsp;</i>}
       </p>
-      {drawn ? <WorthChart b={b} up={sure ? w.gain >= 0 : total >= w.worth[0]} at={shown ? at : null} onAt={setAt} words={words} /> : (
+      {drawn ? <WorthChart b={b} up={w.gain >= 0} at={shown ? at : null} onAt={setAt} words={words} /> : (
         <div className="pf-read"><p role="status">{past.line ? "Reading the prices" : (slow ?? "Reading your wallet")}</p><i><u style={{ width: `${past.line ? 90 : 40}%` }} /></i></div>
       )}
       <Pick wide label="Range" value={range} options={BAG_RANGES} onPick={(k) => { setAt(null); putRange(k); }} />

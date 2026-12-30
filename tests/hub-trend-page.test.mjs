@@ -92,3 +92,8 @@ test("a row's market cap, volume and score stand in the same columns in every ro
   // the score's label is its warning where there is one
   assert.match(read(`${dir}TrendLists.tsx`), /<span className="tr-so">\{r\.why \? null : <i className="tr-l" aria-hidden="true">Score<\/i>\}<ScoreChip /);
 });
+
+test("on a phone the currency stays on the screen beside what to show (Dec 30, 2026: it made the page 711 px wide)", () => {
+  const css = read("app/(swarm)/swarm/trending/_components/trending.css");
+  assert.ok(css.includes(".trp .wh-picks > :nth-child(2) { width: auto; } .trp .wh-picks > :nth-child(2) button { flex: none; }"));
+});

@@ -29,7 +29,7 @@ export function Ring({ score, verdict, words }: { score: number; verdict: Verdic
 export default function Score({ card, href }: { card: ScoreCard; href: string }) {
   return (
     <article className="so">
-      <h3>Trade or hold?</h3>
+      <h3>Trade or Hold?</h3>
       <Ring score={card.score} verdict={card.verdict} words />
       <p className="so-word"><strong>{VERDICTS[card.verdict]}</strong>{card.why ? <em>{card.why}</em> : null}</p>
       <a href={href}>See every score</a>

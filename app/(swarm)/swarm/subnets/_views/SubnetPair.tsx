@@ -12,7 +12,7 @@ import "../_components/subnets.css";
 import SiteFoot from "../../_member/SiteFoot";
 
 /** Two subnets side by side, for members (Dec 28, 2026). */
-export default function SubnetPair({ view, links }: { view: SubnetPairView; links: HubLinks }) {
+export default function SubnetPair({ view, links, soon }: { view: SubnetPairView; links: HubLinks; soon: boolean }) {
   return (
     <div className="gam sn">
       <GammaBarTop links={links} here="subnets" />
@@ -26,7 +26,7 @@ export default function SubnetPair({ view, links }: { view: SubnetPairView; link
         </SiteFoot>
       </main>
       <SubnetLife live />
-      <KeepFresh at={view.a.server.at} />
+      <KeepFresh at={view.a.server.at} soon={soon} />
     </div>
   );
 }

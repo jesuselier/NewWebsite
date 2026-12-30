@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { signedPct } from "@/lib/hub/format";
 import { axisTicks, priceText, SPANS, type OverviewItem, type SpanKey } from "@/lib/hub/subnetView";
 import Logo from "./Logo";
+import { OPENING } from "./Opening";
 import Pick from "./Pick";
 import { setUnit, useUnit } from "./unit";
 
@@ -98,7 +99,10 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
               if (!n) return;
               const again = at;
               const i = show(e.clientX);
-              if (again === i || matchMedia("(hover: hover)").matches) location.href = `${base}/${list[i].it.slug}`;
+              if (again !== i && !matchMedia("(hover: hover)").matches) return;
+              const href = `${base}/${list[i].it.slug}`;
+              dispatchEvent(new CustomEvent(OPENING, { detail: [href, list[i].it.name] }));
+              location.href = href;
             }}
           >
             <svg width="100%" height="100%" role="img" aria-label={`${up} subnets are up and ${n - up} are down ${LABEL[span].over}`}>

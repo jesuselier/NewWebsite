@@ -86,7 +86,7 @@ export default function GammaHero({ view, buys }: { view: GammaView; buys: numbe
           {live ? null : <span>{` · ${stamp(view.at)}`}</span>}
         </p>
         <h1 className="gh-h1" id="gamma-h1">
-          Gamma bought on Bittensor
+          Gamma Bought on Bittensor
         </h1>
         <p className="gh-n" ref={num} style={{ "--n": first.len } as CSSProperties}>
           <span className="gh-int" ref={int}>

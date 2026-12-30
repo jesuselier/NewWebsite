@@ -13,7 +13,7 @@ import type { Daily, TaoUsd } from "./SubnetDetail";
  * page's rows (the 5-minute snapshot with the history's 7D and 30D) and adds, from the server-side cached loaders,
  * the 1H, 4H and 1D changes (lib/hub/sources-subnets.ts, every 5 minutes from the archive node), each subnet's logo and
  * links (its on-chain identity, hourly) and the week's candles for its Last 7 days
- * (screenerData.ts, shared with the Subnet heatmap); Vol 24h, Flow 1D, Vol/Cap and Root Prop come with the 1H to 1D
+ * (screenerData.ts, shared with the Subnet heatmap); Vol 24H, Flow 1D, Vol/Cap and Root Prop come with the 1H to 1D
  * read. Columns screenerData hides (a 1H or 4H with no number, the Flow column when no subnet passed its pool check) go to the
  * table as `hide`; `taoUsd` is the page's TAO price for the τ or $ switch.
  * Visitors never call a node. The added loaders get at most WAIT_MS (screenerData.ts): a cold read that runs longer
@@ -78,7 +78,7 @@ export default async function Screener({
 
 /**
  * "How to read this" for the screener (the info icon, under the table): data lines only. The rows' shared data
- * (screenerData.ts, the same cached computation as the table's) gives the archive blocks behind Vol 24h and Root Prop;
+ * (screenerData.ts, the same cached computation as the table's) gives the archive blocks behind Vol 24H and Root Prop;
  * `block` is the snapshot's (the pool behind Cost 100τ). The open row's costs join them in the browser (ScreenerHowLive).
  */
 export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow[]; histAsOf: number | null; block: number }) {
@@ -93,9 +93,9 @@ export async function ScreenerHow({ rows, histAsOf, block }: { rows: ScreenerRow
         { term: "1H 4H 1D", text: "the price against recent archive blocks" },
         { term: "1W 1M", text: "the price against the daily archive history" },
         { term: "MCap", text: "the price times the alpha supply of the chain snapshot" },
-        { term: "τ or $", text: "Price, MCap, Vol 24h, Liquidity and Flow at the TAO price, live; each change in the same money" },
+        { term: "τ or $", text: "Price, MCap, Vol 24H, Liquidity and Flow at the TAO price, live; each change in the same money" },
         { term: "Order", text: "rows and Cap # as of the page's last refresh" },
-        { term: "Vol 24h", text: flows && flows.from ? `archive blocks ${num(flows.from.block)} to ${num(flows.head)}` : "n/a" },
+        { term: "Vol 24H", text: flows && flows.from ? `archive blocks ${num(flows.from.block)} to ${num(flows.head)}` : "n/a" },
         ...(flows && flows.from && flowOn.d1 ? [{ term: "Flow 1D", text: `stake in minus stake out, archive blocks ${num(flows.from.block)} to ${num(flows.head)}` }] : []),
         ...(flows && flows.week && flowOn.w1 ? [{ term: "Flow 7D", text: `in a subnet's detail, archive blocks ${num(flows.week.block)} to ${num(flows.head)}` }] : []),
         // the subnets a window's pool check left out (their Flow cell empty): a pool off by over 1 τ and 1% of the flow

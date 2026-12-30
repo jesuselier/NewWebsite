@@ -9,6 +9,8 @@ type Props = {
   narrow: boolean;
   /** The tile that has the whole screen to itself for now. */
   big: string | null;
+  /** While the screen is being arranged: what lies over each tile, so the whole of it is a hand. */
+  veil: ((t: TileState) => ReactNode) | null;
   onLayout: (next: Layout) => void;
   title: (t: TileState) => string;
   /** On a phone: whether its title bar would only say again what its tab says. */
@@ -26,11 +28,11 @@ const tilesIn = (box: HTMLElement | null) => [...(box?.querySelectorAll<HTMLElem
 /**
  * The tiles on twelve columns (Jesus, Dec 28, 2026: "people can add and organize the different subnets, metrics"). By the
  * title bar a tile is carried to another place and the rest make room; by its corner it gets wider or taller, a column or
- * a row at a time. A finger scrolls the page instead: on a phone the order is changed in the Arrange window. Arrow keys on
+ * a row at a time. A finger scrolls the page instead: on a phone the order is changed in the Edit window. Arrow keys on
  * the corner do the same as the pointer. The order of the tiles is the only thing kept: the grid fills itself, and its
  * rows share the window's height (terminal.css), so what a member needs is on one screen.
  */
-export default function Grid({ layout, narrow, big, onLayout, title, bare, head, body }: Props) {
+export default function Grid({ layout, narrow, big, veil, onLayout, title, bare, head, body }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const held = useRef<Held | null>(null);
   const spots = useRef(new Map<string, [number, number]>());
@@ -92,7 +94,7 @@ export default function Grid({ layout, narrow, big, onLayout, title, bare, head,
   }, [onLayout]);
 
   const take = (id: string) => (e: Press<HTMLElement>) => {
-    if (narrow || big || e.pointerType === "touch" || e.button !== 0 || (e.target as Element).closest("button, a, select, input, label")) return;
+    if (narrow || big || (e.pointerType === "touch" && !veil) || e.button !== 0 || (e.target as Element).closest("button, a, select, input, label")) return;
     const el = e.currentTarget.closest<HTMLElement>("[data-id]");
     if (!el) return;
     e.preventDefault();
@@ -171,11 +173,12 @@ export default function Grid({ layout, narrow, big, onLayout, title, bare, head,
   };
 
   return (
-    <div ref={box} className="tm-grid" data-big={big ? "" : undefined} data-busy={lifted || sizing ? "" : undefined}>
+    <div ref={box} className="tm-grid" data-big={big ? "" : undefined} data-busy={lifted || sizing ? "" : undefined} data-edit={veil ? "" : undefined}>
       {layout.tiles.map((t) => (
         <section key={t.id} data-id={t.id} data-kind={t.kind} data-lift={lifted === t.id || undefined} data-full={big === t.id || undefined} data-slim={t.w < 3 || undefined} data-bare={(narrow && bare(t)) || undefined} className="tm-tile" aria-label={title(t)} style={{ "--w": t.w, "--h": t.h } as CSSProperties}>
-          <header className="tm-head" onPointerDown={take(t.id)}>{head(t)}</header>
-          <div className="tm-body">{body(t)}</div>
+          <header className="tm-head" inert={veil !== null} onPointerDown={take(t.id)}>{head(t)}</header>
+          <div className="tm-body" inert={veil !== null}>{body(t)}</div>
+          {veil ? <div className="tm-veil" onPointerDown={take(t.id)}>{veil(t)}</div> : null}
           {narrow || big ? null : <button type="button" className="tm-size" onPointerDown={stretch(t)} onKeyDown={nudge(t)}><span className="sr-only">Resize {title(t)}: {t.w} of {COLUMNS} columns, {t.h} rows. Use the arrow keys.</span></button>}
         </section>
       ))}

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { levelOf, HOLD_FROM, MIXED_FROM, SCORE_PARTS, VERDICTS, scoreOf } from "../lib/hub/holdScore.ts";
+import { levelOf, paidOf, HOLD_FROM, MIXED_FROM, SCORE_PARTS, VERDICTS, scoreOf } from "../lib/hub/holdScore.ts";
 import { liquidityOf, poolTone, poolWords } from "../lib/hub/poolLiquidity.ts";
 import { parseRevenue } from "../lib/hub/revenue.ts";
 import { dollars, factsOf } from "../lib/hub/subnetFacts.ts";
@@ -14,7 +14,7 @@ const close = (a, b, e) => assert.ok(Math.abs(a - b) <= e, `${a} is not ${b}`);
 
 // subnet 51 on Dec 28, 2026
 const ROW = { netuid: 51, started: true, priceTao: 0.124511593, marketCapTao: 838_388, poolTao: 197_053, alphaInTao: 1_582_613, feeRate: 33, registeredAt: 3_966_206, protectedDaysLeft: null, deregRank: 116, thinPool: false };
-const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349, 0], whale: 321_822, emitted: 551.37, tax: -Math.log(0.82) / 365, gamma: 3_017_000 };
+const RAW = { n: 51, reg: 3_966_206, perDay: 7_200, team: [577_331, 522_349, 0], whale: 321_822, emitted: 551.37, tax: -Math.log(0.82) / 365, gamma: 3_017_000, used: 3_038_000 };
 const MONEY = { n: 51, reg: 3_966_206, company: 41_947_200, year: 14_206_225, total: 6_807_552 };
 const IN = { row: ROW, raw: RAW, money: MONEY, change: -0.18, flow7d: 22_145, quiet: 13, code: 0, line: 116, taoUsd: 180.9 };
 const at = (key) => SCORE_PARTS.findIndex((p) => p.key === key);
@@ -31,7 +31,7 @@ test("the score: out of 100, each part from its own reading, the best held first
   assert.equal(s.verdict, "hold");
   close(s.score, hundred.reduce((a, p) => a + p.max * part(s, p.key).got, 0) + 15, 0.51);
   // the same subnet with nothing coming in, everything loose and money leaving is one to trade
-  const low = scoreOf({ ...IN, money: null, raw: { ...RAW, team: [577_331, 0, 0], gamma: 0 }, change: -0.6, flow7d: -22_000 });
+  const low = scoreOf({ ...IN, money: null, raw: { ...RAW, team: [577_331, 0, 0], gamma: 0, used: 0 }, change: -0.6, flow7d: -22_000 });
   assert.ok(low.score < MIXED_FROM && low.verdict === "trade", String(low.score));
   assert.deepEqual([part(low, "revenue").w, part(low, "revenue").got, part(low, "revenue").tone], [["None"], 0, "risk"]);
 });
@@ -64,7 +64,7 @@ test("a team that posts gets points on top, one silent for a month loses some (J
   // never over 100 and never under 0
   const best = { money: { ...MONEY, year: 90_000_000, total: 90_000_000 }, raw: { ...RAW, perDay: 10, whale: 0, team: [577_331, 577_331, 0] }, change: 1, flow7d: 90_000 };
   assert.deepEqual([of(null, best).score, of(1, best).score], [100, 100]);
-  const worst = { money: null, change: -0.9, flow7d: -90_000, raw: { ...RAW, perDay: 90_000, gamma: 0, whale: 9e6, team: [9e6, 0, 0], emitted: 0 }, row: { ...ROW, deregRank: 1 } };
+  const worst = { money: null, change: -0.9, flow7d: -90_000, raw: { ...RAW, perDay: 90_000, gamma: 0, used: 0, whale: 9e6, team: [9e6, 0, 0], emitted: 0 }, row: { ...ROW, deregRank: 1 } };
   assert.equal(of(99, worst).score, 0);
 });
 
@@ -183,14 +183,33 @@ test("the revenue table is read whole or not at all", () => {
   assert.ok(seed.rows.length >= 20 && seed.rows.every((r) => Number.isInteger(r.n) && r.year >= 0));
 });
 
-test("gamma bought in 30 days, as a yearly pace", () => {
+test("gamma bought in 30 days and gamma used in them, as a yearly pace", () => {
   const DAY = 86_400_000;
-  const days = [0, 1, 2].map((d) => ({ date: "", block: 0, ts: d * DAY, rows: [[51, 1000 * d, 0, 0], [7, 9000, 0, 0]] }));
-  const pace = gammaPace(days, { ts: 31 * DAY, rows: [[51, 30_000, 1000, 1], [7, 500, 0, 0], [9, 30_000, 0, 0]] });
-  close(pace.get(51), 30 * (365 / 30), 1e-9);
-  close(pace.get(9), 30 * (365 / 30), 1e-9);
-  close(pace.get(7), 0.5 * (365 / 30), 1e-9);
+  const days = [0, 1, 2].map((d) => ({ date: "", block: 0, ts: d * DAY, rows: [[51, 1000 * d, 0, 0], [7, 9000, 0, 0], [3, 0, 5000, 1]] }));
+  const pace = gammaPace(days, { ts: 31 * DAY, rows: [[51, 30_000, 1000, 1], [7, 500, 0, 0], [9, 30_000, 0, 0], [3, 2000, 8000, 1]] });
+  close(pace.get(51).bought, 30 * (365 / 30), 1e-9);
+  close(pace.get(51).used, 1 * (365 / 30), 1e-9);
+  close(pace.get(9).bought, 30 * (365 / 30), 1e-9);
+  assert.equal(pace.get(9).used, 0);
+  close(pace.get(7).bought, 0.5 * (365 / 30), 1e-9);
+  close(pace.get(3).bought, 5 * (365 / 30), 1e-9);
+  close(pace.get(3).used, 3 * (365 / 30), 1e-9);
   assert.equal(gammaPace(days, { ts: 3 * DAY, rows: [] }).size, 0);
+});
+
+test("prepaid credit nobody has used is no revenue (Layer 1's $1M a year, Dec 30, 2026)", () => {
+  // Layer 1: two wallets bought $82K of gamma, none was used, and there was no buyback
+  const layer1 = paidOf(1_022_799.96, 975_849, 0);
+  assert.deepEqual([layer1.revenue, layer1.gamma, layer1.idle], [0, 0, 1_022_799.96]);
+  // Targon: more used than bought, so all of it stands; Engy: a crumb is left
+  assert.equal(paidOf(14_148_537, 3_059_748, 3_080_919).revenue, 14_148_537);
+  assert.ok(paidOf(1_562_975, 1_451_250, 1_443_436).revenue > 1_550_000);
+  // buybacks count whatever the gamma does
+  assert.equal(paidOf(531_663, 44_296, 0).revenue, 531_663 - 44_296);
+  assert.deepEqual(paidOf(1000, 0, 0), { revenue: 1000, gamma: 0, idle: 0 });
+  assert.deepEqual(paidOf(0, 0, 0), { revenue: 0, gamma: 0, idle: 0 });
+  const s = scoreOf({ ...IN, money: { n: 51, reg: null, company: null, year: 1_000_000, total: 82_000 }, raw: { ...RAW, gamma: 1_000_000, used: 0 } });
+  assert.deepEqual([s.revenue, s.idle, s.parts[0].w[0], s.parts[0].tone, s.parts[0].got], [0, 1_000_000, "None", "risk", 0]);
 });
 
 test("a reading's bar: longer is always better, and its length never disagrees with its colour", () => {
@@ -218,4 +237,16 @@ test("the scoreboard: every reading in its colour with its words, the method pri
   const words = [...SCORE_PARTS.flatMap((p) => [p.label, p.rule]), ...Object.values(VERDICTS)].join(" ");
   assert.doesNotMatch(words, /[\u2013\u2014]|guarantee|undervalued|\bn\/a\b|will (rise|grow|go up)/i);
   for (const p of SCORE_PARTS) assert.ok(p.label.split(" ").length <= 5, p.label);
+});
+
+test("every score comes in without a wait: a first few rows with the tap, one row redrawn by a pick, far cards laid out later", () => {
+  const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
+  assert.match(board, /const Line = memo\(function Line\(/);
+  assert.match(board, /const rest = useDeferredValue\(all\);/);
+  assert.match(board, /alone \|\| rest \? list : list\.slice\(0, NEXT\);/);
+  assert.match(board, /const toggle = useCallback\(/);
+  const css = read("app/(swarm)/swarm/subnets/_components/subnets.css");
+  assert.match(css, /\.sb tbody tr \{ [^}]*content-visibility: auto; contain-intrinsic-height: auto 386px; \}/);
+  // Compare stands over the phone's tab bar, not behind it
+  assert.match(css, /\.sb-bar \{ position: sticky; bottom: calc\(var\(--tabbar, 0px\) \+ 16px\);/);
 });

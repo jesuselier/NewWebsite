@@ -405,7 +405,10 @@ export function veniceCharts(candles: readonly VeniceCandle[]): VeniceCharts {
 
 // ---------- words
 
-const num = (x: number, d = 0) => x.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+/** One formatter for each number of decimals, kept: making one is the slow part, and the page writes about 900 numbers (Dec 30,
+ * 2026: a quarter of a second of the first 2.5 s on a slowed phone). */
+const formats: Intl.NumberFormat[] = [];
+const num = (x: number, d = 0): string => (formats[d] ??= new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })).format(x);
 /** VVV in full: 501,061.42. */
 export const vvvText = (x: number, d = 0): string => num(x, d);
 /** Short: 1.29K, 22.1K, 2.5M, 81.4M. */

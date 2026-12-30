@@ -17,6 +17,7 @@ import { useSubnets } from "../../whales/_components/follow";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { followBlocks } from "../../whales/_components/tapeStore";
 import { UNITS } from "./bits";
+import { answerWith, setEditing, useEditing, type Ask } from "./editing";
 import EditTile, { Stars } from "./EditTile";
 import Grid from "./Grid";
 import Icon from "./Icon";
@@ -38,7 +39,7 @@ const toTop = () => requestAnimationFrame(() => {
 });
 type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "wallets" } | { is: "hold"; by: boolean } | { is: "help" } | null;
 const OF_TREND: readonly TileKind[] = ["board", "trending", "fresh", "feed", "alerts"];
-const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile", help: "How to read this" } as const;
+const WINDOWS = { add: "Add a tile", order: "Edit", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile", help: "How to read this" } as const;
 
 /**
  * The members' terminal (Jesus, Dec 28, 2026: "a modular terminal section in the paid part where people can add and
@@ -47,10 +48,11 @@ const WINDOWS = { add: "Add a tile", order: "Arrange", stars: "Watchlist", walle
  * can take all of it for a while; on a phone one shows at a time, its tab over it (Jesus, Dec 29, 2026: "people can get the
  * information they need on one screen").
  */
-export default function Terminal({ view, whales, base, help, foot }: { view: TermView; whales: WhaleView; base: string; /** How to read this, and the line under the tiles. */ help: ReactNode; foot: string }) {
+export default function Terminal({ view, whales, base, help }: { view: TermView; whales: WhaleView; base: string; /** How to read this. */ help: ReactNode }) {
   const saved = useSaved();
   const ready = useReady();
   const narrow = useNarrow();
+  const editing = useEditing() && !narrow;
   const unit = useUnit(view.taoUsd !== null);
   const [open, setOpen] = useState<Open>(null);
   const [look, setLook] = useState<Look | null>(null);
@@ -141,6 +143,25 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   });
   const pick = useSteady((id: string, n: number) => change(layout.tiles.find((t) => t.id === id)?.pin ? setTile(layout, id, { n }) : lookAt(layout, n)));
   const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
+  const over = () => turn("Back to the first layout", () => keepLayout(null));
+  // the bar's buttons: Edit turns the tiles themselves into what is arranged, or opens the list of them on a phone
+  const asked = useSteady((a: Ask) => {
+    if (a === "over") return over();
+    if (a !== "edit") return setOpen({ is: a });
+    if (narrow) return setOpen({ is: "order" });
+    setFull(null);
+    setEditing(!editing);
+  });
+  useEffect(() => answerWith(asked), [asked]);
+  useEffect(() => {
+    if (narrow) setEditing(false);
+  }, [narrow]);
+  useEffect(() => {
+    if (!editing) return;
+    const key = (e: KeyboardEvent) => e.key === "Escape" && !e.defaultPrevented && !document.querySelector("dialog[open]") && setEditing(false);
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [editing]);
   const stars = useCallback(() => setOpen({ is: "stars" }), []);
   const starWallets = useCallback(() => setOpen({ is: "wallets" }), []);
   const hold = useCallback((by: boolean) => setOpen({ is: "hold", by }), []);
@@ -177,20 +198,21 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
   return (
     <div className="tm" data-on={ready || undefined}>
       <LinkSprite />
-      {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} unit={view.taoUsd === null ? null : unit} lit={signals.data?.signals[0]?.at ?? 0} onPick={go} onEdit={() => desk.edit(tab.id)} /> : null}
+      {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} unit={view.taoUsd === null ? null : unit} lit={signals.data?.signals[0]?.at ?? 0} onPick={go} /> : null}
 
       {layout.tiles.length ? (
         <Grid
           layout={narrow ? { v: 1, tiles: [tab] } : layout}
           narrow={narrow}
           big={big}
+          veil={editing ? (t) => <Veil t={t} name={titleOf(t, desk)} onEdit={() => edit(t.id)} onDrop={() => drop(t)} /> : null}
           onLayout={change}
           title={(t) => titleOf(t, desk)}
           bare={(t) => !hasHead(t, desk)}
           head={(t) => narrow ? <TileHead t={t} desk={desk} /> : (
             <>
               <TileHead t={t} desk={desk} />
-              {/* it has its own place, always: nothing comes up over a tile when the mouse passes (Jesus, Dec 30: "it blocks out the top subnet"). The other tiles' is in Arrange */}
+              {/* it has its own place, always: nothing comes up over a tile when the mouse passes (Jesus, Dec 30: "it blocks out the top subnet"). Any tile's name takes it by the hand, and Edit has the rest */}
               {big || t.kind === "chart" ? <button type="button" className="tm-big" onClick={() => setFull(big ? null : t.id)}><span className="sr-only">{big ? "Show every tile again" : `Give ${titleOf(t, desk)} the whole screen`}</span><Icon of={big ? "small" : "big"} size={20} /></button> : null}
             </>
           )}
@@ -203,13 +225,8 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
         </div>
       )}
 
-      <div className="tm-foot">
-        <p>{foot}</p>
-        {!narrow && !chart && view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
-        {layout.tiles.length > 1 ? <button type="button" className="tm-arrange" onClick={() => setOpen({ is: "order" })}>Arrange</button> : null}
-        {layout.tiles.length ? <button type="button" onClick={() => setOpen({ is: "add" })}>Add a tile</button> : null}
-        <button type="button" onClick={() => setOpen({ is: "help" })}>How to read this</button>
-      </div>
+      {/* a chart has the switch in it; a screen without one keeps it here */}
+      {!narrow && !chart && view.taoUsd !== null ? <div className="tm-foot"><Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /></div> : null}
 
       <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
         {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
@@ -217,13 +234,18 @@ export default function Terminal({ view, whales, base, help, foot }: { view: Ter
           <header className="mw-top"><h2>Add a tile</h2></header>
           {packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}
           {saved.old ? <button type="button" className="btn-out tm-drop" onClick={() => turn("Your old layout is back", backToOld)}>Back to my old layout</button> : null}
-          {saved.layout ? <button type="button" className="btn-out tm-drop" onClick={() => turn("Back to the first layout", () => keepLayout(null))}>Start this screen over</button> : null}
         </> : null}
         {open?.is === "stars" ? <Stars rows={view.rows} /> : null}
         {open?.is === "wallets" ? <><header className="mw-top"><h2>Watchlist</h2></header><WalletStars view={whales} /></> : null}
         {open?.is === "hold" ? <Wallets rows={view.rows} by={open.by} /> : null}
         {open?.is === "help" ? <><header className="mw-top"><h2>How to read this</h2></header>{help}</> : null}
-        {open?.is === "order" ? <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} onEdit={edit} onBig={narrow ? null : (id) => { setFull(id); close(); }} /> : null}
+        {open?.is === "order" ? (
+          <Order layout={layout} name={(t) => titleOf(t, desk)} onLayout={change} onDrop={drop} onEdit={edit}>
+            <button type="button" className="btn-out tm-drop" onClick={() => setOpen({ is: "add" })}><Icon of="plus" size={20} />Add a tile</button>
+            {saved.layout ? <button type="button" className="btn-out tm-drop" onClick={over}>Start over</button> : null}
+            <button type="button" className="tm-link" onClick={() => setOpen({ is: "help" })}>How to read this</button>
+          </Order>
+        ) : null}
       </Window>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
 
@@ -238,7 +260,7 @@ function Soon({ children }: { children: ReactNode }) {
 }
 
 /** One tile at a time on a phone: every tile's name in a row that stays under the bar, what the prices are in, and the open one's own choices. */
-function Tabs({ tiles, on, word, unit, lit, onPick, onEdit }: { tiles: readonly TileState[]; on: string; /** When the last signal was posted. */ lit: number; word: (t: TileState) => string; unit: "usd" | "tao" | null; onPick: (id: string) => void; onEdit: () => void }) {
+function Tabs({ tiles, on, word, unit, lit, onPick }: { tiles: readonly TileState[]; on: string; /** When the last signal was posted. */ lit: number; word: (t: TileState) => string; unit: "usd" | "tao" | null; onPick: (id: string) => void }) {
   const row = useRef<HTMLDivElement>(null);
   // the last signal that was there while Signals was open: no news on its tab any more
   const [seen, setSeen] = useState(0);
@@ -254,7 +276,6 @@ function Tabs({ tiles, on, word, unit, lit, onPick, onEdit }: { tiles: readonly 
         {[...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap")).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}{t.kind === "signals" && t.id !== on && lit > seen ? <Lit at={lit} /> : null}</button>)}
       </div>
       {unit ? <button type="button" className="tm-unit" onClick={() => setUnit(unit === "usd" ? "tao" : "usd")}><span className="sr-only">Prices in </span>{unit === "usd" ? "$" : "TAO"}</button> : null}
-      <button type="button" className="tm-more" onClick={onEdit}><span className="sr-only">Change this tile</span><Icon of="edit" size={20} /></button>
     </div>
   );
 }
@@ -278,24 +299,38 @@ function Gallery({ onAdd }: { onAdd: (kind: TileKind) => void }) {
   );
 }
 
-/** The tiles in a list: what each shows, the whole screen for one (`onBig`: a computer's), their order. */
-function Order({ layout, name, onLayout, onDrop, onEdit, onBig }: { layout: Layout; name: (t: TileState) => string; onLayout: (next: Layout) => void; onDrop: (t: TileState) => void; onEdit: (id: string) => void; onBig: ((id: string) => void) | null }) {
+/** A tile while the screen is being arranged: its name to take it by, what it shows, and the way out. */
+function Veil({ t, name, onEdit, onDrop }: { t: TileState; name: string; onEdit: () => void; onDrop: () => void }) {
   return (
     <>
-      <header className="mw-top"><h2>Arrange</h2></header>
+      <Icon of={t.kind} />
+      <b>{name}</b>
+      <div>
+        <button type="button" onClick={onEdit}><Icon of="edit" size={20} /><span className="sr-only">Change {name}</span></button>
+        <button type="button" onClick={onDrop}><Icon of="close" size={20} /><span className="sr-only">Remove {name}</span></button>
+      </div>
+    </>
+  );
+}
+
+/** A phone's Edit: the tiles in a list, what each shows, their order, and what else there is to do. */
+function Order({ layout, name, onLayout, onDrop, onEdit, children }: { layout: Layout; name: (t: TileState) => string; onLayout: (next: Layout) => void; onDrop: (t: TileState) => void; onEdit: (id: string) => void; children: ReactNode }) {
+  return (
+    <>
+      <header className="mw-top"><h2>Edit</h2></header>
       <ol className="tm-order">
         {layout.tiles.map((t, i) => (
           <li key={t.id}>
             <Icon of={t.kind} />
             <b>{name(t)}</b>
             <button type="button" onClick={() => onEdit(t.id)}><span className="sr-only">Change {name(t)}</span><Icon of="edit" size={20} /></button>
-            {onBig ? <button type="button" onClick={() => onBig(t.id)}><span className="sr-only">Give {name(t)} the whole screen</span><Icon of="big" size={20} /></button> : null}
             <button type="button" disabled={i === 0} onClick={() => onLayout(moveTile(layout, t.id, i - 1))}><span className="sr-only">Move {name(t)} up</span><Icon of="up" size={20} /></button>
             <button type="button" disabled={i === layout.tiles.length - 1} onClick={() => onLayout(moveTile(layout, t.id, i + 1))}><span className="sr-only">Move {name(t)} down</span><Icon of="down" size={20} /></button>
             <button type="button" onClick={() => onDrop(t)}><span className="sr-only">Remove {name(t)}</span><Icon of="close" size={20} /></button>
           </li>
         ))}
       </ol>
+      <div className="tm-also">{children}</div>
     </>
   );
 }

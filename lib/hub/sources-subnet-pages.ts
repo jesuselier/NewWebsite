@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { logoOf } from "./bittensorScreener";
+import { within } from "./cached";
 import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook, getTaoHours } from "./sources-candles";
@@ -15,7 +16,7 @@ import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCar
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays, getTaoLead } from "./sources-price";
 import pastIndex from "./pastIndex.json";
-import { packSince, type Since } from "./pastChart";
+import { packNear, packSince, type Since } from "./pastChart";
 import { CANDLE_RANGES, closesBefore, DAY, dayShape, HOUR, inUsd, openAt, taoAt, type Point, type TaoRate } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact, type HolderRow } from "./subnetFacts";
@@ -111,15 +112,14 @@ const YOUNG_DAYS = 14;
 /** This instance's last week of inflows by subnet and the block it registered at: one reading that does not load must not move every score. */
 const inflows = new Map<string, number>();
 
-/** Every subnet's score, by number (lib/hub/holdScore.ts); the ones that have not opened trading have none. */
-export const getScores = cache(async (): Promise<{ by: Map<number, Score>; through: string }> => {
+/** What a score is made of, read once; a subnet's page scores its own row only, as all of them take half its time (Dec 30, 2026). */
+const scoring = cache(async (): Promise<{ rows: readonly SubnetRow[]; of: (r: SubnetRow) => Score | null; through: string }> => {
   const [got, recent, raw, money, posts, code] = await Promise.all([read(), getSubnetRecent(), getScoreRaw(), getRevenue(), getPosts(), getCode()]);
-  const by = new Map<number, Score>();
-  if (!got) return { by, through: money.through };
+  if (!got) return { rows: [], of: () => null, through: money.through };
   const line = got.rows.filter((r) => r.deregRank !== null).length;
   const flows = recent.ok ? recent.data.flows : null;
   const earns = new Map(money.rows.map((r) => [r.n, r]));
-  for (const r of got.rows) {
+  const of = (r: SubnetRow): Score | null => {
     const f = flowCells(flows, r.netuid, r.marketCapTao, r.registeredAt).flow7d;
     const slot = `${r.netuid} ${r.registeredAt}`;
     if (typeof f === "number") inflows.set(slot, f);
@@ -128,10 +128,15 @@ export const getScores = cache(async (): Promise<{ by: Map<number, Score>; throu
     const first = points[0];
     const from = opensOf(points, got.book.at)["90d"] ?? (first && got.book.at - first[0] >= YOUNG_DAYS * DAY ? first[1] : null);
     const change = from && r.priceTao && got.book.taoUsd !== null ? (r.priceTao * got.book.taoUsd) / from - 1 : null;
-    const s = scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), code: daysCode(code[repoIn(linksOf(r, got.ids[r.netuid])) ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
-    if (s) by.set(r.netuid, s);
-  }
-  return { by, through: money.through };
+    return scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), code: daysCode(code[repoIn(linksOf(r, got.ids[r.netuid])) ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
+  };
+  return { rows: got.rows, of, through: money.through };
+});
+
+/** Every subnet's score, by number (lib/hub/holdScore.ts); the ones that have not opened trading have none. */
+export const getScores = cache(async (): Promise<{ by: Map<number, Score>; through: string }> => {
+  const { rows, of, through } = await scoring();
+  return { by: new Map(rows.flatMap((r): [number, Score][] => { const s = of(r); return s ? [[r.netuid, s]] : []; })), through };
 });
 
 /** The scoreboard, the best score first. */
@@ -274,6 +279,8 @@ export type MemberSubnetView = SubnetPageView & {
   unlock: Unlock | null;
   /** Its team's last posts. */
   news: NetNews | null;
+  /** The chain has not said yet who holds it: the page has the rest, and is made again in a moment. */
+  late: boolean;
 };
 
 /** One subnet's readings that both versions of its page start from. */
@@ -338,13 +345,17 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   };
 });
 
+/** The page waits this long for its news; the browser asks for them too (LatestNews.tsx). */
+const NEWS_WAIT_MS = 400;
+
 /** The members' page: the same, then its score, its readings, its latest news and its biggest wallets. */
 export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberSubnetView | null> => {
-  const [got, page, shorts, scores, all, news] = await Promise.all([subnetBase(netuid), getSubnetPage(netuid), getShorts(), getScores(), getScoreRaw(), getNetNews(netuid).catch(() => null)]);
+  const base = subnetBase(netuid);
+  const asked = base.then((b) => (b?.r.started ? getSubnetFacts(netuid, b.holders) : null));
+  const [got, page, shorts, scored, all, news, raw] = await Promise.all([base, getSubnetPage(netuid), getShorts(), scoring(), getScoreRaw(), within(NEWS_WAIT_MS, getNetNews(netuid).catch(() => null), null), asked]);
   if (!got || !page) return null;
   const { rows, r, flows, holders } = got;
-  const raw = r.started ? await getSubnetFacts(netuid, holders) : null;
-  const score = scores.by.get(netuid);
+  const score = scored.of(r) ?? undefined;
   const tiles = [...page.tiles];
   const pool = r.started ? poolOf(r) : null;
   if (r.started && shorts.ok) {
@@ -361,7 +372,7 @@ export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberS
   const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
   const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
   const top = raw?.top && pool ? topRows(raw.top, raw.held, pool, called, page.name) : [];
-  return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null, news };
+  return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null, news, late: raw === undefined };
 });
 
 export type SubnetPairView = { a: Side; b: Side; moves: Moves; size: ReturnType<typeof compareRows>["size"]; know: ReturnType<typeof compareRows>["know"]; taoUsd: number | null };
@@ -389,7 +400,7 @@ export async function getTopTen(netuid: number): Promise<TopTen | null> {
   const got = await subnetBase(netuid);
   const pool = got?.r.started ? poolOf(got.r) : null;
   if (!got || !pool || got.r.priceTao === null) return null;
-  const raw = await getSubnetFacts(netuid, got.holders);
+  const raw = await getSubnetFacts(netuid, got.holders, true);
   if (!raw?.top) return null;
   return { n: netuid, price: got.r.priceTao, rows: topRows(raw.top, raw.held, pool, (n) => got.rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null, nameOf(got.r)) };
 }
@@ -468,6 +479,7 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
           ...(s?.verdict === "high" && s.why ? { why: s.why } : {}),
           marks: s ? MARKS.map((k) => { const p = s.parts[SCORE_PARTS.findIndex((x) => x.key === k)]; return { x: p.x === null ? null : Number(p.x.toPrecision(4)), ...(p.tone ? { tone: p.tone } : {}), text: p.w.map((w) => (typeof w === "string" ? w : "")).join("") }; }) : null,
           pool: Math.round(r.poolTao),
+          deep: r.alphaInTao && r.feeRate != null ? [Math.round(r.alphaInTao), r.feeRate] : null,
           own: ownOf(own.get(r.netuid)),
           links: linkRow(linksOf(r, ids[r.netuid])),
         },
@@ -516,13 +528,18 @@ function sinceOf(n: number, registered: number, points: readonly Point[], rate: 
   return { v: mine ? PAST.v : null, first: mine ? mine[1] : points[0][0], ...packSince(points, (t) => taoAt(rate, t), mine ? PAST.end : 0, 50 * 60_000) };
 }
 
+/** How far back Trending's readings some ten minutes apart go: what a chart's half hours are made of. */
+const NEAR_MS = 28 * HOUR;
+/** A chart's averages begin before its first candle: these come with the closes from there. For the other frames the browser reads the older prices first anyway. */
+const LED = new Set(["7d", "90d", "1y"]);
+
 /** The candles of one of the terminal's charts: TAO (0) or a subnet; null: there is no such one. The same as on its own page. */
 export async function getTermChart(n: number): Promise<ChartData | null> {
   if (n === 0) {
     const p = await getPrice();
     if (!p) throw new Error("terminal chart: no price");
     const hours = (await getTaoHours()).flatMap(([t, o, c, h, l]): Bar[] => (t + HOUR > PAST.end ? [[t, o, h, l, c]] : []));
-    return { n, at: p.at, sinceTao: { v: PAST.v, first: PAST.tao, bars: hours }, usd: p.charts, tao: null, opens: { usd: { "1d": p.ago.day, "7d": p.ago.week, "30d": p.ago.month }, tao: {} }, lead: { usd: await getTaoLead(p.charts), tao: {} }, ranges: TAO_RANGES.filter((r) => p.charts[r.key]).map(({ key, label, step, each, words, every }) => ({ key, label, step, each, words, every })) };
+    return { n, at: p.at, sinceTao: { v: PAST.v, first: PAST.tao, bars: hours }, usd: p.charts, tao: null, opens: { usd: { "1d": p.ago.day, "7d": p.ago.week, "30d": p.ago.month }, tao: {} }, lead: { usd: Object.fromEntries(Object.entries(await getTaoLead(p.charts)).filter(([key]) => LED.has(key))), tao: {} }, ranges: TAO_RANGES.filter((r) => p.charts[r.key]).map(({ key, label, step, each, words, every }) => ({ key, label, step, each, words, every })) };
   }
   const got = await read();
   if (!got) throw new Error("terminal chart: the chain snapshot is not there");
@@ -531,8 +548,9 @@ export async function getTermChart(n: number): Promise<ChartData | null> {
   const points = got.book.points(n);
   const { usd, tao } = chartOf(points, got.book.rate, got.book.at);
   const dollars = inUsd(points, got.book.rate);
-  const leadOf = (of: typeof points, sets: typeof usd) => Object.fromEntries(CANDLE_RANGES.map((r) => { const first = sets[r.key]?.[0][0]; return [r.key, first === undefined ? [] : closesBefore(of, r.step, first)]; }));
-  return { n, at: got.book.at, since: sinceOf(n, row.registeredAt, points, got.book.rate), usd, tao, lead: { usd: leadOf(dollars, usd), tao: leadOf(points, tao) }, opens: { usd: opensOf(dollars, got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
+  const leadOf = (of: typeof points, sets: typeof usd) => Object.fromEntries(CANDLE_RANGES.flatMap((r) => { const first = sets[r.key]?.[0][0]; return LED.has(r.key) ? [[r.key, first === undefined ? [] : closesBefore(of, r.step, first)]] : []; }));
+  const near = points.filter((x) => x[0] > got.book.at - NEAR_MS);
+  return { n, at: got.book.at, since: sinceOf(n, row.registeredAt, points, got.book.rate), ...(near.length ? { near: packNear(near, (t) => taoAt(got.book.rate, t)) } : {}), usd, tao, lead: { usd: leadOf(dollars, usd), tao: leadOf(points, tao) }, opens: { usd: opensOf(dollars, got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
 }
 /** A date under every so many candles: 6 hours, 2 days, a week and 3 weeks apart. */
 const EVERY = { "1d": 6, "7d": 12, "30d": 14, "90d": 21 } as const;

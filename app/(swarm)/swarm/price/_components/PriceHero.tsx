@@ -95,7 +95,7 @@ export default function PriceHero({ view, orbit, asOf }: { view: PriceView; orbi
           )}
         </p>
         <h1 className="gh-h1" id="price-h1">
-          Bittensor price today
+          Bittensor Price Today
         </h1>
         <p className="gh-n" ref={num} style={{ "--n": first.len } as CSSProperties}>
           <span className="pr-usd">$</span>

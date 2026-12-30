@@ -30,8 +30,9 @@ export type ScoreRaw = {
   tax: number | null;
   /** The part of `emitted` the chain buys the token with (SubnetExcessTao): it is in the day's volume and nobody's trade. */
   buys: number;
-  /** Dollars of its gamma bought in the last 30 days, as a yearly pace. */
+  /** Dollars of its gamma bought in the last 30 days, and used in them, as a yearly pace. */
   gamma: number;
+  used: number;
 };
 
 /** What was paid into one subnet's token, in dollars a year at the last 30 days' pace (lib/hub/revenue.ts). */
@@ -50,7 +51,7 @@ export type Revenue = {
 export type ScoreKey = "revenue" | "price" | "inflation" | "team" | "holders" | "posts" | "code" | "flow" | "pool" | "removal";
 /** `off`: not one of the 100 but on top of them, up to `max` more or as many as `off` less. */
 export const SCORE_PARTS: readonly { key: ScoreKey; label: string; max: number; off?: number; rule: string }[] = [
-  { key: "revenue", label: "Revenue a year", max: 30, rule: "Money that buys the token: team buybacks and gamma. Full points when it pays for half of the new tokens. Revenue that only began last month counts half." },
+  { key: "revenue", label: "Revenue a year", max: 30, rule: "Money that buys the token: team buybacks, and gamma that customers used. Full points when it pays for half of the new tokens. Revenue that only began last month counts half." },
   { key: "price", label: "90-day price", max: 22, rule: "How its price in dollars moved over the past 90 days, or since it opened. Full points when it held its price, none once it lost half. Down 40% or more is never a hold." },
   { key: "inflation", label: "Inflation a year", max: 15, rule: "New tokens made in a year, next to all that exist now. Full points at 10% or less, none at 100%." },
   { key: "team", label: "Team tokens locked", max: 12, rule: "How much of the team's tokens can't be sold. Ones that are unlocking now count half. A team too small to move the price gets part of the points." },
@@ -85,6 +86,8 @@ export type Score = {
   /** Dollars a year. */
   revenue: number;
   gamma: number;
+  /** Gamma bought and not used, which the revenue leaves out. */
+  idle: number;
   company: number | null;
   /** Its revenue began in the last month. */
   fresh: boolean;
@@ -120,6 +123,21 @@ export const priceTone = (x: number): Tone => (x > -0.1 ? "good" : x > -0.4 ? "m
 export const inflationTone = (x: number): Tone => (x < 0.25 ? "good" : x < 0.6 ? "mid" : "risk");
 export const coverTone = (x: number): Tone => (x >= 0.05 ? "good" : x >= 0.01 ? "mid" : "risk");
 
+/** Two counts of the same gamma can be this far apart: the source prices the TAO paid, the chain the credit made. */
+const SAME = 0.95;
+
+/**
+ * What of a subnet's revenue is money somebody paid to use it: the buybacks, and the gamma that was used. Gamma is
+ * prepaid credit, and credit nobody has used is no customer yet (Jesus, Dec 30, 2026: "i'm a bit confused on how layer 1
+ * (sn 135) is at 1m arr / they barely have any activity at all on discord": two wallets had bought $82K of it, all of
+ * its revenue, and none was ever used).
+ */
+export function paidOf(year: number, bought: number, used: number): { revenue: number; gamma: number; idle: number } {
+  const gamma = bought >= year * SAME ? year : bought;
+  const idle = bought > 0 ? gamma * clamp(1 - used / bought) : 0;
+  return { revenue: year - idle, gamma: gamma - idle, idle };
+}
+
 /** One subnet's score; null: it has not opened trading, or the chain or TAO's price did not answer. */
 export function scoreOf({ row: r, raw, money, change, flow7d, quiet, code, line, taoUsd }: ScoreInput): Score | null {
   if (!raw || raw.reg !== r.registeredAt || !r.started || !r.priceTao || !r.marketCapTao || taoUsd === null) return null;
@@ -128,9 +146,9 @@ export function scoreOf({ row: r, raw, money, change, flow7d, quiet, code, line,
   const mine = money && (money.reg === null || money.reg === r.registeredAt) ? money : null;
   const made = raw.perDay * 365;
   const inflation = (made * r.priceTao) / r.marketCapTao;
-  const revenue = mine?.year ?? 0;
+  const { revenue, gamma, idle } = paidOf(mine?.year ?? 0, raw.gamma, raw.used);
   const cover = made > 0 ? revenue / (made * r.priceTao * taoUsd) : revenue > 0 ? 1 : 0;
-  const month = (revenue * 30) / 365;
+  const month = ((mine?.year ?? 0) * 30) / 365;
   const fresh = revenue > 0 && mine!.total !== null && mine!.total > 0 && month >= mine!.total * 0.8;
   const [held, locked, fades] = raw.team;
   const soon = lockedSoon(held, locked, fades);
@@ -167,5 +185,5 @@ export function scoreOf({ row: r, raw, money, change, flow7d, quiet, code, line,
   const kept = !danger && score >= HOLD_FROM && ugly;
   const why = danger ?? (kept ? (change === null ? "Too new" : "Weak chart") : null);
   const verdict: Verdict = danger ? "high" : kept ? "mixed" : score >= HOLD_FROM ? "hold" : score >= MIXED_FROM ? "mixed" : "trade";
-  return { score, verdict, why, parts, inflation, cover, revenue, gamma: Math.min(raw.gamma, revenue), company: mine?.company ?? null, fresh, quiet, code, liquidity };
+  return { score, verdict, why, parts, inflation, cover, revenue, gamma, idle, company: mine?.company ?? null, fresh, quiet, code, liquidity };
 }

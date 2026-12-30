@@ -391,7 +391,7 @@ test("the finder: a number's own subnet first, then names that start with the wo
   assert.deepEqual(at("m"), [51, 6, 124]);
   assert.deepEqual(at("zzz"), []);
   assert.equal(at("").length, rows.length);
-  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : <Finder base=\{links\.subnets\} bar \/>\}/);
+  assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{name \? null : \(tools \?\? <Finder base=\{links\.subnets\} bar \/>\)\}/);
   assert.match(read("app/(swarm)/swarm/burns/_components/BurnsBar.tsx"), /<Finder base=\{links\.subnets\} bar \/>/);
   // and what a subnet says it does, last, from three letters on
   const said = [{ ...rows[0], line: "Rents out GPUs" }, { ...rows[1], line: "Inference for open models" }];
@@ -427,7 +427,7 @@ test("his videos: the long one opens at the subnet's own chapter, the Short as a
   assert.equal(STORIES[8].videos, undefined);
 });
 
-const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "crypto/_components/crypto.css", "_member/window.css"];
+const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "_member/window.css"];
 test("one design rulebook: every size, weight, gap and corner on the subnet and member pages is on its scale, and nothing to tap is under 44 px", () => {
   for (const file of KIT) {
     const css = read(`app/(swarm)/swarm/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");

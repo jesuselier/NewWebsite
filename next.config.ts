@@ -1,6 +1,6 @@
 import type { NextConfig } from "next";
 
-// joinswarm.ai (with or without www) serves the free price page at / (app/(swarm)/swarm/price), the Swarm members' data hub
+// joinswarm.ai (with or without www) serves Swarm's front page at / (app/(swarm)/swarm/front), the Swarm members' data hub
 // at /hub (app/(swarm)/swarm/hub for everyone else; proxy.ts shows a member the hub itself) and the static Swarm pitch
 // page in public/swarm-site (built by scripts/build-swarm-site.mjs) at /join, with its legal pages and /welcome (where the
 // embedded Whop checkout sends buyers). martinezaccess.com keeps every existing route.
@@ -42,8 +42,9 @@ const nextConfig: NextConfig = {
       { source: "/swarm-site/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // The hub's internal path never renders on martinezaccess.com either.
       { source: "/swarm/hub", has: SITE_HOST, destination: "https://www.joinswarm.ai/hub", permanent: false },
-      // nor the price page's (Dec 28, 2026), which is joinswarm.ai/
-      { source: "/swarm/price", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      // nor the front page's (Dec 30, 2026), which is joinswarm.ai/, nor the price page's
+      { source: "/swarm/front", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      { source: "/swarm/price", has: SITE_HOST, destination: "https://www.joinswarm.ai/bittensor", permanent: false },
       // Nor the burns page's (Dec 17, 2026): its own address is joinswarm.ai/burns. This host's /burns has no rule, so it
       // stays this site's own 404.
       { source: "/swarm/burns", has: SITE_HOST, destination: "https://www.joinswarm.ai/burns", permanent: false },
@@ -59,7 +60,7 @@ const nextConfig: NextConfig = {
       // nor the subnet pages' (Dec 26, 2026), the list and each subnet's own
       { source: "/swarm/subnets/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
       // nor whale watch's and the terminal's (Dec 28, 2026), which are for Swarm members
-      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto)", has: SITE_HOST, destination: "https://www.joinswarm.ai/:page", permanent: false },
+      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SITE_HOST, destination: "https://www.joinswarm.ai/:page", permanent: false },
       // Nor do the hub's data routes (subnet history and logos), which only the hub's own page asks for.
       { source: "/swarm/api/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // Nor the hub's coin logo files (public/swarm/coins, scripts/refresh-coin-logos.mjs), nor the BTCC ad bubble's logo
@@ -73,27 +74,29 @@ const nextConfig: NextConfig = {
       { source: "/swarm-site/index.html", has: SWARM_HOST, destination: "/join", permanent: true },
       // temporary: until Dec 28, 2026 this said "/" for good, which some browsers still remember
       { source: "/swarm/hub", has: SWARM_HOST, destination: "/hub", permanent: false },
-      { source: "/swarm/price", has: SWARM_HOST, destination: "/", permanent: true },
+      { source: "/swarm/front", has: SWARM_HOST, destination: "/", permanent: true },
+      { source: "/swarm/price", has: SWARM_HOST, destination: "/bittensor", permanent: true },
       { source: "/swarm/burns", has: SWARM_HOST, destination: "/burns", permanent: true },
       { source: "/swarm/gamma", has: SWARM_HOST, destination: "/gamma", permanent: true },
       { source: "/swarm/venice", has: SWARM_HOST, destination: "/venice", permanent: true },
       { source: "/swarm/smart", has: SWARM_HOST, destination: "/smart", permanent: true },
       { source: "/swarm/tierlist", has: SWARM_HOST, destination: "/tierlist", permanent: true },
       { source: "/swarm/subnets/:path*", has: SWARM_HOST, destination: "/subnets/:path*", permanent: true },
-      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto)", has: SWARM_HOST, destination: "/:page", permanent: true },
+      { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SWARM_HOST, destination: "/:page", permanent: true },
       // the tool's old spelling, for anyone who types it here
       { source: "/tier-list", has: SWARM_HOST, destination: "/tierlist", permanent: false },
       { source: "/swarm-site/:page(terms|privacy|refunds|welcome).html", has: SWARM_HOST, destination: "/:page", permanent: true },
-      // joinswarm.ai/tao, a short link to TAO's price (Dec 14, 2026): the front page itself since Dec 28, 2026
-      { source: "/tao", has: SWARM_HOST, destination: "/", permanent: false },
+      // joinswarm.ai/tao, a short link to TAO's price (Dec 14, 2026)
+      { source: "/tao", has: SWARM_HOST, destination: "/bittensor", permanent: false },
     ];
   },
   async rewrites() {
     return {
       // beforeFiles so these override the martinezaccess.com files at the same paths.
       beforeFiles: [
-        // the front page is Bittensor's price, free (Dec 28, 2026); the hub is at /hub, for members (proxy.ts)
-        { source: "/", has: SWARM_HOST, destination: "/swarm/price" },
+        // the front page says what Swarm is (Dec 30, 2026); Bittensor's price, free, is at /bittensor; the hub is at /hub, for members (proxy.ts)
+        { source: "/", has: SWARM_HOST, destination: "/swarm/front" },
+        { source: "/bittensor", has: SWARM_HOST, destination: "/swarm/price" },
         { source: "/hub", has: SWARM_HOST, destination: "/swarm/hub" },
         // the burns page (Dec 17, 2026): its own page, reached from the hub's Burns links
         { source: "/burns", has: SWARM_HOST, destination: "/swarm/burns" },
@@ -110,7 +113,7 @@ const nextConfig: NextConfig = {
         { source: "/subnets", has: SWARM_HOST, destination: "/swarm/subnets" },
         { source: "/subnets/:slug(scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)", has: SWARM_HOST, destination: "/swarm/subnets/:slug" },
         // whale watch and the members' terminal (Dec 28, 2026)
-        { source: "/:page(whales|terminal|trending|portfolio|crypto)", has: SWARM_HOST, destination: "/swarm/:page" },
+        { source: "/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SWARM_HOST, destination: "/swarm/:page" },
         { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
         { source: "/:page(terms|privacy|refunds|welcome)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
@@ -130,7 +133,7 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|hub$|whales$|terminal$|trending$|portfolio$|crypto$|burns$|gamma$|venice$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|bittensor$|hub$|whales$|terminal$|trending$|portfolio$|crypto$|affiliate$|burns$|gamma$|venice$|smart$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },

@@ -166,8 +166,6 @@
 .tm-body .tm-none-yet .sg-all { width: auto; }
 .tm-head > .wh-star { margin: 0 -4px 0 -12px; }
 
-.tm-more { display: grid; flex: none; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--swarm-text-muted); cursor: pointer; }
-@media (hover: hover) { .tm-more:hover { background: var(--card-2); color: var(--swarm-text); } }
 
 /* ---------- trending, the new subnets, the biggest wallets and the feed ---------- */
 .tm-body .tr-list { margin-top: 4px; }
@@ -357,10 +355,20 @@
 .tm-order b { flex: 1 1 auto; min-width: 0; overflow: hidden; margin-left: 8px; font: 600 17px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
 .tm-undo { position: fixed; bottom: calc(var(--tabbar, 0px) + 16px); left: 50%; z-index: 20; display: flex; align-items: center; gap: 16px; max-width: calc(100vw - 32px); margin: 0; padding: 4px 8px 4px 24px; border-radius: 999px; background: rgb(58 58 60 / .92); translate: -50% 0; box-shadow: 0 16px 48px rgb(0 0 0 / .5); font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .tm-undo button { min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
-/* the one line under the tiles, and what its button opens */
-.tm-foot { display: flex; align-items: center; gap: 0 16px; margin: 0; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.tm-foot button { flex: none; min-height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; }
-.tm-foot button:hover { color: var(--swarm-text); } .tm-foot > p { flex: 1 1 auto; margin: 0; }
+.tm-foot { display: flex; justify-content: flex-end; padding: 8px 0; }
+/* the Terminal's buttons in the page's bar, and its tiles while they are arranged */
+.tm-tools { display: flex; align-items: center; gap: 8px; }
+.tm-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; cursor: pointer; transition: background-color .16s ease; }
+.tm-tools .tm-ask { padding: 0; color: var(--swarm-text-muted); } .tm-tools .tm-done { background: var(--on); color: var(--ink); }
+@media (hover: hover) { .tm-tools button:not(.tm-done):hover { background: var(--card-2); color: var(--swarm-text); } }
+.tm-veil { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; background: color-mix(in srgb, var(--card) 95%, transparent); text-align: center; color: var(--swarm-text); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tm-tile[data-lift] .tm-veil { cursor: grabbing; }
+.tm-veil b { max-width: 100%; overflow: hidden; font: 600 17px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
+.tm-veil div { display: flex; gap: 8px; margin-top: 8px; }
+.tm-veil button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--swarm-text); cursor: pointer; }
+@media (hover: hover) { .tm-veil button:hover { background: var(--on); color: var(--ink); } }
+.tm-grid[data-edit] .tm-tile { box-shadow: inset 0 0 0 1px var(--fill); } .tm-grid[data-edit] .tm-size { width: 44px; height: 44px; } .tm-grid[data-edit] .tm-size::after { right: 8px; bottom: 8px; width: 12px; height: 12px; opacity: 1; }
+.tm-also { display: grid; gap: 8px; margin-top: 16px; }
 .tm-help { display: grid; gap: 16px; margin: 16px 0 0; }
 .tm-help dt { font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .tm-help dd { margin: 4px 0 0; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
@@ -385,12 +393,21 @@
 .tm-strip dd { overflow: hidden; margin: 0; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
 .tm-head .lk { flex: none; } .tm-head .lk svg { width: 20px; height: 20px; }
 
-/* ---------- buying and selling: a picture of it for now ---------- */
-.tsw-way { display: flex; flex: 1 1 auto; gap: 4px; } .tsw-way i { flex: 1 1 0; padding: 8px; border-radius: 8px; font: 600 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); text-align: center; } .tsw-way [data-on] { background: var(--ctl); color: var(--swarm-text); }
-.tsw { display: flex; flex-direction: column; gap: 8px; height: 100%; } .tsw > div { display: flex; flex: 1 1 auto; flex-direction: column; justify-content: space-evenly; gap: 8px; min-height: 0; }
-.tsw p { margin: 0; } .tsw > div p { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; padding: 4px 12px; border-radius: 12px; background: var(--card-2); color: var(--swarm-text-muted); } .tsw > div b { font: 800 28px/1.2 var(--swarm-font-display); } .tsw > div span { font: 600 15px/1.3 var(--swarm-font-body); }
-.tsw ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; } .tsw li { padding: 4px; border-radius: 8px; background: var(--card-2); font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; }
-.tsw-go { padding: 8px; border-radius: 12px; background: var(--ctl); font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-align: center; }
+/* ---------- buying and selling: what goes in, what comes out, and the button that is not there yet ---------- */
+.tsw-way { display: flex; flex: 1 1 auto; gap: 4px; } .tsw-way button { flex: 1 1 0; min-height: 44px; padding: 8px; border: 0; border-radius: 8px; background: none; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; }
+.tsw-way .up[aria-pressed="true"] { background: color-mix(in srgb, var(--up) 20%, transparent); color: var(--up); } .tsw-way .dn[aria-pressed="true"] { background: color-mix(in srgb, var(--dn) 20%, transparent); color: var(--dn); }
+.tsw { display: flex; flex-direction: column; gap: 8px; height: 100%; } .tsw > div { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-height: 0; }
+.tsw-box { display: grid; flex: 1 1 0; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-content: center; align-items: center; margin: 0; padding: 4px 12px; border-radius: 12px; background: var(--card-2); font-variant-numeric: tabular-nums; } label.tsw-box { cursor: text; }
+.tsw-box:focus-within { outline: 2px solid var(--swarm-text-muted); outline-offset: -2px; }
+.tsw-box :is(input, output) { width: 100%; min-width: 0; height: 24px; padding: 0; border: 0; background: none; overflow: hidden; font: 800 20px/24px var(--swarm-font-display); color: var(--swarm-text); text-overflow: ellipsis; white-space: nowrap; } .tmv .tsw-box input:focus-visible { outline: 0; }
+.tsw-box b { display: flex; align-items: center; justify-self: end; gap: 4px; max-width: 104px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); } .tsw-box b span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tsw-box i { overflow: hidden; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; } .tsw-box i:last-child:not(:nth-child(3)) { justify-self: end; }
+.tsw-box [data-tone="mid"] { color: var(--mid); } .tsw-box [data-tone="risk"] { color: var(--dn); }
+.tsw ul { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.tsw li button { width: 100%; min-height: 44px; padding: 4px; border: 0; border-radius: 8px; background: var(--card-2); font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; } .tsw li button[aria-pressed="true"] { background: var(--ctl); color: var(--swarm-text); }
+@media (hover: hover) { .tsw li button:hover, .tsw-way button:hover { color: var(--swarm-text); } }
+.tsw-facts { margin: 0; font: 400 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; } .tsw-facts div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; } .tsw-facts dt { overflow: hidden; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; } .tsw-facts dd { flex: none; margin: 0; color: var(--swarm-text); }
+.tsw .tsw-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 20%, transparent); font: 600 15px/1.3 var(--swarm-font-body); cursor: default; } .tsw .tsw-go.up { color: var(--up); } .tsw .tsw-go.dn { color: var(--dn); } .tsw-go b { overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; } .tsw-go span { flex: none; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 
 /* ---------- what is posted on Discord ---------- */
 .ts-mark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--on); color: var(--ink); }
@@ -408,14 +425,13 @@
 
 /* ---------- a computer: the tiles fill the window ---------- */
 @media (min-width: 1024px) {
-  .tmv { --col: 100%; --pad: 16px; --ga-h: 56px; --foot: 44px; }
+  .tmv { --col: 100%; --pad: 16px; --ga-h: 56px; }
   .tmv .ga-bar .hub-go { display: none; }
   .tmv .ga-bar .mb-tabs { gap: 0; margin: 0 0 0 8px; padding: 0; background: none; }
   .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
   .tmv .ga-bar .mb-tabs a:not(.pt-term):hover { color: var(--swarm-text); }
   .tm-tabs { display: none; }
-  .tm-foot { min-height: var(--foot); }
-  .tm-grid { grid-auto-rows: minmax(44px, 1fr); min-height: calc(100vh - var(--ga-h) - var(--foot) - 12px); min-height: calc(100dvh - var(--ga-h) - var(--foot) - 12px); }
+  .tm-grid { grid-auto-rows: minmax(44px, 1fr); min-height: calc(100vh - var(--ga-h) - 16px); min-height: calc(100dvh - var(--ga-h) - 16px); }
   /* a tile is as tall as its rows, never as what is in it */
   .tm-tile { border-radius: 12px; container-type: size; }
   .tm-grid[data-big] > :not([data-full]) { display: none; }
@@ -430,14 +446,17 @@
 @container tile (max-width: 279px) { .tm-table :is(th, td):nth-child(n + 4) { display: none; } .tm-table :is(th, td):nth-child(3) { padding-right: 12px; }
   .tm-body .tr-in { grid-template-columns: minmax(0, 1fr) auto; } .tm-body .tr-in > span + span:not(.tr-so) { display: none; } .tm-body .tr-in > .tr-so { grid-column: 2; } }
 
+/* the bar of a small window: no room for its last tab, and while the tiles are arranged none for the other pages */
+@media (min-width: 1024px) and (max-width: 1119px) { .tmv .ga-bar .mb-tabs a:last-child { display: none; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .tmv .ga-bar:has(.tm-done) .mb-tabs a:not(.pt-term) { display: none; } }
+
 /* a small window: the narrow tiles are a quarter of it, not a sixth, and the chart is half */
 @media (min-width: 1024px) and (max-width: 1279px) { .tm-tile:is([data-kind="chart"], [data-kind="wallet"]):not([data-full]) { grid-column: span max(var(--w), 6); } .tm-tile[data-kind="news"]:not([data-full]) { grid-row: span min(var(--h), 6); }
   .tm-tile[data-slim]:not([data-full]) { grid-column: span 3; } .tm-tile[data-slim][data-kind="wallet"]:not([data-full]) { grid-row: span max(var(--h), 6); } }
 
 /* a mouse needs less room than a finger: more rows of everything */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
-  .tmv { --foot: 28px; }
-  .tm-foot button { min-height: 28px; }
+  .tm-tools button { min-width: 36px; height: 36px; }
   .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 36px; }
   .tm-head { min-height: 44px; padding: 0 4px 0 12px; }
   .wh .tm-head h2 { font-size: 15px; }
@@ -534,6 +553,8 @@
     .tm-body .pf-rows li > * { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px; } .tm-body .pf-rows .sn-logo { grid-row: 1 / 3; width: 24px !important; height: 24px !important; } .tm-body .pf-rows li > * > i { grid-area: 2 / 2; font-size: 13px; } .tm-body .pf-rows li > * > strong { grid-area: 1 / 3; text-align: right; } .tm-body .pf-rows li > * > :last-child { grid-area: 2 / 3; font-size: 13px; }
   }
   @container tile (max-width: 239px) { .tm-body .tt-v i { display: none; } }
+  .tsw-way button { min-height: 36px; } .tsw li button { min-height: 28px; }
+  @container tile (max-height: 299px) { .tsw-facts { display: none; } }
   @container tile (max-height: 199px) { .tsw ul { display: none; } }
 }
 
@@ -548,7 +569,7 @@
   /* its candles' length goes with the range over them */
   .tm-body .cc-read:not([data-on]) { grid-template-columns: repeat(2, auto); } .tm-body .cc-read:not([data-on]) .cc-tr { display: none; }
   .tm-frame > .tm-tile { height: 560px; }
-  .tm-foot { flex-wrap: wrap; margin-top: 24px; } .tm-foot > p { flex-basis: 100%; }
+  .tm-in { padding-bottom: 24px; } .tm-tools .tm-ask { display: none; } .tm-tools .tm-i { display: none; }
   .tm-trend { height: auto; } .tm-plot { height: 224px; }
   /* the room a chart takes, kept while its prices are read, so what is under it stays where it is */
   .tm-soon { min-height: 582px; }

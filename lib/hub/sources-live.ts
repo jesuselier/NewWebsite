@@ -46,6 +46,33 @@ const hours = keptRead(
   (message) => console.error(`[hub] live tao hours: ${message}`),
 );
 
+/**
+ * TAO's shortest candles, for the Terminal's 1m and 30m (Dec 30, 2026; Jesus: "all subnets should have 1m, 30m, 1h, 4h,
+ * 1d, 30d, 1w timeframes"): the newest two hours of minutes, a day of them, and two weeks of half hours. Asked only while
+ * a member has such a chart open. The CDN keeps an answer for `keep` seconds, the minutes' only so long that one that
+ * ended is in the next answer, or the chart would have to leave it out.
+ */
+const SHORT = {
+  "1m": { interval: "1m", back: 2 * 3_600_000, keep: 15 },
+  "1m-day": { interval: "1m", back: 24 * 3_600_000, keep: 600 },
+  "30m": { interval: "30m", back: 14 * 24 * 3_600_000, keep: 600 },
+} as const;
+export type ShortFrame = keyof typeof SHORT;
+export const isShort = (x: string): x is ShortFrame => Object.hasOwn(SHORT, x);
+export const shortKeep = (frame: ShortFrame): number => SHORT[frame].keep;
+/** An instance asks no more often than this, a refused question too. */
+const SHORT_EVERY_MS = 7_500;
+const shorts = new Map(Object.entries(SHORT).map(([frame, { interval, back }]) => [frame, keptRead(
+  async () => {
+    const now = Date.now();
+    return parseCandles(await hlInfo({ type: "candleSnapshot", req: { coin: "TAO", interval, startTime: now - back, endTime: now } })).map((c) => c.slice(0, 5));
+  },
+  SHORT_EVERY_MS,
+  (message) => console.error(`[hub] tao ${frame}: ${message}`),
+)]));
+/** Start, open, high, low and close of each, oldest first; null: none were ever read. */
+export const getTaoBars = (frame: ShortFrame): Promise<number[][] | null> => shorts.get(frame)!.get();
+
 async function readMids(): Promise<LiveMidsRead> {
   const t = Date.now();
   // the mids never wait long for the candles

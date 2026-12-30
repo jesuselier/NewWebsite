@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { COST_SIZE, COST_SIZES, FEE_UNIT, alphaOut, buyCost, poolOf, sizeWords, tradeCosts } from "../lib/hub/tradeCost.ts";
+import { COST_SIZE, COST_SIZES, FEE_UNIT, alphaOut, buyCost, poolOf, quote, sizeWords, taoOut, tradeCosts } from "../lib/hub/tradeCost.ts";
 import { screenerItems } from "../lib/hub/bittensorScreener.ts";
 
 const SLIP = JSON.parse(readFileSync(new URL("./fixtures/hub/bt-slip-2026-12-14.json", import.meta.url), "utf8"));
@@ -192,4 +192,20 @@ test("the screener's How line for Cost 100τ fits one line from a 390 px phone, 
   const words = text.split(" ");
   assert.equal(words.at(-1), "block\u00a010,000,000");
   assert.equal(text, "100 τ buy against spot, fee in, block\u00a010,000,000");
+});
+
+test("what a trade gets, either way, and what the trade itself costs (the Terminal's buy and sell)", () => {
+  const pool = POOLS.get(64);
+  const buy = quote(pool, false, 100);
+  assert.equal(buy.get, alphaOut(pool, 100));
+  // the fee apart, it is what the cost says
+  assert.ok(Math.abs(1 - (1 - buy.impact) * (1 - pool.fee) - buyCost(pool, 100)) < 1e-12);
+  // sold again at once it brings back the same less what two trades cost, and never more
+  const back = quote({ ...pool, alphaIn: pool.alphaIn - buy.get, taoIn: pool.taoIn + 100, price: ((pool.price * pool.alphaIn) / pool.taoIn) * ((pool.taoIn + 100) / (pool.alphaIn - buy.get)) }, true, buy.get);
+  assert.ok(back.get < 100 && back.get > 100 * (1 - 2.2 * pool.fee), `${back.get}`);
+  // a bigger one moves the price more, a small one next to nothing
+  const sold = [1, 1e3, 1e5].map((x) => quote(pool, true, x));
+  assert.ok(sold[0].impact < 1e-5 && sold[0].impact < sold[1].impact && sold[1].impact < sold[2].impact);
+  assert.equal(sold[1].get, taoOut(pool, 1e3));
+  for (const none of [0, -1, NaN, Infinity]) assert.equal(quote(pool, false, none), null);
 });

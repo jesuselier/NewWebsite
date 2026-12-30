@@ -1,7 +1,8 @@
 import "server-only";
+import { after } from "next/server";
 import { cache } from "react";
 import { bytesToHex, readHead, readSubnetMaps } from "./bittensorReader";
-import { cached } from "./cached";
+import { afterwards, cached, gaveOld, hurried, within } from "./cached";
 import { gammaPace, readGamma } from "./gamma";
 import { GAMMA_DAY_SEED } from "./gammaDaySeed";
 import type { ScoreRaw } from "./holdScore";
@@ -223,16 +224,37 @@ async function readFacts(netuid: number): Promise<{ data: FactsRaw; asOf: number
 }
 const factsCached = cached(readFacts, ["hub-bt-facts-v5"], { revalidate: 3600, tags: ["hub-bt-facts"] });
 
-/** A ready reading older than this is not shown: the page asks the chain itself. */
+/** A ready reading older than this is shown only to whoever is waiting, until the page is made again: it asks the chain itself. */
 const FACTS_OLD_MS = 12 * 3_600_000;
 /** Another name whenever a reading means something else than before: the old ones are not read any more. */
 const READY = "facts2";
 const readyFacts = (n: number) => `${READY}:${n}`;
 
-/** One subnet's readings, the ready ones when there are any (ready.ts); null when the chain did not answer (the page then goes without them). */
-export async function getSubnetFacts(netuid: number, top: HolderRow | null): Promise<FactsRaw | null> {
+/** Whoever waits for a page waits this long: enough for what is kept somewhere, never for the chain (1.6 to 6 s), and the
+ * page says that the rest is on its way. */
+const FACTS_WAIT_MS = 400;
+
+/** One subnet's readings, the ready ones when there are any (ready.ts); null when the chain did not answer (the page then
+ * goes without them), undefined when it has not yet and somebody is waiting. `whole`: they are all the answer there is, so
+ * it is waited for. */
+export async function getSubnetFacts(netuid: number, top: HolderRow | null, whole = false): Promise<FactsRaw | null | undefined> {
   const [ready] = await takeReady([readyFacts(netuid)]);
-  if (ready && Date.now() - ready.at < FACTS_OLD_MS) return JSON.parse(ready.body) as FactsRaw;
+  const old = !ready || Date.now() - ready.at >= FACTS_OLD_MS;
+  if (ready && !old) return JSON.parse(ready.body) as FactsRaw;
+  if (ready && hurried()) {
+    gaveOld();
+    afterwards(`facts ${netuid}`, () => chainFacts(netuid, top));
+    return JSON.parse(ready.body) as FactsRaw;
+  }
+  const now = chainFacts(netuid, top);
+  if (whole || !hurried()) return now;
+  after(() => now);
+  const got = await within(FACTS_WAIT_MS, now, undefined);
+  if (got === undefined || (got && Date.now() - got.at >= FACTS_OLD_MS)) gaveOld();
+  return got;
+}
+
+async function chainFacts(netuid: number, top: HolderRow | null): Promise<FactsRaw | null> {
   await loadWho();
   if (top) biggest.set(netuid, top[4].map((x) => x[0]));
   const r = await settle("bittensor", "Bittensor chain", () => factsCached(netuid), `bt-facts-${netuid}`);
@@ -317,13 +339,14 @@ const scoreCached = cached(
         emitted: Math.round((tokens(added.get(a.n) ?? 0) + tokens(bought.get(a.n) ?? 0)) * 7_200 * 100) / 100,
         tax,
         buys: Math.round(tokens(bought.get(a.n) ?? 0) * 7_200),
-        gamma: Math.round(pace.get(a.n) ?? 0),
+        gamma: Math.round(pace.get(a.n)?.bought ?? 0),
+        used: Math.round(pace.get(a.n)?.used ?? 0),
       };
     });
     if (data.length < 50) throw new Error(`scores: only ${data.length} subnets`);
     return sized("btscore", { data, asOf: Date.now() });
   },
-  ["hub-bt-score-v6"],
+  ["hub-bt-score-v7"],
   { revalidate: 3600, tags: ["hub-bt-score"] },
 );
 

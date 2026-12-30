@@ -18,8 +18,15 @@ export type Point = readonly [t: number, p: number, v: number | null];
 /** One candle: its start (ms), open, high, low, close, and what was traded in it in the same unit (null: not known). */
 export type SubCandle = [t: number, o: number, h: number, l: number, c: number, v: number | null];
 
+export const MINUTE = 60_000;
 export const HOUR = 3_600_000;
 export const DAY = 86_400_000;
+export const WEEK = 7 * DAY;
+/** When the candle of `step` ms that `t` is in begins: counted in UTC, and a week from its Monday, as on any chart. */
+export const startOf = (t: number, step: number): number => {
+  const from = step === WEEK ? 4 * DAY : 0;
+  return Math.floor((t - from) / step) * step + from;
+};
 
 export type RangeKey = "1d" | "7d" | "30d" | "90d";
 /** The chart's ranges: how far back, what one candle covers, and the words for both. */
@@ -35,8 +42,8 @@ export const DEFAULT_RANGE: RangeKey = "30d";
 export const MIN_READS = 3;
 /** Fewer candles than this is not a chart. */
 export const MIN_CANDLES = 12;
-/** A reading older than this before the start of a candle of `step` ms is not its opening price. */
-export const candleReach = (step: number): number => Math.max(2.5 * HOUR, step * 0.35);
+/** A reading older than this before the start of a candle of `step` ms is not its opening price; for minutes, one from the candle before. */
+export const candleReach = (step: number): number => (step < HOUR ? step : Math.max(2.5 * HOUR, step * 0.35));
 /** The same for the start of a whole span: 2.5 hours for a day or a week, 4 for 30 days, 8 for 90. */
 export const spanReach = (span: number): number => Math.min(8 * HOUR, Math.max(2.5 * HOUR, span / 175));
 
@@ -69,13 +76,13 @@ export function inUsd(points: readonly Point[], rate: TaoRate): Point[] {
 }
 
 /**
- * Candles of `step` ms (aligned to UTC) from the points, oldest first, for the time after `from`. `volUnit` gives the
+ * Candles of `step` ms (startOf) from the points, oldest first, for the time after `from`. `volUnit` gives the
  * value of one TAO traded at a time (1 for TAO, the dollar price for dollars). A candle still running needs one reading,
  * a finished one `least`.
  */
 export function foldCandles(points: readonly Point[], step: number, from: number, now: number, volUnit: (t: number) => number | null = () => 1, least: number = MIN_READS): SubCandle[] {
   const out: SubCandle[] = [];
-  const first = Math.floor(from / step) * step;
+  const first = startOf(from, step);
   const reach = candleReach(step);
   let i = 0;
   while (i < points.length && points[i][0] < first) i++;
@@ -97,9 +104,11 @@ export function foldCandles(points: readonly Point[], step: number, from: number
     // traded: the counter's rise from the reading at the open to the last one with a counter
     let v0: number | null = null;
     for (let k = start - 1; k >= 0 && v0 === null && t - points[k][0] <= reach; k--) v0 = points[k][2];
-    if (v0 === null) for (const x of own) if (v0 === null) v0 = x[2];
-    let v1: number | null = null;
-    for (const x of own) if (x[2] !== null) v1 = x[2];
+    // without one at the open, what was traded since the candle's own first; a single one says nothing (Dec 30, 2026: it said
+    // 0), and in a minute or a half hour that would leave out too much
+    const counted = own.filter((x) => x[2] !== null);
+    if (v0 === null && step >= HOUR && counted.length > 1) v0 = counted[0][2];
+    const v1 = counted.length ? counted[counted.length - 1][2] : null;
     const unit = volUnit(t + step / 2 < now ? t + step / 2 : last[0]);
     const v = v0 !== null && v1 !== null && v1 >= v0 && unit !== null ? (v1 - v0) * unit : null;
     out.push([t, open, h, l, last[1], v]);
@@ -124,7 +133,7 @@ export function closesBefore(points: readonly Point[], step: number, first: numb
 /** The candles with the open one at the price now (a new one starts where the last ended); as they are when it is older. */
 export function withLive(c: readonly SubCandle[] | null, step: number, at: number, price: number | null): readonly SubCandle[] | null {
   if (!c || !c.length || price === null) return c;
-  const t = Math.floor(at / step) * step;
+  const t = startOf(at, step);
   const last = c[c.length - 1];
   if (t < last[0]) return c;
   if (t === last[0]) return [...c.slice(0, -1), [t, last[1], Math.max(last[2], price), Math.min(last[3], price), price, last[5]]];
@@ -249,6 +258,14 @@ export function unpackVol(s: string, i: number): number | null {
 
 /** Every reading since the seed, packed as the seed is: 3 characters a price and 2 a rise of the traded counter. */
 export type Since = { t: number[]; p: Record<string, string>; v: Record<string, string> };
+
+/** `since` without what a newer seed holds already: its first rise was counted from a reading that is gone, so that one is not known. */
+export function sinceAfter(since: Since, end: number): Since {
+  const i = since.t.filter((t) => t <= end).length;
+  if (!i) return since;
+  const cut = (of: Record<string, string>, make: (s: string) => string) => Object.fromEntries(Object.entries(of).map(([n, s]) => [n, make(s)]));
+  return { t: since.t.slice(i), p: cut(since.p, (s) => s.slice(3 * i)), v: cut(since.v, (s) => (since.t.length > i ? packVol(null) + s.slice(2 * i + 2) : "")) };
+}
 
 /** `since` with a few whole readings of every price put in where they belong; one at a time it has, or before `from`, is left out. */
 export function withReadings(since: Since, extra: readonly { ts: number; prices: readonly (readonly [netuid: number, tao: number])[] | null }[], from: number): Since {

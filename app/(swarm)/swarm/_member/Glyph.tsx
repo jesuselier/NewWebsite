@@ -10,6 +10,10 @@ const PATHS: Record<ShowIcon, string> = {
   screener: "M4 6h16M4 12h11M4 18h6",
   flow: "M4 8h13M13 4l4 4-4 4M20 16H7M11 12l-4 4 4 4",
   shorts: "M4 6l6 6 4-3 6 8M20 12v5h-5",
+  signal: "M12 12h.01M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.5 18.5a9 9 0 0 1 0-13M18.5 5.5a9 9 0 0 1 0 13",
+  news: "M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7 9h7M7 12.5h7M7 16h4",
+  candles: "M7 4v3M7 14v4M5 7h4v7H5zM17 6v3M17 16v4M15 9h4v7h-4z",
+  coins: "M9 15a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM14.5 9.2a5 5 0 1 1-5 6",
   map: "M4 4h9v9H4zM16 4h4v6h-4zM16 13h4v7h-4zM4 16h9v4H4z",
 };
 

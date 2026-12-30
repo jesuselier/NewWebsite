@@ -82,7 +82,8 @@
 .mp-run span { display: block; margin-top: 8px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 @media (prefers-reduced-motion: reduce) { .mp-reel { overflow-x: auto; } .mp-run { animation: none; } .mp-run ul[aria-hidden] { display: none; } }
 .mp .ga-foot { margin-top: 0; }
-@media (max-width: 767px) { .mp-door { --u: 1.3px; padding-bottom: 24px; } .mp-door h1 { font-size: 34px; } .mp-run li { width: 208px; margin-right: 12px; } .mp-run img { border-radius: 12px; } }
+/* a phone: the reel stands on its tab bar (--tabbar: tabbar.css), not behind it */
+@media (max-width: 767px) { .mp-door { --u: 1.3px; padding-bottom: calc(var(--tabbar, 0px) + 16px); } .mp-door h1 { font-size: 34px; } .mp-run li { width: 208px; margin-right: 12px; } .mp-run img { border-radius: 12px; } }
 
 @media (max-width: 1099px) { .mo-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {

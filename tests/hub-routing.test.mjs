@@ -11,9 +11,10 @@ const isSite = (r) => JSON.stringify(r.has) === JSON.stringify(SITE);
 const redirects = await config.redirects();
 const rewrites = await config.rewrites();
 
-test("joinswarm.ai: / is the free price page, /hub the hub, /join the pitch, the legal pages and /welcome from their files", () => {
+test("joinswarm.ai: / is the front page, /bittensor the free price page, /hub the hub, /join the pitch, the legal pages and /welcome from their files", () => {
   const before = rewrites.beforeFiles;
-  assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/price" });
+  assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/front" });
+  assert.deepEqual(before.find((r) => r.source === "/bittensor" && isSwarm(r)), { source: "/bittensor", has: SWARM, destination: "/swarm/price" });
   // everyone's /hub is its locked door; proxy.ts shows a member the hub (tests/member.test.mjs)
   assert.deepEqual(before.find((r) => r.source === "/hub" && isSwarm(r)), { source: "/hub", has: SWARM, destination: "/swarm/hub" });
   assert.deepEqual(before.find((r) => r.source === "/join" && isSwarm(r)), { source: "/join", has: SWARM, destination: "/swarm-site/index.html" });
@@ -36,9 +37,9 @@ test("joinswarm.ai redirects: one public URL for the hub and one for the pitch",
   });
 });
 
-test("joinswarm.ai/tao (Dec 14, 2026): a temporary redirect to TAO's price, the front page since Dec 28, 2026, on joinswarm.ai only", () => {
+test("joinswarm.ai/tao (Dec 14, 2026): a temporary redirect to TAO's price, at /bittensor since Dec 30, 2026, on joinswarm.ai only", () => {
   const find = (source) => redirects.filter(isSwarm).find((r) => r.source === source);
-  assert.deepEqual(find("/tao"), { source: "/tao", has: SWARM, destination: "/", permanent: false });
+  assert.deepEqual(find("/tao"), { source: "/tao", has: SWARM, destination: "/bittensor", permanent: false });
   // the one /tao rule there is: martinezaccess.com's /tao answers as before (no rule; its own 404)
   assert.deepEqual(redirects.filter((r) => /^\/tao\b/i.test(r.source)), [find("/tao")]);
   // redirects run before the rewrites, so the Swarm 404 catch-all (which "tao" alone would reach) never sees it
@@ -68,10 +69,10 @@ test("the Swarm 404 catch-all admits the hub, the pitch and their files, and not
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "hub", "whales", "terminal", "trending", "portfolio", "crypto", "burns", "gamma", "venice", "smart", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
+  for (const ok of ["join", "hub", "whales", "terminal", "trending", "portfolio", "crypto", "affiliate", "burns", "gamma", "venice", "smart", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm/smart", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "cryptos", "crypto/x", "price", "m", "m/x/hub", "member", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
+  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "cryptos", "crypto/x", "affiliates", "affiliate/x", "price", "m", "m/x/hub", "member", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
 });
@@ -109,8 +110,9 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     { source: "/swarm", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm-site/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     { source: "/swarm/hub", has: SITE, destination: "https://www.joinswarm.ai/hub", permanent: false },
-    // the free price page is joinswarm.ai/ itself (Dec 28, 2026)
-    { source: "/swarm/price", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    // the front page is joinswarm.ai/ itself (Dec 30, 2026), and the free price page /bittensor
+    { source: "/swarm/front", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
+    { source: "/swarm/price", has: SITE, destination: "https://www.joinswarm.ai/bittensor", permanent: false },
     // the burns page (Dec 17, 2026) is joinswarm.ai's only
     { source: "/swarm/burns", has: SITE, destination: "https://www.joinswarm.ai/burns", permanent: false },
     // and the gamma page (Dec 21, 2026)
@@ -125,7 +127,7 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     // and the subnet pages, the list and each one (Dec 26, 2026)
     { source: "/swarm/subnets/:path*", has: SITE, destination: "https://www.joinswarm.ai/subnets/:path*", permanent: false },
     // and whale watch and the terminal (Dec 28, 2026)
-    { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
+    { source: "/swarm/:page(whales|terminal|trending|portfolio|crypto|affiliate)", has: SITE, destination: "https://www.joinswarm.ai/:page", permanent: false },
     { source: "/swarm/api/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },
     // the perps' logo files (Dec 16, 2026) are the hub's, never the main site's
     { source: "/swarm/coins/:path*", has: SITE, destination: "https://www.joinswarm.ai/", permanent: false },

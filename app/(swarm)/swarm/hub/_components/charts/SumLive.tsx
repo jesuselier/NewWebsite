@@ -15,10 +15,10 @@ import TableView from "./TableView";
 // prices added up as the last point, the 1D and 30D changes measured from the same archive readings with the server's
 // formula). The server section (BittensorSection.tsx SumPanel) renders each part with the server's series; the browser
 // moves them together, so the tiles, the line, the table and How to read this always show the same "Now".
-// B4 (Dec 15, 2026): a fourth tile, Subnet vol 24h, the subnet screener's Vol 24h column added up (the server's,
+// B4 (Dec 15, 2026): a fourth tile, Subnet vol 24H, the subnet screener's Vol 24H column added up (the server's,
 // fixed until the next refresh: the live prices never move a volume), its $ under it at the page's TAO price, live.
 
-/** Subnet vol 24h: the column's sum in TAO, the subnets it adds, and the archive blocks of its 24 hours. */
+/** Subnet vol 24H: the column's sum in TAO, the subnets it adds, and the archive blocks of its 24 hours. */
 export type SumVolume = { tao: number; n: number; from: number; head: number };
 
 /** The series with the live block as its last point once it is newer (the server's series until then). */
@@ -53,7 +53,7 @@ export function SumTiles({ s: served, vol = null, taoUsd = null }: { s: SumSerie
         ...(vol
           ? [
               {
-                label: "Subnet vol 24h",
+                label: "Subnet vol 24H",
                 value: (
                   <>
                     {num(vol.tao, 0)} <TileUnit>τ</TileUnit>
@@ -110,7 +110,7 @@ export function SumHow({ s: served, vol = null }: { s: SumSeries; vol?: SumVolum
         { term: "1D vs", text: from(s.from1) },
         { term: "30D vs", text: from(s.from30) },
         ...(vol
-          ? [{ term: "Subnet vol 24h", text: `the screener's Vol 24h added up, ${num(vol.n)} subnets, archive blocks ${num(vol.from)} to ${num(vol.head)}; $ at the TAO price, live` }]
+          ? [{ term: "Subnet vol 24H", text: `the screener's Vol 24H added up, ${num(vol.n)} subnets, archive blocks ${num(vol.from)} to ${num(vol.head)}; $ at the TAO price, live` }]
           : []),
       ]}
     />

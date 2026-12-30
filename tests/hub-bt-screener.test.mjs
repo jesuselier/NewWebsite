@@ -222,7 +222,7 @@ test("screener controls: a header press flips its own column, another column sta
     "1W",
     "1M",
     "MCap τ",
-    "Vol 24h τ",
+    "Vol 24H τ",
     "Flow 1D τ",
     "Vol/Cap",
     "Liquidity τ",

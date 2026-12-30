@@ -122,7 +122,7 @@ export default async function HubPage() {
           {/* the title ("Bittensor analytics" for search, Dec 16, 2026) and when the first panel was read, on one line; the
               disclaimer is in the footer */}
           <div className="intro">
-            <h1>Bittensor analytics</h1>
+            <h1>Bittensor Analytics</h1>
             <Updated at={bittensor.ok ? bittensor.asOf : marks.ok ? marks.asOf : null} live={bittensor.ok ? "bittensor" : marks.ok ? "marks" : undefined} />
             <PartSwitch />
           </div>

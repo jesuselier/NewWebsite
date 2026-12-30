@@ -112,7 +112,7 @@ test("the h1, the panel titles and the How text hold no cadence word, no banned 
   const hero = read(`${COMP}Hero.tsx`);
   const h1 = /<h1 className="bh-h1" id="burns-h1">\s*([^<]+?)\s*<\/h1>/.exec(hero);
   assert.ok(h1, "the h1");
-  assert.equal(h1[1], "TAO burned on Bittensor");
+  assert.equal(h1[1], "TAO Burned on Bittensor");
   assert.equal((page.match(/<h1\b/g) || []).length + TSX.reduce((n, f) => n + (read(f).match(/<h1\b/g) || []).length, 0), 1, "one h1");
   const texts = [h1[1]];
   for (const f of PANELS) {
@@ -203,7 +203,7 @@ test("no url-encoded gold (%23F5C542) in the hub's or the burns page's files: a 
 
 test("joinswarm.ai's sitemap lists https://www.joinswarm.ai/burns, with no lastmod (chain data)", async () => {
   const src = read("app/(swarm)/swarm/sitemap.xml/route.ts");
-  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/hub" \}, \{ path: "\/whales" \}, \{ path: "\/terminal" \}, \{ path: "\/trending" \}, \{ path: "\/portfolio" \}, \{ path: "\/crypto" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \{ path: "\/venice" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \{ path: "\/tierlist" \}, \{ path: "\/subnets" \}, \{ path: "\/subnets\/scores" \}, \.\.\.storyPaths\(\)\.map\(\(path\) => \(\{ path \}\)\), \.\.\.pages/);
+  assert.match(src, /const entries: Entry\[\] = \[\{ path: "\/" \}, \{ path: "\/bittensor" \}, \{ path: "\/hub" \}, \{ path: "\/whales" \}, \{ path: "\/terminal" \}, \{ path: "\/trending" \}, \{ path: "\/portfolio" \}, \{ path: "\/crypto" \}, \{ path: "\/burns" \}, \{ path: "\/gamma" \}, \{ path: "\/venice" \}, \.\.\.\(smartOpen \? \[\{ path: "\/smart" \}\] : \[\]\), \{ path: "\/tierlist" \}, \{ path: "\/subnets" \}, \{ path: "\/subnets\/scores" \}, \.\.\.storyPaths\(\)\.map\(\(path\) => \(\{ path \}\)\), \.\.\.pages/);
   assert.match(read("lib/swarm.ts"), /export const SWARM_ORIGIN = "https:\/\/www\.joinswarm\.ai";/);
   const pages = JSON.parse(read("lib/swarm-pages.json"));
   assert.ok(!pages.some((p) => p.path === "/burns"), "listed once");

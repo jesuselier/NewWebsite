@@ -3,7 +3,7 @@
 export default function SubnetTabs({ base, here, member, phone }: { base: string; here: "prices" | "scores"; member?: boolean; phone?: boolean }) {
   const tabs = [
     { key: "prices", label: "Prices", href: base },
-    { key: "scores", label: "Trade or hold scores", href: `${base}/scores` },
+    { key: "scores", label: "Trade or Hold scores", href: `${base}/scores` },
   ] as const;
   return (
     <nav className={phone ? "sn-tabs on-phone" : "sn-tabs"} aria-label="Subnet views">

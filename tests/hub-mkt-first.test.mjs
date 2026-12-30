@@ -44,7 +44,7 @@ test("Crypto market: the crypto heatmap alone, stamped with its own marks", () =
 });
 
 test("the page: the h1, the subnets and TAO, then The Attention Cycle, Crypto market and Exchanges", () => {
-  const h1 = once(page, "<h1>Bittensor analytics</h1>", "the h1");
+  const h1 = once(page, "<h1>Bittensor Analytics</h1>", "the h1");
   const bt = once(page, /<BittensorSection\s/, "Bittensor");
   const at = [h1, bt, once(page, "<AttentionSection />", "Attention"), once(page, /<SentimentSection\s/, "Crypto market"), once(page, "<ExchangesSection />", "Exchanges"), once(page, "<Footer links={links} />", "the footer")];
   assert.deepEqual([...at].sort((a, b) => a - b), at);

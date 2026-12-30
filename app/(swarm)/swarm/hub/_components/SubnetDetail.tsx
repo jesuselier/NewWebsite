@@ -31,8 +31,8 @@ export type TaoUsd = { px: number; at: number };
 /**
  * A screener row's detail (opened by the Subnet button): at most five tiles, the readings that belong together in one
  * split tile (price; market cap, liquidity and what a 100 τ buy costs; emission share and Root Prop with the
- * subnet's TAO a day and its USD; Vol 24h and Vol/Cap, the row's own numbers; Flow 1D and Flow 7D, stake in minus stake
- * out, each only while its window passed the pool check), price, market cap, Vol 24h and liquidity in τ with their $
+ * subnet's TAO a day and its USD; Vol 24H and Vol/Cap, the row's own numbers; Flow 1D and Flow 7D, stake in minus stake
+ * out, each only while its window passed the pool check), price, market cap, Vol 24H and liquidity in τ with their $
  * under them at the page's TAO price (both at once, whatever the table's switch says; Jesus, Dec 14, 2026: "build them
  * out"), then its candlesticks, the subnet pages' own chart (Dec 28, 2026: "candlesticks not base lines"), and where to
  * go from here: its page, another subnet beside it, its website and GitHub from its on-chain identity.
@@ -96,7 +96,7 @@ export default function SubnetDetail({
     );
   // at most five tiles (the hub's cap; Dec 14, 2026: the detail had ten): the readings that belong together share a
   // split tile, market cap with liquidity, emission share with Root Prop (the
-  // subnet's TAO a day under both), Vol 24h with Vol/Cap, Flow 1D with Flow 7D; a τ amount's dollars under it
+  // subnet's TAO a day under both), Vol 24H with Vol/Cap, Flow 1D with Flow 7D; a τ amount's dollars under it
   const cost = item.tc ? item.tc[COST_SIZES.indexOf(COST_SIZE)] : null;
   const tiles: StatTile[] = [
     { label: "Price", value: tau(item.priceTao, priceTau), sub: inUsd(item.priceTao, usdPrice) },
@@ -128,9 +128,9 @@ export default function SubnetDetail({
       sub: taoDay !== null ? `${num(taoDay, 1)} τ a day${usdDay ? `, ${usdDay}` : ""}` : undefined,
     },
     {
-      label: "Vol 24h and Vol/Cap",
+      label: "Vol 24H and Vol/Cap",
       cols: [
-        { key: "Vol 24h", value: tau(flow(item.vol24h), compactAmount), sub: inUsd(flow(item.vol24h), usdAmount) },
+        { key: "Vol 24H", value: tau(flow(item.vol24h), compactAmount), sub: inUsd(flow(item.vol24h), usdAmount) },
         { key: "Vol/Cap", value: flow(item.volCap) === null ? null : sharePct(item.volCap) },
       ],
       value: undefined,
@@ -145,7 +145,7 @@ export default function SubnetDetail({
       <StatTiles items={tiles} />
       <Candles key={netuid} n={netuid} name={name} initial={initial} usd={px} />
       <div className="scr-links">
-        <a className="btn-out scr-link" href={`${base}/${subnetSlug(netuid, name)}`}>
+        <a className="btn-out scr-link" href={`${base}/${subnetSlug(netuid, name)}`} data-net={name}>
           Open its page
         </a>
         <Finder base={base} keep={{ n: netuid, name, side: "a" }} label="Compare" className="btn-out scr-link" />

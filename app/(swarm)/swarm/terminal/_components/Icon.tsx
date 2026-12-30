@@ -1,7 +1,7 @@
 import type { TileKind } from "@/lib/hub/terminal";
 
 /** Each tile's mark, and the title bar's: one line weight, one color, on a 24 px grid (as _member/Glyph.tsx). */
-const PATHS: Record<TileKind | "edit" | "close" | "up" | "down" | "check" | "plus" | "star" | "big" | "small", string> = {
+const PATHS: Record<TileKind | "edit" | "close" | "up" | "down" | "check" | "plus" | "pen" | "star" | "big" | "small", string> = {
   chart: "M7 3v3M7 14v4M5 6h4v8H5zM17 6v4M17 17v4M15 10h4v7h-4z",
   board: "M4 6h.01M4 12h.01M4 18h.01M8 6h12M8 12h8M8 18h10",
   list: "M4 6h16M4 12h16M4 18h16M4 6v12",
@@ -29,6 +29,7 @@ const PATHS: Record<TileKind | "edit" | "close" | "up" | "down" | "check" | "plu
   down: "M12 5v14M6 13l6 6 6-6",
   check: "M5 12.5l4.5 4.5L19 7.5",
   plus: "M12 5v14M5 12h14",
+  pen: "M4 20l1-4.5L15.5 5l3.5 3.5L8.5 19zM13 7.5l3.5 3.5",
   star: "M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.6 9.7l5.8-.8z",
   big: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
   small: "M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7",

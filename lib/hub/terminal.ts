@@ -3,9 +3,10 @@
 // for"): the kinds of tiles, the numbers a watchlist can show, a layout as it is kept in the member's own browser, and the
 // sums behind the TAO tiles. Pure; the screen is app/(swarm)/swarm/terminal, the readings sources-subnet-pages.ts getTerminal.
 import { parseInds, type IndKey } from "./chartTools.ts";
+import { frameKept, type FrameKey } from "./frames.ts";
 import type { LinkRow } from "./glance.ts";
 import type { Verdict } from "./holdScore.ts";
-import type { Since, SinceTao } from "./pastChart.ts";
+import type { Near, Since, SinceTao } from "./pastChart.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import type { Tone } from "./subnetFacts.ts";
 import { SIZES, type SizeKey } from "./tape.ts";
@@ -58,6 +59,8 @@ export type TermRow = {
   marks: Mark[] | null;
   /** The TAO in its pool: what everyone could sell into. */
   pool: number;
+  /** The tokens in it and what a trade pays (parts of 65,535): with them the Terminal says what a trade would get (tradeCost.ts). */
+  deep: [tokens: number, fee: number] | null;
   /** The wallets with at least one of its tokens, and the part of them all the ten biggest hold; null: not read. */
   own: [holders: number, top10: number] | null;
   /** Its website, code, X and Discord. */
@@ -88,7 +91,7 @@ export type TermView = {
 
 /** One chart's candles, from the terminal's own route: TAO (n 0) in dollars only, a subnet in both. */
 export type ChartRange = { key: string; label: string; step: number; each: string; words: string; every: number };
-export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; /** The closes before each range (subnetCandles.ts closesBefore). */ lead?: { usd: Record<string, number[]>; tao: Record<string, number[]> }; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> }; /** What joins these candles to the older ones a browser fetches when it goes back (pastChart.ts). */ since?: Since; sinceTao?: SinceTao };
+export type ChartData = { n: number; at: number; ranges: ChartRange[]; usd: Record<string, SubCandle[] | null>; tao: Record<string, SubCandle[] | null> | null; /** The closes before each range (subnetCandles.ts closesBefore). */ lead?: { usd: Record<string, number[]>; tao: Record<string, number[]> }; opens: { usd: Record<string, number | null>; tao: Record<string, number | null> }; /** What joins these candles to the older ones a browser fetches when it goes back (pastChart.ts). */ since?: Since; near?: Near; sinceTao?: SinceTao };
 
 // ---------- the numbers a watchlist can show
 
@@ -102,7 +105,7 @@ export const COLS: readonly { key: ColKey; label: string; short: string; kind: C
   { key: "vol", label: "Volume, 24 hours", short: "Volume", kind: "amount" },
   { key: "in1", label: "Token inflows, 24 hours", short: "Inflow 24H", kind: "signed" },
   { key: "in7", label: "Token inflows, 7 days", short: "Inflow 7D", kind: "signed" },
-  { key: "score", label: "Trade or hold score", short: "Score", kind: "score" },
+  { key: "score", label: "Trade or Hold score", short: "Score", kind: "score" },
   { key: "revenue", label: "Revenue a year", short: "Revenue", kind: "mark" },
   { key: "inflation", label: "Inflation a year", short: "Inflation", kind: "mark" },
   { key: "team", label: "Team tokens locked", short: "Team lock", kind: "mark" },
@@ -261,7 +264,7 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   alerts: { name: "Alerts", line: "Big moves in what you hold", w: 4, h: 5, minW: 3, minH: 3 },
   news: { name: "News", line: "Announcements, posts and the big trades", w: 4, h: 6, minW: 3, minH: 3 },
   signals: { name: "Signals", line: "New posts from the Swarm Discord", w: 4, h: 5, minW: 2, minH: 3 },
-  swap: { name: "Buy and sell", line: "Coming soon", w: 3, h: 3, minW: 2, minH: 3 },
+  swap: { name: "Buy and sell", line: "What a trade would get you", w: 3, h: 3, minW: 2, minH: 3 },
   trend: { name: "TAO trend", line: "Above or below its 20-week band", w: 4, h: 4, minW: 3, minH: 3 },
   months: { name: "TAO by month", line: "What it gained or lost each month", w: 6, h: 4, minW: 5, minH: 3 },
   season: { name: "Subnet season", line: "How many subnets beat TAO", w: 4, h: 3, minW: 3, minH: 2 },
@@ -328,7 +331,7 @@ export type TileState = {
   /** News of the starred subnets only; of one, `n` says which. */
   stars?: true;
   /** One subnet's numbers, turned to its biggest wallets; the watchlist, turned to the starred wallets; the list of subnets, by one of BOARDS. */
-  tab?: "holders" | "wallets" | "top" | "stars";
+  tab?: "holders" | "wallets" | "top" | "stars" | "sell";
   /** The smallest trade a subnet's own trades show; left out: the first of SIZES (tape.ts). */
   min?: SizeKey;
   /** What a list leaves out (keeps below). */
@@ -340,8 +343,8 @@ export type TileState = {
   sort?: ColKey;
   up?: true;
   back?: Back;
-  /** How far back a chart or the portfolio goes, and what is drawn over it (chartTools.ts INDICATORS). */
-  range?: string;
+  /** What a chart's candles cover (frames.ts), and what is drawn over them (chartTools.ts INDICATORS). */
+  range?: FrameKey;
   ind?: IndKey[];
 };
 export type Layout = { v: 1; tiles: TileState[] };
@@ -370,6 +373,7 @@ export function parseLayout(raw: unknown): Layout | null {
     if (!id || seen.has(id)) id = freeId(seen);
     seen.add(id);
     const cut = CUTTABLE.includes(kind) ? parseCut(x.cut) : null;
+    const range = frameKept(x.range);
     const cols = Array.isArray(x.cols) ? [...new Set(x.cols.filter((c): c is ColKey => COL_KEYS.has(c as string)))] : [];
     const ind = kind === "chart" ? parseInds(x.ind) : [];
     return [{
@@ -381,7 +385,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(x.pin === true ? { pin: true as const } : {}),
       ...(x.go === true ? { go: true as const } : {}),
       ...(kind === "news" && x.stars === true ? { stars: true as const } : {}),
-      ...((kind === "stats" && x.tab === "holders") || (kind === "list" && x.tab === "wallets") || (kind === "board" && BOARDS.slice(1).some((b) => b.key === x.tab)) ? { tab: x.tab as TileState["tab"] } : {}),
+      ...((kind === "stats" && x.tab === "holders") || (kind === "list" && x.tab === "wallets") || (kind === "swap" && x.tab === "sell") || (kind === "board" && BOARDS.slice(1).some((b) => b.key === x.tab)) ? { tab: x.tab as TileState["tab"] } : {}),
       ...(kind === "tape" && SIZES.slice(1).some((s) => s.key === x.min) ? { min: x.min as SizeKey } : {}),
       ...(cut ? { cut } : {}),
       ...(kind === "list" && typeof x.all === "boolean" ? { all: x.all } : {}),
@@ -389,7 +393,7 @@ export function parseLayout(raw: unknown): Layout | null {
       ...(COL_KEYS.has(x.sort as string) ? { sort: x.sort as ColKey } : {}),
       ...(x.up === true ? { up: true as const } : {}),
       ...(BACKS.some((b) => b.key === x.back) ? { back: x.back as Back } : {}),
-      ...(typeof x.range === "string" && /^(1d|7d|30d|90d|1y|all)$/.test(x.range) ? { range: x.range } : {}),
+      ...(range ? { range } : {}),
       ...(ind.length ? { ind } : {}),
     }];
   });

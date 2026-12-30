@@ -48,7 +48,7 @@ test("one screen of the Terminal is all of it (Jesus, Dec 29, 2026): the start i
   const small = T.START.tiles.map((t) => (t.kind === "chart" || t.kind === "wallet" ? { ...t, w: 6 } : t.kind === "news" ? { ...t, h: 6 } : t.w < 3 ? { ...t, w: 3 } : t));
   assert.deepEqual(packed({ tiles: small }), { rows: 13, empty: 0 });
   const css = read("app/(swarm)/swarm/terminal/_components/terminal.css");
-  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - var\(--foot\) - 12px\); \}/);
+  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*?\.tm-grid \{ grid-auto-rows: minmax\(44px, 1fr\);[^}]*min-height: calc\(100dvh - var\(--ga-h\) - 16px\); \}/);
   // what is in a tile never makes it taller, or the rows would not fit
   assert.match(css, /\.tm-tile \{[^}]*container-type: size; \}/);
   // less room for a row only where a mouse points
@@ -69,12 +69,12 @@ test("the five screens became one (Jesus, Dec 30, 2026: \"the tabs on terminal s
   const last = tiles([["news", 3, 7], ["chart", 6, 6, 4], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 4], ["tape", 3, 4, 4, true], ["list", 3, 3]]);
   Object.assign(last.tiles[1], { range: "1d", ind: ["ema21"] });
   last.tiles[0].stars = true;
-  // nobody had arranged it: the new start, on the subnet, the range and the lines it had
+  // nobody had arranged it: the new start, on the subnet, the time frame and the lines it had
   const { layout, old, typed } = kept({ trader: last });
   assert.deepEqual([old, typed], [undefined, undefined]);
   assert.deepEqual(layout.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.START.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
   const of = (kind) => layout.tiles.find((t) => t.kind === kind);
-  assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("tape").n, of("holders").n, of("news").stars], [4, "1d", ["ema21"], 4, 4, true]);
+  assert.deepEqual([of("chart").n, of("chart").range, of("chart").ind, of("tape").n, of("holders").n, of("news").stars], [4, "1h", ["ema21"], 4, 4, true]);
   assert.deepEqual([kept({}), kept({ trader: { v: 7 } }), kept({ trader: tiles([["news", 3, 7], ["chart", 6, 6, 64], ["trending", 3, 5], ["tape", 3, 5], ["stats", 3, 4, 64], ["tape", 3, 4, 64, true], ["list", 3, 3]]) })], [T.FRESH, T.FRESH, T.FRESH], "nothing chosen: the start");
   // an arranged one is there to go back to, and stays there
   const own = tiles([["chart", 8, 6, 51], ["tape", 4, 6]]);
@@ -114,7 +114,7 @@ test("a kept layout is made safe: what is unknown is dropped, sizes are held, id
     { id: "q", kind: "constructor" }, { id: "p", kind: "__proto__" }, null, 7,
   ] });
   assert.deepEqual(got.tiles, [
-    { id: "a", kind: "chart", w: 12, h: 4, n: 64, pin: true, range: "7d" },
+    { id: "a", kind: "chart", w: 12, h: 4, n: 64, pin: true, range: "4h" },
     { id: "t1", kind: "list", w: 5, h: 5, cols: ["price", "d1"], sort: "d1", up: true },
     { id: "t2", kind: "wallet", w: 5, h: 8 },
     { id: "z", kind: "wallet", w: 5, h: 8 },
@@ -158,6 +158,7 @@ test("the start (Jesus, Dec 30, 2026, with FOMO's screen): the subnets, the char
   const one = (o) => T.parseLayout({ v: 1, tiles: [{ id: "a", w: 3, h: 4, ...o }] }).tiles[0];
   assert.deepEqual([one({ kind: "stats", tab: "holders" }).tab, one({ kind: "stats", tab: "x" }).tab, one({ kind: "chart", tab: "holders" }).tab], ["holders", undefined, undefined]);
   assert.deepEqual([one({ kind: "board", tab: "holders" }).tab, one({ kind: "board", tab: "top" }).tab, one({ kind: "board", tab: "stars" }).tab, one({ kind: "board", tab: "wallets" }).tab, one({ kind: "stats", tab: "top" }).tab], ["holders", "top", "stars", undefined, undefined]);
+  assert.deepEqual([one({ kind: "swap", tab: "sell" }).tab, one({ kind: "swap", tab: "holders" }).tab, one({ kind: "board", tab: "sell" }).tab], ["sell", undefined, undefined]);
   // the watchlist's other side is the starred wallets
   assert.deepEqual([one({ kind: "list", tab: "wallets" }).tab, one({ kind: "list", tab: "holders" }).tab, one({ kind: "stats", tab: "wallets" }).tab], ["wallets", undefined, undefined]);
   assert.deepEqual([one({ kind: "tape", min: "1000" }).min, one({ kind: "tape", min: "100" }).min, one({ kind: "tape", min: 1000 }).min, one({ kind: "list", min: "1000" }).min], ["1000", undefined, undefined, undefined]);
@@ -166,10 +167,12 @@ test("the start (Jesus, Dec 30, 2026, with FOMO's screen): the subnets, the char
   assert.match(tiles, /\{ key: "rating", label: "Rating" \},\n {2}\{ key: "holders", label: "Holders" \},/);
 });
 
-test("buying and selling is a picture of it for now (Jesus, Dec 30, 2026: \"buy/sell you can have a coming soon teaser\"): nothing in it can be pressed or typed in", () => {
+test("buying and selling: what a trade would get, from the subnet's own pool, and a button that says it is not there yet", () => {
   const swap = read("app/(swarm)/swarm/terminal/_components/Swap.tsx");
-  assert.match(swap, /<\/span>Coming soon<\/p>/);
-  assert.ok(!/<(button|input|a|form)\b|onClick|"use client"/.test(swap));
+  // Jesus, Dec 30, 2026: "buy/sell you can have a coming soon teaser"; "how much in alpha ur receiving, etc."
+  assert.match(swap, /<p className=\{`tsw-go [^>]*><b>\{sell \? "Sell" : "Buy"\} \{row\.name\}<\/b><span>Coming soon<\/span><\/p>/);
+  assert.ok(!/<(?:form|a)\b|fetch\(|localStorage/.test(swap), "it works out, and trades nothing");
+  assert.match(swap, /quote\(pool, sell, pay\)/);
 });
 
 test("the activity feed: one list, the newest on top; an order split into many is one line; a followed wallet's trades all count", () => {
@@ -202,7 +205,7 @@ test("add, move, size, take away, and a tapped subnet goes to every chart that i
   assert.equal(T.moveTile(l, "gone", 1), l);
   assert.equal(T.moveTile(l, ids[0], 999).tiles.at(-1).id, ids[0]);
   assert.deepEqual([T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].w, T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].h], [T.TILES.chart.minW, T.MAX_H]);
-  assert.ok(!("range" in T.setTile(T.setTile(l, ids[0], { range: "7d" }), ids[0], { range: undefined }).tiles[0]));
+  assert.ok(!("range" in T.setTile(T.setTile(l, ids[0], { range: "4h" }), ids[0], { range: undefined }).tiles[0]));
   assert.equal(T.dropTile(l, ids[2]).tiles.length, T.KINDS.length - 1);
   const pinned = T.setTile(l, l.tiles.find((t) => t.kind === "stats").id, { pin: true });
   const look = T.lookAt(pinned, 51).tiles;
@@ -326,7 +329,11 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   const tiles = read(`${dir}_components/Tiles.tsx`);
   assert.match(tiles, /=> t\.kind === "stats" && !desk\.narrow && desk\.big !== t\.id && desk\.charts\.includes\(t\.n \?\? 0\);/, "a price beside its own chart");
   const view = read(`${dir}_views/TerminalView.tsx`);
-  assert.ok(!/<details|ga-foot|Swarm hub/.test(view), "nothing under the tiles but one line");
+  assert.ok(!/<details|ga-foot|Swarm Hub|DISCLAIMER|<Finder/.test(view), "nothing under the tiles (Jesus, Dec 30, 2026), and no search: the subnet's name is one");
+  assert.match(view, /tools=\{<EditBar \/>\}/, "Edit at the top right");
+  const bar = read(`${dir}_components/EditBar.tsx`);
+  for (const to of ["edit", "add", "over", "help"]) assert.ok(bar.includes(`ask("${to}")`), to);
+  assert.match(read(`${dir}_components/Grid.tsx`), /\{veil \? <div className="tm-veil" onPointerDown=\{take\(t\.id\)\}>/, "while editing the whole tile is a hand");
   const css = read(`${dir}_components/terminal.css`);
   assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
   // Jesus, Dec 30, 2026: "when i scroll over top on terminal it blocks out the top subnet"
@@ -334,7 +341,7 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   assert.deepEqual(css.match(/[^{},]*:hover[^{,]*(?=[^{}]*\{[^}]*opacity: 1)/g)?.map((x) => x.trim().split("\n").at(-1)), [".tm-tile:hover .tm-size::after"], "but the corner to pull at");
   const term = read(`${dir}_components/Terminal.tsx`);
   assert.match(term, /\{big \|\| t\.kind === "chart" \? <button type="button" className="tm-big"/, "the whole screen: always there on the chart");
-  assert.match(term, /onClick=\{\(\) => onEdit\(t\.id\)\}/, "every other tile's in Arrange");
+  assert.match(term, /onClick=\{\(\) => onEdit\(t\.id\)\}/, "what a tile shows: in Edit");
   // what moves opens on the chart, from here and from Trending ("If I'm on radar and I click on a trending subnet it should take me to it on the trader tab")
   for (const l of ["<HotList", "<NewList", "<Feed", "<News"]) assert.match(tiles, new RegExp(`return ${l} [^\\n]*=\\{desk\\.focus\\}|^ +${l} [^\\n]*=\\{desk\\.focus\\}`, "m"), l);
   const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");
@@ -353,7 +360,7 @@ test("a start of before that nobody arranged becomes the one of now, with the su
   const { layout } = open(was(51, { board: { tab: "top" }, news: { stars: true }, chart: { range: "7d" } }));
   assert.deepEqual(layout.tiles.map((t) => `${t.kind}${t.w}x${t.h}`), T.START.tiles.map((t) => `${t.kind}${t.w}x${t.h}`));
   const of = (kind) => layout.tiles.find((t) => t.kind === kind);
-  assert.deepEqual([of("chart").n, of("chart").range, of("board").tab, of("news").stars, of("tape").go], [51, "7d", "top", true, true]);
+  assert.deepEqual([of("chart").n, of("chart").range, of("board").tab, of("news").stars, of("tape").go], [51, "4h", "top", true, true]);
   assert.equal(new Set(layout.tiles.map((t) => t.id)).size, layout.tiles.length);
   const own = was(64);
   own.tiles[1].w = 7;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { TopRow, Unlock, WalletRow } from "@/lib/hub/subnetWallets";
 import { useLabels } from "../../_member/labels";
 import TopTenList from "../../_member/TopTenList";
@@ -8,17 +8,31 @@ import Window from "../../_member/Window";
 import Logo from "./Logo";
 import { useSay } from "./say";
 
+/** After this long the chain is not answering, and there is no box for what it does not say. */
+const WAIT_MS = 55_000;
 const whole = (x: number) => `${Math.round(x * 100)}%`;
 
 /** Whose the biggest wallets are, how much of each is locked, and the price if the rest were sold; next to them, when the
     team's locked tokens come free. Green is locked; what can be sold is orange or red only when it would move the price.
     A tap on one opens the ten biggest with that one lit up (Jesus: "I should be able to see top 10 wallets by clicking on
-    it with the whale in question being highlighted"). `price`: TAO a token. */
-export default function Wallets({ rows, top, price, net, unlock, taoUsd }: { rows: WalletRow[]; top: TopRow[]; price: number | null; net: { n: number; name: string; logo: string | null }; unlock: Unlock | null; taoUsd: number | null }) {
+    it with the whale in question being highlighted"). `price`: TAO a token. `late`: the chain has not said yet, and the page is made again in a moment (KeepFresh). */
+export default function Wallets({ rows, top, price, net, unlock, taoUsd, late }: { rows: WalletRow[]; top: TopRow[]; price: number | null; net: { n: number; name: string; logo: string | null }; unlock: Unlock | null; taoUsd: number | null; late: boolean }) {
   const { say, amount } = useSay(taoUsd);
   const labels = useLabels();
   const [mark, setMark] = useState<string[] | null>(null);
-  if (!rows.length) return null;
+  const [wait, setWait] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setWait(false), WAIT_MS);
+    return () => clearTimeout(t);
+  }, []);
+  if (!rows.length) {
+    return late && wait ? (
+      <section className="sw" aria-labelledby="sw-h">
+        <h2 id="sw-h">Biggest wallets</h2>
+        <p className="sw-soon" role="status">Reading the chain</p>
+      </section>
+    ) : null;
+  }
   const opens = top.length > 0 && price !== null;
   return (
     <section className="sw" aria-labelledby="sw-h">

@@ -36,7 +36,7 @@ import { NET_PAUSE_MS, takeNetRead } from "./supply";
 //                               read in sources-net.ts, the page's alone)
 //   hub-bt-net-day-v2           the same with the Lending books, for the day      never    0
 //                               blocks from SHORTS_FROM_BLOCK on (Dec 16, 2026)
-//   hub-burns-head-v2           the burns page's head: burn counters, issuance,  a day    0
+//   hub-burns-head-v3           the burns page's head: burn counters, issuance,  a day    0
 //                               every subnet's pool and AlphaBurned (Dec 17, 2026;
 //                               sources-burns.ts, the burns page's alone)
 //   hub-burns-day-v1            one UTC day's first block: the burn counters     never    0

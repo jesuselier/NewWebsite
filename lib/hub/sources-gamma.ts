@@ -11,12 +11,13 @@ import { parseCandles } from "./candles";
 import { datesBetween, midnightGuess, midnightOf, midnightStep, utcDate } from "./burns";
 import { GAMMA_SINCE, blockTime, gammaView, readGamma, type GammaDay, type GammaHead, type GammaNames, type GammaPrices, type GammaView } from "./gamma";
 import { GAMMA_DAY_SEED, GAMMA_TAO_SEED } from "./gammaDaySeed";
+import { spelled } from "./subnetPages";
 
 // The gamma page's server data (joinswarm.ai/gamma, Dec 21, 2026; design-lab/landing/HUB-NOTES.md "Dec 21, 2026: Gamma
 // page"). The page (app/(swarm)/swarm/gamma/page.tsx, revalidate 3600) reads only these entries:
 //   hub-gamma-head-v1   every subnet's gamma at the finalized head (lib/hub/gamma.ts readGamma)    1 h      about 1 KB
 //                       4 POSTs on the head node (the lite node as fallback)
-//   hub-gamma-names-v1  the subnets' names and logo versions, SubnetIdentitiesV3 at the head       6 h      about 5 KB
+//   hub-gamma-names-v2  the subnets' names and logo versions, SubnetIdentitiesV3 at the head       6 h      about 5 KB
 //   hub-gamma-day-v1    one UTC day's first block and the gamma there, by date                     never    about 1 KB
 //                       (a finalized block never changes)
 //   hub-gamma-tao-v1    TAO's price as one UTC day began, by date: Hyperliquid's daily candle's open       never    a number
@@ -58,12 +59,12 @@ const gammaNamesCached = cached(
     const ids = buildIdentities(raw);
     const out: GammaNames = {};
     for (const r of raw) {
-      const name = cleanName(chainText(r.fields.subnet_name));
+      const name = spelled(r.netuid, cleanName(chainText(r.fields.subnet_name)));
       if (name) out[r.netuid] = [name, logoOf(r.netuid, ids[String(r.netuid)]) ?? ""];
     }
     return sized("gammanames", out);
   },
-  ["hub-gamma-names-v1"],
+  ["hub-gamma-names-v2"],
   { revalidate: 21600, tags: ["hub-gamma-names"] },
 );
 

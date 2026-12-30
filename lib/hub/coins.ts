@@ -17,7 +17,7 @@ export type Coin = { s: string; perp: string; name: string };
 const coin = (s: string, name: string, perp = s): Coin => ({ s, perp, name });
 /** The largest coins with a year of prices on Hyperliquid, about in order of size; the page puts them in order by their market caps when it knows them. */
 export const COINS: readonly Coin[] = [
-  coin("BTC", "Bitcoin"), coin("ETH", "Ethereum"), coin("XRP", "XRP"), coin("BNB", "BNB"), coin("SOL", "Solana"), coin("TRX", "Tron"), coin("DOGE", "Dogecoin"), coin("HYPE", "Hyperliquid"),
+  coin("BTC", "Bitcoin"), coin("ETH", "Ethereum"), coin("XRP", "XRP"), coin("BNB", "BNB"), coin("SOL", "Solana"), coin("TRX", "TRON"), coin("DOGE", "Dogecoin"), coin("HYPE", "Hyperliquid"),
   coin("ADA", "Cardano"), coin("LINK", "Chainlink"), coin("ZEC", "Zcash"), coin("XMR", "Monero"), coin("XLM", "Stellar"), coin("BCH", "Bitcoin Cash"), coin("LTC", "Litecoin"), coin("SUI", "Sui"),
   coin("AVAX", "Avalanche"), coin("HBAR", "Hedera"), coin("TAO", "Bittensor"), coin("SHIB", "Shiba Inu", "kSHIB"), coin("UNI", "Uniswap"), coin("NEAR", "NEAR Protocol"), coin("AAVE", "Aave"), coin("DOT", "Polkadot"),
   coin("PEPE", "Pepe", "kPEPE"), coin("ONDO", "Ondo"), coin("ICP", "Internet Computer"), coin("ENA", "Ethena"), coin("WLD", "Worldcoin"), coin("RENDER", "Render"), coin("ATOM", "Cosmos"), coin("ARB", "Arbitrum"),

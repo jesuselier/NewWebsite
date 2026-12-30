@@ -115,7 +115,7 @@ export default function Hero() {
           {on ? null : <span>{` · ${stamp(init.head.ts)}`}</span>}
         </p>
         <h1 className="bh-h1" id="burns-h1">
-          TAO burned on Bittensor
+          TAO Burned on Bittensor
         </h1>
         <div className="bh-core" ref={shield}>
           <p className="bh-n" ref={numRef} style={{ "--n": first.len } as CSSProperties}>

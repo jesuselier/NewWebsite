@@ -114,6 +114,18 @@ export function storyOf(netuid: number, registeredAt: number): SubnetStory | nul
   return s && s.reg === registeredAt ? s : null;
 }
 
+const letters = (name: string): string => name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+
+/**
+ * A subnet's name as the whole site writes it, from the one the chain holds: "cascade" is Cascade and "lium.io" is Lium,
+ * as on their pages (Jesus, Dec 30, 2026: "make sure the capitalizations are correct"). A name that isn't the same
+ * project's, or that has no page of ours, stays as the chain has it.
+ */
+export function spelled(netuid: number, chain: string): string {
+  const own = STORIES[netuid]?.name, a = letters(own ?? ""), b = letters(chain);
+  return own && a && b && (a.startsWith(b) || b.startsWith(a)) ? own : chain;
+}
+
 /** Where a video opens: at this subnet's own chapter when it has one, a Short as a Short. */
 export const videoHref = (v: SubnetVideo): string => (v.short ? `https://www.youtube.com/shorts/${v.id}` : `https://www.youtube.com/watch?v=${v.id}${v.at ? `&t=${v.at}s` : ""}`);
 

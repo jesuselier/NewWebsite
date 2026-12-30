@@ -12,22 +12,24 @@ const H = 300;
 const PAD = 16;
 const idOf = (d: Trade): string => `${d.b} ${d.n} ${d.buy}`;
 
-/** What it was all worth over the range, with every purchase (a green B) and sale (a red S) on it. Slide over it and the page's number becomes that moment's; on one of the circles a card says which coin, at what price, and what it is up or down. */
+/** What it made or lost over the range, with every purchase (a green B) and sale (a red S) on it. Not what it was worth: money put in is no gain, and a line that shot up with it said so (Jesus, Dec 30, 2026: "the position on teh chart seems to be off too bc if i sold then why did it go up more then"). Slide over it and the page's number becomes that moment's; on one of the circles a card says which coin, at what price, and what it is up or down. */
 export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful, "grid" | "w" | "trades" | "unit" | "signed" | "money">; up: boolean; at: number | null; onAt: (i: number | null) => void; words: string }) {
   const { grid, trades } = b;
-  const { worth } = b.w;
+  const { made } = b.w;
   const plot = useRef<HTMLDivElement>(null);
   const [tip, setTip] = useState<Tip | null>(null);
   const [from, to] = [grid[0], grid[grid.length - 1]];
-  const lo = Math.min(...worth);
-  const hi = Math.max(...worth);
+  const lo = Math.min(...made);
+  const hi = Math.max(...made);
+  // a range in which nothing moved is a flat line, not a mountain
+  const flat = Math.max(...b.w.worth) * 1e-4;
   const x = (i: number) => ((grid[i] - from) / (to - from)) * 1000;
-  const y = (v: number) => (hi - lo > hi * 1e-6 ? PAD + ((hi - v) / (hi - lo)) * (H - 2 * PAD) : H / 2);
-  const line = worth.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
+  const y = (v: number) => (hi - lo > flat ? PAD + ((hi - v) / (hi - lo)) * (H - 2 * PAD) : H / 2);
+  const line = made.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(v).toFixed(1)}`).join("");
   const all = trades.flatMap((d) => {
     const j = grid.findIndex((g) => g >= d.t);
     if (d.t < from || j < 1) return [];
-    return [{ d, buy: d.buy, x: ((d.t - from) / (to - from)) * 100, y: (y(worth[j - 1] + ((worth[j] - worth[j - 1]) * (d.t - grid[j - 1])) / (grid[j] - grid[j - 1])) / H) * 100 }];
+    return [{ d, buy: d.buy, x: ((d.t - from) / (to - from)) * 100, y: (y(made[j - 1] + ((made[j] - made[j - 1]) * (d.t - grid[j - 1])) / (grid[j] - grid[j - 1])) / H) * 100 }];
   });
   const { least, most } = useRoom(plot, true);
   // trades close to each other: a circle for each coin, the largest nearest to the line
@@ -70,14 +72,14 @@ export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful,
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
   const i = at ?? grid.length - 1;
-  const [cx, cy] = on ? [on.at.x, on.at.y] : [x(i) / 10, (y(worth[i]) / H) * 100];
+  const [cx, cy] = on ? [on.at.x, on.at.y] : [x(i) / 10, (y(made[i]) / H) * 100];
   const day = to - from > 2 * 86_400_000;
   const ticks = [0.02, 0.34, 0.66, 0.98].map((p) => from + p * (to - from));
   return (
     <div className="pf-chart" data-way={up ? "up" : "dn"}>
-      <div ref={plot} className="pf-plot" role="slider" tabIndex={0} aria-label="Worth over time" aria-valuemin={0} aria-valuemax={grid.length - 1} aria-valuenow={i} aria-valuetext={on ? `${words}. ${markWords(on.trades, b)}` : words} onPointerDown={move} onPointerMove={move} onPointerUp={(e) => e.pointerType !== "mouse" && onAt(null)} onPointerCancel={clear} onPointerLeave={(e) => (e.pointerType === "mouse" ? clear() : onAt(null))} onBlur={clear} onKeyDown={key}>
+      <div ref={plot} className="pf-plot" role="slider" tabIndex={0} aria-label="Profit and loss over time" aria-valuemin={0} aria-valuemax={grid.length - 1} aria-valuenow={i} aria-valuetext={on ? `${words}. ${markWords(on.trades, b)}` : words} onPointerDown={move} onPointerMove={move} onPointerUp={(e) => e.pointerType !== "mouse" && onAt(null)} onPointerCancel={clear} onPointerLeave={(e) => (e.pointerType === "mouse" ? clear() : onAt(null))} onBlur={clear} onKeyDown={key}>
         <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true">
-          <path className="pf-base" d={`M0 ${y(worth[0]).toFixed(1)}H1000`} />
+          <path className="pf-base" d={`M0 ${y(0).toFixed(1)}H1000`} />
           <path className="pf-area" d={`${line}L1000 ${H}L0 ${H}Z`} />
           <path className="pf-line" d={line} />
         </svg>
