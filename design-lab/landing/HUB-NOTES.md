@@ -9492,3 +9492,11 @@ Jesus picked eight ideas for the pages outside the Terminal, with two changes of
 - **A menu at the side** of every members' page from 1,024 px (`_member/MemberNav.tsx`, `nav.css`), one name for each page, and small titles (`_member/Title.tsx`), so the first rows come sooner.
 - **A member with no wallet** sees why to add one, three steps, one field and a real whale's wallet as an example (`portfolio/_components/Welcome.tsx`). "Skip to the Terminal" makes joinswarm.ai open there from then on: a cookie of ours that says only that, `swarm_home`, read in `proxy.ts`. Adding a wallet takes it back to the Portfolio.
 - **Trending** leaves thinly traded subnets out until the Thin markets switch is on.
+
+## Dec 31, 2026: the example beside "Add your wallet" is the page itself
+
+Jesus: "What you'll see looks off". It was a list with a gap under it, next to words about buys and sells on a chart. Now
+the Portfolio's own engine draws it (WorthNow, a week): the biggest wallet of nobody known that both bought and sold in
+the past 7 days, its line with its marks, and the three subnets it holds the most of over the same week. The line takes
+the height the other card leaves. The browser reads that wallet's week from the public node while the card is open, as
+whale watch does; it stops when the member's own wallet is in.
