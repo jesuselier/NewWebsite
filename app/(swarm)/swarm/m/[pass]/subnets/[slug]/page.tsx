@@ -5,7 +5,7 @@ import { hubLinks } from "@/lib/hub/links";
 import { getMemberSubnetPage, getSubnetPair } from "@/lib/hub/sources-subnet-pages";
 import { slugNetuid, slugPair } from "@/lib/hub/subnetPages";
 import { pagesPass } from "@/lib/member/session";
-import SubnetOne from "../../../../subnets/_views/SubnetOne";
+import SubnetDesk from "../../../../subnets/_views/SubnetDesk";
 import SubnetPair from "../../../../subnets/_views/SubnetPair";
 
 // Reached only through proxy.ts, for a signed-in Swarm member (Dec 28, 2026). `pass` is the part of the address nobody
@@ -34,10 +34,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: view ? `${view.name} (Subnet ${view.n}) | Swarm` : "Swarm", robots };
 }
 
-function now() {
-  return Date.now();
-}
-
 export default async function MemberSubnet({ params }: Props) {
   const { pass, slug } = await params;
   if (pass !== pagesPass(process.env)) notFound();
@@ -54,5 +50,5 @@ export default async function MemberSubnet({ params }: Props) {
   const view = n === null ? null : await getMemberSubnetPage(n);
   if (!view) notFound();
   if (slug !== view.slug) permanentRedirect(`${links.subnets}/${view.slug}`);
-  return <SubnetOne view={view} member={view} links={links} renderedAt={now()} soon={await forNow()} />;
+  return <SubnetDesk view={view} links={links} soon={await forNow()} />;
 }

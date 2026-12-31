@@ -18,7 +18,7 @@ import "../_components/crypto.css";
 // (sources-desk.ts, sources-coins.ts); the rules are lib/hub/coins.ts.
 export default function Crypto({ links }: { links: HubLinks }) {
   return (
-    <div className="gam sn wh cyp">
+    <div className="gam sn wh dk cyp">
       <DeskFirst page="crypto" />
       <GammaBarTop links={links} live here="crypto" />
       <main>

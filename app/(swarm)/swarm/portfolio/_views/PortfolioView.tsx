@@ -18,7 +18,7 @@ import SiteFoot from "../../_member/SiteFoot";
 // else portfolio/page.tsx. What they hold is read by their own browser and never reaches the site.
 export default function PortfolioView({ links }: { links: HubLinks }) {
   return (
-    <div className="gam sn wh pfv">
+    <div className="gam sn wh dk pfv">
       <DeskFirst page="terminal" />
       <GammaBarTop links={links} live here="portfolio" />
       <main>

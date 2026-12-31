@@ -51,7 +51,7 @@ export function wordsOf(unit: Unit, hide: boolean) {
 }
 
 /** What is needed of a page: the prices, and each subnet's name, mark and score. */
-export type BagView = Pick<TermView, "at" | "taoUsd"> & { rows: readonly Pick<TermRow, "n" | "name" | "logo" | "tag" | "px" | "score" | "verdict">[] };
+export type BagView = Pick<TermView, "at" | "taoUsd"> & { rows: readonly Pick<TermRow, "n" | "name" | "logo" | "tag" | "px" | "score" | "verdict">[]; /** The wallet it is for is one of whale watch's own. */ ours?: boolean };
 type Whose = { wallets: readonly string[]; own: readonly Holding[]; hide: boolean; range: BagRange; onRange: (next: BagRange) => void; /** Somebody else's: its subnets alone, and the crumbs of a big wallet at today's price. */ theirs?: boolean };
 
 /** What the member holds, now and over a range, with every trade and what it made: the page's (Portfolio.tsx) and the Terminal's (Tiles.tsx). */
@@ -73,7 +73,7 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
   /** A token's price now, in TAO; and about, for telling a trade from dust: the page's own, that stands still. */
   const px = (n: number): number | null => (n === 0 ? 1 : byN.has(n) ? live(byN.get(n)!).px : null);
   const about = useMemo(() => (n: number) => (n === 0 ? 1 : (byN.get(n)?.px ?? 0)), [byN]);
-  const past = usePast(wallets, heldNow, spec.span / DAY, about, codes);
+  const past = usePast(wallets, heldNow, spec.span / DAY, about, codes, theirs && view.ours);
   const { books } = past;
 
   // a minute's steps: the prices come every few seconds, and the past does not change with them

@@ -58,13 +58,41 @@ const FIRST = 5;
 const GRID = 4_096;
 const PLACES = 40;
 const NOBODY: ReadonlySet<number> = new Set();
+
+// Where to look, from our server's notes (deeds.ts, Dec 31, 2026): each block they name is asked about with the one before
+// it, and what is left between those is the same on both sides, or is looked for as ever.
+/** The blocks the notes name for a wallet, and whether tokens moved in each. */
+export type Hints = ReadonlyMap<number, boolean>;
+const NO_HINTS: Hints = new Map();
+/** The named blocks since `from`, the newest first, and no more of them than are looked for. */
+const named = (hints: Hints, from: number, to: number): number[] => [...hints.keys()].filter((b) => b > from && b <= to).sort((a, b) => b - a).slice(0, MOST_DEEDS);
+/** The two sides of each named block that are not known yet, the newest first. */
+export function hintLooks(line: readonly Look[], from: number, hints: Hints): number[] {
+  if (!line.length || !hints.size) return [];
+  const known = new Set(line.map((l) => l[0]));
+  const out = new Set(named(hints, from, line[line.length - 1][0]).flatMap((b) => [b, b - 1]));
+  return [...out].filter((b) => !known.has(b)).sort((a, b) => b - a);
+}
+/** The days (of `per` blocks) in which something happened that is not known to its block, the newest first: their notes are of use. */
+export function openDays(line: readonly Look[], from: number, per: number): number[] {
+  const first = Math.max(0, startOf(line, from));
+  const out = new Set<number>();
+  let deeds = 0;
+  for (let i = line.length - 2; i >= first && deeds < MOST_DEEDS; i--) {
+    if (!changed(line[i], line[i + 1])) continue;
+    deeds++;
+    const [a, b] = [Math.max(from, line[i][0]), line[i + 1][0]];
+    if (b - line[i][0] > 1) for (let d = Math.floor(b / per); d >= Math.floor((a + 1) / per); d--) out.add(d);
+  }
+  return [...out].sort((a, b) => b - a);
+}
 /**
  * Blocks to look at next, for one POST; none: everything since `from` is known to its block, or MOST_DEEDS are, or what
  * is left is being asked already (`busy`). `lead`: the newest change alone, closed in on as fast as can be, so that there
  * is something to show at once. The others take the ones after it, several at a time once there are many: a question about
- * each of eight says more than eight about one.
+ * each of eight says more than eight about one. `waits`: a stretch the notes may still say something of.
  */
-export function nextLooks(line: readonly Look[], from: number, lead = true, busy: ReadonlySet<number> = NOBODY): number[] {
+export function nextLooks(line: readonly Look[], from: number, lead = true, busy: ReadonlySet<number> = NOBODY, waits: (a: number, b: number) => boolean = () => false): number[] {
   if (!line.length) return [];
   const first = startOf(line, from);
   if (first < 0) return gridOf(line, from).filter((b) => !busy.has(b)).slice(-PER);
@@ -78,7 +106,7 @@ export function nextLooks(line: readonly Look[], from: number, lead = true, busy
     deeds++;
     const [a, b] = [line[i][0], line[i + 1][0]];
     if (b - a === 1) done += deeds === done + 1 ? 1 : 0;
-    else if (!asked.some((x) => x > a && x < b)) open.push(i);
+    else if (!asked.some((x) => x > a && x < b) && !waits(a, b)) open.push(i);
   }
   if (lead && done >= FIRST) lead = false;
   // sevenths, thirds or the middle: all of them places aheadOf() names
@@ -130,8 +158,8 @@ export function deedBlocks(line: readonly Look[], from: number): { at: number[];
   return { at, since: line[Math.max(0, first)]?.[0] ?? Infinity };
 }
 
-/** The blocks known to have something in them whose events were not read yet, the newest first, behind a gap or not. */
-export function nextActs(k: Kept, from: number): number[] {
+/** The blocks known to have something in them whose events were not read yet, the newest first, behind a gap or not. `hints`: those in which tokens moved are known before anything was asked. */
+export function nextActs(k: Kept, from: number, hints: Hints = NO_HINTS): number[] {
   const line = lineOf(k);
   const first = Math.max(0, startOf(line, from));
   const have = new Set(k.acts.map((a) => a.b));
@@ -147,6 +175,7 @@ export function nextActs(k: Kept, from: number): number[] {
     const [a, c] = [k.fulls[i - 1], k.fulls[i]];
     if (c.b - a.b === 1 && a.b >= line[first][0] && !have.has(c.b) && !out.includes(c.b) && leftOf(a, c, []).some((l) => Math.abs(l.by) > l.may)) out.push(c.b);
   }
+  if (line.length && hints.size) for (const b of named(hints, from, line[line.length - 1][0])) if (hints.get(b) && !have.has(b) && !out.includes(b)) out.push(b);
   return out.sort((a, b) => b - a);
 }
 

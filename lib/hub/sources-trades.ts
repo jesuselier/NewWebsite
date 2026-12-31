@@ -1,5 +1,6 @@
 import "server-only";
 import { BT_ARCHIVE, createRpc, type Rpc } from "./sources";
+import { clerk, type Clerk, type Notes } from "./sources-deeds";
 import { codesNow, readBlocks } from "./sources-tape";
 import { mergeShifts, shiftsOf, type Shift } from "./rotation";
 import { storeOpen, storeRun } from "./store";
@@ -11,6 +12,8 @@ import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBig, mergeBook, nextHole
 // hours before are read once the answer is on its way, from the newest back, until the past day is whole.
 //
 // The chain's archive node answers 50 blocks in 3 to 4 s (2 MB, measured): two such reads at a time, one server at once.
+// From the same answers it is noted which wallets did something in which block (sources-deeds.ts, Dec 31, 2026), and once
+// the day is whole the rest of that month is read for those notes alone.
 
 /** The fourth: the third had no moves from one subnet to another in it (Dec 31, 2026), so the day is read once more. The lists before go by themselves after three days. */
 const BOOK = "trades-4";
@@ -26,6 +29,14 @@ const BEHIND = 20;
 /** Blocks in some 18 minutes. */
 const LATE = 90;
 const PART = 100;
+/** The month's notes are read so many blocks at once, which is written down once: that takes some twenty seconds, or this long at most. */
+const OLD = 400;
+const OLD_MS = 45_000;
+/** The node takes some 40 questions a second for long, and a block is one: a part no sooner than this after the last, and a rest when it says no. */
+const PACE_MS = 3_500;
+const REST_MS = 5_000;
+/** In a long reading the chain's newest block is asked for this often. */
+const AGAIN_MS = 90_000;
 const KEEP_S = 3 * 86_400;
 const BLOCK_MS = 12_000;
 
@@ -35,19 +46,28 @@ const behind = (s: State | null): number => (s ? (Date.now() - s.at) / BLOCK_MS 
 /** Whether the past day is there without a hole. */
 const whole = (s: State): boolean => s.read[0][1] - s.read[0][0] >= DAY_BLOCKS - PART;
 
-async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: Awaited<ReturnType<typeof codesNow>>): Promise<State> {
+type Codes = Awaited<ReturnType<typeof codesNow>>;
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
+/** Every block of a part, with its trades; each one's events are shown to `also` on the way. `rest`: a moment, ms, before what the node would not give is asked for again. */
+async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["see"], rest = 0) {
   const blocks = Array.from({ length: to - from + 1 }, (_, i) => to - i);
-  const ask = async (ns: readonly number[]) => (await Promise.all([ns.slice(0, 50), ns.slice(50)].map((part) => (part.length ? readBlocks(rpc, part, codes) : [])))).flat().map((b) => [b.block, b] as const);
+  const ask = async (ns: readonly number[]) => (await Promise.all([ns.slice(0, 50), ns.slice(50)].map((part) => (part.length ? readBlocks(rpc, part, codes, also) : [])))).flat().map((b) => [b.block, b] as const);
   const got = new Map(await ask(blocks));
   const left = blocks.filter((n) => !got.has(n));
   if (!got.size) throw new Error("trades: no block was read");
   // one the node would not give is asked for once more, and then let go: the hours before it wait behind it
   if (left.length) {
+    await pause(rest);
     for (const [n, b] of await ask(left)) got.set(n, b);
     const lost = left.filter((n) => !got.has(n));
     if (lost.length > 3) throw new Error(`trades: the node refused ${lost.length} blocks`);
     if (lost.length) console.warn(`[hub] trades: no events of ${lost.length} blocks`);
   }
+  return got;
+}
+
+async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: Codes, notes: Notes | null): Promise<State> {
+  const got = await blocksOf(rpc, [from, to], codes, (events, block) => notes?.see(events, block));
   const by = new Map<number, Slim[]>();
   const big: Big[] = [];
   const shifts = [...got.values()].flatMap((b) => shiftsOf(b.trades));
@@ -66,6 +86,7 @@ async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: A
   if (big.length) fields.push(BIG, JSON.stringify(mergeBig(parse<Big[]>(had[ns.length]) ?? [], big)));
   if (shifts.length) fields.push(SHIFTS, JSON.stringify(mergeShifts(parse<Shift[]>(had[ns.length + 1]) ?? [], shifts, newest - DAY_BLOCKS)));
   await storeRun([["HSET", BOOK, "state", JSON.stringify(state), ...fields], ["EXPIRE", BOOK, KEEP_S]]);
+  await notes?.save(from, to).catch((e) => console.warn(`[hub] deeds: ${(e as Error)?.message}`));
   return state;
 }
 
@@ -77,13 +98,33 @@ async function grow(until: number, parts = Infinity): Promise<void> {
   try {
     const rpc = createRpc({ urls: [BT_ARCHIVE], gapMs: 0, deadline: until });
     const [codes, [header], [was]] = await Promise.all([codesNow(), rpc.batch([["chain_getHeader", []]]) as Promise<[{ number: string }]>, storeRun([["HGET", BOOK, "state"]])]);
-    const head = parseInt(header.number, 16) - SETTLE;
+    let head = parseInt(header.number, 16) - SETTLE;
+    let asked = Date.now();
     let state = parse<State>(was);
+    // the trades never wait for the notes, nor go without them for the lack of a list
+    const notes: Clerk | null = await clerk(codes).catch((e) => (console.warn(`[hub] deeds: ${(e as Error)?.message}`), null));
     for (let i = 0; i < parts; i++) {
-      const hole = nextHole(state?.read ?? [], head, DAY_BLOCKS, PART);
       // a part takes some four seconds
-      if (!hole || until - Date.now() < 8_000) return;
-      state = await readPart(rpc, hole, state, codes);
+      if (until - Date.now() < 8_000) return;
+      const hole = nextHole(state?.read ?? [], head, DAY_BLOCKS, PART);
+      if (hole) state = await readPart(rpc, hole, state, codes, notes?.notes() ?? null);
+      else {
+        const older = parts === Infinity && until - Date.now() > OLD_MS ? notes?.hole(head, OLD) : null;
+        if (!older) return;
+        const mine = notes!.notes();
+        for (let to = older[1]; to >= older[0]; to -= PART) {
+          const next = Date.now() + PACE_MS;
+          await blocksOf(rpc, [Math.max(older[0], to - PART + 1), to], codes, mine.see, REST_MS);
+          await pause(next - Date.now());
+        }
+        await mine.save(older[0], older[1]);
+      }
+      // a long reading keeps up with the chain: somebody may be looking at the newest trades
+      if (Date.now() - asked > AGAIN_MS) {
+        const [now] = (await rpc.batch([["chain_getHeader", []]])) as [{ number: string }];
+        head = parseInt(now.number, 16) - SETTLE;
+        asked = Date.now();
+      }
     }
   } finally {
     await storeRun([["DEL", LOCK]]).catch(() => null);

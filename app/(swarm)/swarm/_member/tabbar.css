@@ -1,7 +1,8 @@
 /* The bar at the foot of a phone's or tablet's screen, on every Swarm page (TabBar.tsx, Dec 28, 2026). Marks
    in one gray, white for the page you are on. --tabbar is the room it takes, so nothing ends under it. */
 html { --tabbar: 0px; }
-.ga-name, .tb, .tb-menu, .tb-sheet:not(:popover-open) { display: none; }
+.ga-back, .nd-back, .vs-back { --back-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 20'%3E%3Cpath d='M10 2 2 10l8 8' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+.ga-name, .ga-back, .tb, .tb-menu, .tb-sheet:not(:popover-open) { display: none; }
 @media (max-width: 1023px) {
   html:has(.tb) { --tabbar: calc(57px + env(safe-area-inset-bottom, 0px)); }
   html:has(.tb) body { padding-bottom: var(--tabbar); }
@@ -23,6 +24,10 @@ html { --tabbar: 0px; }
   .pt, .mb-tabs { display: none !important; }
   /* a members' page has its name in the bar, so what it shows starts right under it */
   html[data-in] .gam:not(.mp) .ga-name { display: block; margin: 0 auto 0 -4px; font: 800 20px/1.2 var(--swarm-font-display); letter-spacing: -.01em; color: #F5F5F7; white-space: nowrap; }
+  /* a page inside another one: the way back is where the logo is */
+  html[data-in] .ga-logo:has(+ .ga-back) { display: none; }
+  html[data-in] .ga-back { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 auto 0 0; font: 800 20px/1.2 var(--swarm-font-display); letter-spacing: -.01em; color: #F5F5F7; text-decoration: none; white-space: nowrap; }
+  .ga-back::before { content: ""; width: 12px; height: 20px; background: currentColor; -webkit-mask: var(--back-mark) center / contain no-repeat; mask: var(--back-mark) center / contain no-repeat; }
   html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) { box-sizing: border-box; width: 44px; margin-left: -8px; padding-left: 8px; overflow: hidden; }
   html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) img { width: 120px; max-width: none; }
   html[data-in] .gam:not(.mp) :is(.wh-hero, .tm-title > h1, .tm-title:not(:has(> :nth-child(2))), .sn-mb > h1, .sn-mb > p) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
@@ -54,7 +59,7 @@ html { --tabbar: 0px; }
   --key-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='16' r='4.500'/%3E%3Cpath d='M11.300 12.700L20 4M16.500 7.500l3 3M14 10l2 2'/%3E%3C/svg%3E");
 }
 .mn-price { --m: var(--price-mark); } .mn-burns { --m: var(--burns-flame); } .mn-gamma { --m: var(--gamma-mark); } .mn-venice { --m: var(--venice-mark); } .mn-subnets { --m: var(--subs-mark); } .mn-tierlist { --m: var(--tiers-mark); }
-.mn-portfolio { --m: var(--bag-mark); } .mn-whales { --m: var(--whale-mark); } .mn-trending { --m: var(--trend-mark); } .mn-crypto { --m: var(--coin-mark); } .mn-affiliate { --m: var(--aff-mark); }
+.mn-portfolio { --m: var(--bag-mark); } .mn-whales { --m: var(--whale-mark); } .mn-trending { --m: var(--trend-mark); } .mn-crypto { --m: var(--coin-mark); } .mn-affiliate { --m: var(--aff-mark); } .mn-hub { --m: var(--hub-mark); }
 .tb-price { --m: var(--price-mark); } .tb-burns { --m: var(--burns-flame); } .tb-gamma { --m: var(--gamma-mark); } .tb-venice { --m: var(--venice-mark); } .tb-subnets { --m: var(--subs-mark); } .tb-tiers { --m: var(--tiers-mark); }
 .tb-portfolio { --m: var(--bag-mark); } .tb-hub { --m: var(--hub-mark); } .tb-terminal { --m: var(--term-mark); } .tb-whales { --m: var(--whale-mark); } .tb-trending { --m: var(--trend-mark); } .tb-scores { --m: var(--score-mark); } .tb-crypto { --m: var(--coin-mark); } .tb-affiliate { --m: var(--aff-mark); } .tb-claim { --m: var(--key-mark); }
 .tb :is(a, button)::before, .tb-sheet a[class]:not(.tb-join)::before { content: ""; flex: none; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--m) center / contain no-repeat; mask: var(--m) center / contain no-repeat; }

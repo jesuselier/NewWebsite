@@ -1,39 +1,28 @@
 import type { HubLinks } from "@/lib/hub/links";
-import { REVENUE_URL } from "@/lib/hub/revenue";
-import type { MemberSubnetView, SubnetPageView } from "@/lib/hub/sources-subnet-pages";
+import type { SubnetPageView } from "@/lib/hub/sources-subnet-pages";
 import { sameNameAsUs } from "@/lib/hub/subnetPages";
 import { monthDay } from "@/lib/hub/subnetView";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import KeepFresh from "../../_member/KeepFresh";
 import MembersOnly from "../../_member/MembersOnly";
 import SignedIn from "../../_member/SignedIn";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
 import CandleChart from "../_components/CandleChart";
-import Finder from "../_components/Finder";
-import LatestNews from "../_components/LatestNews";
 import Logo from "../_components/Logo";
 import PriceNow from "../_components/PriceNow";
 import SubnetDay from "../_components/SubnetDay";
-import SubnetFacts from "../_components/SubnetFacts";
 import SubnetLife from "../_components/SubnetLife";
 import SubnetTiles from "../_components/SubnetTiles";
 import SubnetVideos from "../_components/SubnetVideos";
-import Wallets from "../_components/Wallets";
 import "../_components/subnets.css";
 import SiteFoot from "../../_member/SiteFoot";
-import OpenOn from "../../terminal/_components/OpenOn";
 
 /**
- * One subnet's page. `view` is what anyone may read; `member` (the members' address only, Dec 28, 2026) adds its score,
- * its readings, its team's latest posts and its biggest wallets. Without it the page says what members see there and holds none of it.
- * `soon`: made of old readings (lib/hub/cached.ts), so a member's asks for the next copy.
+ * One subnet's page for anyone. It says what members see there and holds none of it; a member's is SubnetDesk.tsx.
  */
-export default function SubnetOne({ view, member, links, renderedAt, soon }: { view: SubnetPageView; member?: MemberSubnetView; links: HubLinks; renderedAt: number; soon?: boolean }) {
+export default function SubnetOne({ view, links, renderedAt }: { view: SubnetPageView; links: HubLinks; renderedAt: number }) {
   const { story } = view;
-  const miners = member?.facts.find((f) => f.key === "miners");
-  const tiles = member?.tiles ?? view.tiles;
   const linkRow = view.links.length ? (
     <ul className="sp-links" aria-label={`${view.name} links`}>
       {view.links.map((l) => (
@@ -50,7 +39,6 @@ export default function SubnetOne({ view, member, links, renderedAt, soon }: { v
         <div className="sn-in">
           <div className="sp-nav">
             <a className="sp-back" href={links.subnets}>All subnets</a>
-            {member ? <span><OpenOn n={view.n} name={view.name} base={links.subnets}>Terminal</OpenOn><Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" /></span> : null}
           </div>
           <header className="sp-top">
             <Logo netuid={view.n} name={view.name} logo={view.logo} size={72} eager />
@@ -63,11 +51,9 @@ export default function SubnetOne({ view, member, links, renderedAt, soon }: { v
             {story ? <p className="sp-line">{story.line}</p> : view.about ? <p className="sp-line theirs">&ldquo;{view.about}&rdquo; <i>In the team&rsquo;s own words</i></p> : null}
           </header>
           <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
-          <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={member?.side ?? null} />
-          <SubnetTiles tiles={miners ? [...tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: miners.note.join("").replace(/\.$/, "") }] : tiles} taoUsd={view.server.taoUsd} />
-          {member && (member.facts.length || member.score) ? <SubnetFacts netuid={view.n} name={view.name} score={member.score} scores={`${links.subnets}/scores`} facts={member.facts} server={view.server} /> : null}
-          {member ? <LatestNews n={view.n} first={member.news} /> : null}
-          {member ? <Wallets rows={member.wallets} top={member.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={member.unlock} late={member.late} taoUsd={view.server.taoUsd} /> : <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />}
+          <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={null} />
+          <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
+          <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />
           {story || linkRow ? (
             <section className="sy" aria-label={`More about ${view.name}`}>
               {linkRow}
@@ -96,11 +82,11 @@ export default function SubnetOne({ view, member, links, renderedAt, soon }: { v
             ))}
           </nav>
           <SiteFoot links={links}>
-            Prices from the Bittensor chain and Hyperliquid{member ? <>, revenue from <a href={REVENUE_URL} target="_blank" rel="noopener nofollow">taopill</a></> : null}.
+            Prices from the Bittensor chain and Hyperliquid.
           </SiteFoot>
         </div>
       </main>
-      {member ? <KeepFresh at={view.server.at} soon={soon} /> : <SignedIn />}
+      <SignedIn />
       <SubnetLife live />
     </div>
   );

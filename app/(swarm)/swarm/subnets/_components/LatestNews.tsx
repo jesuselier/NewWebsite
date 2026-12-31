@@ -44,7 +44,7 @@ export default function LatestNews({ n, first }: { n: number; first: NetNews | n
   const shown = news ? pageNews(news) : [];
   if (!news || !shown.length) return null;
   return (
-    <section className="nn" aria-labelledby="nn-h">
+    <section className="nn" data-room="news" aria-labelledby="nn-h">
       <header>
         <h2 id="nn-h">Latest news</h2>
         {news.handle ? <a href={accountUrl(news.handle)} target="_blank" rel="noopener noreferrer">@{news.handle}</a> : null}

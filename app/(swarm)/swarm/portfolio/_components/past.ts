@@ -3,9 +3,11 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { holdingsOf, type Holding, type Reading } from "@/lib/hub/bags";
 import { ARCHIVE_HTTP, KEY, rpcBody, uintLE } from "@/lib/hub/burnsLive";
+import { DEED_DAY, DEED_DAYS, deedKey, lotOf, unpackDeeds } from "@/lib/hub/deeds";
 import { accountKey, bytesOf, freeTao, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 import { EVENTS_KEY, actOf, bytesOfHex, rawOfAddress, type TapeCodes } from "@/lib/hub/tape";
-import { NO_BOOK, aheadOf, doneOf, gridOf, lineOf, nextActs, nextFulls, nextLooks, standing, thin, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
+import { NO_BOOK, aheadOf, doneOf, gridOf, hintLooks, lineOf, nextActs, nextFulls, nextLooks, openDays, standing, thin, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look } from "@/lib/hub/walletBook";
+import { dayNotes, lotNotes } from "../../_member/deedNotes";
 import { readAccounts, readOwed, readWallet } from "../../terminal/_components/wallet";
 import { myWallets } from "./store";
 
@@ -342,7 +344,7 @@ const listen = (l: () => void) => {
   };
 };
 
-type Want = { wallets: readonly string[]; days: number; px: (n: number) => number; codes: () => TapeCodes };
+type Want = { wallets: readonly string[]; days: number; px: (n: number) => number; codes: () => TapeCodes; /** On whale watch, so that our server knows the address: it gave it to us. */ ours: boolean };
 const wants = new Map<string, Want>();
 /** When a wallet was last read at the archive's newest block. */
 const fresh = new Map<string, number>();
@@ -354,6 +356,60 @@ const blockOf = (k: Kept, days: number): number => {
 /** Whether everything since `from` was read. */
 const isDone = (k: Kept, from: number, px: (n: number) => number, rough: boolean): boolean => !nextLooks(lineOf(k), from).length && !nextActs(k, from).length && !nextFulls(k, from, px, rough).length;
 
+/**
+ * What our server's notes say of each wallet (lib/hub/deeds.ts): the blocks it did something in, so that those need not be
+ * looked for. They come by the day, the same for everybody, and the wallet is looked up in them here: its address goes nowhere.
+ */
+type Noted = { hints: Map<number, boolean>; /** The days that were asked for. */ days: Set<number>; lot: boolean };
+const noted = new Map<string, Noted>();
+const notesOf = (w: string): Noted => {
+  let got = noted.get(w);
+  if (!got) noted.set(w, (got = { hints: new Map(), days: new Set(), lot: false }));
+  return got;
+};
+/** On somebody's first visit the notes of this many days are asked for before anything else is known. */
+const FIRST_DAYS = 7;
+/** And no more of them at once than this. */
+const DAYS_AT_ONCE = 8;
+const newestOf = (k: Kept): number => k.fulls[k.fulls.length - 1]?.b ?? 0;
+/** The names of the blocks the notes named, for the questions about them. */
+async function nameHints(w: string): Promise<void> {
+  const k = reading.get(w) ?? NO_BOOK;
+  await hashesOf(hintLooks(lineOf(k), 0, notesOf(w).hints));
+}
+async function readDays(w: string, days: readonly number[]): Promise<void> {
+  const mine = notesOf(w);
+  for (const d of days) mine.days.add(d);
+  const key = deedKey(rawOfAddress(w));
+  const none: Act[] = [];
+  await Promise.all(days.map(async (d) => {
+    const b = await dayNotes(d, newestOf(reading.get(w) ?? NO_BOOK));
+    if (!b) return;
+    for (const [block, traded] of unpackDeeds(b, d * DEED_DAY, new Set([key])).get(key) ?? []) {
+      mine.hints.set(block, traded);
+      // no tokens moved in it: its events have nothing to say of the wallet
+      if (!traded) none.push({ b: block, m: [] });
+    }
+  }));
+  const k = reading.get(w) ?? NO_BOOK;
+  const have = new Set(k.acts.map((a) => a.b));
+  put(w, [], [], none.filter((a) => !have.has(a.b) && a.b <= newestOf(k)));
+  await nameHints(w);
+}
+/** The same of a wallet on whale watch, with what it did in each. */
+async function readLot(w: string): Promise<void> {
+  const mine = notesOf(w);
+  mine.lot = true;
+  const raw = rawOfAddress(w);
+  const newest = newestOf(reading.get(w) ?? NO_BOOK);
+  const acts = ((await lotNotes(lotOf(raw)))[raw] ?? []).filter(([b]) => b <= newest);
+  for (const [b, m] of acts) mine.hints.set(b, m.length > 0);
+  put(w, [], [], acts.map(([b, m]) => ({ b, m })));
+  await nameHints(w);
+}
+
+/** The accounts one question asks about, where the blocks are known. */
+const SIDES = 40;
 /** What is being asked right now, and how often a question went unanswered. */
 const busy = new Map<string, Set<number>>();
 const tries = new Map<string, number>();
@@ -377,29 +433,46 @@ function next(led: boolean): Job | null {
     for (const want of all)
       for (const w of want.wallets) {
         const now = heldNow().now.get(w);
-        if (!now) continue;
         const k = reading.get(w) ?? NO_BOOK;
-        if (!upToDate(k, now, want.px) && Date.now() - (fresh.get(w) ?? 0) > LAG_MS && !asked("now", w).size) {
+        const note = notesOf(w);
+        if ((now ? !upToDate(k, now, want.px) : !k.fulls.length) && Date.now() - (fresh.get(w) ?? 0) > LAG_MS && !asked("now", w).size) {
           const got = job("now", w, [0], async () => {
             put(w, [], [await readNewest(w)]);
             fresh.set(w, Date.now());
             const k = reading.get(w)!;
             const from = blockOf(k, want.days);
-            await hashesOf([...nextFulls(k, from, want.px, true), ...gridOf(lineOf(k), from)]);
+            const today = Math.floor(newestOf(k) / DEED_DAY);
+            const names = hashesOf([...nextFulls(k, from, want.px, true), ...gridOf(lineOf(k), from)]);
+            // nothing is known of it yet: what it did in the past days is asked at the same time
+            const first = k.fulls.length > 1 || note.lot || note.days.size ? null : want.ours ? readLot(w) : readDays(w, Array.from({ length: Math.min(FIRST_DAYS, today - Math.floor(from / DEED_DAY) + 1) }, (_, i) => today - i));
+            await Promise.all([names, first?.catch(() => undefined)]);
           });
           if (got) return got;
         }
-        if (!k.fulls.length) continue;
+        if (!now || !k.fulls.length) continue;
         let before = false;
         for (const days of deep ? [want.days, ...DEEPER.filter((d) => d > want.days)] : [want.days]) {
           if (before && wholeStory(k, want.px, blockOf(k, want.days))) break;
           const rough = days === want.days;
           const from = blockOf(k, days);
+          const { hints } = note;
+          const line = lineOf(k);
+          // the two sides of each block the notes name, many at a time: a question about an account is a small one
+          const sides = hintLooks(line, from, hints);
+          const open = sides.filter((b) => !asked("look", w).has(b)).slice(0, SIDES);
+          const today = Math.floor(newestOf(k) / DEED_DAY);
+          // and the notes of the days something is still to be found in: a whale's own were asked for with what it did
+          const older = want.ours && (!note.lot || sides.length) ? [] : openDays(line, from, DEED_DAY).filter((d) => d > today - DEED_DAYS && !note.days.has(d)).slice(0, DAYS_AT_ONCE);
+          const noting = asked("notes", w);
+          const waits = (a: number, b: number) => noting.size > 0 && [...noting].some((d) => d < 0 || (d >= Math.floor((a + 1) / DEED_DAY) && d <= Math.floor(b / DEED_DAY)));
           const fulls = nextFulls(k, from, want.px, rough).filter((b) => !asked("full", w).has(b)).slice(0, k.fulls[0].b <= from ? 6 : 1);
-          const found = nextActs(k, from).filter((b) => !asked("act", w).has(b));
+          const found = nextActs(k, from, hints).filter((b) => !asked("act", w).has(b));
           const acts = found.slice(0, found.length > 6 ? 3 : 1);
-          const looks = [!led, false].map((lead) => ({ lead, blocks: nextLooks(lineOf(k), from, lead, asked("look", w)).filter((b) => b <= k.fulls[k.fulls.length - 1].b) })).find((x) => x.blocks.length);
-          const got = (acts.length ? job("act", w, acts, async () => {
+          const looks = [!led, false].map((lead) => ({ lead, blocks: nextLooks(line, from, lead, asked("look", w), waits).filter((b) => b <= k.fulls[k.fulls.length - 1].b) })).find((x) => x.blocks.length);
+          const got = (want.ours && !note.lot ? job("notes", w, [-1], () => readLot(w)) : null)
+            ?? (older.length ? job("notes", w, older, () => readDays(w, older)) : null)
+            ?? (open.length ? job("look", w, open, async () => put(w, await readLooks(w, open))) : null)
+            ?? (acts.length ? job("act", w, acts, async () => {
             const at = new Map(lineOf(k).map((l) => [l[0], l[2]]));
             for (const x of await readActs([w, ...want.wallets.filter((y) => y !== w && reading.has(y))], acts, (b) => (at.get(b) ?? 0) - (at.get(b - 1) ?? 0), want.codes()))
               // tokens another of the member's own wallets got in it: that one signed nothing, so nothing else tells
@@ -481,8 +554,8 @@ async function dig(): Promise<void> {
 export type Past = Told & { /** Still reading what the screen shows: the part that is done, 0 to 1. */ busy: number | null; /** All the wallets held can be drawn over the range, though not every trade in it is known yet. */ line: boolean };
 /** What is known of the wallets' past in this browser, without asking for more. */
 export const useBooks = (): ReadonlyMap<string, Kept> => useSyncExternalStore(listen, toldNow, () => UNTOLD).books;
-/** Everything the wallets held and did over so many days, and after that until every coin's entry is known. `px`: each token's price in TAO, to know a big change from a small one. */
-export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Reading>, days: number, px: (n: number) => number, codes: TapeCodes): Past {
+/** Everything the wallets held and did over so many days, and after that until every coin's entry is known. `px`: each token's price in TAO, to know a big change from a small one. `ours`: a wallet on whale watch. */
+export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Reading>, days: number, px: (n: number) => number, codes: TapeCodes, ours = false): Past {
   const all = useSyncExternalStore(listen, toldNow, () => UNTOLD);
   const { books, failed } = all;
   const id = useId();
@@ -493,10 +566,10 @@ export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Rea
   const key = wallets.join();
   useEffect(() => {
     if (!key) return;
-    wants.set(id, { wallets: key.split(","), days, px: (n) => last.current.px(n), codes: () => last.current.codes });
+    wants.set(id, { wallets: key.split(","), days, px: (n) => last.current.px(n), codes: () => last.current.codes, ours });
     void dig();
     return () => void wants.delete(id);
-  }, [id, key, days]);
+  }, [id, key, days, ours]);
   useEffect(() => {
     if (!failed) return;
     const t = setTimeout(() => void dig(), AGAIN_MS);

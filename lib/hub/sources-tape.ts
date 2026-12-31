@@ -20,22 +20,31 @@ let asking: Promise<TapeStart> | null = null;
 
 /** The numbers a trade is told by, of the runtime that runs now. */
 export async function codesNow(): Promise<TapeCodes> {
+  return (await whalesNow()).codes;
+}
+/** Whale watch as it was made last. */
+export async function whalesNow(): Promise<WhalesDesk["whales"]> {
   const desk = await deskText("whales");
   if (!desk) throw new Error("tape: no codes");
-  return (JSON.parse(desk.body) as WhalesDesk).whales.codes;
+  return (JSON.parse(desk.body) as WhalesDesk).whales;
 }
 
 export type BlockRead = { block: number; ts: number | null; trades: Trade[] };
-/** The trades of up to 50 blocks, each with its own time; a block that was not read is left out. */
-export async function readBlocks(rpc: Rpc, blocks: readonly number[], codes: TapeCodes): Promise<BlockRead[]> {
-  const hashes = await rpc.batch(blocks.map((n) => ["chain_getBlockHash", [n]]));
+/** The trades of up to 50 blocks, each with its own time; a block that was not read is left out. `also`: what else somebody wants of each one's events. */
+export async function readBlocks(rpc: Rpc, blocks: readonly number[], codes: TapeCodes, also?: (events: Uint8Array, block: number) => void): Promise<BlockRead[]> {
+  // the names of all of them are one question: the node counts questions
+  const [hashes] = (await rpc.batch([["chain_getBlockHash", [[...blocks]]]])) as [string[]];
+  if (!Array.isArray(hashes) || hashes.length !== blocks.length) throw new Error("tape: no blocks");
   const raws = await rpc.batchSettled(hashes.map((h) => ["state_queryStorageAt", [[EVENTS_KEY, KEY.now], h]]));
   return raws.flatMap((r, i) => {
     const changes = r.ok ? (r.result as { changes?: [string, string | null][] }[] | null)?.[0]?.changes : null;
     const of = (key: string) => changes?.find((c) => c[0] === key)?.[1];
     const events = of(EVENTS_KEY);
     const ts = Number(uintLE(of(KEY.now)) ?? 0) || null;
-    return events ? [{ block: blocks[i], ts, trades: tradesOf(bytesOfHex(events), codes, blocks[i], ts ?? 0) }] : [];
+    if (!events) return [];
+    const bytes = bytesOfHex(events);
+    also?.(bytes, blocks[i]);
+    return [{ block: blocks[i], ts, trades: tradesOf(bytes, codes, blocks[i], ts ?? 0) }];
   });
 }
 

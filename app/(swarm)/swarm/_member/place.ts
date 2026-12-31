@@ -37,3 +37,28 @@ export function toPlace(y: number): void {
   grows.observe(document.body);
   for (const h of HANDS) addEventListener(h, off, { passive: true });
 }
+
+/**
+ * The way back to a list that draws its rows as one scrolls (Dec 31, 2026: Subnets, a subnet, Back, and the list stood
+ * thousands of pixels higher). A browser puts one back where one was, but only as far down as the page is tall by then.
+ */
+const spot = () => `swarm-back-place${location.pathname}`;
+export function holdPlace(): void {
+  try {
+    sessionStorage.setItem(spot(), String(Math.round(scrollY)));
+  } catch {
+    // storage is off: as far as the browser gets
+  }
+}
+export function regainPlace(): void {
+  const [how] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (how?.type !== "back_forward" || location.hash) return;
+  let y = 0;
+  try {
+    y = Number(sessionStorage.getItem(spot())) || 0;
+  } catch {
+    // storage is off
+  }
+  // whoever is where they were, or scrolls already, is left alone
+  if (y > document.documentElement.scrollHeight - innerHeight + 1) toPlace(y);
+}

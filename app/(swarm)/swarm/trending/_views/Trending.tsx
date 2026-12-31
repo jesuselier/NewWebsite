@@ -17,7 +17,7 @@ import SiteFoot from "../../_member/SiteFoot";
 // joinswarm.ai/trending shows them this, and everyone else trending/page.tsx. Its numbers come after it (sources-desk.ts).
 export default function Trending({ links }: { links: HubLinks }) {
   return (
-    <div className="gam sn wh trp">
+    <div className="gam sn wh dk trp">
       <DeskFirst page="trending" />
       <GammaBarTop links={links} live here="trending" />
       <main>

@@ -3,7 +3,7 @@
    rulebook (subnets.css): its sizes, spaces, corners, three colors and grays, nothing of its own. */
 .tr-side { display: none; }
 .trp .tm-title > .wh-sw { margin-left: auto; }
-.tr-two { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px; margin-top: 16px; }
+.tr-two { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; margin-top: 16px; }
 .trp .tr-two .wh-card { padding: 24px; }
 .tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .tr-head i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
@@ -41,6 +41,7 @@ div.tr-row { cursor: default; }
 }
 /* On its own page a row is two tight lines (Dec 30, 2026: ten of them on a laptop's first screen): who moved and by how much,
    then its three numbers in one line, the same place in every row. */
+.trp .tr-head i { font-size: 13px; }
 .trp .tr-row { column-gap: 12px; row-gap: 4px; grid-template-columns: 36px minmax(0, 1fr) 72px minmax(72px, auto); min-height: 56px; padding: 8px; }
 .trp .tr-row.tr-shut { grid-template-columns: 36px minmax(0, 1fr) auto; }
 .trp .tr-row > .sn-logo { width: 36px !important; height: 36px !important; }
@@ -48,7 +49,7 @@ div.tr-row { cursor: default; }
 /* room under the line for the tail of a "g", which the one line height cut off */
 .trp .tr-who .nt-u { row-gap: 8px; height: calc(1.3em + 4px); margin-bottom: -4px; font-size: 13px; }
 .trp .tr-sh { height: 36px; }
-.trp .tr-ch strong { font-size: 17px; }
+.trp .tr-ch strong { font: 600 15px/1.3 var(--swarm-font-body); }
 .trp .tr-in { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 8px; font-size: 13px; }
 /* what does not fit on the line goes as a whole word, never half of one */
 .trp .tr-in > span:not(.tr-so) { display: flex; flex-wrap: wrap; gap: 8px 4px; height: 1.3em; overflow: hidden; white-space: nowrap; } .trp .tr-in em:not(.so-why) { margin: 0; }
@@ -56,8 +57,12 @@ div.tr-row { cursor: default; }
 .trp .tr-in .pk-l { display: none; } .trp .tr-in .pk-s { display: inline; }
 .trp .tr-so .so-why { margin: 0; font-size: 13px; }
 /* side by side they are one height, each with its own scroll */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .trp .tr-two > :is(.tr-hot, .tr-tape) { display: flex; flex-direction: column; height: max(560px, calc(100dvh - 96px)); padding: 16px 16px 0; }
+  .trp .tr-two > :is(.tr-hot, .tr-tape) > :not(h2, .tr-head) { flex: 1; min-height: 0; margin-top: 8px; overflow-y: auto; scrollbar-width: none; }
+}
 @media (min-width: 1280px) {
-  .trp .tr-two { height: max(560px, calc(100dvh - 112px)); align-items: stretch; }
+  .trp .tr-two { height: max(560px, calc(100dvh - 96px)); align-items: stretch; }
   .trp .tr-two .wh-card { display: flex; flex-direction: column; min-height: 0; padding: 16px 16px 0; }
   .trp .tr-two .wh-card > :not(h2, .tr-head) { flex: 1; min-height: 0; margin-top: 8px; overflow-y: auto; scrollbar-width: none; }
 }

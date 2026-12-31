@@ -18,7 +18,7 @@ import "../_components/nets.css";
 // ../page.tsx and ../scores/page.tsx. Its numbers come after it (lib/hub/sources-desk.ts), so none is in this page.
 export default function SubnetsView({ links, first }: { links: HubLinks; first: "prices" | "score" }) {
   return (
-    <div className="gam sn nbp">
+    <div className="gam sn dk nbp">
       <DeskFirst page="subnets" />
       <GammaBarTop links={links} live here="subnets" title="Subnets" />
       <main>

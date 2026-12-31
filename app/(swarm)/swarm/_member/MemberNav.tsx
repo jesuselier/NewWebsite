@@ -1,5 +1,6 @@
 import { SIGN_OUT, SOCIAL, type HubLinks } from "@/lib/hub/links";
 import { XIcon, YouTubeIcon } from "../hub/_components/charts/Icons";
+import TaoNow from "./TaoNow";
 import "./nav.css";
 
 /**
@@ -12,6 +13,7 @@ import "./nav.css";
 export default function MemberNav({ links, here }: { links: HubLinks; here: string }) {
   const mine = [
     { key: "terminal", label: "Terminal", href: links.terminal },
+    { key: "hub", label: "Analytics", href: links.hub },
     { key: "portfolio", label: "Portfolio", href: links.portfolio },
     { key: "subnets", label: "Subnets", href: links.subnets },
     { key: "trending", label: "Trending", href: links.trending },
@@ -33,6 +35,7 @@ export default function MemberNav({ links, here }: { links: HubLinks; here: stri
           {list.map((p) => (
             <a key={p.key} className={`mn-${p.key}`} href={p.href} aria-current={p.key === here ? "page" : undefined}>
               {p.short ? <><span className="mn-l">{p.label}</span><span className="mn-s">{p.short}</span></> : p.label}
+              {p.key === "price" ? <TaoNow /> : null}
             </a>
           ))}
         </nav>

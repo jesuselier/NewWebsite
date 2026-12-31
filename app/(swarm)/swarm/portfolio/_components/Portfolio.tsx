@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { bestWorst } from "@/lib/hub/bags";
 import { etClock, etDay, num } from "@/lib/hub/format";
-import type { TermView } from "@/lib/hub/terminal";
+import { changeOf, noChange, type TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
 import { AlertsBell } from "../../_member/Alerts";
+import { useBack } from "../../_member/back";
 import Peek from "../../_member/Peek";
 import { useDesk } from "../../_member/useDesk";
+import { useRooms } from "../../_member/useRooms";
 import Title from "../../_member/Title";
 import Waiting from "../../_member/Waiting";
 import Window from "../../_member/Window";
@@ -18,7 +20,8 @@ import { ScoreChip } from "../../subnets/_components/Score";
 import Term from "../../subnets/_components/Term";
 import { setUnit } from "../../subnets/_components/unit";
 import { Mark, Pct } from "../../terminal/_components/bits";
-import { useReady } from "../../terminal/_components/store";
+import { useNows } from "../../terminal/_components/live";
+import { useNarrow, useReady } from "../../terminal/_components/store";
 import Safe from "../../terminal/_components/Safe";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
@@ -34,6 +37,15 @@ const UNITS = [
   { key: "usd", label: "USD" },
   { key: "tao", label: "TAO" },
 ] as const;
+/** A phone's three lists, one at a time; a wide screen has the alerts beside the chart. */
+const ROOMS = [
+  { key: "holds", label: "Holdings" },
+  { key: "trades", label: "Trades" },
+  { key: "alerts", label: "Alerts" },
+] as const;
+type Room = (typeof ROOMS)[number]["key"];
+const KEYS = ROOMS.map((r) => r.key);
+const isRoom = (x: unknown): x is Room => KEYS.includes(x as Room);
 const DAY = 86_400_000;
 type Desk = { view: TermView; whales: WhaleView };
 
@@ -58,22 +70,35 @@ export default function Portfolio({ base }: { base: string }) {
 
 function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () => void }) {
   const [look, setLook] = useState<Look | null>(null);
-  const [face, setFace] = useState<Face>("holds");
+  const [room, setRoom] = useBack<Room>("pf-room", "holds", isRoom);
+  /** The dot on Alerts goes once they were looked at. */
+  const [went, setWent] = useState(false);
+  const narrow = useNarrow();
+  const face: Face = room === "trades" ? "trades" : "holds";
+  const { bar, zone, go } = useRooms(KEYS, room, (next) => { setRoom(() => next); if (next === "alerts") setWent(true); }, narrow);
   const b = useBags(view, whales.codes);
+  const { live, usd } = useNows(view);
+  const byN = useMemo(() => new Map(view.rows.map((r) => [r.n, r])), [view]);
   const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, extra, money, signed } = b;
   if (b.waiting) return <><Title name="Portfolio" />{b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />}</>;
   const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
   const dayOf = (t: number) => (range === "1d" ? etClock(t) : etDay(t));
+  const does = <><Hide on={hide} /><button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button></>;
+  const was = view.taoWas[0];
+  const day = (n: number): ReactNode => {
+    const r = byN.get(n);
+    return r ? <Pct by={changeOf(r, "d1", live(r), view)} none={noChange(r, "d1")} /> : n === 0 && unit === "usd" && usd !== null && was ? <Pct by={usd / was - 1} none="" /> : null;
+  };
+  const alerts = <Safe><Side view={view} whales={whales} ns={rows.filter((r) => r.tokens > 0).map((r) => r.n)} part={b.out > 0} now={now} off={narrow && room !== "alerts"} onLook={setLook} /></Safe>;
   return (
     <div className="pf">
       <Title name="Portfolio">
-        <Hide on={hide} />
-        <button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button>
+        {narrow ? null : does}
         <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} />
       </Title>
       <div className="pf-two">
         <section className="wh-card pf-worth" aria-label="Your portfolio">
-          <WorthNow b={b} />
+          <WorthNow b={b} side={narrow ? <span className="pf-do">{does}</span> : null} />
           {drawn ? (
             <dl className="wh-nums">
               {open.of && wallets.length ? <div><dt><Term label="Open P/L">What the subnets you still hold have made or lost since you bought them, staking rewards included.</Term></dt><dd><Made m={open} of="coin" seeking={seeking} signed={signed}><Pct by={open.by} none="" /></Made></dd></div> : null}
@@ -84,17 +109,23 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
             </dl>
           ) : null}
         </section>
-        <Safe><Side view={view} whales={whales} ns={rows.filter((r) => r.tokens > 0).map((r) => r.n)} part={b.out > 0} now={now} onLook={setLook} /></Safe>
+        {narrow ? null : alerts}
       </div>
-      <section className={`wh-card wh-big pf-hold${face === "trades" ? " pf-deals" : ""}`} aria-label="Holdings and trades">
-        <Faces on={face} onPick={setFace} />
+      <div className="pf-rooms" data-went={went || undefined}>
+      {narrow ? <div className="dk-tabs" ref={bar}><Pick wide label="What it shows" value={room} options={ROOMS} onPick={go} /></div> : null}
+      <div ref={zone}>
+      {narrow ? <div hidden={room !== "alerts"}>{alerts}</div> : null}
+      <section className={`wh-card pf-hold${face === "trades" ? " pf-deals" : ""}`} aria-label="Holdings and trades" hidden={narrow && room === "alerts"}>
+        {narrow ? null : <Faces on={face} onPick={(next) => setRoom(() => next)} />}
         {face === "trades" ? <Trades b={b} first={10} onCoin={(n) => () => setLook({ n })} /> : rows.length ? (
           <>
-            <div className="pf-cols" aria-hidden="true"><span>Coin</span><span>Price</span><span>Share</span><span>Score</span><span>P/L</span><span>Staking</span><span>Worth</span></div>
-            <ul>{rows.map((r) => <Row key={r.n} r={r} price={(px(r.n) ?? 0) * rate} unit={unit} total={total} span={spec.label} money={money} signed={signed} hide={hide} seeking={seeking} onLook={setLook} />)}</ul>
+            <div className="pf-cols" aria-hidden="true"><span>Coin</span><span>Price</span><span>24H</span><span>Share</span><span>Score</span><span>P/L</span><span>Staking</span><span>Worth</span></div>
+            <ul>{rows.map((r) => <Row key={r.n} r={r} day={day(r.n)} price={(px(r.n) ?? 0) * rate} unit={unit} total={total} span={spec.label} money={money} signed={signed} hide={hide} seeking={seeking} onLook={setLook} />)}</ul>
           </>
         ) : <p className="wh-none">Nothing in this wallet yet.</p>}
       </section>
+      </div>
+      </div>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
       <Peek desk={{ view, whales }} />
     </div>
@@ -102,13 +133,14 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
 }
 
 /** `span`: said under a gain that is over the chosen range, not since it was bought. */
-function Row({ r, price, unit, total, span, money, signed, hide, seeking, onLook }: { r: Bag; price: number; unit: "usd" | "tao"; total: number; span: string; money: (x: number) => string; signed: (x: number) => string; hide: boolean; seeking: boolean; onLook: (look: Look) => void }) {
+function Row({ r, day, price, unit, total, span, money, signed, hide, seeking, onLook }: { r: Bag; day: ReactNode; price: number; unit: "usd" | "tao"; total: number; span: string; money: (x: number) => string; signed: (x: number) => string; hide: boolean; seeking: boolean; onLook: (look: Look) => void }) {
   const part = total > 0 ? r.worth / total : 0;
   const inside = (
     <>
-      <Mark row={r.row} size={40} />
+      <Mark row={r.row} size={36} />
       <span className="pf-name"><Named name={r.row?.name ?? "TAO"} tag={r.row?.tag} /><i>{hide ? "\u2022\u2022\u2022\u2022\u2022" : num(r.tokens, r.tokens < 100 ? 2 : 0)}{r.entry === null ? " tokens" : ` at ${priceWords(r.entry, unit)}`}</i></span>
       <span className="pf-px">{priceWords(price, unit)}</span>
+      <span className="pf-day">{day ? <u>24H</u> : null}{day}</span>
       <span className="pf-part"><i><u style={{ width: `${Math.max(1, part * 100)}%` }} /></i>{part > 0 && part < 0.01 ? "Under 1%" : `${Math.round(part * 100)}%`}</span>
       <span className="pf-score">{r.row?.score != null && r.row.verdict ? <ScoreChip score={r.row.score} verdict={r.row.verdict} /> : null}</span>
       <span className="pf-gain">{r.gain === null ? <i>{seeking ? "Reading" : "Entry not known"}</i> : <><b className={toneOf(signed(r.gain))}>{signed(r.gain)}</b><Pct by={r.by} none="" />{r.entry === null ? <small>{span}</small> : null}</>}</span>
@@ -127,12 +159,12 @@ function Staked({ more: { tokens, worth, owed }, n, unit, signed, hide }: { more
 }
 
 /** What happened to them lately, and the bell, which is beside the list: that one starts over when the moves come, and the bell's window stays open. */
-function Side({ view, whales, ns, part, now, onLook }: Desk & { ns: readonly number[]; /** Not all of them: a wallet wasn't read yet. */ part: boolean; now: number; onLook: (look: Look) => void }) {
+function Side({ view, whales, ns, part, now, off, onLook }: Desk & { /** Behind another list. */ off: boolean; ns: readonly number[]; /** Not all of them: a wallet wasn't read yet. */ part: boolean; now: number; onLook: (look: Look) => void }) {
   const { data } = useDesk<TrendPage>("trending");
   return (
     <div className="pf-side">
       <AlertsBell className="pf-bell" coins={part ? null : ns} name={(n) => (n ? (view.rows.find((r) => r.n === n)?.name ?? `Subnet ${n}`) : "TAO")} />
-      <Alerts page={data} view={view} whales={whales} ns={ns} now={now} onLook={onLook} />
+      <Alerts page={data} view={view} whales={whales} ns={ns} now={now} off={off} onLook={onLook} />
     </div>
   );
 }

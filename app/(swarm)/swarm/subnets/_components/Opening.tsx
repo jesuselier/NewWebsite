@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { monogram } from "@/lib/hub/bittensorScreener";
-import { forget, leave, placeOf, toPlace } from "../../_member/place";
+import { forget, holdPlace, leave, placeOf, regainPlace, toPlace } from "../../_member/place";
 import "./opening.css";
 
 /** What a tap that is not on a link says before it leaves (CandleField.tsx): the address it goes to, and the subnet's name. */
@@ -133,6 +133,17 @@ export default function Opening() {
       removeEventListener("pageshow", close);
     };
   }, [router]);
+  // the browser's own Back: inside the page, and to a page that is loaded again
+  useEffect(() => {
+    const back = () => { going.current = location.hash ? "" : location.pathname; };
+    regainPlace();
+    addEventListener("popstate", back);
+    addEventListener("pagehide", holdPlace);
+    return () => {
+      removeEventListener("popstate", back);
+      removeEventListener("pagehide", holdPlace);
+    };
+  }, []);
   // the page that was tapped is here
   useEffect(() => landed.current(), [path]);
   useLayoutEffect(() => {

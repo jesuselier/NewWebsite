@@ -436,7 +436,7 @@ test("every subnet opens on the Terminal from every page, and the keyboard and t
   assert.match(src("whales/_components/SubnetCard.tsx"), /<OpenOn n=\{n\} name=\{net\.name\} base=\{base\} onOpen=\{onOpen\} \/>/);
   assert.match(src("subnets/_components/NetTable.tsx"), /<Sheet\s+view=\{sheet\}\s+rows=\{small\}\s+look=\{look\}\s+base=\{base\}/);
   assert.match(src("hub/_components/SubnetDetail.tsx"), /<OpenOn n=\{netuid\}/);
-  assert.match(src("subnets/_views/SubnetOne.tsx"), /\{member \? <span><OpenOn n=\{view\.n\}/);
+  assert.match(src("subnets/_views/SubnetDesk.tsx"), /<OpenOn n=\{view\.n\} name=\{view\.name\} base=\{links\.subnets\} className="btn-out nd-term">/);
   // a plain link: a new tab opens on it too
   const open = src("terminal/_components/OpenOn.tsx");
   assert.match(open, /href=\{terminalBeside\(base\)\}/);

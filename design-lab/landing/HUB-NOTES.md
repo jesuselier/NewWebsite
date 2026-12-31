@@ -9539,3 +9539,40 @@ Jesus: "Just optimizations overall and design tweaks to make it look better".
 - **News:** a wallet that buys and sells one subnet back and forth is one line, "Traded 4 times by", with the total
   (`inRuns` in `lib/hub/activity.ts`). It filled the list before.
 - Small windows (1280x720): nothing in the Portfolio, Buy/Sell and Trades tiles is cut off or laid over something else.
+
+## Dec 31, 2026: one desk (every members' page outside the Terminal)
+
+Jesus: "Maybe just overhaul where the non-terminal information shows up, how it's presented for mobile, desktop & overall
+design upgrades to make it look more professional". Every page now looks like it belongs to the Terminal, and says the same
+in half the height or less.
+
+- **One set of sizes** (`_member/desk.css`, class `dk` on each page's root): titles 28 px, cards 16 px in and 16 px round,
+  card names 17 px, controls 36 px with a mouse and 44 px for a finger. The currency is one button in a phone's bar.
+- **A member's subnet page is its own** (`subnets/_views/SubnetDesk.tsx`, `one.css`): chart left, the numbers beside it, the
+  score's parts under it. On a phone it has rooms (`NetRooms.tsx`) under a switch that stays on the screen. The page anyone
+  may read (`SubnetOne.tsx`) is as it was.
+- **Portfolio:** worth, chart and results in one card, alerts beside it, holdings and trades behind one switch. On a phone
+  three rooms: holdings, trades, alerts.
+- **Whale Watch and Trending are one screen high** on a laptop; each list scrolls by itself. Between 1024 and 1279 px too.
+- **Compare** (`pair.css`): both subnets at the top, then one table for the score and two for price and size. A row has one
+  kind of bar: steps or a plain one. Under 960 px the two cards stand one thing under the other.
+- **Analytics** wears the same flat panels (`kit`), and is in the side menu of every other page.
+- **Back to a long list** (`regainPlace` in `_member/place.ts`): the subnets' rows are drawn as one scrolls, so a browser's Back
+  got no further than the first forty. Opening.tsx now goes on to where one was, as the list grows.
+
+## Dec 31, 2026: a wallet's trades, found faster
+
+Jesus: "I wonder if for the portfolio tab we can have it find your trades faster and for whale wallets / It's kinda slow in
+putting that information up".
+
+- The chain keeps no list of a wallet's trades. The member's browser closed in on each by asking what the wallet had at one
+  block and at another: some 130 questions for a month.
+- **Our server notes who did something in which block** (`lib/hub/deeds.ts`, `sources-deeds.ts`) while it reads the blocks
+  for the subnets' trades: four bytes of the wallet and the block's place in the day. The same file for everybody, 70 KB a day.
+- The browser takes the days its wallet changed in, looks for the wallet by itself (`_member/deedNotes.ts`) and asks the chain
+  about those very blocks. **No address goes to our server**, and what a block did to the wallet still comes from the chain.
+- For the wallets on Whale Watch the server keeps what each block did, too. They are handed out in sixteen lots.
+- What the notes don't have is looked for as before (`hintLooks`, `openDays` in `lib/hub/walletBook.ts`). Accounts with more
+  than 60 blocks in four hours are left out: machines.
+- **After going live the notes fill from the newest day back**, with what is left of each turn of the clock. The archive node
+  gives some 40 answers a second for long and says no after that, so a part of 100 blocks takes 3.5 s or more.

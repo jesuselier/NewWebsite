@@ -16,7 +16,7 @@ import SiteFoot from "../../_member/SiteFoot";
 // come after it (lib/hub/sources-desk.ts).
 export default function Whales({ links }: { links: HubLinks }) {
   return (
-    <div className="gam sn wh">
+    <div className="gam sn wh dk whp">
       <DeskFirst page="whales" />
       <GammaBarTop links={links} live here="whales" />
       <main>

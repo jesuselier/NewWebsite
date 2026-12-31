@@ -29,7 +29,7 @@ export type Side = {
   score: ScoreCard | null;
 };
 const UNITS = [
-  { key: "usd", label: "Dollars" },
+  { key: "usd", label: "USD" },
   { key: "tao", label: "TAO" },
 ] as const;
 
@@ -47,20 +47,21 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
   return (
     <>
       <div className="vs-top">
+        <a className="vs-back" href={base} aria-label="All subnets" />
         <h1>
           {a.name} <i>vs</i> {b.name}
         </h1>
-        {taoUsd !== null ? <Pick label="Prices in" value={unit} options={UNITS} onPick={setUnit} /> : null}
+        {taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
       </div>
       <div className="vs-two">
         {([["a", a, b], ["b", b, a]] as const).map(([c, x, other]) => (
           <article key={c}>
             <header>
-              <Logo netuid={x.n} name={x.name} logo={x.logo} size={48} eager />
-              <div>
-                <h2>{x.name}</h2>
-                <p>Subnet {x.n}{x.tag ? <small>{x.tag}</small> : null}</p>
-              </div>
+              <a href={`${base}/${x.slug}`}>
+                <Logo netuid={x.n} name={x.name} logo={x.logo} size={40} eager />
+                <span><h2>{x.name}</h2><i>SN{x.n}{x.tag ? ` ${x.tag}` : null}</i></span>
+              </a>
+              <Finder base={base} keep={{ n: other.n, name: other.name, side: c === "a" ? "b" : "a" }} label="Change" />
             </header>
             <PriceNow netuid={x.n} server={x.server} opens={x.opens} />
             {x.score ? (
@@ -75,39 +76,39 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
             <div className="vs-shape">
               <Shape shape={x.shape[unit]} label={`${x.name}, 30 days of candles`} />
             </div>
-            {x.line ? <p className={x.own ? "vs-line" : "vs-line theirs"}>{x.own ? x.line : <>&ldquo;{x.line}&rdquo;</>}</p> : null}
-            <div className="vs-go">
-              <a className="btn-out" href={`${base}/${x.slug}`}>See its page</a>
-              <Finder base={base} keep={{ n: other.n, name: other.name, side: c === "a" ? "b" : "a" }} label="Change" />
-            </div>
+            {x.line ? <p className="vs-line">{x.own ? x.line : <>&ldquo;{x.line}&rdquo;</>}</p> : null}
           </article>
         ))}
       </div>
-      {groups.map((g) =>
-        g.rows.length ? (
-          <section key={g.title} className="vs-g" aria-label={g.title}>
-            <h2>{g.title}</h2>
-            <table>
-              <thead className="sr-only">
-                <tr><th scope="col">{a.name}</th><th scope="col">What</th><th scope="col">{b.name}</th></tr>
-              </thead>
-              <tbody>
-                {g.rows.map((r) => {
-                  const [pa, pb] = barsOf(r.a?.x ?? null, r.b?.x ?? null);
-                  const won = aheadOf(r, say);
-                  return (
-                    <tr key={r.label}>
-                      <Answer c="a" cell={r.a} part={pa} won={won} signed={r.signed} hot={r.hot} say={say} />
-                      <th scope="row">{r.note ? <Term label={r.label}>{r.note}</Term> : r.label}</th>
-                      <Answer c="b" cell={r.b} part={pb} won={won} signed={r.signed} hot={r.hot} say={say} />
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </section>
-        ) : null,
-      )}
+      <div className="vs-all">
+        {groups.map((g) =>
+          g.rows.length ? (
+            <section key={g.title} className="vs-g" aria-label={g.title}>
+              <h2>{g.title}</h2>
+              <table>
+                <thead className="sr-only">
+                  <tr><th scope="col">{a.name}</th><th scope="col">What</th><th scope="col">{b.name}</th></tr>
+                </thead>
+                <tbody>
+                  {g.rows.map((r) => {
+                    // a row has one kind of bar: five steps, or the length
+                    const steps = r.a?.level !== undefined || r.b?.level !== undefined;
+                    const [pa, pb] = steps ? [null, null] : barsOf(r.a?.x ?? null, r.b?.x ?? null);
+                    const won = aheadOf(r, say);
+                    return (
+                      <tr key={r.label}>
+                        <Answer c="a" cell={r.a} part={pa} won={won} signed={r.signed} hot={r.hot} say={say} />
+                        <th scope="row">{r.note ? <Term label={r.label}>{r.note}</Term> : r.label}</th>
+                        <Answer c="b" cell={r.b} part={pb} won={won} signed={r.signed} hot={r.hot} say={say} />
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          ) : null,
+        )}
+      </div>
     </>
   );
 }
