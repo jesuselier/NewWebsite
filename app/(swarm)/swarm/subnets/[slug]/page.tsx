@@ -19,7 +19,7 @@ export const maxDuration = 60;
 
 type Props = { params: Promise<{ slug: string }> };
 
-const IMAGE = { url: "/brand/swarm/social/swarm-subnets-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Bittensor subnets: prices, real charts and what each one does" };
+const IMAGE = { url: "/brand/swarm/social/swarm-subnets-share-1200x630.png?v=3", width: 1200, height: 630, type: "image/png", alt: "Bittensor subnets: prices, real charts and what each one does" };
 
 export function generateStaticParams(): { slug: string }[] {
   return [];

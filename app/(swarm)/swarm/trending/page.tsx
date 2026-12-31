@@ -8,7 +8,7 @@ export const revalidate = 86400;
 
 const TITLE = "Trending Bittensor Subnets and New Subnets | Swarm";
 const DESCRIPTION = "See which Bittensor subnets moved over 5% in an hour, up or down, and every new subnet as it registers, with its price, market cap and candles.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-trending-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Trending Bittensor subnets, and the new ones" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-trending-share-1200x630.png?v=3", width: 1200, height: 630, type: "image/png", alt: "Trending Bittensor subnets, and the new ones" };
 
 export const metadata: Metadata = {
   title: TITLE,

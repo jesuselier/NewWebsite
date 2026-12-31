@@ -9,7 +9,7 @@ export const revalidate = 86400;
 
 const TITLE = "Bittensor Trading Terminal: Build Your Own Screen | Swarm";
 const DESCRIPTION = "Put the Bittensor charts, subnets and numbers you follow on one screen: candlesticks, a watchlist, trades, the teams' news and what your wallet is worth.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-terminal-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Bittensor terminal: build your own trading screen" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-terminal-share-1200x630.png?v=3", width: 1200, height: 630, type: "image/png", alt: "Bittensor terminal: build your own trading screen" };
 
 export const metadata: Metadata = {
   title: TITLE,

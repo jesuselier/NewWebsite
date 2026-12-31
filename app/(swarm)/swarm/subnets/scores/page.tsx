@@ -10,7 +10,7 @@ export const revalidate = 86400;
 
 const TITLE = "Bittensor Subnet Scores: Trade or Hold? Revenue, Inflation and Risk | Swarm";
 const DESCRIPTION = "Every Bittensor subnet scored out of 100 on revenue, 90-day price, inflation, locked team tokens, big wallets, token inflows and removal risk, side by side. For Swarm members.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-scores-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Trade or Hold? Every Bittensor subnet scored out of 100" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-scores-share-1200x630.png?v=3", width: 1200, height: 630, type: "image/png", alt: "Trade or Hold? Every Bittensor subnet scored out of 100" };
 
 export const metadata: Metadata = {
   title: TITLE,

@@ -13,8 +13,8 @@ for (const [card, at] of Object.entries(PAGES)) {
     const page = read(`app/(swarm)/swarm/${at}/page.tsx`);
     const image = page.match(/const OG_IMAGE = \{[\s\S]*?\};/)[0];
     const url = image.match(/url: "([^"]+)"/)[1];
-    // ?v=2: a network that kept the picture before fetches the new one
-    assert.equal(url, `/brand/swarm/social/swarm-${card}-share-1200x630.png?v=2`);
+    // ?v=3: a network that kept the picture before fetches the new one
+    assert.equal(url, `/brand/swarm/social/swarm-${card}-share-1200x630.png?v=3`);
     const file = new URL(`../public${url.split("?")[0]}`, import.meta.url);
     assert.ok(existsSync(file), "the card is committed");
     const png = readFileSync(file);
