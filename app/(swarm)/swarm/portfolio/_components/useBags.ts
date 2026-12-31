@@ -52,20 +52,20 @@ export function wordsOf(unit: Unit, hide: boolean) {
 
 /** What is needed of a page: the prices, and each subnet's name, mark and score. */
 export type BagView = Pick<TermView, "at" | "taoUsd"> & { rows: readonly Pick<TermRow, "n" | "name" | "logo" | "tag" | "px" | "score" | "verdict">[]; };
-type Whose = { wallets: readonly string[]; own: readonly Holding[]; hide: boolean; range: BagRange; onRange: (next: BagRange) => void; /** Somebody else's: its subnets alone, and the crumbs of a big wallet at today's price. */ theirs?: boolean };
+type Whose = { wallets: readonly string[]; own: readonly Holding[]; hide: boolean; range: BagRange; onRange: (next: BagRange) => void; /** Somebody else's: its subnets alone, and the crumbs of a big wallet at today's price. */ theirs?: boolean; /** Nothing from before the range (past.ts). */ shallow?: boolean };
 
 /** What the member holds, now and over a range, with every trade and what it made: the page's (Portfolio.tsx) and the Terminal's (Tiles.tsx). */
 export function useBags(view: TermView, codes: TapeCodes) {
   return useWorth(view, codes, { wallets: useWallets(), own: useOwn(), hide: useHidden(), range: useRange(), onRange: putRange });
 }
 /** Anybody's wallet the same way (Jesus, Dec 30, 2026: "pull it up like their portfolio"), its TAO apart: whale watch is about subnets. Nothing of it is kept in the browser (past.ts). */
-export function useTheirBags(view: BagView, codes: TapeCodes, w: string, range: BagRange, onRange: (next: BagRange) => void) {
+export function useTheirBags(view: BagView, codes: TapeCodes, w: string, range: BagRange, onRange: (next: BagRange) => void, shallow = false) {
   const wallets = useMemo(() => [w], [w]);
-  return useWorth(view, codes, { wallets, own: NO_OWN, hide: false, range, onRange, theirs: true });
+  return useWorth(view, codes, { wallets, own: NO_OWN, hide: false, range, onRange, theirs: true, shallow });
 }
 const NO_OWN: readonly Holding[] = [];
 
-function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, onRange, theirs = false }: Whose) {
+function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, onRange, theirs = false, shallow = false }: Whose) {
   const { live, usd, unit, at: priced } = useNows(view);
   const { now: heldNow, failed: lost } = useHeldNow(wallets);
   const spec = BAG_RANGES.find((r) => r.key === range)!;
@@ -73,7 +73,7 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
   /** A token's price now, in TAO; and about, for telling a trade from dust: the page's own, that stands still. */
   const px = (n: number): number | null => (n === 0 ? 1 : byN.has(n) ? live(byN.get(n)!).px : null);
   const about = useMemo(() => (n: number) => (n === 0 ? 1 : (byN.get(n)?.px ?? 0)), [byN]);
-  const past = usePast(wallets, heldNow, spec.span / DAY, about, codes);
+  const past = usePast(wallets, heldNow, spec.span / DAY, about, codes, shallow);
   const { books } = past;
 
   // a minute's steps: the prices come every few seconds, and the past does not change with them

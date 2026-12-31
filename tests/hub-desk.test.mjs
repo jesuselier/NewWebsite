@@ -45,7 +45,7 @@ test("a new member's page: why, the three steps, one field, an example, and the 
   assert.match(hi, /kind \?\? "whale"\) === "whale" && !whales\.who\[x\.w\]\?\.name/);
   assert.match(hi, /A real whale&rsquo;s wallet/);
   // it looks like the page: the Portfolio's own line over a week, of a wallet that traded in it (Jesus, Dec 30, 2026: "What you'll see looks off")
-  assert.match(hi, /<WorthNow b=\{useTheirBags\(bags, codes, w, "7d", stay\)\} about=\{about\} \/>/);
+  assert.match(hi, /<WorthNow b=\{useTheirBags\(bags, codes, w, "7d", stay, true\)\} about=\{about\} \/>/);
   assert.match(hi, /\[1, -1\]\.every\(\(way\) => week\.some/);
   assert.match(hi, /changeOf\(row, "d7", live\(row\), view\)/, "its subnets over the same week");
   assert.ok(!/fetch\(|\/api\//.test(hi), "an address never leaves the browser for our server");

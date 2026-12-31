@@ -12,6 +12,8 @@ const FRESH_MS = 60_000;
 const NEAR = 7;
 /** That day, as the answers say it; a kept answer says it as it was then, so the earliest counts. */
 let since = Infinity;
+/** 0 until an answer said it. */
+export const notedSince = (): number => (since < Infinity ? since : 0);
 
 const ask = (day: number): Promise<Uint8Array | null> =>
   fetch(`/swarm/api/hub/deeds/${day}`, { signal: AbortSignal.timeout(WAIT_MS) }).then(async (r) => {

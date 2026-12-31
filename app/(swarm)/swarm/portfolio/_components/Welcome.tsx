@@ -126,7 +126,7 @@ function Shown({ x, view, whales, onLook }: { x: Whale; view: TermView; whales: 
 
 const stay = () => undefined;
 function Line({ w, bags, codes, about }: { w: string; bags: BagView; codes: TapeCodes; about: number }) {
-  return <WorthNow b={useTheirBags(bags, codes, w, "7d", stay)} about={about} />;
+  return <WorthNow b={useTheirBags(bags, codes, w, "7d", stay, true)} about={about} />;
 }
 
 const NONE: readonly string[] = [];

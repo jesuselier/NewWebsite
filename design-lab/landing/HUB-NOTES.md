@@ -9695,3 +9695,5 @@ Measured with a processor four times slower than a fast phone's.
 - The Terminal measures its tiles' places only where tiles can slide: not on a phone.
 - The first visit (Portfolio without a wallet) is in the page's own text: honeycomb, heading and field stand before any code has run (`Welcome early`), and the subnets fly in once their numbers are there. It was an empty page with the footer at the top for a second.
 - An answer with a day's notes says how far back there are any (`X-Since`), and only the past seven days are asked for without knowing it: a visit asked for all ninety, and some 75 were not noted yet.
+- Of a wallet's past only the days it did something on are fetched. Going back from a week to 30 and 90 days, every day in between was asked for, 200 KB each. Now one look at the end of each day (or week, past 24 days: `daysIn` in walletBook.ts) says on which days anything happened. The looks are at a day's last block, so that one day's change is one day's notes.
+- The example on the first visit reads its week and nothing before it (`shallow` in past.ts): 394 questions to the archive and not 1,282, which left little for the visitor's own wallet.

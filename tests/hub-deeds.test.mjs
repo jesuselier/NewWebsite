@@ -110,13 +110,22 @@ test("where the notes lead from one known block to the next, both sides of each 
   // two in a row share the block between them
   assert.deepEqual(W.toldLooks([[1, 5, 10], [100, 7, 10]], 0, new Map([[50, { f: 0, x: 1, m: [] }], [51, { f: 0, x: 1, m: [] }]])), [[49, 5, 10], [50, 6, 10], [51, 7, 10]]);
   // the days whose notes are of use: those with something in them that is not known to its block
-  assert.deepEqual(W.openDays(line, 1_000, 7_200), [1, 0]);
+  assert.deepEqual(W.openDays([[1_000, 5, 10], [8_000, 6, 7]], 1_000, 7_200), [1, 0]);
   assert.deepEqual(W.openDays([[1_000, 5, 1], [30_000, 5, 1], [30_100, 6, 1]], 1_000, 7_200), [4]);
+  // a longer stretch says nothing about which day: a look at the end of each of its days does, or of each of its weeks first
+  const far = [[7_199, 5, 1], [35_999, 6, 1], [40_000, 6, 1]];
+  assert.deepEqual(W.openDays(far, 0, 7_200), []);
+  assert.deepEqual(W.daysIn(far, 0, 0, 7_200), [14_399, 21_599, 28_799]);
+  assert.deepEqual(W.daysIn(far, 0, 14_400, 7_200), [21_599, 28_799], "not before the notes begin");
+  assert.deepEqual(W.daysIn([[7_199, 5, 1], [14_399, 6, 1], [35_999, 6, 1]], 0, 0, 7_200), [], "a day long, or nothing happened in it");
+  assert.deepEqual(W.daysIn([[7_199, 5, 1], [7_199 + 60 * 7_200, 6, 1]], 0, 0, 7_200).length, 8);
+  // from the end of one day to the end of the next is one day's notes, not two
+  assert.deepEqual(W.openDays([[7_199, 5, 1], [14_399, 6, 1]], 0, 7_200), [1]);
   // a stretch somebody may still say something of is left alone
   assert.deepEqual(W.nextLooks(line, 1_000, true, new Set(), () => true), []);
   // a range starts at its own block, at every day since the notes begin, and before those as ever
-  assert.deepEqual(W.gridOf([[30_000, 5, 1]], 5_000, 10_000, 7_200), [5_000, 8_192, 14_400, 21_600, 28_800]);
-  assert.deepEqual(W.gridOf([[30_000, 5, 1]], 15_000, 10_000, 7_200), [15_000, 21_600, 28_800]);
+  assert.deepEqual(W.gridOf([[30_000, 5, 1]], 5_000, 10_000, 7_200), [5_000, 8_192, 9_999, 14_399, 21_599, 28_799]);
+  assert.deepEqual(W.gridOf([[30_000, 5, 1]], 15_000, 10_000, 7_200), [15_000, 21_599, 28_799]);
 });
 
 test("no address is ever sent for the notes, nor a part of one: a day is all that is asked", () => {
@@ -131,6 +140,9 @@ test("no address is ever sent for the notes, nor a part of one: a day is all tha
   assert.ok(read("lib/hub/sources-deeds.ts").startsWith('import "server-only";'));
   // an answer says how far back there are any: a first visit asked for 75 days that weren't noted yet (Dec 31, 2026)
   assert.match(route, /const since = notedSince\(\);\s*const head = since === null \? HEAD : \{ \.\.\.HEAD, "X-Since": String\(since\) \};/);
+  // the first visit's example needs its week and nothing before it: it used up the visitor's own allowance at the archive
+  assert.match(past, /for \(const days of !deep \? \[want\.days\] : want\.shallow \? \[\] : \[want\.days, /);
+  assert.match(past, /const marks = began \? daysIn\(line, from, noted, DEED_DAY\) : \[\.\.\.gridOf\(line, from, noted, DEED_DAY\),/);
   assert.match(src, /const got = day > today - NEAR \? ask\(day\) : dayNotes\(today, newest\)\.then\(\(\) => \(since < Infinity && day < since \? null : ask\(day\)\)\);/);
 });
 

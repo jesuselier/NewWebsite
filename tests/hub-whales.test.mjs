@@ -326,5 +326,5 @@ test("somebody else's wallet leaves nothing in the browser, and what is kept of 
   assert.match(past, /const mine = myWallets\(\);\n\s*if \(\[\.\.\.wants\.values\(\)\]\.some\(\(x\) => x\.wallets\.some\(\(w\) => mine\.includes\(w\)\)\)\) keep\(BOOK_KEY, Object\.fromEntries\(\[\.\.\.reading\]\.filter\(\(\[w\]\) => mine\.includes\(w\)\)/);
   // its range is its own, and its amounts are never the ones the member hid
   const bags = read("app/(swarm)/swarm/portfolio/_components/useBags.ts");
-  assert.match(bags, /return useWorth\(view, codes, \{ wallets, own: NO_OWN, hide: false, range, onRange, theirs: true \}\);/);
+  assert.match(bags, /return useWorth\(view, codes, \{ wallets, own: NO_OWN, hide: false, range, onRange, theirs: true, shallow \}\);/);
 });
