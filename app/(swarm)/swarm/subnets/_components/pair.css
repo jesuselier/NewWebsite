@@ -85,7 +85,7 @@
 @media (max-width: 767px) {
   .vs-top h1 { font-size: 20px; }
   .vs-two .pn-sub { flex-direction: column; }
-  .vs-score { gap: 12px; } .vs-score .rg { --s: 64px; } .vs-score strong { font-size: 15px; } .vs-score > p > span { font-size: 13px; } .vs-score > p > span .ah { display: none; }
+  .vs-score { gap: 8px; } .vs-score .rg { --s: 56px; } .vs-score .rg b { font-size: 20px; } .vs-score strong { font-size: 15px; } .vs-score > p > span { font-size: 13px; white-space: normal; text-wrap: balance; } .vs-score > p > span .ah { display: none; }
   .vs-g tbody tr { grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); gap: 0 12px; min-height: 64px; }
   .vs-g th { font-size: 13px; }
 }

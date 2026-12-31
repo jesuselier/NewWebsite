@@ -169,8 +169,8 @@ export function coinScore(l: Line, supply: Supply | null, against: Against | nul
 export const SIGNS = [
   { key: "btc", label: "Bitcoin trend", rule: "Its price next to its 50-day and 200-day averages. Over both is on, over one is half on." },
   { key: "wide", label: "Coins going up", rule: "How many coins stand over their own 50-day average. On from 60%, off under 40%." },
-  { key: "alts", label: "Altcoins vs Bitcoin", rule: "How many coins did better than Bitcoin over the past 90 days. On from 60%, off under 40%." },
-  { key: "eth", label: "Ethereum vs Bitcoin", rule: "Ethereum\u2019s past 30 days next to Bitcoin\u2019s. On when it is over 2% ahead, off when it is over 2% behind." },
+  { key: "alts", label: "Altcoins vs BTC", rule: "How many coins did better than Bitcoin over the past 90 days. On from 60%, off under 40%." },
+  { key: "eth", label: "ETH vs BTC", rule: "Ethereum\u2019s past 30 days next to Bitcoin\u2019s. On when it is over 2% ahead, off when it is over 2% behind." },
   { key: "stocks", label: "Stock market", rule: "An index of 100 large US companies (XYZ100), next to its own 50-day and 200-day averages." },
   { key: "gold", label: "Stocks vs gold", rule: "The past 30 days of those stocks next to gold\u2019s, where money goes to be safe. On when stocks are over 2% ahead, off when gold is." },
 ] as const;

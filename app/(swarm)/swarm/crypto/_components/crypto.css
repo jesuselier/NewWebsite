@@ -84,8 +84,6 @@
 @media (max-width: 1023px) {
   .cyp .cy-mood { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
-/* the longest names of the signs don't fit six in a row beside the narrow side menu */
-@media (min-width: 1024px) and (max-width: 1139px) { .cy-signs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; } }
 /* a coin is two lines and its month where all of it doesn't fit in one */
 @media (max-width: 879px) {
   .cy-signs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
