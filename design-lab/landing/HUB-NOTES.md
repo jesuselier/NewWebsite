@@ -9492,3 +9492,29 @@ Jesus picked eight ideas for the pages outside the Terminal, with two changes of
 - **A menu at the side** of every members' page from 1,024 px (`_member/MemberNav.tsx`, `nav.css`), one name for each page, and small titles (`_member/Title.tsx`), so the first rows come sooner.
 - **A member with no wallet** sees why to add one, three steps, one field and a real whale's wallet as an example (`portfolio/_components/Welcome.tsx`). "Skip to the Terminal" makes joinswarm.ai open there from then on: a cookie of ours that says only that, `swarm_home`, read in `proxy.ts`. Adding a wallet takes it back to the Portfolio.
 - **Trending** leaves thinly traded subnets out until the Thin markets switch is on.
+
+## Dec 31, 2026: the example beside "Add your wallet" is the page itself
+
+Jesus: "What you'll see looks off". It was a list with a gap under it, next to words about buys and sells on a chart. Now
+the Portfolio's own engine draws it (WorthNow, a week): the biggest wallet of nobody known that both bought and sold in
+the past 7 days, its line with its marks, and the three subnets it holds the most of over the same week. The line takes
+the height the other card leaves. The browser reads that wallet's week from the public node while the card is open, as
+whale watch does; it stops when the member's own wallet is in.
+
+## Dec 31, 2026: the phone, more to the touch
+
+Jesus: "Audit the entire website on mobile and let's find optimizations to make user experience better and more clicky on
+mobile". Every page was measured at phone sizes: what a finger can hit, what answers it, what each change of page costs.
+
+- **Between a member's own pages nothing is loaded anew** (`subnets/_components/Opening.tsx`). Every tab was a whole page,
+  read and run once more. Now the page changes inside, asked for as the finger lands. Links to a subnet's page, to a place
+  on a page and to the pages anyone may read are loaded as before, and so is everything for a visitor.
+- The Terminal's Analytics needs a script before its first drawing, and a browser runs one only in a page it loads:
+  `terminal/_components/DeskStart.tsx` runs it for those who come by a tab.
+- **The open tab, tapped again, goes to the top**; at the top it asks for newer numbers. A tab whose page takes its time
+  breathes until it is there.
+- **Everything that can be tapped answers under the finger** (`app/(swarm)/press.css`, and a line each in the funnel's and
+  the pitch page's css). About half of it did nothing until the tap was over. No phone shakes: iPhones do not let a page.
+- Larger to hit: the logo's mark, the subnet's name on the Terminal, the words that explain themselves on Crypto.
+- The Terminal's chart takes the height a phone leaves over its tabs. The sort menu on Subnets no longer makes an iPhone
+  zoom in (its letters were under 16 px). A trending row opens its chart without a new page.

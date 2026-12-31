@@ -27,7 +27,7 @@
 .af-ppl i { width: 20px; height: 24px; background: var(--up); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 @media (max-width: 1023px) { .af-ex { grid-template-columns: minmax(0, 1fr); gap: 8px; } .af-ex li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .af-ppl { grid-column: 1 / -1; } .af-ex span { margin-top: 12px; } .af-ex b { margin-top: 12px; } }
 @media (max-width: 767px) {
-  .af-get { margin-top: 0; padding: 32px 16px 16px; }
+  .af-get { margin-top: 16px; padding: 32px 16px 16px; }
   .af-link { flex-direction: column; gap: 0; padding: 8px; border-radius: 16px; }
   .af-url { flex: none; justify-content: center; width: 100%; padding: 0 8px; }
   .af-url input { flex: 0 1 128px; }

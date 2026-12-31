@@ -7,6 +7,7 @@ import { SHOWN_COOKIE } from "@/lib/member/session";
 import Opening from "./swarm/subnets/_components/Opening";
 import "../../public/brand/swarm/swarm-tokens.css";
 import "./swarm.css";
+import "./press.css";
 
 // Root layout for Swarm's Next.js pages (today the data hub, served at joinswarm.ai/). The pitch, legal and 404 pages
 // stay static files in public/swarm-site and never use this layout; the main site keeps app/(site)/layout.tsx.
@@ -47,7 +48,7 @@ export default function SwarmLayout({ children }: Readonly<{ children: React.Rea
   for (const name of FONTS) preload(`/swarm-site/fonts/${name}`, { as: "font", type: "font/woff2", crossOrigin: "" });
   return (
     // The head scripts add data-bf, data-js and data-in to <html> before React hydrates; React never renders them.
-    <html lang="en" data-bf-ssr={renderedSaleState()} suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" data-bf-ssr={renderedSaleState()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: clockScript() }} />
         {/* signed in with Whop (lib/member/session.ts SHOWN_COOKIE): the locks and Join Swarm go before the first paint.

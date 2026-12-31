@@ -147,7 +147,7 @@ test("a page asks for its numbers before its code has loaded, once, and again so
   assert.match(desk, /soon = old \? soon - 1 : 2;\s*due = Date\.now\(\) \+ \(old && soon >= 0 \? SOON_MS : EVERY_MS\);/);
   // a chart's room is kept while its prices are read, so nothing under it moves
   assert.match(read(`${W}terminal/_components/Tiles.tsx`), /<p className="tm-note tm-soon">Reading the prices<\/p>/);
-  assert.match(read(`${W}terminal/_components/terminal.css`), /\.tm-soon \{ min-height: 582px; \}[\s\S]*\.tm-soon \{ min-height: 444px; \}/);
+  assert.match(read(`${W}terminal/_components/terminal.css`), /\.tm-soon \{ min-height: 582px; \}[\s\S]*\.tmv \{ --plot: clamp\(288px, [^;]+, 480px\); \}\s*\.tm-soon \{ min-height: calc\(156px \+ var\(--plot\)\); \}\s*\.tm-body \.cc-box \{ grid-template: "plot y" var\(--plot\) /);
 });
 
 test("the Terminal's first script asks at once for what its open screen reads, and for nothing else; each answer is taken once", async () => {

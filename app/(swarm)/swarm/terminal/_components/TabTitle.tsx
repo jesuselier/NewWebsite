@@ -27,7 +27,8 @@ export default function TabTitle({ view, row }: { view: TermView; row: TermRow |
   // gone, the page's own name is back, unless another page has said its name by now (Analytics, the Terminal's other side)
   const said = useRef("");
   useEffect(() => {
-    const was = document.title;
+    // come by a tab, the page has no name yet
+    const was = document.title || OWN;
     return () => {
       if (document.title === said.current) document.title = was;
     };

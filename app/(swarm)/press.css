@@ -1,0 +1,15 @@
+/* Under a finger everything that can be tapped answers at once, on every Swarm page (Jesus, Dec 31, 2026: "more clicky on
+   mobile"): it dims, and what looks like a button gives a little, as a key does. Half of them did nothing until the tap was
+   over. A mouse has its own looks (hover), so only for fingers. */
+@media (pointer: coarse) {
+  .swarm :is(a, button, summary) { -webkit-tap-highlight-color: transparent; }
+  .swarm :is(a, button, summary):active:not(:disabled) { opacity: .55; }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  .swarm :is(.sn-pick button, .tm-side a, .btn-out, .btn, .cta-btn, .fd-btn, .tb-menu, .mw-x, .wh-star, .wh-sw, .nb-sort button, .nb-cmp, .gl-chips button, .pf-go, .hi-paste, .af-copy, .mp-go, .fp-sign, .ga-join, .tm-unit, .fr-on, .lk a, .ftr-soc a, .xch-a, .tm-tools button):active:not(:disabled) { scale: .94; }
+  .swarm .tb a:active::before { scale: .86; }
+  .swarm .tb a::before { transition: scale .16s ease; }
+  /* a page that takes its time: its tab breathes until it is there (Opening.tsx) */
+  .swarm .tb a[data-going]::before { animation: going .7s .35s ease-in-out infinite alternate; }
+  @keyframes going { to { opacity: .4; } }
+}

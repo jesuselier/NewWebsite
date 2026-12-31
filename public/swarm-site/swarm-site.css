@@ -8,3 +8,6 @@
 .sv-close:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 3px; }
 .sv-frame { aspect-ratio: 16 / 9; border-radius: var(--swarm-radius-md); overflow: hidden; background: var(--swarm-surface); border: 1px solid var(--swarm-line); }
 .sv-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+
+/* under a finger everything that can be tapped answers at once (the hub's press.css) */
+@media (pointer: coarse) { :is(a, button, summary) { -webkit-tap-highlight-color: transparent; } :is(a, button, summary):active { opacity: .55; } }

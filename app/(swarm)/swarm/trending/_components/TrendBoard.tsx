@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
 import { THIN } from "@/lib/hub/holdScore";
 import { lowVolume } from "@/lib/hub/marketDay";
 import type { TrendDeskPage, TrendRow } from "@/lib/hub/trendPage";
@@ -38,7 +39,10 @@ export default function TrendBoard({ page, base, terminal }: { page: TrendDeskPa
   const [look, setLook] = useState<Look | null>(null);
   const unit = useUnit(page.taoUsd !== null);
   const narrow = useNarrow();
-  const go = (n: number) => (openOn(n) ? location.assign(terminal) : setLook({ n }));
+  const router = useRouter();
+  // every row leads there: its page is here before the tap
+  useEffect(() => router.prefetch(terminal), [router, terminal]);
+  const go = (n: number) => (openOn(n) ? router.push(terminal) : setLook({ n }));
   const view = useMemo((): NetView => ({
     ...pagePrices(page),
     nets: Object.fromEntries(page.rows.map((r) => [r.n, { name: r.name, slug: r.slug, logo: r.logo, tag: r.tag }])),
