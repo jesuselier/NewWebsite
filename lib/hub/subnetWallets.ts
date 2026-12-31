@@ -59,8 +59,9 @@ export function kindOf(wallet: string, team: SubnetTeam, profile: Profile | unde
 }
 
 /** A whale that could sell all it holds today (Jesus, Dec 30, 2026: "it should be the biggest wallet that isn't identified as
- * team or algod for example if he has most of his alpha locked / just 0% locked wallets that are whales"). */
-export const couldSell = (wallet: string, kind: WalletKind, total: number, locked: number): boolean => (kind === "whale" || kind === "miner") && !KNOWN[wallet] && locked < total * 0.005;
+ * team or algod for example if he has most of his alpha locked / just 0% locked wallets that are whales"). A likely team
+ * counts: nobody has confirmed it, and our guess must not make a subnet look safer (Dec 31, 2026). */
+export const couldSell = (wallet: string, kind: WalletKind, total: number, locked: number): boolean => (kind === "whale" || kind === "miner" || kind === "likely") && !KNOWN[wallet] && locked < total * 0.005;
 
 type Held = { wallet: string; total: number; locked: number; endless: boolean };
 
@@ -145,18 +146,19 @@ export function walletRows(wallets: readonly BigWallet[], held: number, pool: Po
 
 /** One of a subnet's ten biggest wallets, one by one; amounts in tokens. */
 export type TopWallet = { w: string; kind: WalletKind; of: number | null; /** The name on its public profile. */ name: string | null; total: number; locked: number };
-export type TopRow = { w: string; kind: WalletKind; who: string; /** The subnet they work with, in words. */ note?: string; /** Tokens, their part of all, the locked part of its own. */ total: number; share: number; locked: number; /** The price if it sold what is not locked. */ fall: number; tone: Tone | null };
+export type TopRow = { w: string; kind: WalletKind; who: string; /** The subnet they work with, or how many wallets trade as one with it, in words. */ note?: string; /** Tokens, their part of all, the locked part of its own. */ total: number; share: number; locked: number; /** The price if it sold what is not locked. */ fall: number; tone: Tone | null };
 
 /** What the members' own route answers with: one subnet's ten, and its token's price in TAO. */
 export type TopTen = { n: number; rows: TopRow[]; price: number };
 
 /** The ten biggest as a page shows them (Jesus, Dec 28, 2026: "I should be able to see top 10 wallets by clicking on it"). */
-export function topRows(top: readonly TopWallet[], held: number, pool: Pool, nameOf: (netuid: number) => string | null, own: string): TopRow[] {
+export function topRows(top: readonly TopWallet[], held: number, pool: Pool, nameOf: (netuid: number) => string | null, own: string, /** Said of a whale nobody has named. */ noteOf?: (w: string) => string | undefined): TopRow[] {
   return top.map((t) => {
     const { fall } = sale(pool, Math.max(0, t.total - t.locked));
     const other = t.of === null ? null : nameOf(t.of);
     const said = saidOf(t.kind, t.w, nameOf);
     const who = t.kind === "team" ? `${own} team` : t.kind === "likely" ? `Likely ${own} team` : t.kind === "peer" ? (other ? `${other} team` : "Another subnet team") : (said.name ?? t.name ?? KIND_WORDS[t.kind]);
-    return { w: t.w, kind: t.kind, who, ...(said.note ? { note: said.note } : {}), total: t.total, share: held > 0 ? t.total / held : 0, locked: t.total > 0 ? Math.min(1, t.locked / t.total) : 0, fall, tone: t.kind === "chain" ? null : fallTone(fall) };
+    const note = said.note ?? (t.kind === "whale" && !said.name ? noteOf?.(t.w) : undefined);
+    return { w: t.w, kind: t.kind, who, ...(note ? { note } : {}), total: t.total, share: held > 0 ? t.total / held : 0, locked: t.total > 0 ? Math.min(1, t.locked / t.total) : 0, fall, tone: t.kind === "chain" ? null : fallTone(fall) };
   });
 }

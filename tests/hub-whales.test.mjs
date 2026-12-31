@@ -7,6 +7,7 @@ import { gunzipSync } from "node:zlib";
 import { addressFrom, rawFrom } from "../lib/hub/ss58.ts";
 import { addressStart, bytesOfHex, mergeTrades, rawOfAddress, tapeFlow, actOf, tradesOf } from "../lib/hub/tape.ts";
 import { topRows, walletRows } from "../lib/hub/subnetWallets.ts";
+import { groupSizes, linksOf, oneOf } from "../lib/hub/walletLinks.ts";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "../lib/hub/whaleNames.ts";
 import * as W from "../lib/hub/whales.ts";
 
@@ -327,4 +328,50 @@ test("somebody else's wallet leaves nothing in the browser, and what is kept of 
   // its range is its own, and its amounts are never the ones the member hid
   const bags = read("app/(swarm)/swarm/portfolio/_components/useBags.ts");
   assert.match(bags, /return useWorth\(view, codes, \{ wallets, own: NO_OWN, hide: false, range, onRange, theirs: true, shallow \}\);/);
+});
+
+// ---------- what connects the big wallets (Dec 31, 2026)
+
+const LINKS = JSON.parse(read("lib/hub/walletLinksSeed.json"));
+
+test("linked wallets: each other wallet once, what binds them most first, and nothing for one that has none", () => {
+  const book = { wallets: ["a", "b", "c", "d", "e"], groups: [[0, 1]], first: [[1, 0, 20_000], [2, 0, 20_001], [0, 3, 19_000]], sent: [[2, 0, 51, 900, 20_100], [0, 4, 8, 50, 20_200]] };
+  assert.deepEqual(linksOf(book, "a"), [
+    { w: "b", how: [{ is: "one" }, { is: "to", day: 20_000 }] },
+    { w: "c", how: [{ is: "got", n: 51, tokens: 900, day: 20_100 }, { is: "to", day: 20_001 }] },
+    { w: "e", how: [{ is: "gave", n: 8, tokens: 50, day: 20_200 }] },
+    { w: "d", how: [{ is: "from", day: 19_000 }] },
+  ]);
+  assert.deepEqual(linksOf(book, "d"), [{ w: "a", how: [{ is: "to", day: 19_000 }] }]);
+  assert.deepEqual(linksOf(book, "x"), []);
+  assert.deepEqual([...groupSizes(book)], [["a", 2], ["b", 2]]);
+  assert.equal(oneOf(8), "1 of 8 linked wallets");
+});
+
+test("linked wallets: the readings hold real addresses once each, nobody's exchange, and no wallet in two groups", () => {
+  assert.equal(new Set(LINKS.wallets).size, LINKS.wallets.length);
+  for (const w of LINKS.wallets) assert.equal(addressFrom(rawFrom(w)), w);
+  const shut = new Set(EXCHANGE_WALLETS);
+  assert.deepEqual(LINKS.wallets.filter((w) => shut.has(w)), [], "everybody's TAO comes from an exchange: that links nobody");
+  const all = LINKS.groups.flat();
+  assert.equal(new Set(all).size, all.length);
+  for (const g of LINKS.groups) assert.ok(g.length >= 2);
+  const real = (i) => Number.isInteger(i) && i >= 0 && i < LINKS.wallets.length;
+  assert.ok(all.every(real) && LINKS.first.every(([to, from]) => real(to) && real(from) && to !== from) && LINKS.sent.every(([from, to]) => real(from) && real(to) && from !== to));
+  assert.equal(new Set(LINKS.first.map((f) => f[0])).size, LINKS.first.length, "a wallet has one first TAO");
+});
+
+test("linked wallets: for members only, the whole list at once so nobody learns which wallet was opened, and no word on who owns them", () => {
+  const route = read("app/(swarm)/swarm/api/hub/whales/links/route.ts");
+  assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
+  assert.match(route, /"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex"/);
+  const part = read("app/(swarm)/swarm/whales/_components/Links.tsx");
+  assert.deepEqual([...part.matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ['"/swarm/api/hub/whales/links"']);
+  assert.ok(!/walletLinksSeed/.test(part), "the list is no part of the page's script");
+  assert.match(part, /It doesn&rsquo;t say who owns them\./);
+  // a wallet nobody has named says how many trade as one with it; a named one keeps its name
+  assert.deepEqual(W.calledAs("5GaTCa1ZEBTjfiSq9965mvaDkc8YgWnsHzrdVXMmmzWDy3iJ", { kind: "whale", name: null, of: null, note: oneOf(8) }, undefined), { name: "5GaTC…Dy3iJ", sub: "1 of 8 linked wallets" });
+  const pool = { alphaIn: 1_250_000, taoIn: 41_000, price: 0.0326, fee: 0.0005 };
+  const rows = topRows([{ w: "5a", kind: "whale", of: null, name: null, total: 10, locked: 0 }, { w: "5b", kind: "team", of: null, name: null, total: 9, locked: 0 }], 100, pool, () => null, "engy", () => oneOf(8));
+  assert.deepEqual(rows.map((r) => [r.who, r.note]), [["Whale", "1 of 8 linked wallets"], ["engy team", undefined]]);
 });

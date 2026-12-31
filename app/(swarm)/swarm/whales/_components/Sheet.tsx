@@ -34,7 +34,7 @@ export default function Sheet({ view: page, rows, look, base, onLook, whole, off
   return (
     <Window open={look !== null} wide={wallet !== undefined} label={wallet ? "Wallet" : look?.w ? "Biggest wallets" : "Subnet"} at={`${look?.w ?? ""}${look?.n ?? ""}`} onClose={close} onBack={from ? () => { onLook(from); setFrom(null); } : undefined}>
       {wallet ? (
-        <WhalePort key={wallet} w={wallet} page={page} rows={rows} whole={whole} off={off} onNet={(n) => go({ w: wallet, n })} />
+        <WhalePort key={wallet} w={wallet} page={page} rows={rows} whole={whole} off={off} onNet={(n) => go({ w: wallet, n })} onWallet={(w) => go({ w })} />
       ) : look !== null && !page.at ? (
         <p className="wh-none">{off ? <>The chain didn&rsquo;t answer. Please try again in a minute.</> : "Reading the chain"}</p>
       ) : look?.n !== undefined && look.w ? (

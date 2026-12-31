@@ -122,7 +122,7 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
           )}
           </div>
         </section>
-        {on ? <section ref={pane} className="wh-card wh-pane" aria-label="The wallet"><WhalePort key={on} w={on} page={view} rows={rows} onNet={(n) => onLook({ w: on, n })} /></section> : null}
+        {on ? <section ref={pane} className="wh-card wh-pane" aria-label="The wallet"><WhalePort key={on} w={on} page={view} rows={rows} onNet={(n) => onLook({ w: on, n })} onWallet={onWallet} /></section> : null}
       </div>
       <Sheet view={view} rows={rows} look={look} base={base} onLook={onLook} />
       <Peek />

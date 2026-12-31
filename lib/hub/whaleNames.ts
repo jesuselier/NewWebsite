@@ -11,20 +11,52 @@ export const KNOWN: Readonly<Record<string, Who>> = {
   "5HiveMEoWPmQmBAb8v63bKPcFhgTGCmST1TVZNvPHSTKFLCv": { kind: "bridge", name: "Tao Bridge", of: null },
   // the account of a contract on Bittensor's EVM (checked: its hash is this address); who runs it is not known
   "5DFJq8rizwbjpYFDLp5kEnsYyj8gAWj423nEmEDuKh66ZCy5": { kind: "contract", name: null, of: null },
+  // Lium's own post: "All tao payments … are transparently tracked here" (x.com/fish_datura/status/1965670506012570059)
+  "5FqACMtcegZxxopgu1g7TgyrnyD8skurr9QDPLPhxNQzsThe": { kind: "team", name: "Lium payments", of: 51 },
   // engy's biggest wallet (Jesus, Dec 28, 2026: "Number one engy whale that's locked is algod (striker) he is working with
   // the subnet"). Still a whale: he works with the team, and his tokens are not counted as the team's.
   "5GZJzCoZ6PcWjDtGp6gKSh7rHgpMxWgd6vHMq8rUq6eKSsBs": { kind: "whale", name: "Algod (Striker)", of: null, works: 53 },
 };
 
 /**
- * The biggest wallets that got most of what they hold straight from the wallet that owns the subnet: that wallet's tokens
- * fell and these rose by the same amount within the same ten days (read back through 2026 on Dec 28, 2026). Nobody has
- * confirmed whose they are, so they are called "Likely", and they still count as wallets that could sell.
+ * Big wallets that began with a subnet's own team, by subnet. Either most of their tokens came straight from the team's
+ * wallet (one transfer, read in the block it happened in), or the first TAO they ever had did (read back on Dec 31, 2026:
+ * each of them is one of that subnet's ten biggest and holds next to nothing else, which half of the other big ones do not).
+ * Nobody has confirmed whose they are, so they are called "Likely", and they still count as wallets that could sell.
  */
 export const LIKELY_TEAM: Readonly<Record<string, number>> = {
-  "5GG1pRKrVYv4EWwRyjmypkn82Rsg9Pt1gwo2QoQHUEP2mKvd": 25, // 746,000 tokens in one go
-  "5Fjgq8fDXEwZKGsfT4sxyyPKXQRKnFHkFcXJpLGCCDqfGsu1": 61, // 631,000, four fifths of what it holds
-  "5HgdaLjysHLQZvdUzcSUX9eErAhA5batJKPk2JVJKwoPK5pJ": 121, // 435,000, two thirds of what it holds
+  // most of its tokens
+  "5DjBQctU2BgNdnKsiUFPvJNnVDUA8rYnvHUj1R9359JHuN4o": 1,
+  "5GG1pRKrVYv4EWwRyjmypkn82Rsg9Pt1gwo2QoQHUEP2mKvd": 25,
+  "5HmJ2T7y5vp7zPwZCsSuYSonQxQeLRU7Ap4pjJuqYqznqqXs": 31,
+  "5DPrF5LDdw1cy8hE8E7fpR6gefX9yXyd92DGtGERNQRsfEtP": 44,
+  "5Fjgq8fDXEwZKGsfT4sxyyPKXQRKnFHkFcXJpLGCCDqfGsu1": 61,
+  "5HNTPfbSb8AqoS7WVc1Quw9MSukxpG7qdhi2WD5oFGtUBBee": 63,
+  "5Df8Mr8ifF43YQbyn3arGVAyMuUuafdUoGTiyw9rGm7sD7Nd": 69,
+  "5DCk6Kj4sSkcTEQJYmKhLrMjvv5fmzZSxdRyPEAxfHZkXuPE": 80,
+  "5HgdaLjysHLQZvdUzcSUX9eErAhA5batJKPk2JVJKwoPK5pJ": 121,
+  // its first TAO
+  "5DRy4XC89WVFSxKgRMitcbRsHpdTvp1MWQAJQZwMHuCv4AFP": 17,
+  "5HEEEExeJZ4Y8T2Go2GTxd6JyERJiu6KMvbDbZEjF99UmsZ3": 29,
+  "5FyTRuFBQ31ieSF7B6BPQtqHno29WZHa1d88DoEAVCt54SK3": 31,
+  "5CyaCyfyZMey22TgoDafK6R2pwAwnHgKCDNSE3i6ZuhhBFPo": 36,
+  "5EjZ5iu2gdX5ruTLk85kTj7dqULHoiDYBVPwCKXM4A44aJbh": 48,
+  "5HVRMz2kvBeKWrpQGRYksU5zzmV3ahEFT6LjWHkgaSN3RTWS": 51,
+  "5Hp6u64FABkoFSw3o9rLqaXUC4PVef7gUnWUVG4sncBqvi4p": 51,
+  "5H9RJ9RttJgRuqQ8cjtwUKon2vdCW1x2Bbj923ADP7RnwAsb": 52,
+  "5HL5ZvjVFx1LJWx3xbyoi1XPfCLZEowTuXKEvC7rYdoeyiWE": 58,
+  "5CGSeMyZooEvFoz9Y4r1XWYGD7tA9KgCH72Kz44VQe91GLmT": 68,
+  "5D458CSgE5wSxk2ETkAM4G44CsdkspQicepZMEnwFcp3pJFT": 68,
+  "5F4UvYmYRWsx4K4a12Jbpz1QRhkwZz2McBGx1ZrzMwUGJfEV": 68,
+  "5GFDjTUPEE3Vsn5jfdverALGvW9w1jUkAtrRoyfErjNKZUMB": 78,
+  "5EL1nNebm9e3iKBz3G8vELKYqYVWN4iyda8a79esydKBsba3": 82,
+  "5FvfxVRoWUMBjUh32YinviqSB9mrmXHpGLEn4jdtqwDMQMY4": 99,
+  "5GEH4iYP8egGiswjFnm28K6Nj5UttSReDQP6vpK82X5FTPrv": 104,
+  "5Chmwj1KpE7UAi2iEJUXQnh2x9fPG15crBnXZ76Cz35Gpe32": 117,
+  "5E9gNdMQwUPT2iGvUsB362kopkDfPuNB35XodhfcivyjyfU6": 122,
+  "5GYRz5Q5PoiVaD3Cj6HAFXL6aiMJKUSsLBpr6btjaxDV3Au1": 122,
+  "5HBbp7iBNwxZsyCVPUqDiihkait1iL1qWVRvdG4MK9M3gTWL": 122,
+  "5Ck9TyRM2i7yXLz9QUAR57aD64xgCVZX5YuT5rQ1LMaoVr27": 124,
 };
 
 /** Wallets that public Bittensor explorers list as an exchange's (Dec 28, 2026). Shown as "Exchange", without a name. */

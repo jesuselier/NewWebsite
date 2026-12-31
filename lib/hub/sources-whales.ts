@@ -7,6 +7,8 @@ import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittenso
 import { deedKey } from "./deeds";
 import { addressFrom, rawFrom } from "./ss58";
 import type { TapeCodes } from "./tape";
+import { groupSizes, oneOf, type LinkBook } from "./walletLinks";
+import links from "./walletLinksSeed.json";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "./whaleNames";
 import { KEPT_WHOLE, MOVE_USD, SPANS, WHALES, bigRows, foldStakes, groupOf, movesOf, teamMoves, topWhales, whaleRows, type Group, type Move, type Prices, type SpanKey, type Stakes, type TeamMove, type Whale, type WhaleNet, type WhaleView, type Who } from "./whales";
 
@@ -187,6 +189,11 @@ const walletsCached = cached(
 export type Teams = ReadonlyMap<number, ReadonlySet<string>>;
 
 /** Whose a wallet is said to be; `team`: the subnet whose team it belongs to. */
+const LINKED = groupSizes(links as unknown as LinkBook);
+/** "1 of 8 linked wallets", for a wallet that trades as one with others and that nobody has named (walletLinks.ts). */
+export const linkedNote = (w: string): string | undefined => (LINKED.has(w) ? oneOf(LINKED.get(w)!) : undefined);
+const unnamed = (w: string): Who => ({ kind: "whale", name: null, of: null, ...(LINKED.has(w) ? { note: linkedNote(w) } : {}) });
+
 function whoIs(w: string, team: number | undefined, nets: ReadonlyMap<number, WhaleNet>): Who | null {
   const called = (n: number) => nets.get(n)?.name ?? `Subnet ${n}`;
   const likely = LIKELY_TEAM[w];
@@ -197,10 +204,10 @@ function whoIs(w: string, team: number | undefined, nets: ReadonlyMap<number, Wh
   return likely === undefined ? null : { kind: "likely", name: `Likely ${called(likely)} team`, of: likely };
 }
 
-/** Every wallet with a name, for one that is pasted into the search (useLook.ts): it may be in none of whale watch's lists. */
+/** Every wallet with a name or linked to others, for one that is pasted into the search (useLook.ts): it may be in none of whale watch's lists. */
 export function namedWallets(teams: Teams, nets: ReadonlyMap<number, WhaleNet>): Record<string, Who> {
   const by = new Map([...teams].flatMap(([n, set]) => [...set].map((w): [string, number] => [w, n])));
-  return Object.fromEntries([...new Set([...by.keys(), ...Object.keys(KNOWN), ...EXCHANGES, ...Object.keys(LIKELY_TEAM)])].map((w) => [w, whoIs(w, by.get(w), nets)!]));
+  return Object.fromEntries([...new Set([...by.keys(), ...Object.keys(KNOWN), ...EXCHANGES, ...Object.keys(LIKELY_TEAM), ...LINKED.keys()])].map((w) => [w, whoIs(w, by.get(w), nets) ?? unnamed(w)]));
 }
 
 /** Everything whale watch shows, or null when the chain did not answer. */
@@ -220,7 +227,7 @@ export const getBigWallets = cache(async (teams: Teams, nets: ReadonlyMap<number
   const who: Record<string, Who> = {};
   for (const w of new Set([...whales.map((x) => x.w), ...moves.flatMap((m) => m ?? []).map((m) => m[0])])) {
     const team = by.get(w) ?? (actors.get(w) ?? []).flatMap((a) => by.get(a) ?? [])[0];
-    who[w] = whoIs(w, team, nets) ?? (name.has(w) ? { kind: "validator", name: name.get(w)!, of: null } : { kind: "whale", name: null, of: null });
+    who[w] = whoIs(w, team, nets) ?? (name.has(w) ? { kind: "validator", name: name.get(w)!, of: null } : unnamed(w));
   }
   return {
     at,

@@ -142,7 +142,7 @@ const whoCached = cached(
     if (data.length < 50) throw new Error(`wallets: only ${data.length} subnets`);
     return sized("btwho", { data, asOf: Date.now() });
   },
-  ["hub-bt-who-v4"],
+  ["hub-bt-who-v5"],
   { revalidate: 86400, tags: ["hub-bt-who"] },
 );
 
@@ -222,12 +222,12 @@ async function readFacts(netuid: number): Promise<{ data: FactsRaw; asOf: number
     };
     return sized("btfacts", { data, asOf: data.at });
 }
-const factsCached = cached(readFacts, ["hub-bt-facts-v5"], { revalidate: 3600, tags: ["hub-bt-facts"] });
+const factsCached = cached(readFacts, ["hub-bt-facts-v7"], { revalidate: 3600, tags: ["hub-bt-facts"] });
 
 /** A ready reading older than this is shown only to whoever is waiting, until the page is made again: it asks the chain itself. */
 const FACTS_OLD_MS = 12 * 3_600_000;
 /** Another name whenever a reading means something else than before: the old ones are not read any more. */
-const READY = "facts2";
+const READY = "facts4";
 const readyFacts = (n: number) => `${READY}:${n}`;
 
 /** Whoever waits for a page waits this long: enough for what is kept somewhere, never for the chain (1.6 to 6 s), and the
@@ -346,7 +346,7 @@ const scoreCached = cached(
     if (data.length < 50) throw new Error(`scores: only ${data.length} subnets`);
     return sized("btscore", { data, asOf: Date.now() });
   },
-  ["hub-bt-score-v7"],
+  ["hub-bt-score-v9"],
   { revalidate: 3600, tags: ["hub-bt-score"] },
 );
 
