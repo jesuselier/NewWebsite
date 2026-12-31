@@ -9637,3 +9637,11 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
   (`readOld`, sources-tape.ts): the archive's budget for the past charges a `state_queryStorageAt` several times as much for the
   same value (190 blocks at once and 8 a second, against a thousand and 18). The clock's answer (`whales/tick`) says how many days
   are `noted`, how many blocks of the past day the `trades` hold, and how the last round went.
+
+## Join stays on the early bird's page past Dec 31 (Dec 31, 2026)
+
+- Swarm Monthly's page on Whop has no price and no button, so whoever came there from Jan 1 could not join. Asked, Jesus said
+  "Yes do that": every Join Swarm button keeps leading to the early bird's page until the other one takes buyers
+  (`MONTHLY_OPEN` in lib/hub/joinWhop.ts and scripts/build-swarm-site.mjs, turned together; a test holds them to it).
+- The prices on our pages still change to $99 at the end of the sale, and the checkout on /join still sells Swarm Monthly from
+  then on: its plan takes buyers. Only that page's "Pay on Whop" link, the way out when the checkout can't load, stays too.

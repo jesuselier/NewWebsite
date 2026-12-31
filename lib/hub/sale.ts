@@ -3,7 +3,8 @@
 // 31st itll end". $99/mo struck, $49.99/mo on Whop's early bird plan "through Dec 31"; from Fri Jan 1, 2027, 12:00 AM ET
 // (2027-01-01T05:00:00Z) Swarm Monthly at $99/mo. Launch day (Dec 4) changes nothing here: the hub's words never mention
 // the waitlist. Its Join Swarm button goes straight to Whop (joinWhop.ts, Dec 30, 2026), to the early bird until the
-// instant this CTA's price flips and to Swarm Monthly from then on, as the checkout on the pitch page, /join, does
+// instant this CTA's price flips and to Swarm Monthly from then on (once its page takes buyers: MONTHLY_OPEN there), as
+// the checkout on the pitch page, /join, does
 // (tests/hub-sale.test.mjs checks both). The hub itself names no Whop link or plan.
 // One instant drives everything: the server's state at render (html[data-bf-ssr], for readers without JavaScript)
 // and the first script in <head>, which sets html[data-bf] from the visitor's clock before first paint and flips it
