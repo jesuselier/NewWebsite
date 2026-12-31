@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { bestWorst } from "@/lib/hub/bags";
+import { BAG_RANGES, bestWorst } from "@/lib/hub/bags";
 import { etClock, etDay, num } from "@/lib/hub/format";
 import { changeOf, noChange, type TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
@@ -12,7 +12,7 @@ import Peek from "../../_member/Peek";
 import { useDesk } from "../../_member/useDesk";
 import { useRooms } from "../../_member/useRooms";
 import Title from "../../_member/Title";
-import Waiting from "../../_member/Waiting";
+import Waiting, { Bar, none, Nums, Rows, UnitRoom } from "../../_member/Waiting";
 import Window from "../../_member/Window";
 import Pick from "../../subnets/_components/Pick";
 import Named from "../../subnets/_components/Named";
@@ -56,15 +56,39 @@ export default function Portfolio({ base }: { base: string }) {
   const any = useAny();
   const [open, setOpen] = useState<"all" | "hand" | null>(null);
   const [look, setLook] = useState<Look | null>(null);
-  if (!ready) return <><Title name="Portfolio" /><Waiting failed={false} tall={[512, 512]} /></>;
+  if (!ready) return <Waits hush />;
   return (
     <>
-      {!any ? <Welcome data={data} base={base} onHand={() => setOpen("hand")} onLook={setLook} /> : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <><Title name="Portfolio" /><Waiting failed={failed} tall={[512, 512]} /></>}
+      {!any ? <Welcome data={data} base={base} onHand={() => setOpen("hand")} onLook={setLook} /> : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <Waits failed={failed} />}
       <Window open={open !== null} label="What you hold" at="mine" onClose={() => setOpen(null)}>
         <Wallets rows={data?.view.rows ?? null} by={open === "hand"} />
       </Window>
       {!any && data ? <Sheet view={data.whales} rows={data.view.rows} look={look} base={base} onLook={setLook} /> : null}
     </>
+  );
+}
+
+function Waits({ failed = false, hush }: { failed?: boolean; hush?: boolean }) {
+  return (
+    <Waiting failed={failed} hush={hush}>
+      <div className="pf">
+        <Title name="Portfolio"><UnitRoom /></Title>
+        <div className="pf-two">
+          <section className="wh-card pf-worth">
+            <div className="pf-sum"><p className="pf-total"><Bar w={176} /></p></div>
+            <p className="pf-by"><Bar w={144} h={24} /></p>
+            <div className="pf-read"><p>{"\u00a0"}</p></div>
+            <Pick wide label="Range" value="7d" options={BAG_RANGES} onPick={none} />
+            <div className="wh-nums"><Nums n={5} /></div>
+          </section>
+          <div className="pf-side wt-wide"><section className="wh-card pf-news"><Rows n={4} high={56} /></section></div>
+        </div>
+        <div className="pf-rooms">
+          <div className="dk-tabs wt-narrow"><Pick wide label="What it shows" value="holds" options={ROOMS} onPick={none} /></div>
+          <section className="wh-card pf-hold"><div className="wt-wide"><Faces on="holds" onPick={none} /><div className="pf-cols">{"\u00a0"}</div></div><Rows n={6} high={62} wide={58} more={5} /></section>
+        </div>
+      </div>
+    </Waiting>
   );
 }
 
@@ -81,7 +105,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const byN = useMemo(() => new Map(view.rows.map((r) => [r.n, r])), [view]);
   const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, extra, money, signed } = b;
   const edit = <button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button>;
-  if (b.waiting) return <><Title name="Portfolio">{b.lost ? edit : null}</Title>{b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />}</>;
+  if (b.waiting) return b.lost ? <><Title name="Portfolio">{edit}</Title><p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p></> : <Waits />;
   const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
   const dayOf = (t: number) => (range === "1d" ? etClock(t) : etDay(t));
   const does = <><Hide on={hide} />{edit}</>;
@@ -108,7 +132,7 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
               {ends ? <><div><dt>Best {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.best.by >= 0 ? "up" : "dn"}>{signed(ends.best.by)}</b><small>{dayOf(ends.best.t)}</small></dd></div>
               <div><dt>Worst {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.worst.by >= 0 ? "up" : "dn"}>{signed(ends.worst.by)}</b><small>{dayOf(ends.worst.t)}</small></dd></div></> : null}
             </dl>
-          ) : null}
+          ) : b.none ? null : <div className="wh-nums" aria-hidden="true"><Nums n={5} /></div>}
         </section>
         {narrow ? null : alerts}
       </div>

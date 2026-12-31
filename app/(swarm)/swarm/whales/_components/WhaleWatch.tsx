@@ -19,7 +19,7 @@ import StarredShifts from "./StarredShifts";
 import WhaleList, { StarredList } from "./WhaleList";
 import WhalePort from "./WhalePort";
 
-const SHOWS = [
+export const SHOWS = [
   { key: "worth", label: "Biggest" },
   { key: "added", label: "Adding" },
   { key: "sold", label: "Selling" },
@@ -130,7 +130,7 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
   );
 }
 
-const SHORT = SPANS.map((s) => ({ key: s.key, label: s.short }));
+export const SHORT = SPANS.map((s) => ({ key: s.key, label: s.short }));
 /** By the page's own prices, once: the one on the right doesn't change places with every block. */
 const biggest = (view: WhaleView): string | null => view.whales.reduce<{ w: string; v: number } | null>((best, x) => {
   const v = totalOf(x, (n) => view.price[n] ?? 0);

@@ -10,7 +10,7 @@ import { ScoreChip } from "../../subnets/_components/Score";
 import Shape from "../../subnets/_components/Shape";
 import { CoinLogo, Momentum, Move, useCoinPrice } from "./bits";
 
-const SORTS: readonly { key: CoinSort; label: string; short?: string }[] = [
+export const SORTS: readonly { key: CoinSort; label: string; short?: string }[] = [
   { key: "size", label: "Largest" },
   { key: "mom", label: "Momentum" },
   { key: "score", label: "Trade or Hold", short: "Hold" },

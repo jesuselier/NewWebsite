@@ -9677,3 +9677,11 @@ Jesus: "for the discord we hook from ditto we can have it read discord activity 
 - The news' clock counts (lib/hub/sources-talk.ts countWriters): each channel once a day, one after the other, at most three pages of a hundred messages and no more than it takes to know that it is busy. Only the number is kept ("writers", ten days), never a name, a number of a person or a word. A count older than three days, a channel nobody could read and a subnet younger than the week that was counted say nothing.
 - The clock's answer says how many channels are counted ("talk": "on, 128 counted").
 - The table sorts by the points now (it was by days on X).
+
+## Pages that stand still while they wait (Dec 31, 2026)
+
+Jesus: "work on optimizations for the site". Until its numbers came, a members' page was the words "Reading the chain" over an empty slab, and then jumped into place.
+- Now it is the page itself at once (_member/Waiting.tsx, waiting.css): its real tabs and headings, and a grey bar where each number will stand, in the page's own text, so before any code has run. Trending, Whale Watch, Subnets, Crypto and Portfolio each write their own (`Waits` beside the desk). On a phone nothing moves by more than a few pixels when the numbers come.
+- It uses the page's own classes, tab lists and row heights. When a page's top changes, change its `Waits` too.
+- Portfolio's shape shows only in a browser that keeps a wallet (deskAsk.ts BAGS sets html[data-bags]), so a first visit goes straight to the honeycomb.
+- The numbers under Portfolio's chart have their room while the wallet is read, and the waiting line is as high as the chart.
