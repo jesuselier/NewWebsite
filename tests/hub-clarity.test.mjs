@@ -7,7 +7,6 @@ import { TAGS_AT, tagOf } from "../lib/hub/subnetTags.ts";
 import { NOTES } from "../lib/hub/labelNotes.ts";
 import { LOW_VOLUME_USD, lowVolume, rangeOf, sidesOf, timesText, timesUsual, usualDay, usualWords } from "../lib/hub/marketDay.ts";
 import { dollarCols, inDollars, liveHour } from "../lib/hub/live.ts";
-import { upDown } from "../lib/hub/subnetView.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const A = "app/(swarm)/swarm/";
@@ -80,12 +79,6 @@ test("in dollars a change is the subnet's own times TAO's, and one that cannot b
   assert.equal(inDollars([item], 200, null)[0], item);
   assert.equal(liveHour(10, null, {}), -1);
   assert.equal(liveHour(10, { block: 10, t: 0, prices: new Map(), list: [] }, {}), -1);
-});
-
-test("subnets up and down: counted once, in the money on screen, and at the top of the list", () => {
-  const x = (usd, tao) => ({ usd: { sp: [[0, 0, usd]] }, tao: { sp: [[0, 0, tao]] } });
-  const list = [x(-0.02, 0.01), x(-0.01, 0.02), x(0.03, 0.06), x(0, -0.1), { usd: { sp: [] }, tao: { sp: [] } }];
-  assert.deepEqual([upDown(list, "usd"), upDown(list, "tao")], [{ up: 1, down: 2 }, { up: 3, down: 1 }]);
 });
 
 test("the names on the hub are the subnet pages' own", () => {

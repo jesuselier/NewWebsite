@@ -32,7 +32,8 @@ test("the pages say it, and where", () => {
   assert.match(src, /if \(since === null\) return null;/);
   assert.match(src, /timeZone: "America\/New_York"/);
   assert.match(read("app/(swarm)/swarm/gamma/_components/GammaBarTop.tsx"), /\{live \? <StillRoom welcome=\{links\.welcome\} \/> : null\}/);
-  assert.match(read("app/(swarm)/swarm/hub/HubPage.tsx"), /<main className="main"[^>]*>[\s\S]{0,300}<StillRoom welcome=\{links\.welcome\} \/>/);
+  // the hub is under the Terminal's bar, which has it for both sides
+  assert.match(read("app/(swarm)/swarm/terminal/_views/DeskView.tsx"), /<GammaBarTop links=\{links\} live /);
   assert.match(read("app/(swarm)/swarm/terminal/_components/live.ts"), /const now = useStillNow\(\) \?\? at;/);
   // a trade of hours ago is not "12s" old because no block came after it
   for (const f of ["Tape", "NetTrades"]) assert.match(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`), /still \?\? /, f);
@@ -75,7 +76,7 @@ test("its room is there before it is, so the page does not jump", async () => {
   await run(null, null);
   // every page with the live prices keeps the room, and only those ask at once
   const SW = "app/(swarm)/swarm/";
-  for (const f of ["terminal/_views/TerminalView", "trending/_views/Trending", "crypto/_views/Crypto", "portfolio/_views/PortfolioView", "subnets/_views/SubnetPair", "subnets/_views/SubnetList", "subnets/_views/SubnetOne", "whales/_views/Whales", "price/page"]) {
+  for (const f of ["terminal/_views/DeskView", "subnets/_views/SubnetsView", "trending/_views/Trending", "crypto/_views/Crypto", "portfolio/_views/PortfolioView", "subnets/_views/SubnetPair", "subnets/_views/SubnetList", "subnets/_views/SubnetOne", "whales/_views/Whales", "price/page"]) {
     const src = read(`${SW}${f}.tsx`);
     assert.match(src, /<GammaBarTop links=\{links\} live /, f);
     assert.match(src, /<SubnetLife live \/>/, f);

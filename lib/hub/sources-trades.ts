@@ -1,6 +1,7 @@
 import "server-only";
 import { BT_ARCHIVE, createRpc, type Rpc } from "./sources";
 import { codesNow, readBlocks } from "./sources-tape";
+import { mergeShifts, shiftsOf, type Shift } from "./rotation";
 import { storeOpen, storeRun } from "./store";
 import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBig, mergeBook, nextHole, slimOf, type Big, type Book, type Range, type Slim } from "./tradeBook";
 
@@ -11,10 +12,12 @@ import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, cover, mergeBig, mergeBook, nextHole
 //
 // The chain's archive node answers 50 blocks in 3 to 4 s (2 MB, measured): two such reads at a time, one server at once.
 
-/** The third: until Dec 29, 2026 a swap was kept twice, and tokens that were only moved to another validator as if sold and bought (tape.ts). The lists before go by themselves after three days. */
-const BOOK = "trades-3";
+/** The fourth: the third had no moves from one subnet to another in it (Dec 31, 2026), so the day is read once more. The lists before go by themselves after three days. */
+const BOOK = "trades-4";
 /** The big trades of every subnet, in a field beside theirs. */
 const BIG = "big";
+/** Every move from one subnet to another (rotation.ts). */
+const SHIFTS = "shifts";
 const LOCK = "trades:lock";
 /** The newest blocks may still be replaced by others. */
 const SETTLE = 3;
@@ -47,6 +50,7 @@ async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: A
   }
   const by = new Map<number, Slim[]>();
   const big: Big[] = [];
+  const shifts = [...got.values()].flatMap((b) => shiftsOf(b.trades));
   for (const b of got.values()) {
     for (const t of b.trades) {
       if (t.tao >= BOOK_MIN_TAO) by.set(t.n, [...(by.get(t.n) ?? []), slimOf(t)]);
@@ -57,9 +61,10 @@ async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: A
   const at = newest > (was?.read[0][1] ?? 0) ? (got.get(newest)!.ts ?? Date.now() - (to - newest + SETTLE) * BLOCK_MS) : was!.at;
   const state: State = { read: cover(was?.read ?? [], [[from, to]]).slice(0, 40), at };
   const ns = [...by.keys()];
-  const [had] = (ns.length ? await storeRun([["HMGET", BOOK, ...ns, BIG]]) : [[]]) as [unknown[]];
+  const [had] = (ns.length ? await storeRun([["HMGET", BOOK, ...ns, BIG, SHIFTS]]) : [[]]) as [unknown[]];
   const fields = ns.flatMap((n, i) => [n, JSON.stringify(mergeBook(parse<Slim[]>(had[i]) ?? [], by.get(n)!))]);
   if (big.length) fields.push(BIG, JSON.stringify(mergeBig(parse<Big[]>(had[ns.length]) ?? [], big)));
+  if (shifts.length) fields.push(SHIFTS, JSON.stringify(mergeShifts(parse<Shift[]>(had[ns.length + 1]) ?? [], shifts, newest - DAY_BLOCKS)));
   await storeRun([["HSET", BOOK, "state", JSON.stringify(state), ...fields], ["EXPIRE", BOOK, KEEP_S]]);
   return state;
 }
@@ -109,6 +114,17 @@ export async function bigTrades(): Promise<{ big: Big[]; late: boolean }> {
   const [[state, list]] = (await storeRun([["HMGET", BOOK, "state", BIG]])) as [[unknown, unknown]];
   const day = Date.now() / 1_000 - 86_400;
   return { big: (parse<Big[]>(list) ?? []).filter((t) => t[4] >= day), late: behind(parse<State>(state)) > LATE };
+}
+
+/** The past day's moves from one subnet to another, as they were read last, and since when no block is missing; null: nothing read yet. */
+export async function dayShifts(): Promise<{ shifts: Shift[]; at: number; from: number } | null> {
+  if (!storeOpen) return null;
+  const [[text, list]] = (await storeRun([["HMGET", BOOK, "state", SHIFTS]])) as [[unknown, unknown]];
+  const state = parse<State>(text);
+  if (!state) return null;
+  const [first, block] = state.read[0];
+  const least = Math.max(first, block - DAY_BLOCKS);
+  return { shifts: (parse<Shift[]>(list) ?? []).filter((s) => s[0] >= least), at: state.at, from: state.at - (block - least) * BLOCK_MS };
 }
 
 /** The hours before, until `until`: after an answer, and with the clock's work. Never throws. */

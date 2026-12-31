@@ -165,14 +165,14 @@ test("placement: the last section, under the crypto market (Jesus, Dec 28, 2026:
   assert.equal(PART_OF[EXCHANGES_SECTION.id], "market");
   assert.equal(PARTS.at(-1).panels.at(-1).id, EXCHANGES_SECTION.id, "the nav ends with it");
   // the referral hosts are named in lib/hub/exchanges.ts and nowhere else on the hub
-  const side = read(`${HUB}_components/Sidebar.tsx`) + read("lib/hub/hubParts.ts");
+  const side = read("app/(swarm)/swarm/_member/MemberNav.tsx") + read("lib/hub/hubParts.ts");
   assert.ok(!/keychain\.club|kalshi\.com|kraken\.com/.test(tsx + page + side), "the links live in lib/hub/exchanges.ts");
 });
 
 test("the gold hand-off is untouched: Join Swarm links and gold buttons stay where they were", () => {
   const count = (f, re) => (code(f).match(re) || []).length;
-  // the sidebar is a member's: Sign out, no Join Swarm (Dec 28, 2026)
-  assert.equal(count(`${HUB}_components/Sidebar.tsx`, /data-join=""/g), 0);
+  // the side menu is a member's: Sign out, no Join Swarm (Dec 28, 2026)
+  assert.equal(count("app/(swarm)/swarm/_member/MemberNav.tsx", /data-join=""/g), 0);
   assert.equal(count(`${HUB}_components/SaleCta.tsx`, /data-join=""/g), 2);
   assert.equal(count(SECTION, /data-join|cta-btn|btn-gold|join-side/g), 0);
   const client = read(`${HUB}_components/HubClient.tsx`);

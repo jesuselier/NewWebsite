@@ -115,11 +115,12 @@ test("each list holds what its line says, the strongest first", () => {
 
 test("what stands out is worked out for members only; the free page carries the links", () => {
   const src = read("lib/hub/sources-subnet-pages.ts");
-  const free = src.slice(src.search(/export (?:async function|const) getSubnetOverview/), src.indexOf("export async function getMemberOverview"));
+  const free = src.slice(src.search(/export (?:async function|const) getSubnetOverview/), src.indexOf("export async function getSubnetTable"));
   assert.doesNotMatch(free, /sig:|getScores|getWhaleView|score:/);
   assert.match(free, /links: linkRow\(links\)/);
   assert.match(read(`${A}subnets/page.tsx`), /getSubnetOverview\(/);
-  assert.doesNotMatch(read(`${A}subnets/page.tsx`), /getMemberOverview/);
+  assert.ok(free.length > 500, "the visitors' list is read");
+  assert.doesNotMatch(read(`${A}subnets/page.tsx`), /getSubnetTable|NetTable|SubnetsView/);
   // GitHub is asked by the tick alone, after everything else it does, and never by a page
   const code = read("lib/hub/sources-code.ts");
   assert.equal([...code.matchAll(/await fetch\(/g)].length, 1);
@@ -128,11 +129,16 @@ test("what stands out is worked out for members only; the free page carries the 
 });
 
 test("a row is one link, its own links lie over it, and every finger has 44 px", () => {
-  const g = read(`${A}subnets/_components/Glance.tsx`);
+  const g = read(`${A}subnets/_components/NetTable.tsx`);
   const css = read(`${A}subnets/_components/subnets.css`);
   assert.match(css, /\.gl-go::after \{ content: ""; position: absolute; inset: 0; \}/);
   assert.match(css, /\.lk \{ position: relative; z-index: 1; display: grid; grid-template-columns: repeat\(4, 44px\); \}/);
   assert.match(css, /\.lk a \{[^}]*height: 44px/);
+  // the members' table: the same, its star and its plus over the link
+  const nets = read(`${A}subnets/_components/nets.css`);
+  assert.match(nets, /\.nb-go::after \{ content: ""; position: absolute; inset: 0;/);
+  assert.match(nets, /\.nb-p \{ position: relative; z-index: 1;[^}]*width: 44px; height: 44px;/);
+  assert.match(nets, /\.nb-r > \.wh-star \{ position: relative; z-index: 1;/);
   // a new tab or a new window still opens the page
   assert.match(g, /e\.metaKey \|\| e\.ctrlKey \|\| e\.shiftKey/);
   assert.match(read(`${A}subnets/_components/LinkIcons.tsx`), /target="_blank" rel="noopener nofollow" aria-label=/);
@@ -144,7 +150,7 @@ test("a list is found the way it was left: the order, the choice and every row, 
   assert.doesNotMatch(back, /localStorage|fetch\(/);
   // the server's page and the first paint are the same for everyone
   assert.match(back, /useSyncExternalStore\(listen, read, \(\) => start\)/);
-  for (const [f, key] of [["subnets/_components/Glance.tsx", "subnets"], ["subnets/_components/ScoreBoard.tsx", "scores"], ["hub/_components/ScreenerTable.tsx", "screener"]]) {
-    assert.ok(read(`${A}${f}`).includes(`useBack("${key}", START, isSet)`), f);
+  for (const [f, key] of [["subnets/_components/Glance.tsx", 'useBack("subnets-free", START, isSet)'], ["subnets/_components/NetTable.tsx", 'useBack<TableSet>(first === "score" ? "scores" : "subnets", START[first], isTableSet)']]) {
+    assert.ok(read(`${A}${f}`).includes(key), f);
   }
 });

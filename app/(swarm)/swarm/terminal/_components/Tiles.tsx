@@ -34,6 +34,7 @@ import { Choose, Mark, Pct, Tick, Toned, UNITS } from "./bits";
 import Board, { BoardHead } from "./Board";
 import { useChartTools } from "./ChartTools";
 import Feed from "./Feed";
+import FlowTile from "./FlowTile";
 import Icon from "./Icon";
 import NetMenu from "./NetMenu";
 import News from "./News";
@@ -203,6 +204,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return t.n ? <NetTrades view={whales} n={t.n} min={t.min} rows={narrow ? 30 : 60} onWallet={desk.wallet} /> : <Tape view={whales} rows={narrow ? 12 : 60} onNet={desk.focus} />;
   if (t.kind === "moves") return <Moves view={whales} span={spanOf(t)} only={t.n} rows={narrow ? 8 : 40} onWallet={desk.wallet} onNet={desk.net} />;
+  if (t.kind === "flow") return <FlowTile desk={desk} />;
   if (t.kind === "whales") return <WhaleList view={whales} span={spanOf(t)} rows={narrow ? 8 : 40} onWhale={desk.wallet} />;
   if (t.kind === "teams") return <TeamsTile t={t} desk={desk} />;
   if (t.kind === "wallet") return <BagsTile view={view} codes={whales.codes} onCoin={(n) => (n || desk.charts.length ? () => desk.focus(n) : null)} onHold={desk.hold} />;

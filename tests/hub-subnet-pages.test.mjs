@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import {
-  CANDLE_RANGES, DAY, HOUR, MIN_CANDLES, enough, foldCandles, inUsd, openAt, packPrice, packShape, packVol, seedPoints, spanCandle, taoAt, unpackPrice, unpackShape, unpackVol,
+  CANDLE_RANGES, DAY, HOUR, MIN_CANDLES, enough, foldCandles, inUsd, openAt, openPoint, packPrice, packShape, packVol, seedPoints, spanCandle, taoAt, unpackPrice, unpackShape, unpackVol,
 } from "../lib/hub/subnetCandles.ts";
 import { STORIES, clock, sameNameAsUs, slugNetuid, slugPair, storyLinks, storyOf, storyPaths, subnetSlug, videoHref } from "../lib/hub/subnetPages.ts";
 import { chainLine } from "../lib/hub/bittensorIdentity.ts";
@@ -59,6 +59,28 @@ test("where a span starts, and the overview's candle: against the reading at the
   const young = pts.slice(1);
   assert.equal(openAt(young, DAY, now), null);
   assert.equal(spanCandle(young, DAY, now), null);
+});
+
+test("one start of a span for every page (Dec 30, 2026: the Hub said -12.4% for a day, the other pages -13.5%)", () => {
+  const now = T0 + DAY;
+  const pts = [[T0 - 60_000, 10, null], [T0 + 5 * HOUR, 15, null], [now, 12, null]];
+  assert.deepEqual(openPoint(pts, DAY, now), pts[0], "the last price kept before it, with its own time");
+  assert.equal(openPoint(pts, DAY, now)[1], openAt(pts, DAY, now));
+  assert.equal(openPoint(pts.slice(1), DAY, now), null, "no price near it: nothing to measure from");
+  assert.equal(openPoint([], DAY, now), null);
+  // the Analytics side measures 1D, 1W and 1M from the same prices, by the same rule
+  const data = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/screenerData.ts", import.meta.url), "utf8");
+  assert.match(data, /openPoint\(/);
+  assert.match(data, /book\.points/);
+});
+
+test("a day ago is one moment for every page read around the same hour (Dec 31, 2026: -12.7% and -12.3% at one price)", () => {
+  const at = Math.ceil(T0 / HOUR) * HOUR + DAY;
+  const pts = Array.from({ length: 150 }, (_, i) => [at - DAY - HOUR + i * 600_000 + 252_000, 10 + i, null]);
+  const seen = [-29, -12, 0, 8, 29].map((m) => openPoint(pts, DAY, at + m * 60_000)[0]);
+  assert.equal(new Set(seen).size, 1, "a quarter of an hour apart, the same start");
+  assert.ok(Math.abs(seen[0] - (at - DAY)) <= 300_000);
+  assert.notEqual(openPoint(pts, HOUR, at)[0], openPoint(pts, HOUR, at + 12 * 60_000)[0], "an hour keeps moving with the clock");
 });
 
 test("the packed readings come back as they were", () => {
@@ -427,7 +449,7 @@ test("his videos: the long one opens at the subnet's own chapter, the Short as a
   assert.equal(STORIES[8].videos, undefined);
 });
 
-const KIT = ["subnets/_components/subnets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "portfolio/_components/worth.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "welcome/_components/welcome.css", "_member/lost.css", "_member/peek.css", "_member/window.css"];
+const KIT = ["subnets/_components/subnets.css", "subnets/_components/nets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "portfolio/_components/worth.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "welcome/_components/welcome.css", "_member/lost.css", "_member/peek.css", "_member/window.css"];
 test("one design rulebook: every size, weight, gap and corner on the subnet and member pages is on its scale, and nothing to tap is under 44 px", () => {
   for (const file of KIT) {
     const css = read(`app/(swarm)/swarm/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -458,6 +480,5 @@ test("one design rulebook: every size, weight, gap and corner on the subnet and 
     assert.doesNotMatch(css, /gradient\(|inset 0 1px|var\(--viz-cat/);
     if (file !== KIT[0]) continue;
     assert.match(css, /\.sn-pick button \{\s*min-height: 44px; min-width: 44px;/);
-    assert.match(css, /\.sb-p button \{[^}]*width: 44px; height: 44px;/);
   }
 });

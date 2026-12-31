@@ -23,7 +23,7 @@ export default function NotFound() {
   const links = hubLinks(process.env.VERCEL_ENV);
   const pages = [
     ["out", [["Terminal", links.terminal], ["TAO Price", links.price], ["Subnets", links.subnets], ["TAO Burns", links.burns], ["Gamma", links.gamma], ["Venice Burns", links.venice]]],
-    ["in", [["Portfolio", links.portfolio], ["Terminal", links.terminal], ["Swarm Hub", links.hub], ["Trending", links.trending], ["Whale Watch", links.whales], ["Subnets", links.subnets]]],
+    ["in", [["Portfolio", links.portfolio], ["Terminal", links.terminal], ["Analytics", links.hub], ["Trending", links.trending], ["Whale Watch", links.whales], ["Subnets", links.subnets]]],
   ] as const;
   return (
     <div className="gam sn lo">

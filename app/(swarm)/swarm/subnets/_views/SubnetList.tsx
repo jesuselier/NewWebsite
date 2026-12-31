@@ -1,7 +1,6 @@
 import type { HubLinks } from "@/lib/hub/links";
 import type { Overview } from "@/lib/hub/sources-subnet-pages";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
-import KeepFresh from "../../_member/KeepFresh";
 import MembersOnly from "../../_member/MembersOnly";
 import SignedIn from "../../_member/SignedIn";
 import "../../hub/hub.css";
@@ -14,27 +13,23 @@ import SubnetTabs from "../_components/SubnetTabs";
 import "../_components/subnets.css";
 import SiteFoot from "../../_member/SiteFoot";
 
-/** Every subnet: the page anyone may read, and the members' with every score in `view` (Dec 28, 2026). `soon`: made of old
- * readings, so it asks for the next copy. */
-export default function SubnetList({ view, links, renderedAt, member, soon }: { view: Overview; links: HubLinks; renderedAt: number; member?: boolean; soon?: boolean }) {
-  // the picture first for a visitor; a member came for the list
-  const field = <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />;
+/** Every subnet, for anyone; members have SubnetsView.tsx at the same address. */
+export default function SubnetList({ view, links, renderedAt }: { view: Overview; links: HubLinks; renderedAt: number }) {
   return (
     <div className="gam sn">
-      <GammaBarTop links={links} live here="subnets" title={member ? "Subnets" : undefined} />
+      <GammaBarTop links={links} live here="subnets" />
       <main>
-        <header className={member ? "sn-top sn-mb" : "sn-top"}>
+        <header className="sn-top">
           <h1>Bittensor Subnets</h1>
           <p>Bittensor is a network of AI projects, and each project is a subnet with its own token. {view.items.length ? `Here are all ${view.items.length}.` : ""}</p>
-          <SubnetTabs base={links.subnets} here="prices" member={member} />
+          <SubnetTabs base={links.subnets} here="prices" />
         </header>
         {view.items.length ? (
           <>
-            {member ? null : field}
+            <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />
             <div className="sn-in">
-              <Glance items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} at={view.at} member={member} />
+              <Glance items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} at={view.at} />
             </div>
-            {member ? field : null}
             <div className="sn-in">
               <details className="ga-how sn-index">
                 <summary>All subnets by number</summary>
@@ -52,15 +47,14 @@ export default function SubnetList({ view, links, renderedAt, member, soon }: { 
           <p className="sn-in sg-none">The Bittensor chain isn&rsquo;t answering right now. Please try again in a few minutes.</p>
         )}
         <div className="sn-in">
-          {member ? null : <MembersOnly show="subnets" links={links} back={links.subnets} renderedAt={renderedAt} />}
-          {member ? null : <SignedIn />}
+          <MembersOnly show="subnets" links={links} back={links.subnets} renderedAt={renderedAt} />
+          <SignedIn />
           <SiteFoot links={links}>
             Prices from the Bittensor chain and Hyperliquid.
           </SiteFoot>
         </div>
       </main>
       <SubnetLife live />
-      {soon ? <KeepFresh at={view.at} soon /> : null}
     </div>
   );
 }

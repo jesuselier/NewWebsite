@@ -87,8 +87,6 @@ test("chain-5, V16: Root Prop is blank for a subnet the chain does not emit to, 
   assert.equal(rootPropCell({ emissionOn: true, started: false, rootProp: null }), "");
   assert.equal(rootPropCell({ emissionOn: true, started: true, rootProp: null }), "n/a");
   assert.equal(rootPropCell({ emissionOn: true, started: true, rootProp: 0.1834 }), "18.34%");
-  const table = read(`${HUB}/_components/ScreenerTable.tsx`);
-  assert.match(table, /case "rootProp":\s*(\/\/[^\n]*\n\s*)?return gone\.includes\(k\) \? <span className="num na">n\/a<\/span> : rootPropCell\(r\) === "" \? null : <Val value=\{r\[k\]\}>\{rootPropCell\(r\)\}<\/Val>;/);
   const detail = read(`${HUB}/_components/SubnetDetail.tsx`);
   assert.match(detail, /\.\.\.\(rootPropCell\(item\) === "" \? \[\] : \[\{ key: "Root Prop"/);
 });

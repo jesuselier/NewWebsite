@@ -43,7 +43,7 @@ export type CycleStep = {
   label: string;
   /** Its 2021 instance, at most 6 words, from the thesis. */
   ex: string;
-  /** The levered buy is the one highlighted step (teal). */
+  /** The levered buy is the one highlighted step (green). */
   tone?: "up";
   /** Where the step comes from. */
   source: Source;

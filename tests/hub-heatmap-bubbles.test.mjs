@@ -712,14 +712,14 @@ function contrast(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 
-test("rims: coral for a fall, teal for a rise, lighter for a bigger move, a grey flat; at least 3:1; nothing gold-like", () => {
+test("rims: red for a fall, green for a rise, lighter for a bigger move, a grey flat; at least 3:1; nothing gold-like", () => {
   const css = read(`${HUB}charts-heatmap.css`);
   const tok = Object.fromEntries([...css.matchAll(/--(bb-[a-z0-9]+): (#[0-9A-F]{6});/gi)].map((m) => [m[1], m[2]]));
   const s = [0, 1, 2, 3, 4, 5, 6].map((i) => oklab(tok[`bb-s${i}`]));
-  assert.ok(s[0].L > s[1].L && s[1].L > s[2].L, "coral: lighter for a bigger fall");
-  assert.ok(s[4].L < s[5].L && s[5].L < s[6].L, "teal: lighter for a bigger rise");
+  assert.ok(s[0].L > s[1].L && s[1].L > s[2].L, "red: lighter for a bigger fall");
+  assert.ok(s[4].L < s[5].L && s[5].L < s[6].L, "green: lighter for a bigger rise");
   for (const i of [0, 1, 2]) assert.ok(s[i].h >= 15 && s[i].h <= 45, `s${i} hue ${s[i].h}`);
-  for (const i of [4, 5, 6]) assert.ok(s[i].h >= 170 && s[i].h <= 200, `s${i} hue ${s[i].h}`);
+  for (const i of [4, 5, 6]) assert.ok(s[i].h >= 140 && s[i].h <= 160, `s${i} hue ${s[i].h}`);
   assert.ok(s[3].C < 0.03, "flat is grey");
   assert.ok(oklab(tok["bb-ad"]).C < 0.03, "the ad's rim is neutral");
   for (const [k, hex] of Object.entries(tok)) {

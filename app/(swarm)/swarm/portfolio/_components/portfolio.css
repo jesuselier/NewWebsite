@@ -1,7 +1,6 @@
 /* The members' Portfolio (joinswarm.ai/portfolio, Dec 28, 2026). The subnet pages' rulebook (subnets.css): its sizes,
    spaces, corners, three colors and grays. The rows of the alerts are the Terminal's (terminal.css). */
-.pf-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; }
-.pf-tools > span { display: flex; align-items: center; gap: 8px; }
+.pfv .tm-title > .sn-pick { margin-left: 8px; }
 .pfv main .btn-out { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 52px; padding: 0 16px; border-color: transparent; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
 .pfv main .mw-sheet .btn-out { height: 44px; }
 .pf-eye { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--ctl); color: var(--swarm-text); cursor: pointer; }
@@ -29,21 +28,41 @@
 .pf-news .tm-feed li[data-new] .sn-logo img { border-radius: 50%; }
 .pf-news .wh-none { margin: 12px 0 0; }
 
-/* ---------- the first time, and the window with what they hold ---------- */
+/* ---------- a new member: the field, and beside it what it will look like ---------- */
+.hi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin: 16px 0 64px; }
+.hi > .wh-card { padding: 32px; }
+.hi h2 { margin: 0; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.hi-add > p { max-width: 480px; margin: 12px 0 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.hi-add ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 24px 0; padding: 0; list-style: none; counter-reset: step; }
+.hi-add li { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card-2); font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); counter-increment: step; }
+.hi-add li::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--on); color: var(--ink); font: 800 15px/1 var(--swarm-font-body); }
+.hi .tm-ask { position: relative; max-width: none; } .hi .tm-ask input { padding-right: 96px; } .hi .pf-ask p { text-align: left; }
+.hi-paste { position: absolute; top: 32px; right: 4px; height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--card-2); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); cursor: pointer; }
+.hi-or { display: flex; gap: 8px; margin-top: 24px; } .hi-or > * { flex: 1 1 0; text-decoration: none; }
+.hi-ex { display: flex; flex-direction: column; } .hi-ex header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; } .hi-ex header span { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
+.hi-all { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 16px 0; font: 600 20px/1.2 var(--swarm-font-body); } .hi-all strong { font: 800 48px/1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); } .hi-all small { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.hi-ex ul { flex: 1; margin: 0 0 16px; padding: 0; list-style: none; }
+.hi-ex li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 72px 88px; gap: 12px; align-items: center; min-height: 48px; border-top: 1px solid var(--line); font: 600 17px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
+.hi-ex li b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .hi-ex li > :nth-child(n+3) { font-weight: 600; text-align: right; }
+
+/* ---------- the first time on the Terminal's tile, and the window with what they hold ---------- */
 .pf-first { max-width: 480px; margin: 32px auto 64px; padding: 32px; border-radius: 24px; background: var(--card); }
 .pf-first h2 { margin: 0 0 16px; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
 .pf-go { width: 100%; height: 52px; margin-top: 12px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--on); color: var(--ink); font: 600 17px/1 var(--swarm-font-body); cursor: pointer; }
-.pf-ask p { text-align: center; }
+.pf-ask p { text-align: center; } .pf-ask p[role="alert"] { color: var(--dn); }
 .pf-hand { width: 100%; margin-top: 16px; }
 .pf-mine .tm-order .sn-logo { margin-left: 8px; }
 .pf-much { width: 120px; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--ctl); font: 600 17px/1 var(--swarm-font-body); color: var(--swarm-text); text-align: right; }
 .pf-add { width: 100%; margin-top: 12px; }
 
 @media (max-width: 1023px) {
-  .pf-two { grid-template-columns: minmax(0, 1fr); }
+  .pf-two, .hi { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 767px) {
   .pf-worth { margin: 0 -16px; padding: 0 16px; background: none; }
   .pf-bell { top: 16px; right: 16px; }
   .pf-first { margin: 24px 0 48px; padding: 24px 16px; }
+  .hi { gap: 12px; margin: 16px 0 48px; } .hi > .wh-card { padding: 24px 16px; } .hi h2 { font-size: 20px; } .hi-add h2 { font-size: 28px; }
+  .hi-add li { padding: 12px; } .hi-or { flex-direction: column; } .hi-or > * { flex: none; }
+  .hi-all strong { font-size: 34px; } .hi-ex li { grid-template-columns: 32px minmax(0, 1fr) 64px 72px; font-size: 15px; }
 }

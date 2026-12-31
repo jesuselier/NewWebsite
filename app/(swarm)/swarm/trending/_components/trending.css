@@ -2,7 +2,7 @@
    trades between them, one row each to tap. The subnet pages'
    rulebook (subnets.css): its sizes, spaces, corners, three colors and grays, nothing of its own. */
 .tr-side { display: none; }
-.trp .wh-picks { justify-content: flex-end; }
+.trp .tm-title > .wh-sw { margin-left: auto; }
 .tr-two { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 16px; margin-top: 16px; }
 .trp .tr-two .wh-card { padding: 24px; }
 .tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
@@ -39,25 +39,31 @@ div.tr-row { cursor: default; }
   .tr-row:not(.tr-shut) { grid-template-columns: 44px minmax(0, 1fr) 72px minmax(72px, auto); }
   .tr-who i { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-/* On its own page a row's three numbers stand in the same three columns in every row, the label over each (Jesus, Dec 29,
-   2026: "The numbers seem to be a little all over the place / They need to be more organized"). What is said about a number
-   is said in its label's line: "Low volume", "18x normal", "Thin market". The Terminal's tile keeps them on one line. */
-.trp .tr-in { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; align-items: start; gap: 12px; }
-.trp .tr-in > span { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-column: 1; grid-row: 1; gap: 2px 4px; min-width: 0; font-size: 13px; white-space: nowrap; }
-.trp .tr-in > span + span:not(.tr-so) { grid-column: 2; }
+/* On its own page a row is two tight lines (Dec 30, 2026: ten of them on a laptop's first screen): who moved and by how much,
+   then its three numbers in one line, the same place in every row. */
+.trp .tr-row { column-gap: 12px; row-gap: 4px; grid-template-columns: 36px minmax(0, 1fr) 72px minmax(72px, auto); min-height: 56px; padding: 8px; }
+.trp .tr-row.tr-shut { grid-template-columns: 36px minmax(0, 1fr) auto; }
+.trp .tr-row > .sn-logo { width: 36px !important; height: 36px !important; }
+.trp .tr-who b { font-size: 15px; } .trp .tr-row :is(.tr-who, .tr-ch) i { margin-top: 0; font-size: 13px; }
 /* room under the line for the tail of a "g", which the one line height cut off */
-.trp .tr-who .nt-u { height: calc(1.3em + 4px); margin-bottom: -4px; }
-.trp .tr-in .pk-l { display: inline; } .trp .tr-in .pk-s { display: none; }
-.trp .tr-in > span > b:not(.so-chip) { grid-row: 2; grid-column: 1 / -1; font-size: 17px; line-height: 24px; }
-.trp .tr-in em:not(.so-why) { margin: 0; overflow: hidden; text-overflow: ellipsis; }
-.trp .tr-in > .tr-so { grid-column: 3; grid-template-columns: auto; justify-items: end; }
-.trp .tr-so .tr-l { display: inline; }
-.trp .tr-so .so-why { grid-row: 1; margin: 0; }
-.trp .tr-so .so-chip { grid-row: 2; }
-@container wh (max-width: 360px) { .trp .tr-in { grid-template-columns: 64px minmax(0, 1fr) auto; gap: 8px; } .trp .tr-in > span:first-child .pk-l { display: none; } .trp .tr-in > span:first-child .pk-s { display: inline; } }
+.trp .tr-who .nt-u { row-gap: 8px; height: calc(1.3em + 4px); margin-bottom: -4px; font-size: 13px; }
+.trp .tr-sh { height: 36px; }
+.trp .tr-ch strong { font-size: 17px; }
+.trp .tr-in { display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 8px; font-size: 13px; }
+/* what does not fit on the line goes as a whole word, never half of one */
+.trp .tr-in > span:not(.tr-so) { display: flex; flex-wrap: wrap; gap: 8px 4px; height: 1.3em; overflow: hidden; white-space: nowrap; } .trp .tr-in em:not(.so-why) { margin: 0; }
+.trp .tr-in > .tr-so { grid-column: 3; display: flex; align-items: center; gap: 8px; }
+.trp .tr-in .pk-l { display: none; } .trp .tr-in .pk-s { display: inline; }
+.trp .tr-so .so-why { margin: 0; font-size: 13px; }
+/* side by side they are one height, each with its own scroll */
+@media (min-width: 1280px) {
+  .trp .tr-two { height: max(560px, calc(100dvh - 112px)); align-items: stretch; }
+  .trp .tr-two .wh-card { display: flex; flex-direction: column; min-height: 0; padding: 16px 16px 0; }
+  .trp .tr-two .wh-card > :not(h2, .tr-head) { flex: 1; min-height: 0; margin-top: 8px; overflow-y: auto; scrollbar-width: none; }
+}
 @media (max-width: 1279px) { .tr-two { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tr-new { grid-column: 1 / -1; } }
 @media (max-width: 1023px) {
-  .tr-side { display: block; } .trp .wh-picks { justify-content: space-between; }
+  .tr-side { display: block; } .trp .tm-title { justify-content: space-between; }
   .tr-two { grid-template-columns: minmax(0, 1fr); }
   .tr-two[data-side="hot"] > :not(.tr-hot), .tr-two[data-side="tape"] > :not(.tr-tape), .tr-two[data-side="new"] > :not(.tr-new) { display: none; }
   /* the lit choice over it has said which list this is */
@@ -66,9 +72,8 @@ div.tr-row { cursor: default; }
 @media (max-width: 767px) {
   /* no box round the list: its rows are as wide as the phone */
   .trp .tr-two .wh-card { padding: 0; border-radius: 0; background: none; }
-  /* whales.css gives the second of its three choices a line of its own; here it is the currency, and it made the page wider than the phone */
-  .trp .wh-picks > :nth-child(2) { width: auto; } .trp .wh-picks > :nth-child(2) button { flex: none; }
 }
-/* what to show and the currency on one line */
-@media (max-width: 479px) { .trp .wh-picks { flex-wrap: nowrap; } .trp .wh-picks .sn-pick button { min-width: 44px; padding: 0 8px; } }
-@media (max-width: 359px) { .trp .wh-picks { gap: 4px; } .trp .wh-picks .sn-pick button { padding: 0 4px; } .tr-row:not(.tr-shut) { grid-template: "l w c" auto "l i i" auto / 44px minmax(0, 1fr) auto; } .tr-sh { display: none; } }
+/* what to show has a line of its own, the switch and the currency the next */
+@media (max-width: 767px) { .trp .tr-side, .trp .tr-side .sn-pick { width: 100%; } .trp .tr-side .sn-pick button { flex: 1 1 0; } .trp .tr-two { margin-top: 8px; } }
+@media (max-width: 399px) { .trp .tr-in { grid-template-columns: 76px minmax(0, 1fr) auto; } }
+@media (max-width: 359px) { .trp .tr-so .so-why { display: none; } .tr-row:not(.tr-shut) { grid-template: "l w c" auto "l i i" auto / 44px minmax(0, 1fr) auto; } .tr-sh { display: none; } }

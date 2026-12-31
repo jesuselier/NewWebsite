@@ -7,8 +7,7 @@
 //
 // A jump lands faster than that observer: its callback comes in a task after the frame that first draws the new place.
 // So the jumps are caught before that frame too, measured in this Chromium (a ResizeObserver sampling each frame after
-// layout and before paint): the scroll event of a link's jump (a sidebar link, a jump bar chip, the quick search's
-// links), of scrollIntoView and of scrollTo (the quick search's landing, HashLanding) comes before the frame that draws
+// layout and before paint): the scroll event of a link's jump (one in the row of panels), of scrollIntoView and of scrollTo (HashLanding) comes before the frame that draws
 // the new place, and so does hashchange for an address changed by hand. At each of them, and when the page's size or
 // the window's changes (a table folding away moves the panels under it up), a panel on screen that still reads as far
 // is marked near at once (`check`), so its readers render the newest numbers in the same task (useSyncExternalStore

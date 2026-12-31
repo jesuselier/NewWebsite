@@ -1,38 +1,18 @@
 /* The Swarm data hub. Inside the Swarm kit only (docs/swarm-brand.md): ink ground, 1px #232328 rules, radius 28 panels,
    18 buttons, 10 chips, no drop shadows. One light source, from above (Dec 22, 2026, Jesus: "make it look slicker"): a
    panel's edge and its header catch it (.panel), and nothing else in the kit has a gradient. Gold only on the logo's core cell, ONE gold button per view (the
-   sidebar or top-bar Join Swarm hands off to the bottom CTA's button, see .join-side) and ONE gold number per view (the
+   top bar's Join Swarm hands off to the bottom CTA's button, see .join-side) and ONE gold number per view (the
    sale price in the CTA's; the TAO price "Now" is the Bittensor view's highlighted number in text colour, never gold);
    gold is never a chart mark, fill, line or key.
-   Chart marks use the validated teal / brick coral pair for long / short and up / down (viz-tokens.css, PALETTE.md);
-   a signed number or a side may wear its colour too (teal --viz-long, coral --viz-div-neg-3 for text), always with its
+   Chart marks use the members' green / red pair for long / short and up / down (viz-tokens.css, PALETTE.md);
+   a signed number or a side may wear its colour too (green --viz-long, red --viz-div-neg-3 for text), always with its
    sign or word: sign and colour, never a triangle.
    Breakpoints: 1280, 1024, 640, plus container queries on the main column (hubmain) and on each panel body.
-   One sans (Host Grotesk; the stat values in Bricolage Grotesque) with tabular figures for every number; mono (JetBrains Mono) only for the Subnet
-   screener's figures, as docs/swarm-brand.md line 35 allows for prices and percentages (charts-bittensor.css). */
+   One sans (Host Grotesk; the stat values in Bricolage Grotesque) with tabular figures for every number; mono only
+   for a wallet's address. */
 
-/* --side is the sidebar's width and --main-max the main column's cap (the 1560 px content plus its padding): the grid,
-   the hub's cap and .main all read these two, so the numbers cannot drift apart. */
-.hub { --pad: 56px; --main-max: calc(1560px + 2 * var(--pad)); display: grid; grid-template-columns: minmax(0, 1fr); min-height: 100vh; }
-@media (min-width: 1024px) { .hub { --side: 216px; grid-template-columns: var(--side) minmax(0, 1fr); } }
-/* Sections centred on wide screens (Jesus, Dec 15, 2026: "can u make all the sections more centered on the site?").
-   Before, the main column stopped at 1672 px and stayed pinned next to the sidebar, so above 1920 px every extra pixel
-   went to the right (696 px of empty ground at 2560, 1576 at 3440). Now, from 1280 px, the hub is three columns: the
-   sidebar, the main column (it fills first, up to --main-max) and an empty spacer that only takes what is left, at most
-   the sidebar's width; the hub is capped at 2 x --side + --main-max (2168 px) and centred. From 2168 px up the sections
-   sit on the screen's centre with the sidebar beside them. Up to 2168 px nothing moves: to 1920 the spacer is 0, then
-   it grows from 0 to 248 px exactly as the old right gap did (centring below 2168 needs a narrower main column, Jesus's
-   call, see HUB-NOTES Dec 15, 2026). The main column's width (hubmain) is
-   the same at every width, so no panel changes size. No 100vw, so it centres on the visible width with a classic
-   scrollbar too. .hub keeps exactly two children (.side, .main): a third would land in the spacer, 0 px wide to 1920. */
-@media (min-width: 1280px) {
-  .hub {
-    --side: 248px;
-    grid-template-columns: var(--side) minmax(0, var(--main-max)) minmax(0, 1fr);
-    max-width: calc(2 * var(--side) + var(--main-max)); margin-inline: auto;
-  }
-}
-@media (max-width: 1023px) { .hub { --pad: 32px; } }
+/* One column under the Terminal's bar, as wide as the bar's own, capped and centred on a very wide screen. */
+.hub { --pad: 32px; --main-max: calc(1560px + 2 * var(--pad)); display: grid; grid-template-columns: minmax(0, var(--main-max)); justify-content: center; align-content: start; min-height: 100vh; }
 @media (max-width: 640px) { .hub { --pad: 16px; } }
 
 .num, .lab, .cta-price, .p-meta, .legend, .tv table {
@@ -40,7 +20,6 @@
 }
 .num.na, .na { color: var(--swarm-text-muted); }
 .lab { font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--swarm-text); }
-.mut { color: var(--swarm-text-muted); }
 
 /* ---------- shared by the hub, burns and gamma pages (Dec 22, 2026) ----------
    Going from one to another fades instead of flashing (a cross-document view transition, CSS only; a browser without it
@@ -48,11 +27,10 @@
 @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
 .pt-bar { view-transition-name: swarm-bar; }
-.side, .bb, .ga-bar { background: var(--swarm-ground); }
+.bb, .ga-bar { background: var(--swarm-ground); }
 @media (prefers-reduced-transparency: no-preference) {
   @supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
     .bb, .ga-bar { background: rgb(11 11 13 / .74); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); }
-    @media (max-width: 1023px) { .side { background: rgb(11 11 13 / .74); -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5); } }
   }
 }
 /* a button gives a little under the finger */
@@ -63,18 +41,7 @@
 @keyframes grow-y { from { scale: 1 0; } }
 @keyframes grow-in { from { opacity: 0; } }
 
-/* ---------- sidebar (>= 1024) and top bar (< 1024): one element, two layouts ---------- */
-.side { position: sticky; top: 0; z-index: 20; }
-.side-logo { display: block; flex: none; border-radius: 10px; }
-.side-logo img { width: 160px; min-width: 120px; height: auto; }
-/* the social links: icon buttons, 40 px, the name in aria-label and title */
-.soc { display: flex; gap: 8px; }
-.soc a { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border: 1px solid var(--swarm-line); border-radius: 12px; color: var(--swarm-text-muted); }
-.soc a:hover { color: var(--swarm-text); border-color: var(--swarm-hive); }
-.soc a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-.soc .ic { display: block; }
-
-/* Join Swarm in the sidebar or top bar. Outline by default (and always without JavaScript, when the CTA's button is the
+/* Join Swarm in the bar at the top. Outline by default (and always without JavaScript, when the CTA's button is the
    only gold one); gold with JavaScript while the bottom CTA's button is off screen; back to outline while it shows. */
 .join-side {
   display: inline-flex; align-items: center; justify-content: center; flex: none;
@@ -82,9 +49,6 @@
   font: 600 16px/1 var(--swarm-font-body); text-decoration: none; white-space: nowrap;
 }
 .join-side:hover { border-color: var(--swarm-hive); }
-/* Sign out, at the end of the social links (Dec 28, 2026): quiet, a full target */
-.side-out button { min-height: 44px; padding: 0 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text-muted); font: 600 14px/1 var(--swarm-font-body); cursor: pointer; }
-.side-out button:hover { color: var(--swarm-text); }
 html[data-js] .join-side { background: var(--swarm-gold); border-color: var(--swarm-gold); color: var(--swarm-on-gold); }
 html[data-js] .join-side:hover { background: var(--swarm-gold-deep); border-color: var(--swarm-gold-deep); }
 html[data-js][data-cta="in"] .join-side { background: var(--swarm-ground); border-color: var(--swarm-line); color: var(--swarm-text); }
@@ -98,44 +62,28 @@ html[data-js][data-cta="in"] .join-side:hover { border-color: var(--swarm-hive);
 .btn-out:hover { border-color: var(--swarm-hive); }
 
 @media (min-width: 1024px) {
-  .side { height: 100vh; height: 100dvh; overflow-y: auto; display: flex; flex-direction: column; padding: 28px 24px 24px 24px; border-right: 1px solid var(--swarm-line); }
-  .side > * { flex: none; }
-  .side-logo { align-self: flex-start; }
   .join-side { height: 52px; width: 100%; margin-top: 20px; }
-  .side-soc { display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
 }
 @media (max-width: 1023px) {
-  .side { height: 56px; display: flex; align-items: center; gap: 8px; padding: 0 var(--pad); border-bottom: 1px solid var(--swarm-line); }
-  .side-logo img { width: 120px; }
-  .side-soc { display: none; }
   .join-side { height: 44px; padding: 0 14px; font-size: 14px; }
 }
-@media (max-width: 640px) { .side { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 0 max(16px, env(safe-area-inset-left, 0px)); } }
 
-/* the pages' marks (Dec 17 to 26, 2026), in the sidebar, the bars' tabs (page-tabs.css), the bar at the foot of a phone's
+/* the pages' marks (Dec 17 to 26, 2026), in the members' menu (_member/nav.css), the bars' tabs (page-tabs.css), the bar at the foot of a phone's
    screen (_member/tabbar.css), the price page and the front page: the flame ember to orange with a pale core, never gold; a blue gamma;
    a red V over water; three tiers; two candles; a line that rises */
-.side, .pt, .pr, .fp, .tb, .tb-sheet, .mb-tabs {
+.pt, .pr, .fp, .tb, .tb-sheet, .mb-tabs, .mn {
   --burns-flame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23CB4012'/%3E%3Cstop offset='1' stop-color='%23FF7B3A'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M7 .8c.6 2.6 2.4 3.9 3.8 5.7 1.2 1.6 1.9 3.2 1.9 5 0 3.3-2.6 5.7-5.7 5.7S1.3 14.8 1.3 11.5c0-2.2 1.1-3.9 2.5-5.1-.1 1.4.4 2.7 1.5 3.4C5 7 5.6 3.6 7 .8Z' fill='url(%23g)'/%3E%3Cpath d='M7.2 9.4c.4 1.4 1.8 2.1 1.8 3.7 0 1.3-.9 2.3-2.1 2.3s-2.1-.9-2.1-2.2c0-1.6 1.6-2.3 2.4-3.8Z' fill='%23FFD7B5'/%3E%3C/svg%3E");
   --gamma-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 4.6C4.2 2.6 6 5.4 7 10.4M12.4 3.6C11.4 6.8 7 9.6 7 13.4a1.6 1.6 0 0 1-3.2 0C3.8 12 5.6 11 7 10.4' transform='translate(0 .6)' fill='none' stroke='%23579DE2' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --venice-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg fill='none' stroke='%23FF5A4A' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.400 2.600 7 10.800l4.600-8.200' stroke-width='2.200'/%3E%3Cpath d='M1.400 15.400c1.300-1.300 2.500-1.300 3.800 0s2.400 1.300 3.700 0 2.500-1.300 3.700 0' stroke-width='1.500'/%3E%3C/g%3E%3C/svg%3E");
   --tiers-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M2 4h10' stroke='%23A78BFA'/%3E%3Cpath d='M2 9.5h7' stroke='%235AA9F5'/%3E%3Cpath d='M2 15h4' stroke='%233CCFB4'/%3E%3C/g%3E%3C/svg%3E");
   --price-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cpath d='M1.6 13.4 5.2 8.600l3 2.6 4.2-6.400M8.8 4.400h3.800v3.8' fill='none' stroke='%23F5F5F7' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  --subs-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4 5v11.4' stroke='%23C25E53'/%3E%3Cpath d='M10 1.4v12' stroke='%2335B4A7'/%3E%3C/g%3E%3Crect x='1.8' y='7.6' width='4.4' height='6' rx='1' fill='%23C25E53'/%3E%3Crect x='7.8' y='4' width='4.4' height='6.8' rx='1' fill='%2335B4A7'/%3E%3C/svg%3E");
+  --subs-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 18'%3E%3Cg stroke-width='1.4' stroke-linecap='round'%3E%3Cpath d='M4 5v11.4' stroke='%23FF4245'/%3E%3Cpath d='M10 1.4v12' stroke='%2330D158'/%3E%3C/g%3E%3Crect x='1.8' y='7.6' width='4.4' height='6' rx='1' fill='%23FF4245'/%3E%3Crect x='7.8' y='4' width='4.4' height='6.8' rx='1' fill='%2330D158'/%3E%3C/svg%3E");
   --term-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cg stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M3 6.500v10M15 1.500v11' stroke='%2330D158'/%3E%3Cpath d='M9 4.500v9' stroke='%23FF4245'/%3E%3C/g%3E%3Crect x='1' y='9' width='4' height='5.500' rx='1' fill='%2330D158'/%3E%3Crect x='7' y='6.500' width='4' height='4.500' rx='1' fill='%23FF4245'/%3E%3Crect x='13' y='3.500' width='4' height='6.500' rx='1' fill='%2330D158'/%3E%3C/svg%3E");
 }
 
 /* ---------- main column ---------- */
 .main { min-width: 0; max-width: var(--main-max); padding: 0 var(--pad) 48px; }
 @media (max-width: 640px) { .main { padding: 0 max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); } }
-
-/* the page's title and its one "Updated" stamp on a line, then the first panel (Dec 22, 2026): no intro line (the
-   disclaimer is in the footer); the first section's own heading would only say it again */
-.intro + .sec > .sec-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.intro { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin-top: 28px; }
-.intro h1 { font: 800 48px/1.05 var(--swarm-font-display); letter-spacing: -.02em; text-wrap: balance; }
-.intro + .sec { margin-top: 18px; }
-@media (max-width: 640px) { .intro { margin-top: 20px; } .intro h1 { font-size: 24px; } .intro + .sec { margin-top: 12px; } }
 
 .sec { margin-top: 56px; }
 /* a section head is its title and one "Updated" stamp, nothing else */
@@ -323,7 +271,7 @@ details[open] > .p-tool { background: var(--swarm-chip); color: var(--swarm-text
 .c-svg .t-cap { font-size: 12px; fill: var(--viz-tick); }
 /* a coin's name heading its row: the Perps view's (lib/hub/charts/perps.ts, in the Trending panel) */
 .c-svg .t-coin { font-size: 13px; font-weight: 600; fill: var(--viz-label); }
-/* a signed amount in its side's colour ("-$283M" coral, "+$2.23M" teal) */
+/* a signed amount in its side's colour ("-$283M" red, "+$2.23M" green) */
 .c-svg .t-pos { font-size: 12px; font-weight: 600; fill: var(--viz-long); }
 .c-svg .t-neg { font-size: 12px; font-weight: 600; fill: var(--viz-div-neg-3); }
 .c-svg .t-name { font-family: var(--swarm-font-body); font-weight: 400; font-size: 13px; fill: var(--viz-label); }
@@ -416,130 +364,17 @@ details[open] > .p-tool { background: var(--swarm-chip); color: var(--swarm-text
   .how dd a::after { content: ""; position: absolute; inset: -13px -4px; }
 }
 
-/* a signed change: sign and colour (teal up, coral down), no triangle */
+/* a signed change: sign and colour (green up, red down), no triangle */
 .chg { display: inline-flex; align-items: center; white-space: nowrap; }
 .chg.up { color: var(--viz-long); }
 .chg.down { color: var(--viz-div-neg-3); }
 .chg.flat { color: var(--swarm-text-muted); }
-
-.more-btn { margin: 16px 20px 20px; }
 html[data-js] .more:not(.open) .r-more { display: none; }
-html:not([data-js]) .more-btn { display: none; }
 
 /* ---------- 02 Bittensor hub ---------- */
-/* Panel H: the screener (its table: charts-bittensor.css). Sort controls above the table below 1,024 px; the table
-   scrolls sideways inside its panel when it does not fit. */
-.scr-empty { min-height: 640px; }
-/* the tools row: the τ or $ switch at every width (it needs JavaScript, so it is hidden without), at its right end;
-   below 1,024 px the Sort by select and the direction too (a wide table's headers sort) */
-.scr-tools { display: none; }
-html[data-js] .scr-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 20px 12px; border-bottom: 1px solid var(--swarm-line); }
-.scr-unit { margin-left: auto; }
-@media (min-width: 1024px) { .scr-tools :is(.scr-sort, .scr-dir) { display: none; } }
-/* from 1,024 px the tools row would hold the τ or $ switch and the search alone (Sort by and its direction are the
-   column headers'): both move to the right end of the panel's header, on its 20 px inset (Dec 30, 2026: the info icon
-   that sat there is gone), so no strip of its own sits between the header and the table (Dec 14, 2026); the header
-   keeps their room (the switch's 116 px, a 12 px gap and the search's 220, Dec 16, 2026) */
-@media (min-width: 1024px) {
-  html[data-js] .scr-tools { position: absolute; z-index: 2; top: 9px; right: 20px; flex-wrap: nowrap; padding: 0; border-bottom: 0; }
-  html[data-js] .panel:has(.scr-tools) > .p-head { padding-right: 380px; }
-}
-@media (min-width: 1024px) and (pointer: coarse) {
-  html[data-js] .scr-tools { top: 3px; }
-}
-/* under 1,024 px the switch shares its row with the 44 px select and direction button: the same height */
-@media (max-width: 1023px) {
-  .scr-unit .seg { border-radius: 15px; }
-  .scr-unit .seg button { height: 44px; border-radius: 12px; }
-  .scr-unit .seg button::after { inset: 0; }
-}
-.scr-sort { display: flex; align-items: center; gap: 10px; font: 400 14px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.scr-sort select {
-  height: 44px; max-width: 200px; padding: 0 36px 0 14px; border: 1px solid var(--swarm-line); border-radius: 18px; appearance: none;
-  background: var(--swarm-surface-raised) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238E8A80' stroke-width='1.5'/%3E%3C/svg%3E") right 14px center / 10px 6px no-repeat;
-  font: 600 14px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer;
-}
-.scr-sort select:hover { border-color: var(--swarm-hive); }
-/* the search (Dec 16, 2026): a box like the TAO DCA's amount (charts-bittensor.css .dca-amt: the ground colour, a line
-   border, the hive on hover, an outline on focus), a magnifier at its start and, once it has text, a clear button at
-   its end. Its text is 16 px at every width, so iOS Safari does not zoom in on focus. It is last in the markup, after
-   the switch, and last on screen too (no CSS order, so Tab follows what the eye sees): under 1,024 px its own
-   full-width line under Sort by, the direction and the switch (44 px, the select's height); from 1,024 px right of the
-   switch in the panel's header (220 x 38 px, the switch's height). The browser's own clear icon is hidden (one clear
-   button). Hidden without JavaScript, like the fold's button: every row shows then. */
-.scr-find {
-  position: relative; display: flex; align-items: center; flex: 1 1 100%; min-width: 0; height: 44px;
-  border: 1px solid var(--swarm-line); border-radius: 15px;
-  background: var(--swarm-ground) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='6' cy='6' r='4.75' fill='none' stroke='%238E8A80' stroke-width='1.5'/%3E%3Cpath d='M9.5 9.5l3.5 3.5' stroke='%238E8A80' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") 14px center / 14px 14px no-repeat;
-}
-.scr-find:hover { border-color: var(--swarm-hive); }
-.scr-find:focus-within { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-.scr-find input {
-  flex: 1 1 auto; width: 100%; min-width: 0; height: 100%; margin: 0; padding: 0 10px 0 36px; border: 0; border-radius: inherit;
-  background: transparent; appearance: none; -webkit-appearance: none;
-  font: 600 16px/1 var(--swarm-font-body); color: var(--swarm-text); text-overflow: ellipsis; outline: none;
-}
-.scr-find input::placeholder { font-weight: 500; color: var(--swarm-text-muted); opacity: 1; }
-.scr-find input::-webkit-search-cancel-button, .scr-find input::-webkit-search-decoration { -webkit-appearance: none; appearance: none; display: none; }
-.scr-clear {
-  position: relative; flex: none; width: 28px; height: 28px; margin-right: 7px; padding: 0; border: 0; border-radius: 50%;
-  background: transparent; color: var(--swarm-text-muted); cursor: pointer;
-}
-.scr-clear::before {
-  content: ""; position: absolute; inset: 8px; background: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1l10 10M11 1L1 11' stroke='%23000' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M1 1l10 10M11 1L1 11' stroke='%23000' stroke-width='1.75' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-.scr-clear::after { content: ""; position: absolute; inset: -8px -7px -8px -8px; }
-.scr-clear:hover { background: var(--swarm-surface-raised); color: var(--swarm-text); }
-.scr-clear:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 0; }
-html:not([data-js]) .scr-find { display: none; }
-@media (min-width: 1024px) {
-  .scr-find { flex: 0 0 220px; height: 38px; border-radius: 13px; }
-  .scr-clear { width: 26px; height: 26px; margin-right: 5px; }
-}
-@media (min-width: 1024px) and (pointer: coarse) {
-  .scr-find { flex-basis: 232px; height: 52px; border-radius: 15px; }
-}
-/* a search that matches nothing: one muted line under the table's header (the panel's 20 px below it, .scr.finding) */
-.scr-none { margin: 0; padding: 14px 20px 0; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-/* a row a search sets aside: hidden, never unmounted (an open detail keeps its range, a logo its state); and while a
-   search is on, the space the hidden Show all button gave under the rows (its 20 px bottom margin), so neither the last
-   row nor the no-match line meets the panel's rounded edge */
-.scr .r-out { display: none; }
-.scr.finding { padding-bottom: 20px; }
-/* the screener's container: a wide panel shows the table whole (charts-bittensor.css @container scr) */
-.scr { container: scr / inline-size; }
+/* a table wider than its panel scrolls inside it (ShortsTable.tsx) */
 .scr-wrap { overflow-x: auto; overscroll-behavior-x: contain; }
 .scr-wrap:focus-visible { outline-offset: -2px; }
-/* a faint caret marks every sortable header (pointing the way its first press sorts), so labels end over their figures;
-   the sorted one is full strength. Without JavaScript nothing re-sorts: only the default order's caret shows. */
-.caret { width: 7px; height: 6px; flex: none; background: currentColor; opacity: .4; clip-path: polygon(0 0, 100% 0, 50% 100%); }
-.caret.on { opacity: 1; }
-html:not([data-js]) .caret:not(.on) { opacity: 0; }
-.caret.asc { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
-.scr-off { color: var(--swarm-text-muted); }
-@media (max-width: 1023px) {
-  html[data-js] .scr-tools { padding: 4px 20px 16px; }
-}
-@media (max-width: 640px) {
-  html[data-js] .scr-tools { padding: 2px 16px 12px; gap: 8px; }
-  /* phones: the select only (a header button still flips the direction); select and switch share one line from a
-     390 px phone (Sort by 46 + 156 + the switch's two 44 px buttons 100, gaps 16: 318 of 324), below that the switch wraps */
-  .scr-dir { display: none; }
-  .scr-sort { gap: 8px; }
-  .scr-sort select { max-width: 156px; padding: 0 30px 0 12px; background-position: right 12px center; }
-  .scr-unit .seg button { min-width: 44px; padding: 0 9px; }
-  .scr-none { padding: 14px 16px 0; }
-}
-/* the narrowest phones (a screener under 350 px, a 360 px phone's 326): the select takes the line it shares with the
-   switch, its words "Sort by" for screen readers alone; a search in use has the next line (Dec 28, 2026) */
-@container scr (max-width: 349px) {
-  .scr-sort { flex: 1 1 0; min-width: 0; }
-  .scr-sort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .scr-sort select { flex: 1 1 auto; min-width: 0; max-width: none; }
-}
-
 /* ---------- the bottom CTA ---------- */
 .cta-panel { margin-top: 56px; padding: 32px; background: var(--swarm-surface); border: 1px solid var(--swarm-line); border-radius: 28px; }
 .cta-row { display: grid; grid-template-columns: auto auto auto minmax(0, 1fr) auto; align-items: center; column-gap: 24px; }
@@ -621,20 +456,15 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
 .foot-links a:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--swarm-text-muted); }
 
 /* a link to a section, a panel (or an old anchor at its top), the sale or a table opened from a heatmap's Other tile puts
-   it just under what sticks: the row of panels, and under 1,024 px the top bar over it. A panel is alone on the screen, so from
-   1,024 px a link to one opens it at the top of the page, title and all */
+/* a link to a section, a panel (or an old anchor at its top) or a table opened from a heatmap's Other tile puts it just
+   under what sticks: the bar and the row of panels. A panel is alone on the screen, so a link to one opens it at the top of
+   the page, title and all */
 .sec, .panel, .p-alias, #join, details.tv { scroll-margin-top: var(--land, 72px); }
-.hub { --land: 64px; }
-@media (min-width: 1024px) { html[data-panel] .hub :is(.sec, .sec:not(#attention) > .grid > .panel, .mac) { scroll-margin-top: 240px; } }
+.hub { --land: 128px; }
+html[data-panel] .hub :is(.sec, .sec:not(#attention) > .grid > .panel, .mac) { scroll-margin-top: 240px; }
 @media (max-width: 1023px) { .hub { --land: 116px; } }
-@media (max-width: 1023px) { .hub .sec:not(.panel) { scroll-margin-top: 128px; } }
 @media (max-width: 640px) {
-  .intro { margin-top: 22px; }
-  /* 22 px, the section titles' size here (Dec 14, 2026: the Fear & Greed chart on a phone's first screen while it was
-     the first panel, until Dec 17, 2026) */
-  .intro h1 { font-size: 34px; }
   .sec { margin-top: 40px; }
-  .intro + .sec { margin-top: 24px; }
   .sec-t { font-size: 28px; }
   .sec-head { margin-bottom: 12px; }
   .p-head { min-height: 52px; padding: 10px 12px 8px 16px; }
@@ -643,7 +473,7 @@ html:not([data-js]) .caret:not(.on) { opacity: 0; }
 /* ---------- the row under the pointer (Dec 28, 2026): in every table and ranked list, so a number is read on its own line.
    The screener, the shorts table and the pages with their own kit (subnets.css, whales.css, terminal.css) do the same ---------- */
 @media (hover: hover) and (pointer: fine) {
-  :is(.xch-tb, .trd, .mv-tb, .mac-tb, .sh-wx, .gs, .tv table) tbody tr:hover > * { background: rgb(255 255 255 / .05); }
+  :is(.xch-tb, .mv-tb, .mac-tb, .sh-wx, .gs, .tv table) tbody tr:hover > * { background: rgb(255 255 255 / .05); }
   .sh-x tbody tr:hover > * { background: color-mix(in srgb, #fff 5%, var(--swarm-surface)); }
   :is(.gs, .mv-tb, .mac-tb, .sh-wx) tbody tr:hover > :first-child { box-shadow: -8px 0 rgb(255 255 255 / .05); }
   :is(.gs, .mv-tb, .mac-tb, .sh-wx) tbody tr:hover > :last-child { box-shadow: 8px 0 rgb(255 255 255 / .05); }

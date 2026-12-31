@@ -1,6 +1,6 @@
-/* Market sentiment: Trending subnets (SentimentSection.tsx, charts/TrendingView.tsx) and the macro calendar
+/* Market sentiment (SentimentSection.tsx): the macro calendar
    (charts/MacroTable.tsx) of the crypto heatmap over it, whose own file is charts-heatmap.css.
-   Shared chart classes live in hub.css ("charts"); every class here starts with snt-, trd- (Trending) or mac- (the macro
+   Shared chart classes live in hub.css ("charts"); every class here starts with snt- or mac- (the macro
    calendar), or is scoped under .snt, so no other section's file can clash with it. */
 
 /* phones (Dec 14, 2026): the source sits under the title, in the header's own height (the title row is the 44 px icon's
@@ -57,56 +57,3 @@ html:not([data-js]) .snt-all { display: none; }
    goes, as in the Bittensor section (charts-bittensor.css; review, Dec 15, 2026) */
 html:not([data-js]) .snt .seg button[aria-checked="false"] { display: none; }
 html:not([data-js]) .snt .seg button { pointer-events: none; cursor: default; }
-
-/* ---------- Trending (Dec 21, 2026: charts/TrendingView.tsx, lib/hub/trending.ts) ----------
-   The time frame switch with the rule beside it, then the table: a row a subnet, 44 px, the newest move on top. The
-   number columns are as wide as their longest text and the subnet's name takes the rest, so a live price never moves a
-   column. On phones the market cap and the volume go (the screener has them, one tap on the name away). */
-.snt .trd-bar { margin-top: 0; justify-content: flex-start; }
-.trd {
-  width: 100%; margin-top: 10px; border-collapse: separate; border-spacing: 0; table-layout: fixed;
-  font: 500 14px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text);
-}
-.trd th, .trd td { height: 44px; padding: 0 10px; border-bottom: 1px solid var(--swarm-line); text-align: left; font-weight: 500; white-space: nowrap; }
-.trd thead th { height: 32px; font-size: 12px; font-weight: 600; color: var(--swarm-text-muted); }
-.trd tr > :first-child { padding-left: 0; }
-.trd tr > :last-child { padding-right: 0; }
-.trd tbody tr:last-child > * { border-bottom: 0; }
-.trd .n { width: 110px; text-align: right; }
-.trd .trd-ch { font-weight: 700; }
-.trd time { color: var(--swarm-text-muted); }
-.trd-sub { display: flex; align-items: center; gap: 10px; min-width: 0; height: 44px; color: inherit; text-decoration: none; }
-.trd-sub .scr-lw, .trd-sub .scr-mono, .trd-sub .scr-logo { width: 22px; height: 22px; }
-.trd-sub .scr-mono { font-size: 11px; }
-.trd-sub:hover .scr-name { text-decoration: underline; text-decoration-color: var(--swarm-hive); text-underline-offset: 3px; }
-.trd-sub:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; border-radius: 6px; }
-.trd-nm { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-weight: 600; }
-.trd-nm .scr-sn { flex: 0 1 auto; min-width: 0; font-size: 12px; }
-.trd-low { font-weight: 600; color: #FF9230; }
-@container (max-width: 879px) { .trd .n { width: 96px; } }
-@container (max-width: 699px) { .trd .trd-x { display: none; } }
-@container (max-width: 599px) {
-  .trd { font-size: 13px; }
-  .trd th, .trd td { padding: 0 6px; }
-  .trd .n { width: 72px; }
-  .trd .n:last-child { width: 80px; }
-  .trd-sub { gap: 8px; }
-  /* the subnet's number under its name, as in the screener */
-  .trd-nm { flex-direction: column; gap: 1px; }
-  .trd-nm :is(.scr-name, .scr-sn) { max-width: 100%; }
-  .trd-nm .scr-sn { font-size: 11px; }
-  /* room for one of them: the warning first */
-  .trd-low + small { display: none; }
-}
-@container (max-width: 339px) { .trd .trd-w { display: none; } }
-/* past the first ten (eight on a phone): behind Show all, every row without JavaScript */
-.trd-few { display: none; }
-html[data-js] .trd:not([data-all]) .trd-more { display: none; }
-@container (max-width: 599px) {
-  .trd-few { display: inline-flex; }
-  html[data-js] .trd:not([data-all]) .trd-more9 { display: none; }
-}
-/* a move that starts while the page is open: its row lights up for a moment */
-@keyframes trd-new { from { background: var(--swarm-surface-raised); } to { background: transparent; } }
-.trd-new > * { animation: trd-new 4s ease-out; }
-@media (prefers-reduced-motion: reduce) { .trd-new > * { animation: none; } }

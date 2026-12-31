@@ -140,34 +140,42 @@ export function withLive(c: readonly SubCandle[] | null, step: number, at: numbe
   return t - last[0] === step ? [...c, [t, last[4], Math.max(last[4], price), Math.min(last[4], price), price, null]] : c;
 }
 
-/** The price a span started at: the last reading at or before `now - span` (within the reach), or null. */
-export function openAt(points: readonly Point[], span: number, now: number): number | null {
-  const target = now - span;
-  let then: Point | null = null;
-  for (const x of points) {
-    if (x[0] > target) break;
-    then = x;
-  }
-  return then && target - then[0] <= spanReach(span) && then[1] > 0 ? then[1] : null;
+/**
+ * Where a span starts: the reading closest to `now - span` (Dec 30, 2026: it was the last one before it, up to an hour older,
+ * while the hub took the block closest to a day ago, and in a fast day the two said -12.4% and -13.5% of one subnet). One
+ * after it only when it is that much nearer (an hour in a day, two and a half minutes in an hour); one before it within the reach.
+ * A day or longer starts on the hour (Dec 31, 2026): two pages read a quarter of an hour apart each had their own day ago,
+ * and in a fast one the heatmap said -12.7% and the Subnets page -12.3% of one subnet at one price.
+ */
+function openIndex(points: readonly Point[], span: number, now: number): number {
+  const target = (span >= DAY ? Math.round(now / HOUR) * HOUR : now) - span;
+  const next = points.findIndex((x) => x[0] > target);
+  const i = (next < 0 ? points.length : next) - 1;
+  const before = i >= 0 ? target - points[i][0] : Infinity;
+  const after = next >= 0 ? points[next][0] - target : Infinity;
+  const at = after < before && after <= span / 24 ? next : before <= spanReach(span) ? i : -1;
+  return at >= 0 && points[at][1] > 0 ? at : -1;
 }
+/** The reading a span started at, or null. */
+export function openPoint(points: readonly Point[], span: number, now: number): Point | null {
+  const i = openIndex(points, span, now);
+  return i < 0 ? null : points[i];
+}
+/** The price a span started at, or null. */
+export const openAt = (points: readonly Point[], span: number, now: number): number | null => openPoint(points, span, now)?.[1] ?? null;
 
 /** One subnet's span as a single candle, in fractions of its opening price: [high, low, close]; null without the open. */
 export type SpanCandle = [h: number, l: number, c: number];
 export function spanCandle(points: readonly Point[], span: number, now: number): SpanCandle | null {
-  const target = now - span;
-  let open: Point | null = null;
-  let h = -Infinity;
-  let l = Infinity;
-  for (const x of points) {
-    if (x[0] <= target) open = x;
-    else {
-      if (x[1] > h) h = x[1];
-      if (x[1] < l) l = x[1];
-    }
+  const i = openIndex(points, span, now);
+  if (i < 0 || i === points.length - 1) return null;
+  const o = points[i][1];
+  let [h, l] = [o, o];
+  for (const x of points.slice(i + 1)) {
+    if (x[1] > h) h = x[1];
+    if (x[1] < l) l = x[1];
   }
-  if (!open || target - open[0] > spanReach(span) || !(open[1] > 0) || h === -Infinity) return null;
-  const o = open[1];
-  return [Math.max(h, o) / o - 1, Math.min(l, o) / o - 1, points[points.length - 1][1] / o - 1];
+  return [h / o - 1, l / o - 1, points[points.length - 1][1] / o - 1];
 }
 
 /** Whether the candles make a chart for the range: enough of them, and most of the range covered. */
@@ -267,10 +275,11 @@ export function sinceAfter(since: Since, end: number): Since {
   return { t: since.t.slice(i), p: cut(since.p, (s) => s.slice(3 * i)), v: cut(since.v, (s) => (since.t.length > i ? packVol(null) + s.slice(2 * i + 2) : "")) };
 }
 
-/** `since` with a few whole readings of every price put in where they belong; one at a time it has, or before `from`, is left out. */
+/** `since` with a few whole readings of every price put in where they belong; one at a time it has, or before `from`, is left out, and so is one from a day back with the hours' own beside it: that one moves with every page. */
 export function withReadings(since: Since, extra: readonly { ts: number; prices: readonly (readonly [netuid: number, tao: number])[] | null }[], from: number): Since {
   return extra.reduce((s, { ts, prices }) => {
     if (!prices || ts <= from || s.t.includes(ts)) return s;
+    if (since.t.length && since.t[since.t.length - 1] - ts > DAY / 2 && since.t.some((t) => Math.abs(t - ts) < HOUR)) return s;
     const i = s.t.filter((t) => t < ts).length;
     const now = new Map(prices);
     const out: Since = { t: [...s.t.slice(0, i), ts, ...s.t.slice(i)], p: {}, v: {} };

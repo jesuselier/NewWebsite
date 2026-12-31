@@ -48,12 +48,6 @@ export type OverviewItem = {
   tao: { sp: (SpanCandle | null)[]; shape: string };
 };
 
-/** How many subnets are up over the past day in one unit, and how many are down: the same count on every page. */
-export function upDown(items: readonly Pick<OverviewItem, Unit>[], unit: Unit): { up: number; down: number } {
-  const all = items.flatMap((x) => x[unit].sp[0]?.[2] ?? []);
-  return { up: all.filter((c) => c > 0).length, down: all.filter((c) => c < 0).length };
-}
-
 /** A change as of now: `change` was counted to the price `then`, and the live feed has the price at `now`. */
 export function changeNow(change: number | null | undefined, then: number | null, now: number | null): number | null {
   if (change === null || change === undefined) return null;

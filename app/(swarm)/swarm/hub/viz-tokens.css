@@ -41,14 +41,14 @@
   --viz-cat-6: #2283A7;            /* petrol  L0.57 C0.101 h228  4.37:1 */
 
   /* ---------- 1. long vs short (polarity) ----------
-     Teal reads as the long side and brick coral as the short side (the crypto green/red convention, pulled
-     toward hues that survive colour blindness: deutan dE 12.3, normal 25.5). Long is also lighter (L0.70 vs
-     L0.60), so the pair still separates in greyscale. Never colour alone: the words Long and Short are always
-     printed, long sits right of / above the zero line and short left of / below it, long is always listed first. */
-  --viz-long: #35B4A7;             /* teal        L0.70 C0.110 h185  7.39:1 */
-  --viz-short: #C25E53;            /* brick coral L0.60 C0.130 h28   4.51:1 */
-  --viz-long-wash: rgb(53 180 167 / 0.10);   /* area under a long series, 10% wash, never a solid block */
-  --viz-short-wash: rgb(194 94 83 / 0.10);
+     The members' green and red (subnets.css --up, --dn; Dec 31, 2026: the hub stands beside the Terminal's Trade now, and one
+     page has one green). Until then teal and brick coral. Red and green are hard to tell apart for some, so it is never
+     color alone: a sign, a word or the side of the zero line says it too, and green is the lighter one (L0.76, L0.66).
+     Long sits right of or above the zero line and is listed first. */
+  --viz-long: #30D158;             /* green 9.32:1 */
+  --viz-short: #FF4245;            /* red   5.49:1 */
+  --viz-long-wash: rgb(48 209 88 / 0.10);   /* area under a long series, 10% wash, never a solid block */
+  --viz-short-wash: rgb(255 66 69 / 0.10);
 
   /* ---------- 2. up / down change ----------
      Single marks (a daily-change bar, a candle, a delta tick) use the polarity pair: up is the long side, down is
@@ -56,17 +56,15 @@
      (in text colour, never in data colour), and for candles up = hollow body, down = filled body. */
   --viz-up: var(--viz-long);
   --viz-down: var(--viz-short);
-  /* Many cells at once (a heat grid of % change, funding by coin and hour): the diverging ramp. The two arms are
-     matched in lightness step for step so neither side looks heavier, and the near-zero steps fade toward a
-     neutral midpoint. Steps 1 sit in the CVD warn band (6.6), so every diverging cell also carries its signed
-     value (printed in the cell, or in the tooltip plus the table view). */
-  --viz-div-neg-3: #CF6B5B;        /* strong down  L0.64  5.30:1 */
-  --viz-div-neg-2: #9C5247;        /*              L0.525 3.33:1 */
-  --viz-div-neg-1: #6B3B33;        /* slight down  L0.41  2.06:1 */
+  /* Many cells at once (a grid of changes): the diverging ramp, one hue each side, darker for a small move. The outer steps
+     are also the ink of every signed number. */
+  --viz-div-neg-3: #FF4245;        /* strong down  5.49:1 */
+  --viz-div-neg-2: #CC3A3E;        /*              3.81:1 */
+  --viz-div-neg-1: #822B2E;        /* slight down  2.10:1 */
   --viz-div-mid:   #2A2A2F;        /* about zero: reads as nothing (1.32:1) */
-  --viz-div-pos-1: #185457;        /* slight up    L0.41  2.19:1 */
-  --viz-div-pos-2: #13797E;        /*              L0.526 3.65:1 */
-  --viz-div-pos-3: #069FA6;        /* strong up    L0.64  5.85:1 */
+  --viz-div-pos-1: #19572D;        /* slight up    2.19:1 */
+  --viz-div-pos-2: #1D8540;        /*              4.02:1 */
+  --viz-div-pos-3: #30D158;        /* strong up    9.32:1 */
 
   /* ---------- 4. sequential magnitude: one hue (blue), dark = little, light = a lot ----------
      For heat (emission by subnet and day, volume by day). Always shown

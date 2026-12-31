@@ -35,24 +35,12 @@ html[data-js] .burns .no-js { display: none; }
 .bb-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
 .bb-logo img { width: 160px; height: auto; }
 .bb-r { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.bb-back { gap: 8px; text-decoration: none; white-space: nowrap; }
-.bb-back::before {
-  content: ""; flex: none; width: 14px; height: 14px; background: currentColor;
-  -webkit-mask: var(--burns-back) center / contain no-repeat; mask: var(--burns-back) center / contain no-repeat;
-}
-.bb-s { display: none; }
 .bb .bb-join { height: 44px; width: auto; margin-top: 0; padding: 0 18px; font-size: 15px; }
 @media (max-width: 1023px) {
   .bb-logo img { width: 120px; }
   .bb .bb-join { padding: 0 14px; font-size: 14px; }
 }
-@media (max-width: 640px) {
-  .bb-l { display: none; }
-  .bb-s { display: inline; }
-  .bb-back { padding: 0 12px; gap: 6px; }
-}
-@media (max-width: 359px) { .bb-logo img { width: 104px; } .bb .bb-join { padding: 0 10px; } .bb-back { padding: 0 10px; } }
-@media (forced-colors: active) { .bb-back::before { forced-color-adjust: none; background: ButtonText; } }
+@media (max-width: 359px) { .bb-logo img { width: 104px; } .bb .bb-join { padding: 0 10px; } }
 
 /* ---------- the furnace: the hero (Inferno) ---------- */
 .bh {

@@ -19,11 +19,10 @@ const HUB = "app/(swarm)/swarm/hub/";
 const C = `${HUB}_components/`;
 const section = read(`${C}BittensorSection.tsx`);
 
-/** The two parts' panels, top to bottom (Jesus, Dec 28, 2026: "Subnet screener should be on top of the hub"): each id and
- * the element that renders it. */
+/** The two parts' panels, top to bottom: each id and the element that renders it. The Subnet screener was on top (Jesus, Dec
+ * 28, 2026); since Dec 31 it is the Subnets page's own table, and where the money is moving opens Analytics. */
 const ORDER = [
-  ["screener", 'id="screener"', "BittensorSection.tsx"],
-  ["trending", "<TrendingPanel ", "TrendingPanel.tsx"],
+  ["rotation", 'id="rotation"', "BittensorSection.tsx"],
   ["subnet-heatmap", "<SubnetHeatmap ", "SubnetHeatmap.tsx"],
   ["sumprices", "<SumPanel ", "BittensorSection.tsx"],
   ["flows", "<StakeFlowPanel ", "StakeFlowPanel.tsx"],
@@ -38,7 +37,7 @@ const ORDER = [
   ["dca", "<DcaPanel ", "BittensorSection.tsx"],
 ];
 
-test("the order: the screener on top, the subnets' panels, then TAO's own, DCA last", () => {
+test("the order: where the money is moving on top, the subnets' panels, then TAO's own, DCA last", () => {
   let prev = -1;
   for (const [id, el, file] of ORDER) {
     const at = section.indexOf(el);

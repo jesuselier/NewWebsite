@@ -3,7 +3,7 @@ import { hubLinks } from "@/lib/hub/links";
 import MembersPage from "../_member/MembersPage";
 
 // joinswarm.ai/terminal for everyone who is not a Swarm member (Dec 28, 2026): what the terminal holds and how to get in.
-// A member gets the terminal itself at this address (proxy.ts, then _views/TerminalView.tsx through ../m/[pass]/terminal).
+// A member gets the terminal itself at this address (proxy.ts, then _views/DeskView.tsx through ../m/[pass]/(desk)).
 // Nothing is read here, so none of its numbers can be in this page.
 export const revalidate = 86400;
 

@@ -53,7 +53,9 @@ test("an old answer is handed out and a new one made after it, never while someb
   const facts = read("lib/hub/sources-subnet-facts.ts");
   assert.match(facts, /const \[ready\] = await takeReady\(\[readyFacts\(netuid\)\]\);/);
   // the pages a member opens ask for the last reading first
-  for (const f of ["page.tsx", "scores/page.tsx", "[slug]/page.tsx"]) assert.match(read(`app/(swarm)/swarm/m/[pass]/subnets/${f}`), /quickly\(/, f);
+  assert.match(read("app/(swarm)/swarm/m/[pass]/subnets/[slug]/page.tsx"), /quickly\(/);
+  // and the list of them all has no numbers of its own to wait for: they are the desk's (sources-desk.ts)
+  for (const f of ["page.tsx", "scores/page.tsx"]) assert.doesNotMatch(read(`app/(swarm)/swarm/m/[pass]/subnets/${f}`), /await get|from "@\/lib\/hub\/sources/, f);
 });
 
 test("the live tape starts from the server's read: no block's events are asked for by the browser", () => {
@@ -130,7 +132,10 @@ test("a page asks for its numbers before its code has loaded, once, and again so
   // a script of its own words only: the page's name is one of four, what the browser kept is held to three shapes
   assert.match(read(`${W}_member/DeskFirst.tsx`), /page: DeskPage;[\s\S]*__html: firstScript\(page, next\)/);
   assert.match(read(`${W}_member/useDesk.ts`), /const res = await askFor\(deskUrl\(page\),/);
-  assert.match(read(`${W}terminal/_views/TerminalView.tsx`), /<DeskFirst page="terminal" next \/>\s*<GammaBarTop/);
+  // the Terminal's is in its own page, not in the layout it shares with Analytics, which does not need it
+  assert.match(read(`${W}m/[pass]/(desk)/terminal/page.tsx`), /<DeskFirst page="terminal" next \/>/);
+  assert.doesNotMatch(read(`${W}terminal/_views/DeskView.tsx`), /<DeskFirst/);
+  assert.match(read(`${W}subnets/_views/SubnetsView.tsx`), /<DeskFirst page="subnets" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}whales/_views/Whales.tsx`), /<DeskFirst page="whales" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}trending/_views/Trending.tsx`), /<DeskFirst page="trending" \/>\s*<GammaBarTop/);
   assert.match(read(`${W}portfolio/_views/PortfolioView.tsx`), /<DeskFirst page="terminal" \/>\s*<GammaBarTop/);

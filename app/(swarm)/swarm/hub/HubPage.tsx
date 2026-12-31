@@ -1,6 +1,4 @@
-import { heatViewScript } from "@/lib/hub/charts/bubbleView";
 import { pageTaoMark } from "@/lib/hub/freshness";
-import { partsScript } from "@/lib/hub/hubParts";
 import { hubLinks } from "@/lib/hub/links";
 import { shownPx } from "@/lib/hub/market";
 import { getBittensor, getBtHistory, getMarks, getRootConcentration, getTaoCandles } from "@/lib/hub/sources";
@@ -9,17 +7,14 @@ import { getAnnouncements } from "@/lib/hub/sources-discord";
 import { getBtcDaily } from "@/lib/hub/sources-sentiment";
 import { preloadScreener, preloadShorts } from "@/lib/hub/sources-subnets";
 import { getTrendReadings } from "@/lib/hub/sources-trend";
-import TabBar from "../_member/TabBar";
 import AttentionSection from "./_components/AttentionSection";
 import BittensorSection from "./_components/BittensorSection";
 import ExchangesSection from "./_components/ExchangesSection";
 import Footer from "./_components/Footer";
-import StillRoom from "../_member/StillRoom";
 import HubClient from "./_components/HubClient";
 import { PartPanels, PartSwitch } from "./_components/Parts";
 import { Updated } from "./_components/Section";
 import SentimentSection from "./_components/SentimentSection";
-import Sidebar from "./_components/Sidebar";
 import "./hub.css";
 import "../subnets/_components/subnets.css";
 import "./parts.css";
@@ -29,13 +24,15 @@ import "./charts-sentiment.css";
 import "./charts-heatmap.css";
 import "./charts-attention.css";
 import "./charts-exchanges.css";
+import "./charts-flow.css";
 import "./stat-tiles.css";
 import "./announce.css";
 
-// The Swarm data hub, for Swarm members since Dec 28, 2026 (Jesus: "for the analytics and hub it's gated"): what
-// joinswarm.ai/hub shows them, through proxy.ts and app/(swarm)/swarm/m/[pass]/hub. Everyone else gets hub/page.tsx at
-// that address, which holds none of this. revalidate and maxDuration below are repeated there as plain numbers, since
-// Next reads them from the route's own file.
+// The Swarm data hub, for Swarm members since Dec 28, 2026 (Jesus: "for the analytics and hub it's gated"): Analytics, the
+// Terminal's other side since Dec 31 (terminal/_views/DeskView.tsx has the bar over it). What joinswarm.ai/hub shows
+// members, through proxy.ts and app/(swarm)/swarm/m/[pass]/(desk)/hub. Everyone else gets hub/page.tsx at that address,
+// which holds none of this. revalidate and maxDuration below are repeated there as plain numbers, since Next reads them
+// from the route's own file.
 // ISR: the HTML and its RSC payload are regenerated at most once every 10 minutes, in the background, from the cached
 // sources in lib/hub/sources.ts; visitors never trigger a call to Hyperliquid or the Bittensor nodes themselves.
 // 600 since Dec 30, 2026 and Vercel Pro (1800 for two days before, 600 from Dec 15, 60 before that). Each regeneration is a
@@ -49,8 +46,8 @@ import "./announce.css";
 // The prices keep moving through the live endpoint (app/(swarm)/swarm/api/hub/live), which is not ISR.
 // Seconds; the sources load in parallel, so a regeneration takes as long as its slowest source. The Bittensor chain read
 // has a 35 s budget (about 4 s normally), the archive node's 30-day history 45 s before the render (the hourly read 12
-// to 25 s normally; block reads left running after it end by 55 s). The Trending panel reads its new prices (15 s
-// at most, the rest after the render) alongside them too: started below, awaited in TrendingPanel. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
+// to 25 s normally; block reads left running after it end by 55 s). The last day's prices about every 10 minutes (15 s
+// at most, the rest after the render) are read alongside them too: started below, awaited in screenerData.ts. (The whale path, up to 60 s when the hourly whale list was due, went with the whale read on Dec 15,
 // 2026.)
 
 function now() {
@@ -66,7 +63,7 @@ function HatchDefs() {
     <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden="true" focusable="false">
       <defs>
         <pattern id="viz-hatch-short" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-          <rect width="6" height="6" fill="#C25E53" />
+          <rect width="6" height="6" fill="#FF4245" />
           <line x1="0" y1="0" x2="0" y2="6" stroke="#111114" strokeWidth="2" />
         </pattern>
       </defs>
@@ -77,7 +74,7 @@ function HatchDefs() {
 export default async function HubPage() {
   const renderedAt = now();
   const links = hubLinks(process.env.VERCEL_ENV);
-  // the screener's 1H to 1D and logos start now; Screener.tsx awaits them (at most 8 s more) once the page's sources are in
+  // the heatmap's 1H to 1D and logos start now; screenerData.ts awaits them (at most 8 s more) once the page's sources are in
   preloadScreener();
   // Subnet shorts (every open short on the chain); ShortsPanel awaits the same read
   preloadShorts();
@@ -86,7 +83,7 @@ export default async function HubPage() {
   // Supply and Stake flow's day blocks (archive, kept for good) count back from the snapshot's block: read as soon as it is in
   const bittensorRead = getBittensor();
   const btnetRead = bittensorRead.then((b) => getBtNet(b.ok ? b.data.network.block : null));
-  // Trending's prices about every 10 minutes over the last day, up to the snapshot's block; TrendingPanel awaits the same read
+  // prices about every 10 minutes over the last day, up to the snapshot's block: what 1H is measured from (screenerData.ts)
   void bittensorRead.then((b) => getTrendReadings(b.ok ? b.data.network.block : null));
   // Bittensor announcements (Discord, every 10 minutes; none without the bot token or when Discord fails), with the rest
   const announceRead = getAnnouncements();
@@ -108,28 +105,20 @@ export default async function HubPage() {
   const taoCoin = marks.ok ? marks.data.coins.find((c) => c.coin === "TAO") : undefined;
   const oracle = bittensor.ok ? bittensor.data.network.oracleTaoUsd : null;
   const taoMark = pageTaoMark(taoCoin && marks.ok ? { px: shownPx(taoCoin), asOf: marks.asOf } : null, oracle ? oracle.usd : null, renderedAt);
+  const updated = <Updated at={bittensor.ok ? bittensor.asOf : marks.ok ? marks.asOf : null} live={bittensor.ok ? "bittensor" : marks.ok ? "marks" : undefined} />;
   return (
     <>
-      {/* before the panels: marks html[data-hv] with the heatmaps that open on Bubbles, so the taller desktop
-          field's height is held from the first paint (lib/hub/charts/bubbleView.ts heatViewScript), and html[data-seg] with
-          the part on screen (lib/hub/hubParts.ts) */}
-      <script dangerouslySetInnerHTML={{ __html: heatViewScript() + partsScript() }} />
-      <a className="skip" href="#main">
-        Skip to content
-      </a>
       <HatchDefs />
       <div className="hub" id="top">
-        <Sidebar links={links} />
         <main className="main" id="main" data-rendered-at={renderedAt}>
-          {/* the title ("Bittensor analytics" for search, Dec 16, 2026) and when the first panel was read, on one line; the
-              disclaimer is in the footer */}
-          <StillRoom welcome={links.welcome} />
-          <div className="intro">
-            <h1>Bittensor Analytics</h1>
-            <Updated at={bittensor.ok ? bittensor.asOf : marks.ok ? marks.asOf : null} live={bittensor.ok ? "bittensor" : marks.ok ? "marks" : undefined} />
+          {/* the part, its panels and when the first was read, on one line under the bar (Parts.tsx); the page's name is in
+              the bar, and here for search and screen readers; the disclaimer is in the footer */}
+          <h1 className="sr-only">Bittensor Analytics</h1>
+          <div className="ab">
             <PartSwitch />
+            <PartPanels />
+            {updated}
           </div>
-          <PartPanels />
           <BittensorSection bittensor={bittensor} tao={tao} marks={marks} bthist={bthist} btroot={btroot} btnet={btnet} btc={btc} taoMark={taoMark} announcements={announcements} renderedAt={renderedAt} burnsHref={links.burns} subnetsHref={links.subnets} />
           <AttentionSection />
           <SentimentSection marks={marks} renderedAt={renderedAt} />
@@ -137,7 +126,6 @@ export default async function HubPage() {
           <Footer links={links} />
         </main>
       </div>
-      <TabBar links={links} here="hub" />
       <HubClient renderedAt={renderedAt} />
     </>
   );

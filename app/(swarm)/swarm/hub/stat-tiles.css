@@ -3,9 +3,9 @@
    with tabular figures. No box of their own (Dec 22, 2026: a box in every panel's box was the busiest thing on the page):
    the panel's surface and space between them, three to a row in every panel (compact on phones, still three in one row). Each tile is a two-row subgrid of the row (label, value), so the values of a row
    start level even when one label wraps on a phone or one tile has a chip.
-   Colour: a value may take a side's or a direction's colour (`tone-*`: long and up teal --viz-long, short and down the
-   palette's strong-down coral --viz-div-neg-3, 5.3:1); a side's dot before a label is that chart's key. The chip is
-   teal or coral text on its side's 10% wash (coral text is --viz-div-neg-3, 4.6:1 on its wash where --viz-short is
+   Colour: a value may take a side's or a direction's colour (`tone-*`: long and up green --viz-long, short and down the
+   palette's strong-down red --viz-div-neg-3, 5.3:1); a side's dot before a label is that chart's key. The chip is
+   green or red text on its side's 10% wash (red text is --viz-div-neg-3, 4.6:1 on its wash where --viz-short is
    3.9:1). Gold never appears here: no gold token, no gold hex. The age of the data never mutes a value or a chip
    (Jesus, Dec 7, 2026): an old panel only adds an age note in its header. */
 

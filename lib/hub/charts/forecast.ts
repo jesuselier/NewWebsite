@@ -65,7 +65,7 @@ function margins(rows: ForecastRow[], W: number): { lp: number; rp: number } {
 /**
  * The rows top to bottom (2019, then 2020): the label on its own line (a surface halo keeps the gridlines out of its
  * words), under it the revision: a hollow dot at the earlier forecast, a 2px line, an arrowhead at the revised one, in
- * the down coral for the cut and the up teal for the raise, each end's value beside it, outward. Gridlines every $10B
+ * the down red for the cut and the up green for the raise, each end's value beside it, outward. Gridlines every $10B
  * behind both rows, the ticks under the last. One hit per row, its tooltip a compact card.
  */
 export function layoutForecast(rows: ForecastRow[], width: number): ChartModel {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { COIN_RANGES, foldBars, LETTER_MOOD, litOf, MOODS, SIGNS, signTone, type CoinsView } from "@/lib/hub/coins";
+import { COIN_RANGES, foldBars, LETTER_MOOD, MOODS, SIGNS, signTone, type CoinsView } from "@/lib/hub/coins";
 import type { Geo } from "@/lib/hub/chartTools";
 import { usdPrice } from "@/lib/hub/format";
 import { DAY, withLive } from "@/lib/hub/subnetCandles";
@@ -15,38 +15,30 @@ type Range = (typeof RANGES)[number]["key"];
 const long = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const STATE = { 1: "On", 0.5: "Half on", 0: "Off" } as const;
 
-/** Risk on, mixed or risk off: the word, the six signs behind it, and Bitcoin's candles over what each day was. */
+/** Risk on, mixed or risk off, and the six signs behind it, a part of the bar each (Dec 30, 2026: one line, so the coins start on the first screen). */
 export default function Market({ view }: { view: CoinsView }) {
   const mood = MOODS[view.mood];
-  const lit = Math.round(litOf(view.signs) * 2) / 2;
   return (
-    <div className="cy-mkt">
-      <section className="wh-card cy-mood" data-tone={mood.tone} aria-label="The market now">
-        <h2>{mood.word}</h2>
-        <p>{view.since ? `Since ${long(view.since)}` : "For over a year"}</p>
-        <span className="cy-seg" role="img" aria-label={`${lit} of 6 signs on`}>
-          {[1, 2, 3, 4, 5, 6].map((i) => <i key={i} data-on={lit >= i ? "" : lit >= i - 0.5 ? "half" : undefined} />)}
-        </span>
-        <p className="cy-ends" aria-hidden="true"><span>{MOODS.off.word}</span><span>{MOODS.on.word}</span></p>
-        <ul className="cy-signs">
-          {SIGNS.map((s, i) => {
-            const x = view.signs[i];
-            return (
-              <li key={s.key} data-tone={x ? signTone(x.got) : undefined}>
-                <span><Term label={s.label}>{s.rule}</Term></span>
-                <b>{x?.w ?? "Not known"}</b>
-                {x ? <i className="cy-dot" data-got={x.got} role="img" aria-label={STATE[x.got]} /> : <i />}
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-      <Bitcoin view={view} />
-    </div>
+    <section className="wh-card cy-mood" data-tone={mood.tone} aria-label="The market now">
+      <h2>{mood.word}<small>{view.since ? `Since ${long(view.since)}` : "For over a year"}</small></h2>
+      <ul className="cy-signs">
+        {SIGNS.map((s, i) => {
+          const x = view.signs[i];
+          return (
+            <li key={s.key} data-tone={x ? signTone(x.got) : undefined}>
+              <i className="cy-on" data-got={x?.got} role="img" aria-label={x ? STATE[x.got] : "Not known"} />
+              <span><Term label={s.label}>{s.rule}</Term></span>
+              <b>{x?.w ?? "Not known"}</b>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
-function Bitcoin({ view }: { view: CoinsView }) {
+/** Bitcoin's candles over what each day was. */
+export function Bitcoin({ view }: { view: CoinsView }) {
   const [range, setRange] = useState<Range>("90d");
   const price = useCoinPrice(view.at);
   const btc = view.rows.find((r) => r.s === "BTC")!;

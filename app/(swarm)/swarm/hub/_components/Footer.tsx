@@ -2,7 +2,7 @@ import { CONTACT_EMAIL, type HubLinks } from "@/lib/hub/links";
 
 export const DISCLAIMER = "Swarm is education and research, not financial advice.";
 
-/** The footer: the disclaimer, the legal and contact links. The social links are in the sidebar. */
+/** The footer: the disclaimer, the legal and contact links. */
 export default function Footer({ links }: { links: HubLinks }) {
   return (
     <footer className="foot">

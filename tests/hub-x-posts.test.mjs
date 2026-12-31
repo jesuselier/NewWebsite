@@ -78,9 +78,10 @@ test("on the comparison the one that posted recently is ahead", () => {
 
 test("silence is red in words, not only in its bar (his words: \"inactivity should be colored in red\")", () => {
   const css = read("app/(swarm)/swarm/subnets/_components/subnets.css");
-  assert.match(css, /\.sb-c b\[data-hot\], \.sn \.vs-g td b\[data-hot\], \.sn \.sf-list strong\[data-hot\] \{ color: var\(--dn\); \}/);
-  for (const f of ["ScoreBoard", "Compare", "SubnetFacts"]) assert.match(read(`app/(swarm)/swarm/subnets/_components/${f}.tsx`), /data-hot=\{/, f);
-  assert.match(read("app/(swarm)/swarm/subnets/_components/Glance.tsx"), /<b data-tone=\{postTone\(s\.post\)\}>\{pointWords\(s\.post\)\}/);
+  assert.match(css, /\.sn \.vs-g td b\[data-hot\], \.sn \.sf-list strong\[data-hot\] \{ color: var\(--dn\); \}/);
+  assert.match(read("app/(swarm)/swarm/subnets/_components/nets.css"), /\.nb-c b\[data-hot\], \.nb-all b\[data-hot\] \{ color: var\(--dn\); \}/);
+  for (const f of ["NetTable", "Compare", "SubnetFacts"]) assert.match(read(`app/(swarm)/swarm/subnets/_components/${f}.tsx`), /data-hot=\{/, f);
+  assert.match(read("app/(swarm)/swarm/subnets/_components/NetTable.tsx"), /<b data-tone=\{postTone\(m\.post\)\}>\{pointWords\(m\.post\)\}/);
 });
 
 process.env.KV_REST_API_URL = "https://store.test";
@@ -136,16 +137,15 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
 
 test("before the first reading nothing of it is on a page: no column, row or rule that only says Not known", () => {
   const dir = "app/(swarm)/swarm/subnets/";
-  assert.match(read(`${dir}_components/ScoreBoard.tsx`), /const cols = useMemo\(\(\) => COLS\.filter\(\(c\) => !ON_TOP\.includes\(c\.key\) \|\| rows\.some\(\(r\) => r\.cells\[c\.i\]\.x !== null\)\), \[rows\]\);/);
-  assert.doesNotMatch(read(`${dir}_components/ScoreBoard.tsx`), /\{COLS\.map/);
+  // the table's columns: tests/hub-nets.test.mjs
+  assert.match(read(`${dir}_components/NetTable.tsx`), /const cols = useMemo\(\(\) => colsOf\(view, page\.more\), \[view, page\.more\]\);/);
   assert.match(read(`${dir}_components/SubnetFacts.tsx`), /filter\(\(p\) => !ON_TOP\.includes\(p\.key\) \|\| p\.x !== null\)/);
-  assert.match(read(`${dir}_views/Scores.tsx`), /filter\(\(p, i\) => !ON_TOP\.includes\(p\.key\) \|\| rows\.some/);
-  assert.match(read(`${dir}_components/Glance.tsx`), /s\?\.post == null \? null : <div>/);
+  assert.match(read(`${dir}_components/NetTable.tsx`), /m\?\.post == null \? null : <div>/);
 });
 
 test("members only: the free pages and what the visitor's browser gets know nothing of it", () => {
   const src = read("lib/hub/sources-subnet-pages.ts");
-  const free = src.slice(src.search(/export const getSubnetOverview/), src.indexOf("export async function getMemberOverview"));
+  const free = src.slice(src.search(/export const getSubnetOverview/), src.indexOf("export async function getSubnetTable"));
   const page = src.slice(src.indexOf("export const getSubnetPage"), src.indexOf("export const getMemberSubnetPage"));
   for (const s of [free, page]) assert.doesNotMatch(s, /getPosts|daysQuiet|post:/);
   assert.doesNotMatch(src, /postTick/, "a page never asks X");

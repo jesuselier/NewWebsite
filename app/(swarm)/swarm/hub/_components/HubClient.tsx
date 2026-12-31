@@ -5,14 +5,13 @@ import { useEffect, useRef, useTransition } from "react";
 import { RECENT_COPY_MS, REGEN_WAIT_MS, catchingUp, clockSkew as clockSkewOf, nextAskIn, regenerating, sameCopy } from "@/lib/hub/freshness";
 import { withCampaign } from "@/lib/hub/links";
 import { clockSkew, setClockSkew } from "./clock";
-import { startLivePoll } from "./livePoll";
 
 /** A refresh not on screen after this long no longer holds the loop back (a request that never ends). */
 const BUSY_MS = 30_000;
 
 /**
  * The page's small behaviours, in one effect set; it renders nothing.
- * - Gold handoff: html[data-cta] is "in" while the bottom CTA's gold button is on screen (the sidebar or top-bar Join
+ * - Gold handoff: html[data-cta] is "in" while the bottom CTA's gold button is on screen (the top bar's Join
  *   Swarm then turns to the outline style), "out" otherwise.
  * - The CTA ring runs one lap (2.4 s) when its button comes into view, again on hover or focus; nothing loops.
  * - The panel on screen: aria-current on its link in the row of panels (Parts.tsx), which keeps that link in view, and on
@@ -27,7 +26,8 @@ const BUSY_MS = 30_000;
  *   origin): a refresh whose request fails makes Next load the whole page again, which offline would be the browser's
  *   error page. When the HEAD's Age shows the CDN still holds the copy on screen, nothing is downloaded (sameCopy). React keeps every client state across a refresh (the screener's sort and open row, the heatmaps'
  *   toggles, open tables, tooltips, the scroll position).
- * - Between those refreshes the fast numbers follow the market: the live poller (livePoll.ts) asks our own live
+ * - Between those refreshes the fast numbers follow the market: the live poller (livePoll.ts, started by the
+ *   Terminal's layout: DeskView.tsx) asks our own live
  *   endpoint about every 9 s while the tab is visible (Hyperliquid's mids, every subnet's alpha price at the newest block),
  *   and the panels redraw their prices, changes and colours from it (lib/hub/live.ts); sizes and orders wait for the
  *   next refresh, so nothing moves in front of the reader.
@@ -128,9 +128,6 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
       removeEventListener("pageshow", onPageShow);
     };
   }, [router]);
-
-  // the live numbers between refreshes (once: the store and the poller outlive every refresh)
-  useEffect(() => startLivePoll(), []);
 
   useEffect(() => {
     const html = document.documentElement;

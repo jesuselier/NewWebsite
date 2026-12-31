@@ -16,7 +16,7 @@
 // Pure: run-time imports only from the hub's pure modules, by .ts path.
 import { change24h, shownPx, type MarketCoin } from "./market.ts";
 import { RECENT_SPANS, hourAt, priceChange, spanFits, type AnchorTimes, type PriceList, type RecentKey } from "./bittensorRecent.ts";
-import { LIVE_CHANGE_KEYS, ranks, type ScreenerItem } from "./bittensorScreener.ts";
+import { LIVE_CHANGE_KEYS, type ScreenerItem } from "./bittensorScreener.ts";
 import { DAY_MS } from "./candles.ts";
 import { sumChange, sumOfPrices, type SumPoint, type SumSeries } from "./charts/sumPrices.ts";
 import type { EmissionInput } from "./charts/emission";
@@ -394,21 +394,6 @@ export function inDollars(items: ScreenerItem[], now: number, then: TaoThen | nu
     }
     return next;
   });
-}
-
-/** Cap # by the live market caps, for all the rows: the rank and the size beside it never disagree. The same objects where nothing changed. */
-export function liveRanks(items: ScreenerItem[]): ScreenerItem[] {
-  const rank = ranks(items);
-  return items.every((it) => it.rank === (rank.get(it.netuid) ?? null)) ? items : items.map((it) => (it.rank === (rank.get(it.netuid) ?? null) ? it : { ...it, rank: rank.get(it.netuid) ?? null }));
-}
-
-/** The sorted rows with one of them kept at place `at`: a subnet whose details are open stays under the reader's eyes while the others move around it. */
-export function withHeld<T extends { netuid: number }>(sorted: T[], netuid: number, at: number): T[] {
-  const i = sorted.findIndex((r) => r.netuid === netuid);
-  if (i < 0 || i === at) return sorted;
-  const out = sorted.filter((_, k) => k !== i);
-  out.splice(at, 0, sorted[i]);
-  return out;
 }
 
 /**

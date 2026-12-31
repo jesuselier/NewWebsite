@@ -5,7 +5,7 @@ import { SWARM_ORIGIN } from "@/lib/swarm";
 import MembersPage from "../../_member/MembersPage";
 
 // joinswarm.ai/subnets/scores for everyone who is not a Swarm member (Dec 28, 2026): what the scores are and how to get
-// in. Members get _views/Scores.tsx at this address (proxy.ts). Nothing is read here, so nothing of theirs can be in it.
+// in. Members get _views/SubnetsView.tsx at this address (proxy.ts). Nothing is read here, so nothing of theirs can be in it.
 export const revalidate = 86400;
 
 const TITLE = "Bittensor Subnet Scores: Trade or Hold? Revenue, Inflation and Risk | Swarm";

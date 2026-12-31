@@ -1,23 +1,16 @@
-// The subnet screener (BUILD-SPEC 7.9, hub v3): one row per subnet, the columns, the sort and the cell text. Used by
-// the server (the first render: app/(swarm)/swarm/hub/_components/Screener.tsx builds the rows) and the browser
-// (sorting, ScreenerTable.tsx), so both order rows the same way; no locale-dependent comparisons. Pure: run-time
-// imports only from the hub's pure modules, by .ts path.
+// One row per subnet for Analytics: its numbers, its changes and their text. The Subnet screener's own table was here until
+// Dec 31, 2026 (the Subnets page is that table now, lib/hub/netTable.ts); its rows stay, for the heatmap, the gainers and
+// losers, the detail under them, shorts and the sum of prices. The server builds them (screenerData.ts) and the browser
+// keeps them on the live prices (live.ts), so both measure alike. Pure: run-time imports only from the hub's pure modules,
+// by .ts path.
 //
-// Columns, in the order of Jesus's reference screener: Cap # (rank by market cap), Subnet (logo, name, SN), Emission
-// (share), Price τ, then the alpha price's change in TAO over 1H, 4H and 1D (the row's own price, the 5-minute
-// snapshot's, against the block closest in time to 1 hour, 4 hours and 1 day before the archive head,
-// lib/hub/bittensorRecent.ts: one basis with the Price column and with the browser's live prices), 1W and 1M (the 30-day history's 7D and
-// 30D: the 5-minute snapshot against the blocks exactly 50,400 and 216,000 before the history's head,
-// lib/hub/btHistory.ts), MCap τ (market cap), Vol 24H τ and Vol/Cap (the TAO swapped through the subnet's pool in the
-// 24 hours to the archive head, and that over market cap), Liquidity τ (the TAO in the subnet's pool, the chain's
-// tao_in), Root Prop (the chain's root proportion; Vol 24H, Vol/Cap and Root Prop come with the 1H to 1D read,
-// lib/hub/subnetFlows.ts flowCells), Flow 1D τ after Vol 24H (stake in minus stake out over the same 24 hours, from the
-// same read; Dec 14, 2026), and Last 7 days (candlesticks since Dec 28, 2026, `k`;
-// not a sort column).
-//
-// A τ or $ switch (Dec 14, 2026) shows Price, MCap, Vol 24H, Liquidity and Flow in dollars at the page's live TAO price
-// (MONEY_COLS, moneyText), and its changes in dollars too (Dec 29, 2026: live.ts inDollars; the hub said 19 subnets were
-// up while every other page, in dollars, said 3). A change that could not be measured in dollars says τ (colLabel).
+// Price is the 5-minute snapshot's. 1H and 4H are against the block closest in time to 1 and 4 hours before the archive
+// head (lib/hub/bittensorRecent.ts); 1D, 1W and 1M against the candle book's reading that long before (subnetCandles.ts
+// openPoint: what every other page measures from). Vol 24H and Vol/Cap: the TAO swapped through the subnet's pool in the 24
+// hours to the archive head, and that over market cap. Liquidity: the TAO in the pool (the chain's tao_in). Root Prop: the
+// chain's root proportion. Flow 1D: stake in minus stake out over the same 24 hours (lib/hub/subnetFlows.ts flowCells).
+// In dollars the changes are in dollars too (live.ts inDollars; the hub once said 19 subnets were up while every other
+// page, in dollars, said 3).
 import { RECENT_SPANS, hourAt, priceOf, recentChanges, spanFits, type AnchorTimes, type PriceReading, type SubnetRecent } from "./bittensorRecent.ts";
 import { compact, compactAmount, compactUsd, direction, sig6, signedAmount, signedPct, usdAmount, usdPrice } from "./format.ts";
 import { priceTau } from "./screener.ts";
@@ -82,13 +75,6 @@ export type ScreenerItem = {
   a?: (number | null)[];
   /** The later prices the 1H is measured from as the live price moves on (bittensorRecent.ts hourAnchors), in rao. */
   hs?: (number | null)[];
-  /** The week's candles, one for every 12 hours, packed four characters a candle (lib/hub/subnetCandles.ts weekShape).
-   * Absent without enough of them. */
-  k?: string;
-  /** The same week in dollars. */
-  ku?: string;
-  /** What it does in two words (subnetTags.ts). */
-  tag?: string;
 };
 
 export type ColKey =
@@ -108,212 +94,9 @@ export type ColKey =
   | "poolTao"
   | "rootProp";
 export type SortDir = "asc" | "desc";
-export type ScreenerSort = { key: ColKey; dir: SortDir };
-/** The columns from the 5-minute archive read: the changes, the 24h volume, the 1D flow and the root proportion (n/a
- * together when it is missing). */
-export const RECENT_COLS: ColKey[] = ["h1", "h4", "d1", "vol24h", "flow1d", "volCap", "rootProp"];
-/** The changes from the 30-day history (n/a together when it is missing). */
-export const MONTH_COLS: ColKey[] = ["w1", "m1"];
-
-/** The sort columns in order (the reference screener's) and their short one-line headers (τ for TAO); `option` is the
- * sort select's wording; `first` the direction a header sorts in on its first press. Last 7 days follows, unsorted. */
-export const SCR_COLUMNS: { key: ColKey; label: string; option: string; first: SortDir }[] = [
-  { key: "rank", label: "Cap #", option: "Market cap rank", first: "asc" },
-  { key: "netuid", label: "Subnet", option: "Subnet number", first: "asc" },
-  { key: "emissionShare", label: "Emission", option: "Emission share", first: "desc" },
-  { key: "priceTao", label: "Price τ", option: "Price", first: "desc" },
-  { key: "h1", label: "1H", option: "1H change", first: "desc" },
-  { key: "h4", label: "4H", option: "4H change", first: "desc" },
-  { key: "d1", label: "1D", option: "1D change", first: "desc" },
-  { key: "w1", label: "1W", option: "1W change", first: "desc" },
-  { key: "m1", label: "1M", option: "1M change", first: "desc" },
-  { key: "marketCapTao", label: "MCap τ", option: "Market cap", first: "desc" },
-  { key: "vol24h", label: "Vol 24H τ", option: "Volume 24H", first: "desc" },
-  { key: "flow1d", label: "Flow 1D τ", option: "Flow 1D", first: "desc" },
-  { key: "volCap", label: "Vol/Cap", option: "Volume over market cap", first: "desc" },
-  { key: "poolTao", label: "Liquidity τ", option: "Liquidity", first: "desc" },
-  { key: "rootProp", label: "Root Prop", option: "Root proportion", first: "desc" },
-];
-
-export const SCR_DEFAULT_SORT: ScreenerSort = { key: "marketCapTao", dir: "desc" };
 
 /** The changes a live price moves, in the order of a ScreenerItem's anchor prices (`a`). */
 export const LIVE_CHANGE_KEYS = ["h1", "h4", "d1", "w1", "m1"] as const;
-
-/**
- * The one number column a phone shows next to Subnet and Price (the table is too wide for all of them): the sorted
- * column when it is a change, emission share, volume, Flow, Vol/Cap, liquidity or Root Prop (and not hidden), else 1D. The default market cap order is already the row
- * order, so a phone's first view shows the 1D change instead of market cap; sorting by any change brings that one into
- * view.
- */
-export function phoneColumn(key: ColKey, hidden: readonly ColKey[] = []): ColKey {
-  return key === "rank" || key === "netuid" || key === "priceTao" || key === "marketCapTao" || hidden.includes(key) ? "d1" : key;
-}
-/** Rows shown before "Show all": the top 10 by the chosen sort and direction, at every width (Jesus, Dec 16, 2026:
- * "condense it to the top performing on the metric they want to track and then a show more button for the rest"). */
-export const SCR_FIRST = 10;
-
-/** The fold button's words: "Show all 139 subnets" while folded, "Show top 10" while open. */
-export function moreWords(open: boolean, count: number): string {
-  return open ? `Show top ${SCR_FIRST}` : `Show all ${count} subnets`;
-}
-
-/**
- * Text as the search compares it, the query and the names alike: accents dropped and full-width forms made plain
- * (NFKD), zero-width characters removed, lower case without locale rules (the same in every browser), τ read as t (so
- * "hotfloat" finds "hoτfloaτ"), and spaces collapsed and trimmed.
- */
-export function findFold(s: string): string {
-  return s
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f\u200b-\u200d\u2060\ufeff]/g, "")
-    .toLowerCase()
-    .replace(/\u03c4/g, "t")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-/**
- * Text with spaces and punctuation set aside: the fold (findFold), then letters and digits only ("404 gen", "404gen"
- * and "404-GEN" all read 404gen; "lium io" reads liumio). Both subnet searches use it (findAt): the screener's own and
- * the quick subnet search in the sidebar and the top bar (Dec 16, 2026).
- */
-export function findKey(s: string): string {
-  return findFold(s).replace(/[^\p{L}\p{N}]/gu, "");
-}
-
-/** A name as the searches read it: its fold, its key (findKey) and where each of its words starts in the key. */
-type NameWords = { fold: string; key: string; starts: number[] };
-// each name's reading, kept (about 140 names, and they rarely change)
-const nameWords = new Map<string, NameWords>();
-function wordsOf(name: string): NameWords {
-  let w = nameWords.get(name);
-  if (w) return w;
-  const fold = findFold(name);
-  let key = "";
-  const starts: number[] = [];
-  let inWord = false;
-  for (const ch of fold) {
-    if (/\p{M}/u.test(ch)) continue;
-    const letter = /[\p{L}\p{N}]/u.test(ch);
-    if (letter && !inWord) starts.push(key.length);
-    if (letter) key += ch;
-    inWord = letter;
-  }
-  w = { fold, key, starts };
-  if (nameWords.size > 2000) nameWords.clear();
-  nameWords.set(name, w);
-  return w;
-}
-
-/**
- * Where search text (folded: findFold) is found in a subnet's name: 0 at the name's start, more than 0 within it, -1
- * not at all. Found: the folded name contains the text, or, spaces and punctuation set aside on both sides (findKey),
- * the text begins where one of the name's words begins ("lium io" and "liumio" find lium.io, "404gen" finds 404-GEN,
- * "datauniverse" finds Data Universe; "tar" never finds agent-arena across its hyphen). The screener's search and the
- * quick subnet search both match by it, so "Open the screener" with the quick search's text shows every subnet that
- * search listed.
- */
-export function findAt(name: string, text: string): number {
-  if (!text) return -1;
-  const w = wordsOf(name);
-  const at = w.fold.indexOf(text);
-  if (at === 0) return 0;
-  const key = findKey(text);
-  const word = key ? w.starts.find((s) => w.key.startsWith(key, s)) : undefined;
-  if (word === 0) return 0;
-  return at > 0 ? at : word !== undefined ? word : -1;
-}
-
-/**
- * The screener's search (Dec 16, 2026: "a little search bar if they wanna lookup a specific subnet"), read once per
- * query: null for no search (the fold as before): an empty field, or a subnet number's prefix alone ("SN", "#",
- * "subnet", typed on the way to "SN64", so the table does not flash empty); else the folded text (findFold); the subnet
- * number it names ("64", "SN64", "sn 64", "sn-64", "#64", "subnet 64"), or null; and whether it is also looked for in
- * the names (any text but a prefixed number, which names a number only; a bare "64" is looked for in both).
- */
-export type FindQuery = { text: string; netuid: number | null; inName: boolean };
-const FIND_PREFIX = /^(?:sn|subnet|#)[ .:#-]*$/;
-const FIND_NUMBER = /^(?:(sn|subnet|#)[ .:#-]*)?(\d{1,5})$/;
-export function parseFind(raw: string): FindQuery | null {
-  const text = findFold(raw);
-  if (!text || FIND_PREFIX.test(text)) return null;
-  const m = FIND_NUMBER.exec(text);
-  return { text, netuid: m ? Number(m[2]) : null, inName: !m || !m[1] };
-}
-
-/**
- * Whether a subnet matches a search: a number ("64", "SN64", "sn 64", "#64") matches that netuid exactly (never SN164);
- * other text matches the name as findAt reads it (part of the folded name, or from the start of one of its words with
- * spaces and punctuation set aside: "lium io" finds lium.io, "404gen" finds 404-GEN); and a bare number also matches
- * the names that contain those digits ("4" finds SN4, 404-GEN and rec4ll).
- */
-export function findMatch(item: { netuid: number; name: string }, q: FindQuery): boolean {
-  if (q.netuid !== null && item.netuid === q.netuid) return true;
-  return q.inName && findAt(item.name, q.text) >= 0;
-}
-
-/** The rows a search keeps, in their given (sorted) order; every row for no search. */
-export function findItems<T extends { netuid: number; name: string }>(rows: T[], raw: string): T[] {
-  const q = parseFind(raw);
-  return q ? rows.filter((r) => findMatch(r, q)) : rows;
-}
-
-/** How a row of the table shows: on screen (""), behind "Show all" ("r-more"), or set aside by a search ("r-out"). */
-export type RowFold = "" | "r-more" | "r-out";
-
-/**
- * The table's rows as the fold and the search show them, every row kept (a row a search sets aside is hidden, never
- * unmounted, so an open detail keeps its range and a logo its state): with no search, the first SCR_FIRST on screen and
- * the rest behind "Show all"; while searching, every match on screen (from all the rows, in their order) and the rest
- * set aside, the fold and its button out of the way. `count`: the matches (every row with no search).
- */
-export function screenerFold<T extends { netuid: number; name: string }>(
-  rows: readonly T[],
-  raw: string,
-): { searching: boolean; count: number; fold: RowFold[] } {
-  const q = parseFind(raw);
-  if (!q) return { searching: false, count: rows.length, fold: rows.map((_, i) => (i >= SCR_FIRST ? "r-more" : "")) };
-  let count = 0;
-  const fold = rows.map((r): RowFold => {
-    if (!findMatch(r, q)) return "r-out";
-    count++;
-    return "";
-  });
-  return { searching: true, count, fold };
-}
-
-/** Whether a row (by netuid) is on screen: not set aside by a search, and not behind a closed "Show all". */
-export function rowOnScreen<T extends { netuid: number }>(rows: readonly T[], fold: readonly RowFold[], netuid: number | null, open: boolean): boolean {
-  if (netuid === null) return false;
-  const i = rows.findIndex((r) => r.netuid === netuid);
-  return i >= 0 && (fold[i] === "" || (fold[i] === "r-more" && open));
-}
-
-/** How many rows of the table come into the page at a time. */
-export const SCR_STEP = 20;
-/**
- * The rows that are in the page (their places in `rows`) and how many that show are not yet: the first `most` of those a
- * search or the fold leaves, all of them down to the row whose details are open, and that row when it is set aside itself.
- */
-export function rowsDrawn<T extends { netuid: number }>(rows: readonly T[], fold: readonly RowFold[], all: boolean, most: number, open: number | null): { at: number[]; left: number } {
-  const seen = rows.flatMap((_, i) => (fold[i] === "" || (all && fold[i] === "r-more") ? [i] : []));
-  const held = open === null ? -1 : rows.findIndex((r) => r.netuid === open);
-  const at = seen.slice(0, Math.max(most, seen.indexOf(held) + 1));
-  const left = seen.length - at.length;
-  if (held >= 0 && !seen.includes(held)) at.push(held);
-  return { at, left };
-}
-
-/** The search's count for screen readers (a polite live region) and its one visible line when nothing matches. */
-export function findWords(count: number): string {
-  return count === 0 ? "No subnet matches" : count === 1 ? "1 subnet matches" : `${count} subnets match`;
-}
-
-/** The table's caption while searching (screen readers): ", 3 subnets match the search"; "" with no search. */
-export function findCaption(searching: boolean, count: number): string {
-  return searching ? `, ${findWords(count).toLowerCase()} the search` : "";
-}
 
 /**
  * E1 (Dec 14, 2026): the short change columns that are hidden, with their heatmap window, rather than show n/a on every
@@ -350,19 +133,6 @@ export function hiddenCols(
 
 /** The table's unit: US dollars at the page's TAO price (the default, as on every page) or TAO. */
 export type ScreenerUnit = "tao" | "usd";
-/** The amount columns that switch to dollars ($ mode); shares and the rank never do. */
-export const MONEY_COLS: ColKey[] = ["priceTao", "marketCapTao", "vol24h", "poolTao", "flow1d"];
-/** The change columns. */
-export const CHANGE_COLS: ColKey[] = ["h1", "h4", "d1", "w1", "m1"];
-
-/** A header in a unit: "Price τ" or "Price $"; a change left in TAO beside the dollars says so, "1D τ" (`inUsd`: the
- * changes that are in dollars, live.ts dollarCols); the rest as they are. */
-export function colLabel(c: { key: ColKey; label: string }, unit: ScreenerUnit, inUsd: readonly ColKey[] = CHANGE_COLS): string {
-  if (unit === "tao") return c.label;
-  if (MONEY_COLS.includes(c.key)) return c.label.replace("τ", "$");
-  if (CHANGE_COLS.includes(c.key) && !inUsd.includes(c.key)) return `${c.label} τ`;
-  return c.label;
-}
 
 /**
  * An amount column's text: in TAO without a price (`usd` null: TAO mode, or no TAO price), else in dollars at that
@@ -385,7 +155,7 @@ export function moneyText(key: "priceTao" | "marketCapTao" | "vol24h" | "poolTao
   }
 }
 
-/** A flow's direction by its sign (teal in, coral out, muted at exactly 0). */
+/** A flow's direction by its sign (green in, red out, muted at exactly 0). */
 export function flowDir(v: number): "up" | "down" | "flat" {
   return v > 0 ? "up" : v < 0 ? "down" : "flat";
 }
@@ -402,8 +172,6 @@ export type ScreenerInput = {
   registeredAt: Map<number, number> | null;
   recent: SubnetRecent | null;
   ids: Identities | null;
-  /** Each subnet's week of candles (weekShape). */
-  shapes?: Map<number, string> | null;
   /** When the rows' prices were read (the snapshot block's time): 1H, 4H and 1D read n/a when it is too far past their
    * anchors for the label (bittensorRecent.ts spanFits; an archive read that has failed for a while). Unchecked when
    * absent. */
@@ -436,7 +204,6 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
         ? recentChanges(input.recent, r.netuid, reg, { price: r.priceTao, ts: input.priceTs ?? null })
         : { h1: null, h4: null, d1: null };
     const id = input.ids && Object.hasOwn(input.ids, String(r.netuid)) ? input.ids[String(r.netuid)] : undefined;
-    const k = input.shapes ? input.shapes.get(r.netuid) : undefined;
     const fl = flowCells(input.recent ? input.recent.flows : null, r.netuid, r.marketCapTao, reg ?? null);
     const item: ScreenerItem = {
       netuid: r.netuid,
@@ -483,7 +250,6 @@ export function screenerItems(input: ScreenerInput): ScreenerItem[] {
     if (tc) item.tc = [sig6(tc[0]) as number, sig6(tc[1]) as number, sig6(tc[2]) as number];
     if (id && id.web) item.web = id.web;
     if (id && id.gh) item.gh = id.gh;
-    if (k) item.k = k;
     return item;
   });
 }
@@ -507,23 +273,6 @@ export function sortItems(rows: ScreenerItem[], key: ColKey, dir: SortDir, gone:
       return a.r.netuid - b.r.netuid;
     })
     .map((x) => x.r);
-}
-
-/** A column's sort in its own first direction (the phone select's choice). */
-export function firstSort(key: ColKey): ScreenerSort {
-  const col = SCR_COLUMNS.find((c) => c.key === key);
-  return col ? { key, dir: col.first } : SCR_DEFAULT_SORT;
-}
-
-/** The next sort after a header press: the same column flips, another starts in its own first direction. */
-export function nextSort(current: ScreenerSort, key: ColKey): ScreenerSort {
-  if (current.key === key) return { key, dir: current.dir === "asc" ? "desc" : "asc" };
-  return firstSort(key);
-}
-
-/** The words for a sort direction: "High to low", "Low to high". */
-export function sortWords(dir: SortDir): string {
-  return dir === "asc" ? "Low to high" : "High to low";
 }
 
 /** A change cell: the signed percent at two decimals (sign and colour, no triangle); 0.00% muted with no sign; "new"

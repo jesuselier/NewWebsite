@@ -3,26 +3,20 @@
    components, so it may load before hub.css: every rule here is scoped under .hm (the panel), which also keeps it from
    clashing with any other section's file.
 
-   The diverging scale: three steps of the down family (coral, --viz-short #C25E53 at h28) and three of the up family
-   (teal, --viz-long #35B4A7, at h188), darker for a small move and lighter for a large one, and a neutral grey middle
-   that means flat: only a change that reads 0.0% on its tile (lib/hub/charts/heatmap.ts heatStep, direction first), so
-   the darkest coral and teal (s2, s4) are the most common fills.
-   Validated with the dataviz skill's validate_palette.js --ordinal --mode dark --surface #111114, each arm on its own:
-   monotone lightness (OKLab L .42, .50, .56 coral, .40, .47, .55 teal, the middle .31), adjacent steps at least .06
-   apart, one hue per arm, every coloured step at least 2:1 against the surface (2.1 to 4.0 to 1; the grey 1.4), and a
-   2 px surface gap between tiles. Tile text is white (--hm-ink): 4.7 to 1 on the lightest step (s6) and 4.9 on s0, 6.3
-   to 13.4 on the others (8.9 on s2, 9.1 on s4), so every label size passes WCAG 1.4.3's 4.5 to 1 (cream text reached
-   only 3.4 and 3.8 on the end steps). s2 and s4 share a lightness (L .42, .40): normal vision tells them apart (OKLab
-   ΔE 16.6), protanopia barely (5.8), so every tile big enough carries its signed change as text, and the tooltip and
-   table give it: no step is told apart by colour alone. Gold is never one of them. */
+   The diverging scale: three steps of the members' red for a fall and three of their green for a rise (Dec 31, 2026: the
+   Terminal's own two, coral and teal until then), darker for a small move and lighter for a large one, and a neutral grey
+   middle. Each arm passes the dataviz skill's ordinal check on the panel (#111114): even steps, one hue, every colored
+   step at least 2.1:1. Tile text is white (--hm-ink): 4.69:1 on the lightest green and 4.95:1 on the lightest red, more on
+   the rest. Red and green look alike to some, so every tile big enough carries its signed change as text, and the tooltip
+   and the table give it: no step is told apart by color alone. Gold is never one of them. */
 .hm {
-  --hm-s0: #B25549; /* fall, largest step */
-  --hm-s1: #9A463D;
-  --hm-s2: #7A342D; /* fall, smallest step */
+  --hm-s0: #CC3A3E; /* fall, largest step */
+  --hm-s1: #A73236;
+  --hm-s2: #822B2E; /* fall, smallest step */
   --hm-s3: #2F2F2F; /* flat: reads 0.0% */
-  --hm-s4: #03524D; /* rise, smallest step */
-  --hm-s5: #006A63;
-  --hm-s6: #07827A; /* rise, largest step */
+  --hm-s4: #19572D; /* rise, smallest step */
+  --hm-s5: #1B6E36;
+  --hm-s6: #1D8540; /* rise, largest step */
   --hm-ink: #FFFFFF; /* tile text */
   --hm-dim: .55;    /* the other tiles while one is hovered or focused (milder than --viz-dim: the colours are the data) */
 }
@@ -70,7 +64,7 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 /* the Gainers and Losers 24H lists under the treemap (Heatmap.tsx MoverList): two compact tables side by side in the
    macro table's width (640 px), and side by side on phones too (Dec 14, 2026: stacked, two short lists left up to
    128 px of empty rows between them and the panel grew by 450 px); the hub's table style (12 px Host Grotesk,
-   tabular figures, 1 px rules, a 12 px radius), teal and coral only on the signed change. Fixed row heights and column
+   tabular figures, 1 px rules, a 12 px radius), green and red only on the signed change. Fixed row heights and column
    widths, and each list's box keeps the height of 5 rows, so a live change, or a row that leaves between refreshes,
    never moves anything; a short list ends early inside its box, and a list whose every member crossed zero keeps its
    head and box until the refresh. The coin column takes what is left; a name too long for it ends in an ellipsis.
@@ -100,6 +94,8 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 .hm .mv-tb tbody th { font-weight: 600; }
 .hm .mv-tb tbody tr:last-child > * { border-bottom: 0; }
 .hm .mv-tb .n { text-align: right; text-overflow: clip; }
+/* on a computer the whole panel's width (Dec 31, 2026: the panel is wider since the side menu went) */
+@container (min-width: 1030px) { #subnet-heatmap .hm-under { grid-template-columns: minmax(0, 1fr); } #subnet-heatmap .mv { gap: 64px; max-width: none; } #subnet-heatmap :is(.mv-cc, .mv-cv) { width: 128px; } }
 @container (max-width: 599px) {
   .hm .mv { gap: 24px; max-width: none; margin-top: 16px; }
   .hm .mv-cc, .hm .mv-cv { width: 76px; }
@@ -222,19 +218,17 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
    can move them around"; charts/BubbleField.tsx, drawn by charts/bubbleDraw.ts)
    The View switch is first in each heatmap's controls; without JavaScript there are no bubbles, so it is not there. */
 html:not([data-js]) .hm .hm-view { display: none; }
-/* the rims: the tiles' seven steps (heatStep), coral for a fall, grey for 0.0%, teal for a rise, lighter for a bigger
-   move (OKLab L .52, .62, .72 each side, the middle grey .52), every one at least 3.3 to 1 on the bubble's dark core;
-   coral h28 to 29, teal h185, so none is near gold (h88). The ad's rim is the cream of the hub's labels, never a
-   direction colour. The core is the page ground; the field a shade under it, so the dark bubbles stand on black like
-   the reference's */
+/* the rims: the tiles' seven steps (heatStep), red for a fall, grey for 0.0%, green for a rise, lighter for a bigger move,
+   every one at least 3 to 1 on the bubble's dark core. The ad's rim is the cream of the hub's labels, never a direction
+   color. The core is the page ground; the field a shade under it, so the dark bubbles stand on black */
 .hm {
-  --bb-s0: #EB8376; /* fall, largest step */
-  --bb-s1: #C86459;
-  --bb-s2: #A7463C; /* fall, smallest step */
+  --bb-s0: #F0585B; /* fall, largest step */
+  --bb-s1: #D13F43;
+  --bb-s2: #A8363A; /* fall, smallest step */
   --bb-s3: #68686D; /* flat: reads 0.0% */
-  --bb-s4: #087970; /* rise, smallest step */
-  --bb-s5: #179A8E;
-  --bb-s6: #46BAAD; /* rise, largest step */
+  --bb-s4: #1C7A3A; /* rise, smallest step */
+  --bb-s5: #28A74C;
+  --bb-s6: #4FD673; /* rise, largest step */
   --bb-ad: #EEEBE4;
   --bb-core: #0B0B0D;
   --bb-field: #09090B;

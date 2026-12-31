@@ -2,7 +2,7 @@
 
 import { AddWallet } from "./Wallets";
 
-/** Before anything is known to be held: the page's and the Terminal's. */
+/** Before anything is known to be held, on the Terminal's Portfolio tile. The Portfolio page has room for more (Welcome.tsx). */
 export default function First({ onHand }: { onHand: () => void }) {
   return (
     <section className="pf-first">

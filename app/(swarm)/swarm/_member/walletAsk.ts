@@ -1,6 +1,6 @@
 import dynamic from "next/dynamic";
 
-// What the two searches (subnets/_components/Finder.tsx, hub/_components/QuickFind.tsx) share: a pasted wallet's window,
+// What the search (subnets/_components/Finder.tsx) opens for a pasted wallet: its window,
 // loaded when it is needed.
 const load = () => import("./WalletLook");
 export const WalletLook = dynamic(load, { ssr: false });

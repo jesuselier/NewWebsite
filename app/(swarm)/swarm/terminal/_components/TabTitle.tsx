@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usdPrice } from "@/lib/hub/format";
 import { LIVE_PATH, LIVE_TIMEOUT_MS, parseLiveWire } from "@/lib/hub/live";
 import { priceText } from "@/lib/hub/subnetView";
@@ -9,6 +9,8 @@ import { bringLive } from "../../hub/_components/livePoll";
 import { useNows } from "./live";
 
 const BEHIND_MS = 60_000;
+/** What the page is called by itself (m/[pass]/(desk)/terminal). */
+const OWN = "Terminal | Swarm";
 
 /**
  * What is on the chart and its price now, in the browser's own tab (Dec 30, 2026): "Chutes $8.64 | Swarm". Nothing is drawn.
@@ -22,14 +24,22 @@ export default function TabTitle({ view, row }: { view: TermView; row: TermRow |
   const price = px === null || lost ? null : !row ? usdPrice(px) : unit === "usd" ? (usd === null ? null : usdPrice(px * usd)) : priceText(px, "tao");
   const words = `${row?.name ?? "TAO"}${price === null ? "" : ` ${price}`} | Swarm`;
 
+  // gone, the page's own name is back, unless another page has said its name by now (Analytics, the Terminal's other side)
+  const said = useRef("");
   useEffect(() => {
     const was = document.title;
     return () => {
-      document.title = was;
+      if (document.title === said.current) document.title = was;
     };
   }, []);
   useEffect(() => {
-    document.title = words;
+    document.title = said.current = words;
+    // back from Analytics, Next writes the page's own name a moment after this
+    const eye = new MutationObserver(() => {
+      if (document.title === OWN) document.title = words;
+    });
+    eye.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => eye.disconnect();
   }, [words]);
 
   useEffect(() => {

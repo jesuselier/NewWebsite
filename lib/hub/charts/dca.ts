@@ -2,7 +2,7 @@
 // at one precision per scenario, chosen by the amount invested, so a live price never changes how a figure is written),
 // the table view, the svg's hidden summary, and the chart: the holdings' value (a cream line) against
 // the cumulative amount invested (a stepped line in tick colour; a step at every buy), with a 10% wash between them,
-// teal where the value is above what went in and coral where it is below. Daily points, one hit a day.
+// green where the value is above what went in and red where it is below. Daily points, one hit a day.
 // Pure: data and a width in, plain values and a ChartModel out; run-time imports only from the hub's pure modules, by
 // .ts path.
 import { DAY_MS } from "../candles.ts";
@@ -233,8 +233,8 @@ export function dcaTable(r: DcaResult): { caption: string; columns: { label: str
 export const DCA_PHONE_W = 480;
 
 /**
- * The 10% wash between the value line and the invested step, split where they cross: teal (w-long) where the value is
- * above the amount invested, coral (w-short) where it is below. Each run of one side is one closed shape: the value
+ * The 10% wash between the value line and the invested step, split where they cross: green (w-long) where the value is
+ * above the amount invested, red (w-short) where it is below. Each run of one side is one closed shape: the value
  * line forward, the invested step back. In data units (day, USD); the caller maps them.
  */
 export function profitRuns(points: { day: number; invested: number; value: number | null }[]): { s: 1 | -1; top: [number, number][]; bot: [number, number][] }[] {

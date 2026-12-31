@@ -161,7 +161,7 @@ test("the wiring: PanelShell hands its gate to everything inside it and reads it
   assert.match(shell, /<PanelGateContext value=\{gate\}>\s*<section\s+ref=\{ref\}/);
   assert.match(shell, /<\/section>\s*<\/PanelGateContext>/);
   // the readers inside the panels take the panel's gate from the context: none names a gate of its own
-  const files = ["liveData.ts", "ScreenerTable.tsx", "LiveClock.tsx", "charts/Heatmap.tsx", "SubnetDetail.tsx"];
+  const files = ["liveData.ts", "LiveClock.tsx", "charts/Heatmap.tsx", "SubnetDetail.tsx"];
   for (const f of files) {
     const src = read(`${DIR}${f}`);
     assert.doesNotMatch(src, /useLive(Select|AsOf)?\([^()]*(\([^()]*\)[^()]*)*,\s*(gate|null)\)/, f);
@@ -354,80 +354,6 @@ test("near the screen: the last panel gone stops the observers and the listeners
 });
 
 // ---------- the quick search, live while the screener is far (quickFindStore.ts) ----------
-
-test("the quick search: the screener's own rows at the read they are at; at a newer read, the screener's rows made once", () => {
-  const liveStore = load("liveStore.ts");
-  const store = load("quickFindStore.ts", { "./liveStore": liveStore });
-  const A = { block: 9_645_845 };
-  const B = { block: 9_645_846 };
-  const C = { block: 9_645_847 };
-  const made = [];
-  const again = (bt) => {
-    made.push(bt);
-    return [{ netuid: 4, name: "Targon", rank: 3, priceTao: bt ? bt.block / 1e9 : null }];
-  };
-  const rowsA = again(A);
-  made.length = 0;
-  liveStore.publishLive(answer(A, 1_766_200_000_000));
-  let told = 0;
-  const off = store.subscribeRows(() => told++);
-  store.publishQuickRows(rowsA, A, again);
-  assert.equal(told, 1);
-  assert.equal(store.quickRowsNow(), rowsA);
-  // a newer read while the screener is far: its rows at that read, made once for that read
-  liveStore.publishLive(answer(B, 1_766_200_012_000));
-  const atB = store.quickRowsNow();
-  assert.notEqual(atB, rowsA);
-  assert.deepEqual(atB, [{ netuid: 4, name: "Targon", rank: 3, priceTao: B.block / 1e9 }]);
-  assert.equal(store.quickRowsNow(), atB);
-  assert.deepEqual(made, [B]);
-  liveStore.publishLive(answer(C, 1_766_200_024_000));
-  assert.deepEqual(store.quickRowsNow()[0].priceTao, C.block / 1e9);
-  assert.deepEqual(made, [B, C]);
-  // the screener comes near and draws C: its own array again, nothing made
-  const rowsC = again(C);
-  made.length = 0;
-  store.publishQuickRows(rowsC, C, again);
-  assert.equal(told, 2);
-  assert.equal(store.quickRowsNow(), rowsC);
-  assert.deepEqual(made, []);
-  // the same rows, read and derivation: nothing to tell
-  store.publishQuickRows(rowsC, C, again);
-  assert.equal(told, 2);
-  // rows published alone (no read, no derivation): those rows, whatever the read
-  const plain = [{ netuid: 64, name: "Chutes", rank: 1, priceTao: null }];
-  store.publishQuickRows(plain);
-  assert.equal(store.quickRowsNow(), plain);
-  store.publishQuickRows([]);
-  assert.deepEqual(store.quickRowsNow(), []);
-  off();
-});
-
-test("the quick search follows the rows and the live reads while its results show, and nothing while closed", () => {
-  const { react, seen } = hookReact();
-  const liveStore = load("liveStore.ts");
-  const store = load("quickFindStore.ts", { react, "./liveStore": liveStore });
-  store.useQuickRows(true);
-  store.useQuickRows(false);
-  const [open, closed] = seen.calls;
-  let n = 0;
-  const off = open.subscribe(() => n++);
-  liveStore.publishLive(answer({ block: 1 }, 1_766_300_000_000));
-  store.publishQuickRows([{ netuid: 1, name: "Apex", rank: 9, priceTao: null }]);
-  assert.equal(n, 2);
-  off();
-  liveStore.publishLive(answer({ block: 2 }, 1_766_300_012_000));
-  store.publishQuickRows([]);
-  assert.equal(n, 2);
-  let m = 0;
-  const offClosed = closed.subscribe(() => m++);
-  liveStore.publishLive(answer({ block: 3 }, 1_766_300_024_000));
-  store.publishQuickRows([{ netuid: 2, name: "Omron", rank: 40, priceTao: null }]);
-  assert.equal(m, 0);
-  offClosed();
-  // nothing on the server or at hydration
-  assert.deepEqual(open.server(), []);
-});
 
 // ---------- the subnet multiples' columns (SubnetMultiples.tsx) ----------
 

@@ -15,7 +15,7 @@ function OutIcon() {
  * table Jesus sent as the model: the title, then one table (the exchange's name as its link with a small outward
  * arrow, what he uses it for, a KYC chip, the offer). No disclosure line (Jesus, Dec 15, 2026: take off "referral
  * links"); the links carry rel="sponsored", which no visitor sees. Plain links in text, no buttons, no rank, no logos,
- * no gold; nothing here is a .cta-btn or a[data-join], so the gold hand-off between the sidebar's Join Swarm and the
+ * no gold; nothing here is a .cta-btn or a[data-join], so the gold hand-off between the bar's Join Swarm and the
  * CTA's button is untouched.
  * The explicit table roles keep the rows a table for assistive technology where phones show each row as a card
  * (charts-exchanges.css changes the rows' display there). Server component, static.

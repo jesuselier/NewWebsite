@@ -3,7 +3,7 @@ import { LIVE_PATH, LIVE_TIMEOUT_MS, STILL_MS } from "./live.ts";
 // What a members' page asks for the moment it opens, and the last answers a browser keeps (Jesus, Dec 29, 2026: "fast
 // sleek"). Pure but for the browser's own store; used by _member/DeskFirst.tsx, _member/useDesk.ts and the Terminal.
 
-export type DeskPage = "terminal" | "whales" | "trending" | "crypto";
+export type DeskPage = "terminal" | "whales" | "trending" | "crypto" | "subnets" | "flow";
 /** Goes up whenever the browser's side needs something an older answer does not have: older ones are not read any more. */
 export const DESK = 8;
 export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`;

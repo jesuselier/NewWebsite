@@ -136,7 +136,7 @@ test("a subnet nobody has opened: the page does not wait for the chain, says so,
   assert.match(read(`${W}subnets/_components/Wallets.tsx`), /return late && wait \? \(/);
   // the copy of old readings is kept for five seconds, and a member's page asks for the next one
   assert.match(read("lib/hub/cached.ts"), /\["hub-moment-v1"\], \{ revalidate: 5 \}/);
-  for (const f of ["page.tsx", "scores/page.tsx", "[slug]/page.tsx"]) assert.match(read(`${W}m/[pass]/subnets/${f}`), /soon=\{await forNow\(\)\}/, f);
+  assert.match(read(`${W}m/[pass]/subnets/[slug]/page.tsx`), /soon=\{await forNow\(\)\}/);
   assert.match(read(`${W}_member/KeepFresh.tsx`), /const wait = soon \|\| [^\n]*SOON_S\.map/);
   // the page anyone may read is made the same way
   const free = read(`${W}subnets/[slug]/page.tsx`);
@@ -172,7 +172,7 @@ test("a tab is the open one as soon as it is tapped, and its page is asked for a
   const src = read(`${W}subnets/_components/Opening.tsx`);
   const tabs = /const TABS = "(.+)";/.exec(src)[1].split(", ");
   // every row of tabs there is, and only those: a page asked for early is a request
-  const files = { ".pt": "hub/_components/PageTabs.tsx", ".sn-tabs": "_member/MemberTabs.tsx", ".tb": "_member/TabBar.tsx", ".mem-nav": "hub/_components/Sidebar.tsx" };
+  const files = { ".pt": "hub/_components/PageTabs.tsx", ".sn-tabs": "_member/MemberTabs.tsx", ".tb": "_member/TabBar.tsx", ".mem-nav": "_member/MemberNav.tsx" };
   assert.deepEqual(tabs, Object.keys(files));
   for (const [c, f] of Object.entries(files)) assert.match(read(W + f), new RegExp(`<nav[^>]*className=(?:"|\\{\`)(?:[\\w-]+ )*${c.slice(1)}(?![\\w-])`), c);
   const rules = new Function(`return ${/const TABS_SOONER = (\{.+\});/.exec(src)[1]}`)();

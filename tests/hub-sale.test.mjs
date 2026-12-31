@@ -139,11 +139,10 @@ test("every Join Swarm button goes straight to Whop, through one address of ours
   ctaLinks.splice(ctaLinks.indexOf(signIns[0]), 1);
   assert.equal(ctaLinks.length, 2, "the sale CTA has its sale and its regular button");
   for (const tag of ctaLinks) assert.ok(/\bhref=\{join\} data-join=""/.test(tag), tag);
-  const side = read("app/(swarm)/swarm/hub/_components/Sidebar.tsx");
-  // the hub is a member's since Dec 28, 2026: its sidebar signs out, and the pages a visitor sees have the Join button
-  assert.ok(!/data-join/.test(side));
+  // the members' menu signs out, and the pages a visitor sees have the Join button
+  assert.ok(!/data-join|links\.join/.test(read("app/(swarm)/swarm/_member/MemberNav.tsx")));
   assert.match(read("app/(swarm)/swarm/_member/MembersOnly.tsx"), /<SaleCta renderedAt=\{renderedAt\} join=\{links\.join\} signIn=/);
-  for (const f of ["lib/hub/sale.ts", "lib/hub/links.ts", "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/hub/_components/Sidebar.tsx", "app/(swarm)/swarm/hub/HubPage.tsx", "app/(swarm)/swarm/hub/_components/HubClient.tsx"]) {
+  for (const f of ["lib/hub/sale.ts", "lib/hub/links.ts", "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/_member/MemberNav.tsx", "app/(swarm)/swarm/hub/HubPage.tsx", "app/(swarm)/swarm/hub/_components/HubClient.tsx"]) {
     const src = read(f);
     assert.ok(!/whop\.com|plan_[A-Za-z0-9]/.test(src), `${f} names a Whop link or plan`);
     assert.ok(!src.includes("#checkout\"") && !src.includes("CHECKOUT_HASH"), `${f} links the checkout directly`);

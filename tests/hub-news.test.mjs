@@ -285,7 +285,7 @@ test("the day's big trades are kept once each, the newest first, and only so man
   // written with the subnets' own lists, in the same trip to the store
   const src = read("lib/hub/sources-trades.ts");
   assert.match(src, /if \(t\.tao >= BIG_TAO\) big\.push\(\[t\.n, \.\.\.slimOf\(t\)\]\);/);
-  assert.match(src, /\["HMGET", BOOK, \.\.\.ns, BIG\]/);
+  assert.match(src, /\["HMGET", BOOK, \.\.\.ns, BIG, SHIFTS\]/);
 });
 
 test("the news has announcements and trades whether there is a key for X or not, and one that fails leaves the rest", () => {

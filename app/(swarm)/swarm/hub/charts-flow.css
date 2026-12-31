@@ -1,0 +1,41 @@
+/* Where the money is moving (_components/charts/MoneyFlow.tsx), prefix mf-. Names on both sides, a red bar for what left and
+   a green one for what came in, grey bands between them. The dots travel by two transforms, across and down, so nothing is
+   laid out or painted again while they go; none with reduced motion. */
+.mf { --go: #30D158; --gone: #FF4245; }
+.mf-k { display: flex; align-items: center; justify-content: space-between; min-height: 32px; margin: 0 0 8px; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* the picked subnet's way to its chart: 32 px to see, 44 to tap */
+.mf-open { position: relative; display: inline-flex; align-items: center; height: 32px; padding: 0 16px; border-radius: 999px; background: #F5F5F7; color: #0B0B0D; font: 600 13px/1 var(--swarm-font-body); text-decoration: none; }
+.mf-open::after { content: ""; position: absolute; inset: -6px 0; }
+.mf-in { position: relative; height: var(--h); }
+.mf-in > svg { position: absolute; inset: 0; display: block; }
+.mf-in path { fill: #F5F5F7; opacity: .13; transition: opacity .16s ease; }
+.mf-in path[data-lit="on"] { opacity: .34; } .mf-in path[data-lit="off"] { opacity: .04; }
+.mf-in ul { margin: 0; padding: 0; list-style: none; }
+.mf-in li { position: absolute; width: calc(var(--side) - 4px); transition: opacity .16s ease; }
+.mf-in li[data-way="left"] { left: 0; } .mf-in li[data-way="right"] { right: 0; }
+.mf-in li[data-faint] { opacity: .4; }
+.mf-in li > i { position: absolute; width: 6px; border-radius: 2px; background: var(--gone); }
+.mf-in li[data-way="left"] > i { right: -6px; } .mf-in li[data-way="right"] > i { left: -6px; background: var(--go); }
+.mf-in li > :is(button, div) { display: flex; align-items: center; gap: 8px; width: 100%; height: 100%; min-height: 44px; padding: 0 8px 0 0; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); font: 600 15px/1.2 var(--swarm-font-body); text-align: left; }
+.mf-in li[data-way="right"] > :is(button, div) { flex-direction: row-reverse; padding: 0 0 0 12px; }
+.mf-in li > button { cursor: pointer; }
+.mf-in li > :is(button, div) > span:last-child { flex: 1 1 auto; min-width: 0; }
+.mf-in li b { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mf-in li em { display: block; margin-top: 2px; font: 400 13px/1.2 var(--swarm-font-body); font-style: normal; font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); white-space: nowrap; }
+.mf-in li[data-way="left"] button:is(:hover, [aria-pressed="true"]) em { color: var(--gone); } .mf-in li[data-way="right"] button:is(:hover, [aria-pressed="true"]) em { color: var(--go); }
+.mf-in li > button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
+
+.mf-dots { position: absolute; inset: 0 var(--side); overflow: hidden; pointer-events: none; }
+.mf-dots i { position: absolute; left: 0; width: 0; height: 0; transition: opacity .16s ease; } .mf-dots i[data-lit="off"] { opacity: 0; }
+.mf-dots b { display: block; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #F5F5F7; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .mf-dots i { animation: mf-x 5s linear infinite; animation-delay: calc(var(--at) * -5s); }
+  .mf-dots b { opacity: .9; animation: mf-y 5s cubic-bezier(.5, 0, .5, 1) infinite; animation-delay: calc(var(--at) * -5s); }
+}
+@keyframes mf-x { to { transform: translateX(var(--dx)); } }
+@keyframes mf-y { to { transform: translateY(var(--dy)); } }
+
+.mf-wait { display: grid; place-items: center; min-height: 420px; margin: 0; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+@media (max-width: 640px) {
+  .mf-in li > :is(button, div) { gap: 6px; font-size: 13px; } .mf-in li[data-way="right"] > :is(button, div) { padding-left: 10px; }
+}

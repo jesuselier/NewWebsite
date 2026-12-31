@@ -21,10 +21,10 @@ const walk = (dir) =>
 
 const HUB = "app/(swarm)/swarm/hub/";
 const COMPONENTS = walk(`${HUB}_components/`).filter((f) => f.endsWith(".tsx"));
-/** Where sentences may stay: the sale CTA, the sidebar, the footer, and a Bittensor announcement's own text
+/** Where sentences may stay: the sale CTA, the footer, and a Bittensor announcement's own text
  * (DiscordText.tsx, the one panel with prose, by Jesus's request, Dec 15, 2026; its panel, Announcements.tsx, keeps
  * every rule here). */
-const PROSE_OK = new Set(["SaleCta.tsx", "Sidebar.tsx", "Footer.tsx", "DiscordText.tsx"]);
+const PROSE_OK = new Set(["SaleCta.tsx", "Footer.tsx", "DiscordText.tsx"]);
 const PANEL_FILES = [`${HUB}HubPage.tsx`, ...COMPONENTS.filter((f) => !PROSE_OK.has(basename(f)))];
 const LIB = walk("lib/hub/").filter((f) => f.endsWith(".ts"));
 
@@ -165,8 +165,8 @@ test("no sentence above or below a plot: nothing over 6 words renders outside th
   assert.deepEqual([...long], [], "visible text over 6 words");
 });
 
-test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit, a source line, a section's time or a chart on its way", () => {
-  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit", "c-src", "scr-wait"]);
+test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, hidden, a chart's unit, a source line, a section's time or a picture on its way", () => {
+  const ok = new Set(["p-meta", "p-msg", "sr-only", "sec-upd", "c-unit", "c-src", "scr-wait", "mf-wait"]);
   const bad = [];
   for (const f of PANEL_FILES) {
     const sf = parse(f);
@@ -279,16 +279,16 @@ test("stat tiles: never gold, real text, the delta chips in the long and short t
   assert.ok(!/gold|#F5C542|#D99A1E/i.test(code), "no gold in the tile CSS");
   const tsx = read(`${HUB}_components/charts/StatTiles.tsx`).replace(/^\s*\/\/.*$/gm, "").replace(/\/\*[\s\S]*?\*\//g, "");
   assert.ok(!/gold|#F5C542|#D99A1E|<img|dangerouslySetInnerHTML/i.test(tsx), "tiles are text, never gold");
-  // the chip: teal (#35B4A7, --viz-long) or coral text on its side's tint, by direction or by side
+  // the chip: green or red text on its side's tint, by direction or by side
   assert.match(code, /\.tile-d\.up, \.tile-d\.long \{ color: var\(--viz-long\); background: var\(--viz-long-wash\); \}/);
   assert.match(code, /\.tile-d\.down, \.tile-d\.short \{ color: var\(--viz-div-neg-3\); background: var\(--viz-short-wash\); \}/);
   // a value may take its side's or direction's colour
   assert.match(code, /\.tone-long \.tile-n, \.tone-up \.tile-n \{ color: var\(--viz-long\); \}/);
   assert.match(code, /\.tone-short \.tile-n, \.tone-down \.tile-n \{ color: var\(--viz-div-neg-3\); \}/);
-  // the palette: teal is the brand's #35B4A7, the coral the short red family (#C25E53 its mark colour)
+  // the palette: the Terminal's own green and red, since the hub is its other side (Dec 31, 2026)
   const tokens = read(`${HUB}viz-tokens.css`);
-  assert.match(tokens, /--viz-long: #35B4A7;/i);
-  assert.match(tokens, /--viz-short: #C25E53;/i);
+  assert.match(tokens, /--viz-long: #30D158;/i);
+  assert.match(tokens, /--viz-short: #FF4245;/i);
   // the value: bold, tabular, text colour, 26 px on a full desktop panel, 24 on a half panel, 20 on phones
   assert.match(code, /\.tile-v \{[^}]*font: 700 26px[^}]*tabular-nums[^}]*color: var\(--swarm-text\)/);
   assert.match(code, /@container \(max-width: 879px\) \{ \.tile-v \{ font-size: 24px; \} \}/);
@@ -353,7 +353,8 @@ test("info and table: native details whose summaries are labelled icon buttons i
 test("page and sections: the h1 only, title and time only, no Sources and method (Jesus, Dec 28, 2026: \"just huge bloat\")", () => {
   const page = read(`${HUB}HubPage.tsx`);
   // the search phrase alone (Dec 22, 2026: "Swarm data hub:" left it), its Updated stamp beside it, one h1
-  assert.match(page, /<div className="intro">\s*<h1>Bittensor Analytics<\/h1>\s*<Updated at=[^\n]* \/>\s*<PartSwitch \/>\s*<\/div>\s*<PartPanels \/>/);
+  // since Dec 31, 2026 it is for screen readers and search: the bar's switch, Trade or Analytics, says where one is
+  assert.match(page, /<h1 className="sr-only">Bittensor Analytics<\/h1>\s*<div className="ab">\s*<PartSwitch \/>\s*<PartPanels \/>\s*\{updated\}\s*<\/div>/);
   assert.equal((page.match(/<h1\b/g) || []).length, 1, "one h1");
   assert.ok(!/intro-(?:wide|phone)/.test(page + read(`${HUB}hub.css`)), "no intro line");
   const section = read(`${HUB}_components/Section.tsx`);
@@ -362,8 +363,6 @@ test("page and sections: the h1 only, title and time only, no Sources and method
   // the stamp is absolute; with `live` it moves to the live numbers' read time once they are newer (LiveClock.tsx)
   assert.match(section, /<p className="sec-upd">Updated \{live \? <LiveClock source=\{live\} at=\{at\} \/> : etClock\(at\)\}<\/p>/);
   assert.match(section, /<Updated at=\{props\.updated\} live=\{props\.live\} \/>/);
-  // the first section's heading is for the outline and screen readers: the page's title is right above it
-  assert.match(section, /\{props\.quiet \? \(\s*<h2 className="sr-only" id=\{h\}>\s*\{props\.title\}\s*<\/h2>/);
   assert.ok(!/sec-line/.test(read(`${HUB}hub.css`)));
   for (const f of COMPONENTS) for (const [tag] of read(f).matchAll(/<Section\b[^>]*>/g)) assert.ok(!/\b(?:line|lineOnPhones|definitions)=/.test(tag), `${f}: ${tag}`);
   // the footer: the disclaimer and the links, no list of definitions, and none kept in the code
@@ -372,21 +371,22 @@ test("page and sections: the h1 only, title and time only, no Sources and method
   assert.ok(!/<details|<dl|method/i.test(foot));
   assert.ok(!existsSync(new URL("../lib/hub/definitions.ts", import.meta.url)));
   for (const f of [...LIB, ...walk(HUB)]) assert.ok(!/_DEFINITIONS\b|Sources and method/.test(read(f).replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, "")), f);
-  // the disclaimer: the footer and the sidebar, nowhere else
+  // the disclaimer: the footer, nowhere else
   for (const f of [`${HUB}HubPage.tsx`, ...COMPONENTS]) {
     const text = read(f);
     const uses = /\bDISCLAIMER\b/.test(text) || /not financial advice/i.test(text);
-    if (uses) assert.ok(/(?:Footer|Sidebar)\.tsx$/.test(f), `${f} shows the disclaimer`);
+    if (uses) assert.ok(/Footer\.tsx$/.test(f), `${f} shows the disclaimer`);
   }
 });
 
-test("the free pages from the hub: two by two in the sidebar, in the bar at the foot of a phone's screen (Dec 28, 2026)", () => {
-  const sidebar = read(`${HUB}_components/Sidebar.tsx`);
-  assert.match(sidebar, /<nav className="pg" aria-label="Swarm pages">/);
-  for (const [cls, key, name] of [["price", "price", "Price"], ["burns", "burns", "Burns"], ["gamma", "gamma", "Gamma"], ["venice", "venice", "Venice"], ["subs", "subnets", "Subnets"]]) {
-    assert.match(sidebar, new RegExp(`<a className="pg-${cls}" href=\\{links\\.${key}\\}>\\s*${name}\\s*</a>`), name);
+test("the free pages from a member's page: in the menu at the side, in the bar at the foot of a phone's screen (Dec 28 and 30, 2026)", () => {
+  const nav = read(`${HUB.replace(/hub\/$/, "")}_member/MemberNav.tsx`);
+  for (const [key, name] of [["terminal", "Terminal"], ["portfolio", "Portfolio"], ["subnets", "Subnets"], ["trending", "Trending"], ["whales", "Whale Watch"], ["crypto", "Crypto"], ["affiliate", "Affiliate"], ["price", "TAO Price"], ["burns", "Burns"], ["gamma", "Gamma"], ["venice", "Venice"], ["tierlist", "Tier List"]]) {
+    assert.ok(nav.includes(`{ key: "${key}", label: "${name}", `) && nav.includes(`href: links.${key} }`), name);
   }
-  assert.ok(!/popover|menu/i.test(sidebar.replace(/\/\*[\s\S]*?\*\//g, "")), "no menu: every page is in the bar at the foot");
+  // each page once, under one name (Jesus, Dec 30, 2026, on Scores and Trade or Hold: one table); the hub is the Terminal's other side
+  assert.ok(!/Scores|Trade or Hold|links\.hub/.test(nav));
+  assert.ok(!/use client|popover/i.test(nav.replace(/\/\*[\s\S]*?\*\//g, "")), "plain links");
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   // the flame is a picture, not a gold one
   assert.ok(!/--swarm-gold|#F5C542/i.test(css.match(/--burns-flame:[^;]*;/)[0]), "no gold in the flame");
@@ -396,18 +396,32 @@ test("the free pages from the hub: two by two in the sidebar, in the bar at the 
   assert.match(links, /burns: "\/swarm\/burns"/);
 });
 
+test("the members' menu: at the side of every page from 1,024 px, the Terminal's own bar left as it is", () => {
+  const SW = HUB.replace(/hub\/$/, "");
+  const css = read(`${SW}_member/nav.css`).replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.match(css, /^\.mn \{ display: none; \}$/m, "a visitor, a phone and the Terminal have none");
+  for (const rule of css.matchAll(/([^{}]*\.mn(?![\w-])[^{}]*)\{ display: flex;/g)) assert.match(rule[1], /html\[data-in\] :is\(\.gam:not\(\.tmv\), \.burns\) > \.pt-bar \.mn /);
+  assert.match(css, /html\[data-in\]:not\(:has\(\.tmv\)\) \{ --side: 88px; \}/);
+  assert.match(css, /@media \(min-width: 1280px\) \{\s*html\[data-in\]:not\(:has\(\.tmv\)\) \{ --side: 216px; \}/);
+  assert.match(css, /html\[data-in\]:not\(:has\(\.tmv\)\) body:has\(\.pt-bar\) \{ padding-left: var\(--side\); \}/);
+  assert.ok(!/gold|F5C542|gradient\(/i.test(css));
+  // it is in the shared bars, and not where the Terminal gives its own row
+  assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{tabs \? null : <MemberNav links=\{links\} here=\{here\} \/>\}/);
+  assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<MemberNav links=\{links\} here="burns" \/>\s*<\/header>/);
+});
+
 test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile I should have tabs segmented and more easily accessed\")", () => {
   const SW = HUB.replace(/hub\/$/, "");
   const src = read(`${SW}_member/TabBar.tsx`);
   assert.ok(!/use client/.test(src), "plain links and a native popover, no script");
   // five places, Apple's own limit, the Terminal in the middle and filled in for everyone (Dec 30, 2026); the rest behind the
   // button at the top (the look only: proxy.ts opens the members' pages)
-  assert.match(src, /\["out", \["price", "burns", "terminal", "gamma", "subnets"\]\],\s*\["in", \["portfolio", "hub", "terminal", "trending", "whales"\]\],/);
+  assert.match(src, /\["out", \["price", "burns", "terminal", "gamma", "subnets"\]\],\s*\["in", \["portfolio", "subnets", "terminal", "trending", "whales"\]\],/);
   // Venice's burns are in both lists (Dec 28, 2026): the bar has its five
   assert.equal(src.split('className="tb-venice" href={links.venice}').length, 3);
   assert.match(src, /aria-current=\{k === here \? "page" : undefined\}/);
   assert.match(src, /export function MoreButton\(\) \{\s*return \(\["out", "in"\] as const\)\.map\(\(who\) => \(\s*<button key=\{who\} type="button" className=\{`tb-menu tb-menu-\$\{who\}`\} popoverTarget=\{`tb-\$\{who\}`\}>/);
-  for (const f of [`${HUB}_components/Sidebar.tsx`, `${SW}burns/_components/BurnsBar.tsx`, `${SW}gamma/_components/GammaBarTop.tsx`]) assert.equal(read(f).split("<MoreButton />").length, 2, f);
+  for (const f of [`${SW}burns/_components/BurnsBar.tsx`, `${SW}gamma/_components/GammaBarTop.tsx`]) assert.equal(read(f).split("<MoreButton />").length, 2, f);
   assert.match(src, /<form action=\{SIGN_OUT\} method="post">/, "no link signs anyone out");
   const css = read(`${SW}_member/tabbar.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   assert.match(css, /html:not\(\[data-in\]\) \.tb-out, html\[data-in\] \.tb-in \{ display: grid; \}/);
@@ -417,7 +431,7 @@ test("the bar at the foot of a phone's screen (Jesus, Dec 28, 2026: \"On mobile 
   assert.match(css, /^html \{ --tabbar: 0px; \}$/m);
   assert.ok(!/gold|F5C542/i.test(css));
   // on every page with the shared bar, once
-  assert.equal(read(`${HUB}HubPage.tsx`).split("<TabBar ").length, 2);
+  assert.doesNotMatch(read(`${HUB}HubPage.tsx`), /<TabBar /, "the hub is under the Terminal's bar, which has it");
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<\/header>\s*<TabBar links=\{links\} here="burns" \/>/);
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /<\/header>\s*<TabBar links=\{links\} here=\{here\} \/>/);
 });
@@ -432,28 +446,29 @@ test("Burns, Gamma, Venice, Subnets and Tier list side by side at the top of tho
   assert.match(read(`${SW}burns/_components/BurnsBar.tsx`), /<header className="bb pt-bar">\s*<a [\s\S]*?<\/a>\s*<PageTabs links=\{links\} here="burns" \/>\s*<nav /);
   // a member's page on a phone: its name beside the mark, the big one kept for screen readers only (Dec 28, 2026)
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{now \? <span className="ga-name" aria-hidden="true">\{now\}<\/span> : null\}/);
-  for (const [file, title] of [["SubnetList", '\\{member \\? "Subnets" : undefined\\}'], ["Scores", '"Trade or Hold"']]) assert.match(read(`${SW}subnets/_views/${file}.tsx`), new RegExp(`here="subnets" title=${title}`));
+  assert.match(read(`${SW}subnets/_views/SubnetsView.tsx`), /here="subnets" title="Subnets" \/>/);
   const bar = read(`${SW}_member/tabbar.css`);
-  assert.match(bar, /\.ga-name, \.sn-tabs\.on-phone, [^{]*\{ display: none; \}/);
+  assert.match(bar, /\.ga-name, [^{]*\{ display: none; \}/);
   assert.match(bar, /html\[data-in\] \.gam:not\(\.mp\)/);
   const win = read(`${SW}_member/Window.tsx`);
   assert.match(win, /pointerType !== "mouse" && matchMedia\("\(max-width: 767px\)"\)/, "a finger pulls a window down to close it, on a phone only");
   assert.match(read(`${SW}gamma/_components/GammaBarTop.tsx`), /\{tabs \?\? <PageTabs links=\{links\} here=\{here\} \/>\}/);
   // only the Terminal has something else there: the members' pages, so that its tiles start higher (Dec 29, 2026)
-  assert.match(read(`${SW}terminal/_views/TerminalView.tsx`), /<GammaBarTop links=\{links\} live here="terminal" tabs=\{<MemberTabs links=\{links\} here="terminal" \/>\} tools=\{<EditBar \/>\} \/>/);
+  // and before them its own two sides, Trade and Analytics (Dec 31, 2026)
+  assert.match(read(`${SW}terminal/_views/DeskView.tsx`), /<GammaBarTop links=\{links\} live here="terminal" tabs=\{<><DeskSwitch trade=\{links\.terminal\} analytics=\{links\.hub\} \/><MemberTabs links=\{links\} \/><\/>\} tools=\{<OnTrade><EditBar \/><\/OnTrade>\} \/>/);
   assert.match(read(`${SW}tierlist/page.tsx`), /<GammaBarTop links=\{links\} here="tierlist" \/>/);
   // the Terminal is what a subscription is for: filled in, first on every page, and never twice on one (Dec 30, 2026)
   const mem = read(`${SW}_member/MemberTabs.tsx`);
   assert.ok(!/label: "Terminal"/.test(mem));
-  assert.match(mem, /\{here === "terminal" \? <a className="pt-term" href=\{links\.terminal\} aria-current="page">Terminal<\/a> : null\}/);
-  assert.equal(read(`${HUB}_components/Sidebar.tsx`).split("links.terminal").length, 2);
+  assert.equal(read(`${SW}_member/MemberNav.tsx`).split("links.terminal").length, 2);
+  assert.match(read(`${SW}_member/nav.css`), /\.mem-nav \.mn-terminal \{ background: #F5F5F7; color: #0B0B0D; \}/);
   // the marks are the hub's, drawn once, and no gold
   const css = read(`${HUB}page-tabs.css`);
   assert.ok(!/data:image|gold|F5C542/i.test(css.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.match(read(`${HUB}hub.css`), /\.side, \.pt, \.pr, \.fp, \.tb, \.tb-sheet, \.mb-tabs \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
+  assert.match(read(`${HUB}hub.css`), /\.pt, \.pr, \.fp, \.tb, \.tb-sheet, \.mb-tabs, \.mn \{\s*--burns-flame:[^\n]*\n\s*--gamma-mark:[^\n]*\n\s*--venice-mark:[^\n]*\n\s*--tiers-mark:[^\n]*\n\s*--price-mark:[^\n]*\n\s*--subs-mark:/);
 });
 
-test("the panels' list is the row under the switch alone: the sidebar no longer repeats it (Dec 29, 2026)", () => {
-  assert.doesNotMatch(read(`${HUB}_components/Sidebar.tsx`), /PARTS|<details/);
+test("the panels' list is the row under the switch alone: no menu repeats it (Dec 29, 2026)", () => {
+  assert.doesNotMatch(read(`${HUB.replace(/hub\/$/, "")}_member/MemberNav.tsx`), /PARTS|<details/);
   assert.doesNotMatch(read(`${HUB}hub.css`), /\.nav-(?:list|it|g|p|sub)\b|\.side-nav/);
 });

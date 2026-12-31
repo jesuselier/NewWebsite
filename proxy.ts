@@ -26,7 +26,8 @@ export async function proxy(request: NextRequest): Promise<NextResponse> {
   // was away for days goes there too: it is /portfolio that asks Whop about them
   if (pathname === "/") {
     if (!ours(request)) return NextResponse.next();
-    const first = NextResponse.redirect(new URL("/portfolio", request.url), 307);
+    // one who went on to the Terminal without a wallet begins there (portfolio/_components/home.ts)
+    const first = NextResponse.redirect(new URL(request.cookies.get("swarm_home")?.value === "terminal" ? "/terminal" : "/portfolio", request.url), 307);
     first.headers.set("Cache-Control", "private, no-store");
     return first;
   }

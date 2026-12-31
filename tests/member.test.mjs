@@ -119,7 +119,7 @@ test("proxy.ts: runs for a member's cookie on the member addresses only, and the
   assert.match(src, /if \(\/\^\\\/swarm\\\/m\(\?:\\\/\|\$\)\/i\.test\(decoded\(pathname\)\)\) return NextResponse\.rewrite\(new URL\("\/swarm\/page-not-found", request\.url\)\);/);
   assert.match(src, /out\.headers\.set\("Cache-Control", "private, no-cache, must-revalidate"\);/);
   // joinswarm.ai itself opens a member's Portfolio, from outside or from the logo: the front page is for people who are not in
-  assert.match(src, /if \(pathname === "\/"\) \{\s*if \(!ours\(request\)\) return NextResponse\.next\(\);\s*const first = NextResponse\.redirect\(new URL\("\/portfolio", request\.url\), 307\);\s*first\.headers\.set\("Cache-Control", "private, no-store"\);/);
+  assert.match(src, /if \(pathname === "\/"\) \{\s*if \(!ours\(request\)\) return NextResponse\.next\(\);\s*\/\/ [^\n]*\n\s*const first = NextResponse\.redirect\(new URL\(request\.cookies\.get\("swarm_home"\)\?\.value === "terminal" \? "\/terminal" : "\/portfolio", request\.url\), 307\);\s*first\.headers\.set\("Cache-Control", "private, no-store"\);/);
   assert.match(src, /function ours\(request: NextRequest\): boolean \{\s*return \/\^\(\?:www\\\.\)\?joinswarm\\\.ai\$\/i\.test\([^\n]* && opened\(request\);/);
   assert.match(src, /function opened\(request: NextRequest\): boolean \{\s*return \(request\.headers\.get\("sec-fetch-dest"\) \?\? "document"\) === "document";/);
   // the app's other site has no member pages, whatever cookie comes with the request
@@ -283,7 +283,7 @@ test("the sign-in's routes: nothing cached, sign out by a form only, the reasons
   assert.match(read(`${R}out/route.ts`), /export function POST\(/);
   assert.doesNotMatch(read(`${R}out/route.ts`), /export (?:async )?function GET/);
   assert.match(read(`${R}back/route.ts`), /!same\(state, flow\.s\)\) return no\("try-again"\);/);
-  assert.match(read("app/(swarm)/swarm/hub/_components/Sidebar.tsx"), /<form className="side-out" action=\{SIGN_OUT\} method="post">/);
+  assert.match(read("app/(swarm)/swarm/_member/MemberNav.tsx"), /<form action=\{SIGN_OUT\} method="post"><button type="submit">Sign out<\/button><\/form>/);
   const locked = read("app/(swarm)/swarm/_member/MembersPage.tsx");
   for (const id of ["no-swarm", "try-again", "error-1", "error-2", "error-3", "error-4", "error-5"]) assert.ok(locked.includes(`  "${id}": "`), id);
   // the pass check at the door takes only a plain no for a no

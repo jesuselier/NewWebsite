@@ -278,7 +278,7 @@ test("shorts: on today's head both tabs show; a subnet left out of the other win
   assert.ok(!JSON.stringify(v.table.rows).includes("n/a"));
 });
 
-test("shorts: the screener's Flow 1D and the detail's Flow 7D show a shorted subnet's flow; a left-out subnet's cell is empty, never n/a or a dash", () => {
+test("shorts: a subnet's Flow 1D and Flow 7D show a shorted subnet's flow; a left-out subnet's column is left out, never n/a or a dash", () => {
   const f = flowsAt(9_734_805, 9_727_606, 9_684_405);
   const reg = new Map(subnetsAt(9_734_805).map((s) => [s.netuid, s.registeredAt]));
   // flowCells: a number for every shorted subnet, its stake flow
@@ -310,9 +310,7 @@ test("shorts: the screener's Flow 1D and the detail's Flow 7D show a shorted sub
   // with the books, no cell is empty
   const full = screenerItems({ rows, registeredAt: reg, recent: { ...recent, flows: f }, ids: null, month: null });
   assert.ok(full.every((r) => r.flow1d !== "out" && r.flow7d !== "out"));
-  // the cell and the detail, as rendered: an empty cell (a screen reader hears "left out"), the detail's column left out
-  const table = read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx");
-  assert.match(table, /if \(value === "out"\) return <span className="sr-only">left out<\/span>;/);
+  // the detail, as rendered: its column left out
   const detail = read("app/(swarm)/swarm/hub/_components/SubnetDetail.tsx");
   assert.match(detail, /flowOn\.d1 && !recentGone && item\.flow1d !== "out" \? \[flowCol\("Flow 1D", item\.flow1d\)\]/);
   assert.match(detail, /flowOn\.w1 && !recentGone && item\.flow7d !== "out" \? \[flowCol\("Flow 7D", item\.flow7d\)\]/);
