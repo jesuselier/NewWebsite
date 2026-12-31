@@ -16,10 +16,10 @@
 //           state_getKeysPaged over Lending.Positions (1,000 keys a page; another page only when one comes back full)
 //   POST C  state_queryStorageAt for every Positions value and each shorted subnet's three cap counters, market_v2 per
 //           shorted subnet and, while there are VIEW_MAX shorts or fewer, position and quote_close_short per short
-//   (POST D only above VIEW_MAX shorts: position and quote for the VIEW_MAX largest by value)
+//   (POST D only above VIEW_MAX shorts: position and quote for the SHORTS_ROWS largest by value, the table's)
 // 6 + S + 2N calls (S subnets, N shorts; 35 at block 9,732,052). No POST carries more than MAX_CALLS calls: both public
 // nodes refuse a bigger batch outright, so C (1 + S + 2N calls) goes as 2 POSTs above 50 calls (19 shorts on 12
-// subnets), 3 above 100, and D as 2. Any JSON-RPC error throws (the cached entry keeps its last good read); a close
+// subnets), 3 above 100. Any JSON-RPC error throws (the cached entry keeps its last good read); a close
 // quote the runtime refuses (its Result is an Err) is kept as such, not thrown.
 //
 // Pure: run-time imports from pure hub modules only (by .ts path), so the tests load it with Node's type stripping.
@@ -30,7 +30,8 @@ type Builder = ReturnType<typeof getDynamicBuilder>;
 
 /** Rows the panel's table shows at most (the largest by value). */
 export const SHORTS_ROWS = 25;
-/** Shorts whose position view and close quote are read, the largest by value; the tiles count every short. */
+/** Up to this many shorts every one's position view and close quote are read; above it those of the SHORTS_ROWS largest by
+ * value, the ones the table shows (Dec 31, 2026: 139 shorts, and a page waits 8 s for all of it). The tiles count every short. */
 export const VIEW_MAX = 50;
 /** A block's time, the chain's target: block numbers to UTC estimates (Opened, Ends). */
 export const BLOCK_MS = 12_000;
@@ -182,7 +183,7 @@ export function valueRao(q: bigint, spotBits: bigint): bigint {
   return (q * spotBits) / Q64;
 }
 
-/** The order of the table and of the VIEW_MAX pick: value now, largest first; then netuid, then owner. */
+/** The order of the table and of the pick above VIEW_MAX: value now, largest first; then netuid, then owner. */
 function byValue(a: { value: bigint; netuid: number; owner: string }, b: { value: bigint; netuid: number; owner: string }): number {
   if (a.value !== b.value) return a.value > b.value ? -1 : 1;
   if (a.netuid !== b.netuid) return a.netuid - b.netuid;
@@ -190,9 +191,9 @@ function byValue(a: { value: bigint; netuid: number; owner: string }, b: { value
 }
 
 /**
- * Every open short at the public node's finalized head, with its subnet's market and cap counters, and (the VIEW_MAX
- * largest by value) its position view and close quote. Throws on any failed call, a spec without the Lending pallet,
- * or an answer that does not decode, so nothing partial is cached.
+ * Every open short at the public node's finalized head, with its subnet's market and cap counters, and its position view
+ * and close quote (above VIEW_MAX shorts, the SHORTS_ROWS largest by value only). Throws on any failed call, a spec
+ * without the Lending pallet, or an answer that does not decode, so nothing partial is cached.
  */
 export async function readShortsRaw(rpc: ReaderRpc, builderFor: (specVersion: number, hash: string) => Promise<Builder>): Promise<RawShorts> {
   const [hash, version] = (await rpc.batch([
@@ -335,11 +336,11 @@ export async function readShortsRaw(rpc: ReaderRpc, builderFor: (specVersion: nu
   if (viewAll) {
     fill(positions.map((_, i) => i), got.slice(1 + netuids.length));
   } else {
-    // the VIEW_MAX largest by value now (a subnet without a market counts 0, so it is asked last)
+    // the ones the table shows, the largest by value now (a subnet without a market counts 0, so it is asked last)
     const ranked = positions
       .map((x, i) => ({ i, netuid: x.netuid, owner: x.owner, value: markets[x.netuid] ? valueRao(x.p.q, markets[x.netuid]!.spotBits) : BigInt(0) }))
       .sort(byValue)
-      .slice(0, VIEW_MAX)
+      .slice(0, SHORTS_ROWS)
       .map((x) => x.i);
     const answers = await send(rpc, [...ranked.map((i) => pair(positions[i], c.view, "position")), ...ranked.map((i) => pair(positions[i], c.quote, "quote_close_short"))]);
     fill(ranked, answers);

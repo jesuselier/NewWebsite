@@ -1,7 +1,5 @@
 import { stakeFlowViews, stakeFlowWire } from "@/lib/hub/charts/stakeFlow";
-import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
-import { lastGood } from "@/lib/hub/sources";
-import { getSubnetRecent } from "@/lib/hub/sources-subnets";
+import { getSubnetRecent, lastSubnetRecent } from "@/lib/hub/sources-subnets";
 import type { BtNet } from "@/lib/hub/supply";
 import type { BittensorData, SourceResult } from "@/lib/hub/types";
 import { WAIT_MS, capped } from "./capped";
@@ -32,7 +30,7 @@ export default async function StakeFlowPanel({
   taoUsd: TaoUsd | null;
   renderedAt: number;
 }) {
-  const recent = await capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastGood<SubnetRecent>("bt-recent"));
+  const recent = await capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastSubnetRecent());
   const ok = recent && recent.ok ? recent : null;
   const net = btnet.ok ? btnet.data : null;
   // the day blocks give a window only once some are in (a cold cache has the plan and none)

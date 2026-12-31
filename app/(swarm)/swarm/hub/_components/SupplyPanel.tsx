@@ -2,8 +2,7 @@ import { supplyUsd, supplyView, taoCloses } from "@/lib/hub/charts/supply";
 import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
 import { pointOfRows, pointOfSnapshot, poolBurnView, type PoolBurnView } from "@/lib/hub/poolBurn";
 import { POOL_TAX_START_META, POOL_TAX_START_POOLS } from "@/lib/hub/poolTaxStart";
-import { lastGood } from "@/lib/hub/sources";
-import { getSubnetRecent } from "@/lib/hub/sources-subnets";
+import { getSubnetRecent, lastSubnetRecent } from "@/lib/hub/sources-subnets";
 import type { BtNet } from "@/lib/hub/supply";
 import { EARLY_D0, EARLY_TAO } from "@/lib/hub/taoEarly";
 import type { BittensorData, SourceResult, TaoCandles } from "@/lib/hub/types";
@@ -64,7 +63,7 @@ export default async function SupplyPanel({
 }) {
   const st = d && d.staking ? d.staking : null;
   const net = btnet.ok ? btnet.data : null;
-  const recent = d && st && asOf !== null ? await capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastGood<SubnetRecent>("bt-recent")) : null;
+  const recent = d && st && asOf !== null ? await capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastSubnetRecent()) : null;
   const burn = d && st && asOf !== null ? burnOf(d, asOf, net, recent && recent.ok ? recent.data : null) : null;
   const view = d && st && asOf !== null ? supplyView(net, { block: d.network.block, ts: asOf, issuedTao: st.issuedTao }, d.network.blockEmissionTao, burn) : null;
   // the closes reach back to genesis only with the candles: the early seed ends the day before Hyperliquid's first

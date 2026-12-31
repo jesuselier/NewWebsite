@@ -5,14 +5,12 @@ import { flowsOn, type FlowWindow } from "@/lib/hub/subnetFlows";
 import { changesByNetuid, historyFrame, screenerRow, type SnapshotRef } from "@/lib/hub/btHistory";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BittensorData, BtHistory, SourceResult } from "@/lib/hub/types";
-import type { Identities } from "@/lib/hub/bittensorIdentity";
-import type { SubnetRecent } from "@/lib/hub/bittensorRecent";
 import type { TaoThen } from "@/lib/hub/live";
 import { DAY, openPoint, taoAt } from "@/lib/hub/subnetCandles";
 import { sig6 } from "@/lib/hub/format";
-import { getBittensor, getBtHistory, lastGood } from "@/lib/hub/sources";
+import { getBittensor, getBtHistory } from "@/lib/hub/sources";
 import { getCandleBook } from "@/lib/hub/sources-candles";
-import { getSubnetIdentities, getSubnetRecent } from "@/lib/hub/sources-subnets";
+import { getSubnetIdentities, getSubnetRecent, lastIdentities, lastSubnetRecent } from "@/lib/hub/sources-subnets";
 import { getTrendReadings } from "@/lib/hub/sources-trend";
 import { WAIT_MS, capped } from "./capped";
 
@@ -39,9 +37,9 @@ export const screenerData = cache(async (rows: ScreenerRow[], histAsOf: number |
   const [snap, history, recent, ids, book] = await Promise.all([
     getBittensor(),
     histAsOf !== null ? getBtHistory() : Promise.resolve(null),
-    // a read still running after WAIT_MS: this instance's last good answer meanwhile (n/a only without one)
-    capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastGood<SubnetRecent>("bt-recent")),
-    capped(getSubnetIdentities(), WAIT_MS).then((r) => r ?? lastGood<Identities>("bt-identity")),
+    // a read still running after WAIT_MS: the last good answer there is meanwhile (n/a only without one)
+    capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastSubnetRecent()),
+    capped(getSubnetIdentities(), WAIT_MS).then((r) => r ?? lastIdentities()),
     // the week's candles have no older answer to give way to, and a build reads them cold
     capped(getCandleBook(), 20_000),
   ]);

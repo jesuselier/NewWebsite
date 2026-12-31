@@ -1,7 +1,7 @@
 import "server-only";
-import { cached } from "./cached";
+import { cached, patiently } from "./cached";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, daySample, dayReadHooks, getBittensor, histPost, historicalBudgetAt, sized, type Builder } from "./sources";
-import { getShorts } from "./sources-subnets";
+import { getShorts, lastShorts } from "./sources-subnets";
 import { NET_PAUSE_MS } from "./supply";
 import type { BtShorts } from "./shorts";
 import {
@@ -55,6 +55,8 @@ import {
 
 const HASH_RE = /^0x[0-9a-f]{64}$/i;
 const HEAD_BUDGET_MS = 15_000;
+/** The public nodes answer about blocks this old at least (they keep about an hour of them). */
+const NODE_KEEPS_MS = 45 * 60_000;
 const ARCHIVE_BUDGET_MS = 25_000;
 /** One archive group at most this often on an instance (a group whose misses arrive while another is read goes right after it). */
 export const GROUP_GAP_MS = 2 * 60_000;
@@ -181,7 +183,9 @@ export async function getShortersAnswer(): Promise<ShortersResult> {
   const r = await readShorters(
     {
       shorts: async () => {
-        const s = await getShorts();
+        // a reading from the last visit, hours ago, is of a block the nodes no longer have: then the new one is waited for
+        const was = await lastShorts();
+        const s = await (was && Date.now() - was.asOf > NODE_KEEPS_MS ? patiently(getShorts) : getShorts());
         return s.ok ? s.data : null;
       },
       now: async (data, coldkeys) => {

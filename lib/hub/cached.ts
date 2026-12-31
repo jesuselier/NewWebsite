@@ -33,6 +33,7 @@ export const cached: typeof unstable_cache = (cb, keyParts, options) => {
   Object.defineProperty(none, "toString", { value: () => key, configurable: true });
   const last = unstable_cache(none as unknown as typeof cb, keyParts, { ...options, revalidate: ANY_AGE_S });
   const quick = async (...args: Parameters<typeof cb>) => {
+    if (rush.getStore()?.kept) return last(...args);
     if (every !== null && rush.getStore()?.wait) {
       const got = await fresh(...args);
       const run = runs.get(idOf(args));
@@ -58,8 +59,8 @@ const SOON_S = 3_600;
 const ANY_AGE_S = 63_072_000;
 
 /** `on`: somebody is waiting for what is being made, so it takes the last readings, whatever their age. `old`: they were
- * old. `wait`: nobody is, so it takes the new ones, once they are there. */
-type Hurry = { on: boolean; old: boolean; wait?: boolean };
+ * old. `wait`: nobody is, so it takes the new ones, once they are there. `kept`: only what is there already. */
+type Hurry = { on: boolean; old: boolean; wait?: boolean; kept?: boolean };
 const page = cache((): Hurry => ({ on: false, old: false }));
 const rush = new AsyncLocalStorage<Hurry>();
 const hurry = (): Hurry => rush.getStore() ?? page();
@@ -99,6 +100,13 @@ const runs = new Map<string, { at: number; job: Promise<unknown> }>();
  * and looked new (Dec 30, 2026). Here it is made of the new ones; one that does not come leaves the one before it.
  */
 export const patiently = <T>(run: () => Promise<T>): Promise<T> => rush.run({ on: false, old: false, wait: true }, run);
+
+/**
+ * The entry that is there, whatever its age, and nothing is read; null: there is none. For a page that has stopped waiting
+ * for the new one: it is kept for everybody, so what it leaves empty stays empty until it is made again (Jesus, Dec 31,
+ * 2026: "Subnet shorts on mobile shows unavailable").
+ */
+export const keptOnly = <T>(run: () => Promise<T>): Promise<T | null> => rush.run({ on: false, old: false, kept: true }, run).catch(() => null);
 
 const moment = unstable_cache(async () => 0, ["hub-moment-v1"], { revalidate: 5 });
 /** Was the page made of old readings? Then it is kept for five seconds, not for ten minutes (Next takes the shortest

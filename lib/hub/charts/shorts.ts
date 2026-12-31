@@ -144,8 +144,8 @@ export function shortsMoreWords(rows: number, total: number): string {
 }
 
 /**
- * The table's rows: the SHORTS_ROWS largest shorts by value now (all of them were viewed and quoted, VIEW_MAX >=
- * SHORTS_ROWS, so no cell is empty): Subnet, Owner, Value, P&L (or "No quote" when the runtime refused the quote),
+ * The table's rows: the SHORTS_ROWS largest shorts by value now (all of them were viewed and quoted, so no
+ * cell is empty): Subnet, Owner, Value, P&L (or "No quote" when the runtime refused the quote),
  * Collateral, Rate, Entry (proceeds over alpha), Price (the pool's spot), Opened, Ends. A row of one of the
  * SHORTERS_TOP largest shorters carries its place among them (w): its owner opens that wallet's breakdown.
  */

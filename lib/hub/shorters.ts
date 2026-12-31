@@ -307,7 +307,7 @@ function storageKeys(b: Builder, coldkeys: string[], withUsd: boolean): string[]
 
 // ---------- now: one head POST pinned to the shorts read's hash
 
-/** The shorts of `coldkeys` that the panel's read did not view or quote (beyond its VIEW_MAX largest). */
+/** The shorts of `coldkeys` that the panel's read did not view or quote (not among the largest). */
 export function unquoted(data: BtShorts, coldkeys: string[]): BtShort[] {
   const set = new Set(coldkeys);
   return data.shorts.filter((s) => set.has(s.owner) && s.pnlTao === null && !s.quoteErr);
@@ -316,7 +316,7 @@ export function unquoted(data: BtShorts, coldkeys: string[]): BtShort[] {
 /**
  * The head POST for the shorter wallets, pinned to the shorts read's hash: System.Account x the wallets and TaoUsdPrice
  * (one state_queryStorageAt), get_stake_info_for_coldkeys (one call), current_alpha_price_all, and for each of their
- * shorts the panel did not view (beyond its VIEW_MAX largest) position and quote_close_short: 3 + 2Q calls.
+ * shorts the panel did not view (not among the largest) position and quote_close_short: 3 + 2Q calls.
  */
 export function nowCalls(b: Builder, data: BtShorts, coldkeys: string[]): ShortersCall[] {
   if (!HASH.test(data.hash)) throw new ReadError("the shorts read has no hash");
