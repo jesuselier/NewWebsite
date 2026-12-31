@@ -135,6 +135,8 @@ const EACH_SECOND = 2;
 /** Of questions it is a little less than it takes: one that is refused was asked for nothing. */
 const CALLS = 900;
 const CALLS_EACH_SECOND = 38;
+/** Under this they are few: nextLooks() then asks what tells the most. */
+const SHORT = 250;
 let lanes = LANES;
 let purse = { left: BURST, calls: CALLS, t: 0 };
 /** Takes one request with so many questions out of what may be asked; with none it only says what that is now. */
@@ -562,7 +564,7 @@ function next(led: boolean): Job | null {
           for (const x of held.prints) if (!asked("count", w).has(x[0]) && (!many || many + x[1].length <= COUNTS)) many += counts.push(x) && x[1].length;
           const found = nextActs(k, from, hints).filter((b) => !asked("act", w).has(b));
           const acts = found.slice(0, found.length > 6 ? 3 : 1);
-          const looks = [!led, false].map((lead) => ({ lead, blocks: nextLooks(line, from, lead, asked("look", w), waits, (b) => hashes.has(b)).filter((b) => b <= k.fulls[k.fulls.length - 1].b) })).find((x) => x.blocks.length);
+          const looks = [!led, false].map((lead) => ({ lead, blocks: nextLooks(line, from, lead, asked("look", w), waits, (b) => hashes.has(b), spend().calls < SHORT).filter((b) => b <= k.fulls[k.fulls.length - 1].b) })).find((x) => x.blocks.length);
           // and where each of the longer ranges begins, with the first of them: how often it had signed by then says how far back it has to go
           if (looks && line[0][0] > from) looks.blocks.unshift(...DEEPER.map((d) => blockOf(k, d)).filter((b) => b < from && !looks.blocks.includes(b)));
           const got = (want.ours && !note.lot ? job("notes", w, [-1], () => readLot(w)) : null)

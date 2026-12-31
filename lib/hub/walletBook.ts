@@ -52,9 +52,13 @@ const startOf = (line: readonly Look[], from: number): number => line.findLastIn
 /** Questions in one POST, and once there are many places to look at. */
 const PER = 8;
 const MANY = 24;
+/** So many of the newest are closed in on at once. The node answers no more a second however many are asked, so a wallet with hundreds of changes shows its trades from the newest back, not all of them at the end. */
+const WIDE = 40;
 /** Where only a few changes are left to be found, each is closed in on by sixteenths: 4,096 blocks are three trips. */
 const FEW_OPEN = 3;
 const SIXTEENTHS = 15;
+/** Where questions are scarce (`short`) the middle alone is asked about from here on: each answer halves a stretch. */
+const SCARCE = 12;
 /** The newest trades are found one by one, as fast as can be; the others many at a time. */
 const FIRST = 5;
 /** A stretch nobody looked at yet is looked at this many blocks apart (some 14 hours), four rounds of eighths from a very block; a long one at no more than so many places. */
@@ -95,8 +99,9 @@ export function openDays(line: readonly Look[], from: number, per: number): numb
  * is something to show at once. The others take the ones after it, several at a time once there are many: a question about
  * each of eight says more than eight about one. `waits`: a stretch the notes may still say something of.
  * `isNamed`: a block whose name is known, so that it can be asked about right away.
+ * `short`: there is little left to ask with, so what each question tells counts for more than how many trips it takes.
  */
-export function nextLooks(line: readonly Look[], from: number, lead = true, busy: ReadonlySet<number> = NOBODY, waits: (a: number, b: number) => boolean = () => false, isNamed: (b: number) => boolean = () => true): number[] {
+export function nextLooks(line: readonly Look[], from: number, lead = true, busy: ReadonlySet<number> = NOBODY, waits: (a: number, b: number) => boolean = () => false, isNamed: (b: number) => boolean = () => true, short = false): number[] {
   if (!line.length) return [];
   const first = startOf(line, from);
   if (first < 0) return gridOf(line, from).filter((b) => !busy.has(b)).slice(-MANY);
@@ -107,7 +112,7 @@ export function nextLooks(line: readonly Look[], from: number, lead = true, busy
   let left = 0;
   /** Those at the newest end that are known to their block. */
   let done = 0;
-  for (let i = line.length - 2; i >= first && deeds < MOST_DEEDS; i--) {
+  for (let i = line.length - 2; i >= first && deeds < MOST_DEEDS && left < WIDE; i--) {
     if (!changed(line[i], line[i + 1])) continue;
     deeds++;
     const [a, b] = [line[i][0], line[i + 1][0]];
@@ -119,7 +124,7 @@ export function nextLooks(line: readonly Look[], from: number, lead = true, busy
   }
   if (lead && done >= FIRST) lead = false;
   // all of them places aheadOf() names: another trip is half a second, another place in it next to nothing (past.ts sends many as several requests at once)
-  const each = left <= FEW_OPEN ? SIXTEENTHS : lead || left < MANY ? PER - 1 : left < 60 ? 3 : 1;
+  const each = short ? (left <= FEW_OPEN ? PER - 1 : left < SCARCE ? 3 : 1) : left <= FEW_OPEN ? SIXTEENTHS : lead || left < MANY ? PER - 1 : left < 60 ? 3 : 1;
   const out: number[] = [];
   for (const i of open) {
     const [a, b] = [line[i][0], line[i + 1][0]];
@@ -352,9 +357,8 @@ export function nextHeld(k: Kept, from: number, px: (n: number) => number, rough
     else if (swap || big || did.has(c.b)) open.push({ a: a.b, b: c.b, to: 1 });
     else if (c.b - a.b > fine(a.b)) open.push({ a: a.b, b: c.b, to: fine(a.b) });
   }
-  // so many places in each that one round is enough, when they are few: another round is seconds more, another place in it is not
-  const each = Math.max(3, Math.floor((GAPS * 4) / Math.max(1, open.length)) - 1);
-  return { fulls: (pairs.size ? [...pairs].sort((a, b) => b - a) : open.flatMap((o) => cut(o.a, o.b, each, o.to))).filter((b) => !near(b, 0)), prints: new Map([...prints].map(([b, ns]) => [b, [...ns]])) };
+  // three places in each: the node takes such readings one after the other, up to a second each where nobody asked before, so more of them cost more than another round
+  return { fulls: (pairs.size ? [...pairs].sort((a, b) => b - a) : open.flatMap((o) => cut(o.a, o.b, 3, o.to))).filter((b) => !near(b, 0)), prints: new Map([...prints].map(([b, ns]) => [b, [...ns]])) };
 }
 /**
  * The blocks in which it let go of more tokens than its trades since `a` can have left it with, all rewards counted: some

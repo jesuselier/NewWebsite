@@ -9617,6 +9617,10 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
 - **The node's 40 questions a second** are kept to, not only its 370 requests a minute (`spend`).
 - **The count of shares is for a few tokens**: past six at once, or 500 counts, everything is read instead (`EACH`, `COUNTED`).
   A real wallet with 36 tokens took 76 s with it and 32 without.
+- **The newest first, once questions are scarce** (`WIDE`, `SHORT`): a wallet that signed hundreds of things was closed in on
+  everywhere at once, and its first trade showed when nearly all was read. Now the newest 40 changes at a time, by halves.
+  First trade in a wallet with 150 changes: 20 s instead of 48; with 400: 53 instead of 73. A place without a trade between two
+  full readings is cut in four, not sixteen: the node reads those one after the other.
 - **An answer to somebody never waits for the list the notes need** (sources-trades.ts, `LIST_MS`): on the Terminal that was up
   to 25 s once an hour.
 - **On the pages**: a total ran under a button at 1,024 px; long names of subnets were cut on phones; the browser's Back then
