@@ -45,8 +45,9 @@ function Flow({ view, base }: { view: FlowView; base: string }) {
   const signed = (tao: number) => `${tao < 0 ? "-" : "+"}${say(Math.abs(tao))}`;
   if (!view.pairs.length || !nets.length) return <p className="mf-wait" role="status">No moves between subnets yet</p>;
 
-  const lit = over ?? on;
+  // one that has no moves any more is no longer picked
   const picked = nets.find((x) => x.n === on);
+  const lit = over ?? picked?.n ?? null;
   const [best, worst] = [nets[0], nets[nets.length - 1]];
   const name = (n: number) => named.get(n)?.name ?? `SN${n}`;
   // the bands' room: between the two columns of names

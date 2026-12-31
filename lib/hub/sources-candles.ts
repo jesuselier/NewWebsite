@@ -4,7 +4,7 @@ import { cache } from "react";
 import { blockHashes, bytesToHex, readHead } from "./bittensorReader";
 import { buildBlockPrices, type SubnetRecent } from "./bittensorRecent";
 import { afterwards, cached, gaveOld, hurried } from "./cached";
-import { putReady, takeReady } from "./ready";
+import { putReady, sureReady, takeReady } from "./ready";
 import { BT_RPC, BT_RPC_FALLBACK, archiveTurn, builderFor, createRpc, getBittensor, getMarks, hlInfo, histRpc, lastGood, latestBuilder, settle, sized } from "./sources";
 import { getSubnetRecent } from "./sources-subnets";
 import { getTrendReadings } from "./sources-trend";
@@ -160,7 +160,7 @@ const SLOT_MS = 600_000;
 /** The last ones gathered are not old yet: the clock comes round every twelve minutes (vercel.json). */
 const SLOTS = 2;
 // what this instance has for the ten minutes now, gathered or looked up
-let stash: { slot: number; since: Since } | null = null;
+let stash: { slot: number; since: Since; /** Gathered while the store did not say what was known before. */ short?: true } | null = null;
 let gathering: Promise<Since> | null = null;
 const sinceCached = cached(
   async (seedHead: number, slot: number): Promise<Since> => {
@@ -175,8 +175,8 @@ const sinceCached = cached(
 const LAST = "since";
 /** What was known the last time, by this server or, when it has just started, by any (null: nothing). */
 async function known(): Promise<Since | null> {
-  if (stash) return stash.since;
-  const [kept] = await takeReady([LAST]);
+  if (stash && !stash.short) return stash.since;
+  const [kept] = await sureReady([LAST]);
   return kept ? sinceAfter(JSON.parse(kept.body) as Since, seed.t.at(-1) ?? 0) : null;
 }
 async function lastSince(slot: number): Promise<Since | null> {
@@ -190,9 +190,14 @@ async function lastSince(slot: number): Promise<Since | null> {
 
 /** These ten minutes' readings from the nodes, once at a time, and kept for the other pages and servers: never with less in them than the last ones had. */
 const gatherNow = (head: number, slot: number): Promise<Since> =>
-  (gathering ??= Promise.all([gather(head), known().catch(quiet)])
+  (gathering ??= Promise.all([gather(head), known().catch(() => undefined)])
     .then(async ([read, was]) => {
       const since = was ? withKnown(read, was, Date.now()) : read;
+      // whether there was more is not known: good enough for these ten minutes, and not put in place of what is there
+      if (was === undefined) {
+        stash = { slot, since, short: true };
+        return since;
+      }
       stash = { slot, since };
       await Promise.all([sinceCached(seed.head, slot).catch(quiet), since.t.length ? putReady([{ name: LAST, at: Date.now(), body: JSON.stringify(since) }]) : null]);
       return since;

@@ -35,6 +35,8 @@ test("the pages say it, and where", () => {
   // the hub is under the Terminal's bar, which has it for both sides
   assert.match(read("app/(swarm)/swarm/terminal/_views/DeskView.tsx"), /<GammaBarTop links=\{links\} live /);
   assert.match(read("app/(swarm)/swarm/terminal/_components/live.ts"), /const now = useStillNow\(\) \?\? at;/);
+  // the Subnets table too: hours into the stop of Dec 30 its 1H was still the hour before it
+  assert.match(read("app/(swarm)/swarm/subnets/_components/NetTable.tsx"), /const at = useStillNow\(\) \?\? Math\.max\(page\.at, minute\);/);
   // a trade of hours ago is not "12s" old because no block came after it
   for (const f of ["Tape", "NetTrades"]) assert.match(read(`app/(swarm)/swarm/whales/_components/${f}.tsx`), /still \?\? /, f);
 });

@@ -19,7 +19,7 @@ import {
   utcDate,
 } from "@/lib/hub/charts/taoPrice";
 import { direction, signedPct, usdPrice } from "@/lib/hub/format";
-import { monthOpenAt, monthOpens, changeFrom } from "@/lib/hub/monthOpen";
+import { monthOpenNow, monthOpens, changeFrom } from "@/lib/hub/monthOpen";
 import { liveTaoDays, liveTaoMark, type TaoMark } from "@/lib/hub/live";
 import type { Candle } from "@/lib/hub/types";
 import { useLiveMids } from "../liveData";
@@ -102,7 +102,7 @@ export default function TaoPrice(props: TaoPriceProps) {
   const change = tiles ? direction(tiles.change, 1) : "flat";
   // This month: Now against the open of this UTC month's first daily candle (the month of Now's own read time)
   const opens = useMemo(() => monthOpens(candles), [candles]);
-  const open = live ? monthOpenAt(opens, live.asOf) : null;
+  const open = live ? monthOpenNow(candles, opens, live.asOf) : null;
   const month = live && open ? changeFrom(live.px, open[1]) : null;
   const monthDir = direction(month, 1);
   // From record close: Now against the highest completed daily close; its room is the served text's (digits as 0s, a

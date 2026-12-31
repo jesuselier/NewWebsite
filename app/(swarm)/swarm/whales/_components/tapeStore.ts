@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import { BURNS_WSS, KEY, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
+import { KEY, QUIET_MS, liveNode, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
 import { PRICES_CALL, chainPart } from "@/lib/hub/live";
 import { EVENTS_KEY, bytesOfHex, mergeTrades, timeIn, tradesOf, type TapeCodes, type TapeStart, type Trade } from "@/lib/hub/tape";
 import { bringLive } from "../../hub/_components/livePoll";
@@ -23,8 +23,6 @@ const BACK = 30;
 const KEEP = 1_500;
 const OPEN_WAIT_MS = 6_000;
 const RETRY_MS = [3_000, 10_000, 30_000, 60_000] as const;
-/** No block for this long (one comes every 12 s) and the line is dead, whatever it says: a phone that went from wifi to its own network is never told. */
-const QUIET_MS = 40_000;
 
 export type Tape = { trades: readonly Trade[]; /** The newest block; null while the chain is not heard. */ block: number | null; /** When that block was, ms. */ at: number | null; /** When the list begins, ms. */ since: number | null; on: boolean; /** The blocks before the first one heard are in, or did not come. */ ready: boolean };
 const EMPTY: Tape = { trades: [], block: null, at: null, since: null, on: false, ready: false };
@@ -142,13 +140,13 @@ function subscribe(): void {
 }
 function hear(): void {
   clearTimeout(quiet);
-  quiet = setTimeout(open, QUIET_MS);
+  quiet = setTimeout(again, QUIET_MS);
 }
 function open(): void {
   drop();
   let s: WebSocket;
   try {
-    s = new WebSocket(BURNS_WSS);
+    s = new WebSocket(liveNode(tries));
   } catch {
     again();
     return;
@@ -158,7 +156,6 @@ function open(): void {
   timer = setTimeout(again, OPEN_WAIT_MS);
   s.onopen = () => {
     clearTimeout(timer);
-    tries = 0;
     hear();
     subscribe();
   };
@@ -179,6 +176,7 @@ function open(): void {
     const of = (key: string) => set.changes.find((c) => c[0] === key)?.[1] ?? null;
     const block = Number(uintLE(of(KEY.number)) ?? 0);
     if (!(block > 0)) return;
+    tries = 0;
     const ts = Number(uintLE(of(KEY.now)) ?? Date.now());
     hear();
     if (asked?.hash !== set.block) asked = { id: send("state_call", [PRICES_CALL, "0x", set.block]), hash: set.block, block, ts };

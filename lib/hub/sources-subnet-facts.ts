@@ -6,7 +6,7 @@ import { afterwards, cached, gaveOld, hurried, within } from "./cached";
 import { gammaPace, readGamma } from "./gamma";
 import { GAMMA_DAY_SEED } from "./gammaDaySeed";
 import type { ScoreRaw } from "./holdScore";
-import { putReady, takeReady } from "./ready";
+import { putMany, putReady, sureReady, takeReady } from "./ready";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittensor, latestBuilder, settle, sized, type Builder } from "./sources";
 import { foldHolders, minersOf, type FactsRaw, type HolderRow } from "./subnetFacts";
 import { getSubnetIdentities } from "./sources-subnets";
@@ -270,7 +270,7 @@ const FACTS_LOT = 6;
 /** With the clock (api/hub/whales/tick): the oldest readings made again until `until`, so that a member who opens a subnet never
  * waits for the chain. Says how many it made. */
 export async function factsTick(until: number): Promise<number> {
-  const [[list], held] = await Promise.all([takeReady([READY]), getHolders()]);
+  const [[list], held] = await Promise.all([sureReady([READY]), getHolders()]);
   if (!held.ok) return 0;
   await loadWho();
   const made = new Map<string, number>(list ? Object.entries(JSON.parse(list.body) as Record<string, number>) : []);
@@ -284,7 +284,7 @@ export async function factsTick(until: number): Promise<number> {
     if (!good.length) break;
     for (const { n, data } of good) made.set(String(n), data.at);
     count += good.length;
-    await putReady([...good.map(({ n, data }) => ({ name: readyFacts(n), at: data.at, body: JSON.stringify(data) })), { name: READY, at: Date.now(), body: JSON.stringify(Object.fromEntries(made)) }]);
+    await putMany([...good.map(({ n, data }) => ({ name: readyFacts(n), at: data.at, body: JSON.stringify(data) })), { name: READY, at: Date.now(), body: JSON.stringify(Object.fromEntries(made)) }]);
   }
   return count;
 }

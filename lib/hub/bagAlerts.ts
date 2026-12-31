@@ -99,9 +99,13 @@ async function sendAll(jobs: readonly { d: Known; note: Note | null }[], gone: s
         if (how === "sent") sent++;
         if (how === "gone") gone.push(d.id);
       }));
-  if (gone.length) await forget(gone);
+  // they have been told: what is forgotten a minute later is no reason to tell them again
+  if (gone.length) await forget(gone).catch(() => {});
   return sent;
 }
+
+/** Written, once more if that did not work, and then it goes on: what is noted is told either way. */
+const twice = (write: () => Promise<unknown>): Promise<unknown> => write().catch(write).catch((e: unknown) => console.warn(`[hub] phones: ${(e as Error)?.message}`));
 
 export type BagsRun = "off" | "busy" | "first" | `sent ${number}`;
 /** With the clock (api/hub/whales/tick): each device is told what is new about the coins it holds and those it starred. */
@@ -125,8 +129,9 @@ export async function bagAlerts({ view, whales }: { view: TermView; whales: Whal
   });
   const { fresh, told } = freshNews(news, last?.told ?? {}, now);
   const late = !last || now - last.at > GAP_MS;
-  // noted before anything is sent: a run cut short must not tell the same thing twice
-  await storeRun([["SET", TOLD, JSON.stringify({ at: now, told })]]);
+  // noted before anything is sent: a run cut short must not tell the same thing twice. The store can have noted it and not
+  // said so in time: then it is told all the same, once too often at worst
+  await twice(() => storeRun([["SET", TOLD, JSON.stringify({ at: now, told })]]));
   const gone = devices.filter((d) => now - d.at > KEEP_MS).map((d) => d.id);
   const rows = new Map(view.rows.map((r) => [r.n, r]));
   const sent = await sendAll(late ? [] : devices.filter((d) => !gone.includes(d.id)).map((d) => ({
@@ -145,18 +150,27 @@ const pageOf = (n: number, slug: string | undefined): string => (n ? (slug ? `/s
 // ---------- every minute (api/hub/news/tick)
 
 const toldHere = new Set<string>();
+/** Being told by some server. Only for as long as that takes and less than a minute, so whatever happens to it the next minute tells it. */
+const TELLING = "0";
+const TELLING_S = 50;
+const signalKey = (id: string): string => `push:signal:${id}`;
 /** The signals posted since, to every device that wants them. */
 async function tellSignals({ signals }: SignalsView): Promise<number> {
   const now = Date.now();
   const fresh = signals.filter((s) => now - s.at < SIGNAL_LATE_MS && !toldHere.has(s.id));
   if (!fresh.length) return 0;
-  // whoever writes its name first tells it
-  const mine = await storeRun(fresh.map((s) => ["SET", `push:signal:${s.id}`, 1, "NX", "EX", (2 * SIGNAL_LATE_MS) / 1000]));
-  for (const s of fresh) toldHere.add(s.id);
-  const note = signalNote(fresh.filter((_, i) => mine[i] === "OK"));
+  // who to tell first, then whoever writes its name first tells it: one written for two hours before anybody was told was lost
+  // when the store or the server stopped right after (Dec 31, 2026)
+  const [all, ...said] = await storeRun([["HGETALL", SUBS], ...fresh.flatMap((s) => [["SET", signalKey(s.id), TELLING, "NX", "EX", TELLING_S], ["GET", signalKey(s.id)]])]);
+  const mine = fresh.filter((_, i) => said[2 * i] === "OK");
+  // told by another server; one that is just telling it is asked again in a minute
+  fresh.forEach((s, i) => said[2 * i] !== "OK" && String(said[2 * i + 1]) !== TELLING && toldHere.add(s.id));
+  const note = signalNote(mine);
   if (!note) return 0;
-  const [all] = await storeRun([["HGETALL", SUBS]]);
-  return sendAll(pairsOf<Device>(all).flatMap(([id, d]) => (d.sg && now - d.at < SIGNALS_KEEP_MS ? [{ d: { id, ...d }, note }] : [])));
+  const sent = await sendAll(pairsOf<Device>(all).flatMap(([id, d]) => (d.sg && now - d.at < SIGNALS_KEEP_MS ? [{ d: { id, ...d }, note }] : [])));
+  for (const s of mine) toldHere.add(s.id);
+  await twice(() => storeRun(mine.map((s) => ["SET", signalKey(s.id), 1, "EX", (2 * SIGNAL_LATE_MS) / 1000])));
+  return sent;
 }
 
 /** The levels a price has reached, told once each. */
@@ -173,21 +187,24 @@ async function tellLevels(names: () => Promise<readonly NameRow[]>): Promise<num
   const now = Date.now();
   const tao = live?.hl && now - live.hl.t < OLD_MS ? (live.hl.mids.get("TAO") ?? null) : null;
   if (tao === null) return 0;
-  const usd = (n: number): number | null => (n === 0 ? tao : live?.bt?.prices.has(n) ? live.bt.prices.get(n)! * tao : null);
+  // while the chain does not answer its last prices are still there, and grow old
+  const nets = live?.bt && now - live.bt.t < OLD_MS ? live.bt.prices : null;
+  const usd = (n: number): number | null => (n === 0 ? tao : nets?.has(n) ? nets.get(n)! * tao : null);
   const hits = open.flatMap(([id, l]) => {
-    const hit = l.filter((x) => !x[4] && reached(x.slice(0, 4) as unknown as Level, usd));
+    const hit = l.filter((x) => !x[4] && !toldHere.has(`${id} ${x[3]}`) && reached(x.slice(0, 4) as unknown as Level, usd));
     return hit.length ? [{ id, hit, next: l.map((x): Kept => (hit.includes(x) ? [x[0], x[1], x[2], x[3], 1] : x)) }] : [];
   });
   if (!hits.length) return 0;
   // noted before anything is sent, and by one server alone
   const [free, subs] = await storeRun([["SET", "push:levels:lock", 1, "NX", "EX", 30], ["HMGET", SUBS, ...hits.map((h) => h.id)]]);
   if (free !== "OK") return 0;
-  await storeRun(hits.map((h) => ["HSET", LEVELS, h.id, JSON.stringify(h.next)]));
-  const nets = new Map((await names().catch(() => [])).map((r) => [r.n, r]));
+  await twice(() => storeRun(hits.map((h) => ["HSET", LEVELS, h.id, JSON.stringify(h.next)])));
+  for (const { id, hit } of hits) for (const x of hit) toldHere.add(`${id} ${x[3]}`);
+  const called = new Map((await names().catch(() => [])).map((r) => [r.n, r]));
   const devices = (subs as (string | null)[]).map((x) => (x === null ? null : (JSON.parse(x) as Device)));
   return sendAll(hits.flatMap(({ id, hit }, i) => {
     const d = devices[i];
-    return d && now - d.at < KEEP_MS ? [{ d: { id, ...d }, note: levelNote(hit as unknown as Level[], (n) => (n ? (nets.get(n)?.name ?? `Subnet ${n}`) : "TAO"), usdPrice, usd, (n) => pageOf(n, nets.get(n)?.slug)) }] : [];
+    return d && now - d.at < KEEP_MS ? [{ d: { id, ...d }, note: levelNote(hit as unknown as Level[], (n) => (n ? (called.get(n)?.name ?? `Subnet ${n}`) : "TAO"), usdPrice, usd, (n) => pageOf(n, called.get(n)?.slug)) }] : [];
   }));
 }
 

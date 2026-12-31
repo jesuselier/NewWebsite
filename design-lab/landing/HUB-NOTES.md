@@ -9786,3 +9786,18 @@ Measured with a processor four times slower than a fast phone's.
 - While the wallet is read, grey blocks fall and pile up, about as high everywhere: it says how far the reading is, and never looks like a chart before there is one. When the line is known, line and numbers stand at once and the same blocks run into the line's shape behind them, turn green or red, and melt into it: about a second.
 - Nothing waits for it. On a phone slowed four times the line stood after 0.65 s without it and 0.68 s with it (eight openings each, in turn).
 - A wallet that needs no reading shows at once. Who asked their phone for less motion keeps the bar.
+
+## Bugs looked for on every page and in the server's rounds (Dec 31, 2026)
+
+- Jesus: "Maybe continue to scout ways to optimize" and bugs. Every page opened on five screen sizes, signed in and out, and with the clock set past New Year; the Terminal's and the server's code read line by line. What was found, and what holds now:
+- **Lost signals.** A signal was marked as told before it went out: when the store answered late, nobody got it. Now a server says "I'm telling it" for 50 seconds, tells, and then marks it. If something fails on the way the next minute tells it, once. The same for a price a member set and for a holding's big move.
+- **Good answers written over.** What a round could not read it took for "nothing there" and wrote its own few lines in place of a day's work: who writes on Discord, how active each team's code is, the candles' history, the traders' posts. X would have been asked, and paid, for every account again. `sureReady` (ready.ts) fails instead; `takeReady` stays for whoever only shows it.
+- **The store's commands** (Upstash's free plan: 500,000 a month, each one in a pipeline counts). The estimate of Dec 30 further up, 210,000 to 270,000, was too low: the subnets' facts alone took 163 commands every two hours, one for each subnet. `putMany` writes them in one: a round with all 139 went from 193 commands to 33. By count the clocks take about 270,000 a month now, and one Terminal left open day and night about 140,000 more.
+- **A round is taken once in eight minutes** (`takeRound`, clock.ts). Anybody may call `/whales/tick`, and each call did the whole round's work. A second one gets `"soon": true` with how things stand.
+- Ditto's calls are taken when two come at once on a server that just started. A whale move Discord took is not told again after six hours, nor when the note of it failed once. A price level is not checked against a subnet price from before the chain stopped.
+- **A node with too much to do** says so with a normal answer and code -32005. It was read as "no such block" or "no price". Now the next node is asked, and the first once more a moment later.
+- **The live block line** moves to a second node when nothing came for 40 seconds or the line dropped.
+- **TAO price, "This month"** was blank on a month's first day until its first daily candle was read, so from 7 PM ET on the last evening. It counts from the last day's close until then.
+- Smaller, on the Terminal and Subnets: a chart that could not be refreshed keeps its candles, the first questions of a page give up after the same time as later ones, a drag ends when the mouse button was let go outside the window, the clock is right at once when a tab comes back, Money flow shows the subnet that was tapped, and the list's small candles are not drawn again every second.
+- On a tablet the chart's "High" and "Low" stood right against their numbers, on two lines. One line now, and a phone keeps its own.
+- `tests/hub-store-slow.test.mjs` plays a store that fails or answers late against all of this.

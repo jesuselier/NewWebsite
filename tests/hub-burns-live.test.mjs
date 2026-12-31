@@ -17,6 +17,8 @@ import {
   ALPHA_BURNED,
   BURNS_HTTP,
   BURNS_WSS,
+  LIVE_WSS,
+  liveNode,
   KEY,
   LIVE_KEYS,
   MAP,
@@ -115,6 +117,13 @@ test("every storage key is twox128(pallet) ++ twox128(item), the maps' keys by t
   assert.deepEqual(liveKeys([0, 1, 2], "pools"), [KEY.number, KEY.now, KEY.bps, subnetKey(MAP.subnetTao, 1), subnetKey(MAP.subnetTao, 2)]);
   assert.equal(liveKeys(FX.netuids, "exact").length, 701);
   assert.equal(BURNS_WSS, "wss://entrypoint-finney.opentensor.ai:443");
+  // a line that is refused, lost or gone quiet is tried at the other node, and at the first one again after that
+  assert.deepEqual([0, 1, 2, 3].map(liveNode), [BURNS_WSS, LIVE_WSS[1], BURNS_WSS, LIVE_WSS[1]]);
+  for (const f of ["burns/_components/burnsStore.ts", "gamma/_components/useLiveBlock.ts", "whales/_components/tapeStore.ts"]) {
+    const src = readFileSync(new URL(`../app/(swarm)/swarm/${f}`, import.meta.url), "utf8");
+    assert.match(src, /new WebSocket\(liveNode\((tries|retries)\)\)/, f);
+    assert.match(src, /setTimeout\((again|lostSocket), QUIET_MS\)/, f);
+  }
   assert.equal(BURNS_HTTP, "https://lite.chain.opentensor.ai:443");
   assert.deepEqual(JSON.parse(subscribeBody(7)), { jsonrpc: "2.0", id: 7, method: "state_subscribeStorage", params: [LIVE_KEYS] });
 });

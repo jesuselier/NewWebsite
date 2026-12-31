@@ -28,12 +28,16 @@ const TRIES = 5;
 const FRESH = 60_000;
 const MOST_KEPT = 8;
 
-type Answer = { id: number; result?: unknown; error?: unknown };
+type Answer = { id: number; result?: unknown; error?: { code?: number } };
+const NO_ROOM = new Set([-32004, -32005]);
 type Call = readonly [method: string, params: unknown[]];
 async function post(url: string, calls: readonly Call[]): Promise<unknown[]> {
   const res = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: `[${calls.map(([m, p], i) => rpcBody(i, m, p)).join(",")}]`, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`blocks: HTTP ${res.status}`);
   const all = (await res.json()) as Answer[];
+  // no room (-32005), or no more for this reader now (-32004): it says nothing about the block, and counted as "no price here"
+  // it was never asked for again
+  if (all.some((x) => NO_ROOM.has(x.error?.code ?? 0))) throw new Error("blocks: no room");
   return calls.map((_, i) => {
     const a = all.find((x) => x.id === i);
     return a && !a.error ? a.result : null;

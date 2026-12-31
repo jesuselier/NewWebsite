@@ -341,14 +341,18 @@ export function money(usd: number): string {
 // ---------- the alerts for the members' Discord
 
 export type Alert = { key: string; usd: number; move: Move };
-/** What was told, by wallet, subnet and act: how big it was then, and when the day's moves last had it (ms). */
+/** What was told, by wallet, subnet and act: how big it was then, and when the day's moves last had it (ms). Under LOOKED: when somebody last looked. */
 export type Told = Record<string, [usd: number, seen: number]>;
-/** A move that has been out of the day's list this long is forgotten: the next one like it is a new one. */
+/** A move that was out of the day's list this long when it was last looked at is forgotten: the next one like it is a new
+ * one. Hours in which nobody could look do not count, up to a day: every move of the day was told again after them. */
 const FORGET_MS = 6 * 3_600_000;
+const LOOKED = "";
 
 /** Which of the day's moves to tell Discord about: the biggest `most` of those not told yet or at least twice as big since. */
 export function newAlerts(moves: readonly Move[], price: Prices, taoUsd: number, told: Told, now: number, most: number): { alerts: Alert[]; told: Told } {
-  const next: Told = Object.fromEntries(Object.entries(told).filter(([, t]) => now - t[1] < FORGET_MS));
+  const looked = told[LOOKED]?.[1] ?? now;
+  const next: Told = Object.fromEntries(Object.entries(told).filter(([, t]) => looked - t[1] < FORGET_MS && now - t[1] < 86_400_000));
+  next[LOOKED] = [0, now];
   const alerts: Alert[] = [];
   for (const move of moves) {
     const act = actOf(move);

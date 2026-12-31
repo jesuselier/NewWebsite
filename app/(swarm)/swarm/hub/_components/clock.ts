@@ -42,6 +42,8 @@ function onVisible() {
 function subscribe(listener: () => void) {
   listeners.add(listener);
   if (listeners.size === 1) {
+    // nobody read it for a while, and it stood still: right at once, not at the next tick
+    if (now) now = Date.now() + skew;
     timer = setInterval(tick, 30_000);
     document.addEventListener("visibilitychange", onVisible);
   }

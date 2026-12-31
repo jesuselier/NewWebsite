@@ -209,9 +209,15 @@ test("Discord hears of a move once from $100,000, and again only when it has dou
   assert.deepEqual(W.newAlerts(first, price, usd, one.told, 2000, 10).alerts, []);
   const grown = [m("a", 5, 11_900), m("g", 5, -10_000)];
   assert.deepEqual(W.newAlerts(grown, price, usd, one.told, 2000, 10).alerts.map((a) => a.move[0][0]), ["g"]);
-  // sold after it added is news of its own; gone from the day's list for six hours, it is forgotten
+  // sold after it added is news of its own
   assert.equal(W.newAlerts([m("a", 5, -6000)], price, usd, one.told, 2000, 10).alerts.length, 1);
-  assert.equal(W.newAlerts(first, price, usd, one.told, 1000 + 6 * 3_600_000, 10).alerts.length, 3);
+  // nobody could look for seven hours: the same moves are no news after them (Dec 31, 2026: all of them were told again)
+  const H = 3_600_000;
+  assert.equal(W.newAlerts(first, price, usd, one.told, 1000 + 7 * H, 10).alerts.length, 0);
+  assert.equal(W.newAlerts(first, price, usd, one.told, 1000 + 24 * H, 10).alerts.length, 3);
+  // gone from the day's list for six hours of looking, it is forgotten
+  const without = W.newAlerts([], price, usd, one.told, 1000 + 6 * H, 10);
+  assert.equal(W.newAlerts(first, price, usd, without.told, 1000 + 6.2 * H, 10).alerts.length, 3);
   assert.equal(W.newAlerts(first, price, usd, {}, 1000, 2).alerts.length, 2, "never a flood");
 });
 

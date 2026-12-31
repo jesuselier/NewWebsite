@@ -1,7 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SWARM_ORIGIN } from "../swarm";
-import { putReady, takeReady } from "./ready";
+import { putReady, sureReady } from "./ready";
 import { BUSY_FROM, type Writers } from "./social";
 import { storeOpen, storeRun } from "./store";
 import { goneFrom, keepTalk, readBatch, readNets, readPage, readWriters, type TeamPost } from "./teamTalk";
@@ -82,12 +82,19 @@ async function ask(path: string, method = "GET", body?: unknown): Promise<unknow
 type Hook = { id: string; secret: string; /** When it was last seen to be there. */ at: number };
 let hook: Hook | null = null;
 let hookRead = 0;
+let hookAsk: Promise<Hook | null> | null = null;
 async function hookNow(again: boolean): Promise<Hook | null> {
+  // two calls at once wait for the same answer: the second one was told no
+  if (hookAsk) return hookAsk;
   // a wrong signature sends nobody to the store more than once a minute
   if ((hook && !again) || Date.now() - hookRead < 60_000) return hook;
-  hookRead = Date.now();
-  const [got] = await storeRun([["HGET", STATE, "hook"]]);
-  return (hook = typeof got === "string" ? (JSON.parse(got) as Hook) : null);
+  hookAsk = storeRun([["HGET", STATE, "hook"]])
+    .then(([got]) => {
+      hookRead = Date.now();
+      return (hook = typeof got === "string" ? (JSON.parse(got) as Hook) : null);
+    })
+    .finally(() => (hookAsk = null));
+  return hookAsk;
 }
 
 /** Signed by who has the secret, a moment ago. */
@@ -206,7 +213,7 @@ export async function talkTick(until: number): Promise<number> {
 
 /** How many people wrote in each channel in the past week, one channel after the other and each once a day; how many are known now. */
 async function countWriters(nets: readonly number[], now: number, until: number, most: number): Promise<number> {
-  const [had] = await takeReady(["writers"]);
+  const [had] = await sureReady(["writers"]);
   const book = (had ? JSON.parse(had.body) : {}) as Writers;
   const seen = (n: number): number => (book[n]?.[1] ?? 0) * 1000;
   const due = nets.filter((n) => now - seen(n) > DAY).sort((a, b) => seen(a) - seen(b)).slice(0, most);

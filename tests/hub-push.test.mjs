@@ -163,7 +163,7 @@ test("what the site keeps for a device: where to send and which coins, for membe
   // the signals are what members pay for: they stop sooner, and each is told by one server, once
   assert.match(src, /const SIGNALS_KEEP_MS = 14 \* 86_400_000;/);
   assert.match(src, /d\.sg && now - d\.at < SIGNALS_KEEP_MS/);
-  assert.match(src, /\["SET", `push:signal:\$\{s\.id\}`, 1, "NX", "EX"/);
+  assert.match(src, /\["SET", signalKey\(s\.id\), TELLING, "NX", "EX", TELLING_S\]/);
   assert.match(src, /const KEEP_MS = 30 \* 86_400_000;/);
   const route = read("app/(swarm)/swarm/api/hub/alerts/route.ts");
   for (const m of ["GET", "POST"]) assert.match(route, new RegExp(`export async function ${m}\\(request: NextRequest\\): Promise<Response> \\{\\s*if \\(!isMember\\(request\\)\\) return say\\(\\{ error: "members only" \\}, 403\\);`));

@@ -13,7 +13,7 @@ import { ageOf } from "@/lib/hub/trendPage";
 import { useBack } from "../../_member/back";
 import Title from "../../_member/Title";
 import { useSwipe } from "../../_member/useSwipe";
-import { useLiveChain } from "../../hub/_components/liveData";
+import { useLiveChain, useStillNow } from "../../hub/_components/liveData";
 import { useNarrow, usePhone } from "../../terminal/_components/store";
 import { Change, NetStar, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
@@ -37,6 +37,8 @@ const UNITS = [{ key: "usd", label: "USD" }, { key: "tao", label: "TAO" }] as co
 /** Rows drawn at first, and as many again whenever the last one comes near. */
 const STEP = 40;
 const CHANGES = new Set<string>(["h1", "d1", "d7", "d30"]);
+/** The same candles for hours: a row whose price moved does not draw them again. */
+const Week = memo(Shape);
 const times = (x: number): string => `${x >= 10 ? Math.round(x) : x.toFixed(1)}x`;
 const wallets = (n: number, did: string) => `${n} ${did}`;
 
@@ -63,7 +65,7 @@ function Cell({ c, x: { r, m }, s, filter, top }: { c: Col; x: Net; s: Shown; fi
     case "vol": return r.vol === null ? null : <>{amount(r.vol)}</>;
     case "cap": return r.cap === null ? null : <>{amount(r.px && live.px !== null ? (r.cap * live.px) / r.px : r.cap)}</>;
     case "es": return m?.es == null ? null : <>{(m.es * 100).toFixed(m.es < 0.1 ? 2 : 1)}%</>;
-    case "wk": return m ? <Shape shape={m.wk[live.unit === "usd" ? 0 : 1]} label={`${r.name}, the past 7 days`} /> : null;
+    case "wk": return m ? <Week shape={m.wk[live.unit === "usd" ? 0 : 1]} label={`${r.name}, the past 7 days`} /> : null;
     case "score": return r.score === null || !r.verdict ? null : <><ScoreChip score={r.score} verdict={r.verdict} /><span className="nb-v">{VERDICTS[r.verdict]}</span></>;
     case "wh": return m?.wh ? (m.wh[1] + m.wh[2] ? <Change tao={m.wh[0]} amount={amount} none="0" /> : <i className="gl-no">0</i>) : null;
     case "who": return m?.wh ? <Sides a={m.wh[1]} b={m.wh[2]} left={wallets(m.wh[1], "bought")} right={wallets(m.wh[2], "sold")} none="No big moves" /> : null;
@@ -209,7 +211,9 @@ export default function NetTable({ page, base, first }: { page: NetTableView; ba
   const { price, usd, unit } = usePrices(useMemo(() => ({ at: page.at, taoUsd: page.taoUsd, price: Object.fromEntries(page.rows.map((r) => [r.n, r.px ?? 0])) }), [page]));
   const { say } = useSay(usd);
   const chain = useLiveChain();
-  const at = Math.max(page.at, chain?.t ?? 0);
+  // to the minute, so a row is not drawn again for it; while the chain stands still its last prices are the prices now (Still)
+  const minute = Math.floor((chain?.t ?? 0) / 60_000) * 60_000;
+  const at = useStillNow() ?? Math.max(page.at, minute);
   const cols = useMemo(() => colsOf(view, page.more), [view, page.more]);
   const phone = usePhone();
   // a phone's row has the week's candles beside its one number (nets.css), and none of the laptop's other columns

@@ -13,11 +13,12 @@ import {
 } from "@/lib/hub/burns";
 import {
   BURNS_HTTP,
-  BURNS_WSS,
+  QUIET_MS,
   alphaKeys,
   emissionKeys,
   readEmissions,
   liveKeys,
+  liveNode,
   mergeStorage,
   nextBlockTax,
   nextShown,
@@ -271,6 +272,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
   let ws: WebSocket | null = null;
   let merged: Map<string, string | null> | null = null;
   let openTimer: ReturnType<typeof setTimeout> | undefined;
+  let quietTimer: ReturnType<typeof setTimeout> | undefined;
   let retryTimer: ReturnType<typeof setTimeout> | undefined;
   let pollTimer: ReturnType<typeof setTimeout> | undefined;
   let priceTimer: ReturnType<typeof setTimeout> | undefined;
@@ -492,8 +494,19 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     retryTimer = setTimeout(openSocket, RETRY_MS[Math.min(retries, RETRY_MS.length - 1)]);
     retries++;
   };
+  /** The socket failed, or says nothing any more: ask over HTTP until another one brings blocks. */
+  const lostSocket = () => {
+    dropSocket();
+    startPoll();
+    scheduleRetry();
+  };
+  const hear = () => {
+    clearTimeout(quietTimer);
+    quietTimer = setTimeout(lostSocket, QUIET_MS);
+  };
   const dropSocket = () => {
     clearTimeout(openTimer);
+    clearTimeout(quietTimer);
     const s = ws;
     ws = null;
     merged = null;
@@ -509,7 +522,7 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     if (!alive || !visible() || ws) return;
     let sock: WebSocket;
     try {
-      sock = new WebSocket(BURNS_WSS);
+      sock = new WebSocket(liveNode(retries));
     } catch {
       startPoll();
       scheduleRetry();
@@ -519,16 +532,13 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
     merged = null;
     let opened = false;
     openTimer = setTimeout(() => {
-      if (opened || ws !== sock) return;
-      dropSocket();
-      startPoll();
-      scheduleRetry();
+      if (!opened && ws === sock) lostSocket();
     }, OPEN_WAIT_MS);
     sock.onopen = () => {
       opened = true;
       clearTimeout(openTimer);
-      retries = 0;
       stopPoll();
+      hear();
       sock.send(subscribeBody(1));
     };
     sock.onmessage = (e: MessageEvent) => {
@@ -540,14 +550,13 @@ export function startChain(store: BurnsStore): { stop: () => void; alphaNear: (n
       }
       const set = storageOfMessage(msg);
       if (!set) return;
+      retries = 0;
+      hear();
       merged = mergeStorage(merged, set);
       onRead(readLive(set, [], merged));
     };
     sock.onclose = () => {
-      if (ws !== sock) return;
-      dropSocket();
-      startPoll();
-      scheduleRetry();
+      if (ws === sock) lostSocket();
     };
     sock.onerror = () => {
       // a close follows

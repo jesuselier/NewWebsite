@@ -11,7 +11,7 @@ const PREFIX = `smart:${process.env.VERCEL_ENV || "local"}:`;
 export const storeOpen = !!url && !!token;
 
 const KEYS_ONLY = new Set(["MGET", "DEL"]);
-const named = (c: (string | number)[]) => [c[0], ...c.slice(1).map((v, i) => (i === 0 || KEYS_ONLY.has(String(c[0])) ? PREFIX + v : v))];
+const named = (c: (string | number)[]) => [c[0], ...c.slice(1).map((v, i) => (i === 0 || KEYS_ONLY.has(String(c[0])) || (c[0] === "MSET" && i % 2 === 0) ? PREFIX + v : v))];
 
 export type StoreRun = (commands: (string | number)[][]) => Promise<unknown[]>;
 /** Commands in one request, their answers in order; throws when the store refuses one or does not answer in 3 s. */

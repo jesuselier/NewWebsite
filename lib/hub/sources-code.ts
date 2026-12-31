@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { cached } from "./cached";
 import { readFeed, type CodeSeen } from "./codeFeed";
-import { putReady, takeReady } from "./ready";
+import { putReady, sureReady, takeReady } from "./ready";
 
 // When each subnet's code was last worked on (Dec 28, 2026; codeFeed.ts). GitHub is asked by the clock's tick only
 // (api/hub/whales/tick), twice a day for each project, a few at a time; a page reads what the tick put in the store and
@@ -28,7 +28,7 @@ async function readOne(repo: string): Promise<CodeSeen | null> {
 
 /** The feeds read again when they are due; how many answered (0: not due). One that does not answer keeps what was known. */
 export async function codeTick(repos: readonly string[], until: number): Promise<number> {
-  const [was] = await takeReady(["code"]);
+  const [was] = await sureReady(["code"]);
   if (!repos.length || (was && Date.now() - was.at < FRESH_MS)) return 0;
   const book = (was ? JSON.parse(was.body) : {}) as CodeBook;
   const next: CodeBook = {};

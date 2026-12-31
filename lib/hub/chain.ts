@@ -74,6 +74,14 @@ export function historicalBudgetAt(): number {
   return budgetRefusedAt;
 }
 
+/**
+ * A light node with no room says so with HTTP 200 and this code in the place of a call's answer ("Upstream overloaded",
+ * Dec 31, 2026): as busy as a 429, but it read as the node's last word, and the whole snapshot waited for its next turn.
+ */
+const NO_ROOM = /"code":\s*-32005\b/;
+/** How long a full node is left alone before it is asked once more. */
+const NO_ROOM_MS = 1_500;
+
 /** The node is busy or unreachable (429, 5xx, timeout, network): worth one try on the fallback node. */
 export class ChainUnreachable extends Error {
   status: number | null;
@@ -110,7 +118,8 @@ export type Rpc = {
  * A JSON-RPC client over plain fetch. Every POST waits until at least gapMs after the previous one (the public node's
  * limit is about one request a second), each POST times out after callTimeoutMs, and nothing is sent after deadline.
  * When a node is busy or unreachable the same POST is tried once on the next URL, which is then kept for the rest of
- * this client's reads (one snapshot reads one node). JSON-RPC errors are not retried.
+ * this client's reads (one snapshot reads one node). JSON-RPC errors are not retried, but for a node that has no room
+ * for one of the calls (NO_ROOM): that goes to the next node too, and once more to the last one a moment later.
  */
 export function createRpc(opts: {
   urls: string[];
@@ -156,15 +165,24 @@ export function createRpc(opts: {
     const body = calls.map(([method, params]) => ({ jsonrpc: "2.0", id: ++id, method, params }));
     const text = JSON.stringify(body);
     let answer: string | undefined;
+    let waited = opts.urls.length < 2;
     for (;;) {
       try {
         answer = await once(opts.urls[node], text);
-        break;
+        if (!NO_ROOM.test(answer)) break;
+        if (node + 1 < opts.urls.length) node++;
+        else if (waited || opts.deadline - now() < 2 * NO_ROOM_MS) break;
+        else {
+          waited = true;
+          await sleep(NO_ROOM_MS);
+        }
       } catch (error) {
         if (error instanceof ChainUnreachable && error.message.indexOf("out of time") < 0 && node + 1 < opts.urls.length) {
           node++;
           continue;
         }
+        // a node before this one answered some of it: better than nothing
+        if (answer !== undefined) break;
         throw error;
       }
     }

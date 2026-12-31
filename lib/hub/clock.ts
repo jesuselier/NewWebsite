@@ -29,6 +29,19 @@ export async function windClock(turn: Turn): Promise<number | null> {
   return ago >= 0 && ago <= due ? ago : null;
 }
 
+/** The members' round, once in eight minutes whoever calls: anyone may call its address, and each round costs the store some
+ * thirty commands. Vercel's clock comes every twelve. */
+const ROUND = "clock:round";
+const ROUND_S = 480;
+/** Whether this round is this caller's. Without the store it is, as before. */
+export async function takeRound(): Promise<boolean> {
+  if (!storeOpen) return true;
+  const [mine] = await storeRun([["SET", ROUND, 1, "NX", "EX", ROUND_S]]).catch(() => ["OK"]);
+  return mine === "OK";
+}
+/** One that failed is anybody's again. */
+export const freeRound = (): Promise<unknown> => (storeOpen ? storeRun([["DEL", ROUND]]).catch(() => null) : Promise.resolve(null));
+
 /** Asks for what is overdue, after the visitor has been answered. The live site only. */
 export function keepTime(): void {
   if (process.env.VERCEL_ENV !== "production" || !storeOpen || Date.now() < next) return;

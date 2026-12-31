@@ -242,6 +242,41 @@ test("rpc: timeouts on both nodes fail; JSON-RPC errors are not retried; nothing
   await assert.rejects(html.batch([["x", []]]), /not JSON/);
 });
 
+test("rpc: a node with no room (-32005, with HTTP 200) is as good as busy: the next node, then once more after a moment", async () => {
+  const full = (body, some = () => true) => ({ status: 200, text: JSON.stringify(JSON.parse(body).map((c, i) => (some(i) ? { id: c.id, error: { code: -32005, message: "Upstream overloaded" } } : { id: c.id, result: i }))) });
+  const ask = (answers, urls = [BT_RPC, BT_RPC_FALLBACK]) => {
+    const seen = [];
+    const waits = [];
+    const post = async (url, body) => {
+      seen.push(url);
+      const a = answers[seen.length - 1];
+      if (a === "429") return { status: 429, text: "" };
+      return a ? full(body, a) : { status: 200, text: JSON.stringify(JSON.parse(body).map((c) => ({ id: c.id, result: "yes" }))) };
+    };
+    return { rpc: createRpc({ urls, post, gapMs: 0, deadline: Date.now() + 60_000, sleep: async (ms) => void waits.push(ms) }), seen, waits };
+  };
+  const all = () => true;
+  const second = (i) => i === 1;
+  // the first node is full: the other one answers, and is kept
+  const a = ask([second]);
+  assert.deepEqual(await a.rpc.batch([["x", []], ["y", []]]), ["yes", "yes"]);
+  assert.deepEqual([a.seen, a.waits, a.rpc.stats().url], [[BT_RPC, BT_RPC_FALLBACK], [], BT_RPC_FALLBACK]);
+  // both are: once more, a moment later
+  const b = ask([all, all]);
+  assert.deepEqual(await b.rpc.batch([["x", []]]), ["yes"]);
+  assert.deepEqual([b.seen.length, b.waits], [3, [1500]]);
+  // and no more than once: what did come is not thrown away
+  const c = ask([all, all, second]);
+  assert.deepEqual((await c.rpc.batchSettled([["x", []], ["y", []]])).map((r) => r.ok), [true, false]);
+  assert.equal(c.seen.length, 3);
+  const d = ask([second, "429"]);
+  assert.deepEqual((await d.rpc.batchSettled([["x", []], ["y", []]])).map((r) => r.ok), [true, false]);
+  // the archive stands alone, and has its own way of waiting
+  const e = ask([all], ["https://archive"]);
+  await assert.rejects(e.rpc.batch([["x", []]]), ChainError);
+  assert.equal(e.seen.length, 1);
+});
+
 test("rpc: a runtime upgrade between the two reads fails this refresh instead of decoding with old codecs", async () => {
   resetBuilders();
   const inner = replay();

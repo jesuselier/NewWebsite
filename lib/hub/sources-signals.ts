@@ -1,6 +1,6 @@
 import "server-only";
 import { readChannel, readFeed } from "./discord";
-import { putReady, takeReady } from "./ready";
+import { putReady, sureReady } from "./ready";
 import { ASK_MS, PIC_MOST, SIGNAL_LINKS, channelOf, isPic, selectSignals, signalsView, together, type SignalsBook, type SignalsView } from "./signals";
 import { getTalks, token } from "./sources-discord";
 
@@ -22,8 +22,10 @@ const SIGN_MS = 6 * 3600_000;
 
 async function readNow(): Promise<SignalsBook> {
   let was = held?.book ?? null;
+  let sure = true;
   if (!was) {
-    const [ready] = await takeReady([NAME]);
+    // without the store Discord's own answer has to do, and is not put in place of what is kept
+    const [ready] = await sureReady([NAME]).catch(() => ((sure = false), [null]));
     was = ready ? (JSON.parse(ready.body) as SignalsBook) : NONE;
   }
   const key = token();
@@ -41,7 +43,7 @@ async function readNow(): Promise<SignalsBook> {
     talks: feed.status === "fulfilled" ? await getTalks(async () => feed.value) : was.talks,
   };
   if (was.at && now - was.at < SIGN_MS && same(unsigned(was), unsigned(book))) return was;
-  await putReady([{ name: NAME, at: now, body: JSON.stringify(book) }]);
+  if (sure) await putReady([{ name: NAME, at: now, body: JSON.stringify(book) }]);
   return book;
 }
 const unsigned = (b: SignalsBook): SignalsBook => ({ ...b, signals: b.signals.map((s) => ({ ...s, pics: s.pics.map((p) => ({ ...p, url: p.url.split("?")[0] })) })) });
