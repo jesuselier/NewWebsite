@@ -10,7 +10,7 @@
   --g-hot: #F1F9FF; --g-ice: #A6D2FA; --g-text: #DCEBFA; --g-mut: #9FB4CB;
   --ga-h: 64px;
   --ga-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M12 7H2M6 3 2 7l4 4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  min-height: 100vh;
+  min-height: calc(100svh - var(--tabbar, 0px)); /* with the phone's bar under it, not a bar longer than the screen */
   background: var(--swarm-ground);
 }
 @media (max-width: 1023px) { .gam { --pad: 32px; --ga-h: 56px; } }
@@ -30,7 +30,8 @@
   .ga-logo img { width: 120px; }
   .ga-bar .ga-join { padding: 0 14px; font-size: 14px; }
 }
-@media (max-width: 359px) { .ga-logo img { width: 104px; } .ga-bar .ga-join { padding: 0 10px; } }
+@media (max-width: 374px) { .ga-bar, .ga-r { gap: 4px; } }
+@media (max-width: 359px) { .ga-logo img { width: 96px; } .ga-bar .ga-join { padding: 0 8px; font-size: 13px; } }
 
 /* ---------- the headline ---------- */
 /* the first screen, as the burns page's: the words over the core (GammaField.tsx), which takes 250 px or more under them */

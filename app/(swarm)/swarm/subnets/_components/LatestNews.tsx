@@ -9,6 +9,7 @@ import { useNow } from "../../hub/_components/clock";
 import { useAnswer } from "../../terminal/_components/answer";
 import { useCut } from "./cut";
 import { DISCORD_MARK } from "./LinkIcons";
+import { useHas } from "./NetRooms";
 
 const every = (): number => 60_000;
 const X = <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L1.8 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.3 4.7H5.5z" fill="currentColor" /></svg>;
@@ -42,9 +43,10 @@ export default function LatestNews({ n, first }: { n: number; first: NetNews | n
   const now = useNow();
   const news = data ?? first;
   const shown = news ? pageNews(news) : [];
+  useHas("news", shown.length > 0);
   if (!news || !shown.length) return null;
   return (
-    <section className="nn" aria-labelledby="nn-h">
+    <section className="nn" data-room="news" aria-labelledby="nn-h">
       <header>
         <h2 id="nn-h">Latest news</h2>
         {news.handle ? <a href={accountUrl(news.handle)} target="_blank" rel="noopener noreferrer">@{news.handle}</a> : null}

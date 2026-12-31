@@ -76,7 +76,7 @@ test("its room is there before it is, so the page does not jump", async () => {
   await run(null, null);
   // every page with the live prices keeps the room, and only those ask at once
   const SW = "app/(swarm)/swarm/";
-  for (const f of ["terminal/_views/DeskView", "subnets/_views/SubnetsView", "trending/_views/Trending", "crypto/_views/Crypto", "portfolio/_views/PortfolioView", "subnets/_views/SubnetPair", "subnets/_views/SubnetList", "subnets/_views/SubnetOne", "whales/_views/Whales", "price/page"]) {
+  for (const f of ["terminal/_views/DeskView", "subnets/_views/SubnetsView", "trending/_views/Trending", "crypto/_views/Crypto", "portfolio/_views/PortfolioView", "subnets/_views/SubnetPair", "subnets/_views/SubnetList", "subnets/_views/SubnetOne", "subnets/_views/SubnetDesk", "whales/_views/Whales", "price/page"]) {
     const src = read(`${SW}${f}.tsx`);
     assert.match(src, /<GammaBarTop links=\{links\} live /, f);
     assert.match(src, /<SubnetLife live \/>/, f);

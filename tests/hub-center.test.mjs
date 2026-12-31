@@ -152,5 +152,5 @@ test("one source for the column's cap, no 100vw, and one child: nothing stands b
   const shell = css.filter((r) => r.selectors.some((s) => [".hub", ".main"].includes(s))).map((r) => r.body).join("\n");
   assert.equal(shell.match(/\b1560px\b/g).length, 1, "1560 px is written once");
   assert.ok(!/\d+(?:d|s|l)?vw\b/.test(shell), "no viewport width in the hub's shell");
-  assert.match(read(`${HUB}HubPage.tsx`), /<div className="hub" id="top">\s*<main className="main"[^>]*>[\s\S]*?<\/main>\s*<\/div>/);
+  assert.match(read(`${HUB}HubPage.tsx`), /<div className="hub kit" id="top">\s*<main className="main"[^>]*>[\s\S]*?<\/main>\s*<\/div>/);
 });

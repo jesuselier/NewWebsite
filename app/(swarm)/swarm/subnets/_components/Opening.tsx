@@ -4,7 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { monogram } from "@/lib/hub/bittensorScreener";
-import { forget, leave, placeOf, toPlace } from "../../_member/place";
+import { forget, holdPlace, leave, placeOf, regainPlace, toPlace } from "../../_member/place";
 import "./opening.css";
 
 /** What a tap that is not on a link says before it leaves (CandleField.tsx): the address it goes to, and the subnet's name. */
@@ -50,6 +50,7 @@ export default function Opening() {
   const box = useRef<HTMLDivElement>(null);
   const landed = useRef(() => {});
   const going = useRef("");
+  const at = useRef("");
   const [net, setNet] = useState<Net | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -72,7 +73,9 @@ export default function Opening() {
       const logo = document.querySelector<HTMLElement>(`${mine}[data-on]`) ?? document.querySelector<HTMLElement>(mine);
       // the bars stay where they are; an open window covers them, so then this covers everything
       const over = !!document.querySelector("dialog[open]");
-      const bar = over ? 0 : (document.querySelector(".ga-bar")?.getBoundingClientRect().bottom ?? 0);
+      // (a member's page on a computer has its menu at the side, and starts at the top)
+      const side = document.documentElement.dataset.in !== undefined && matchMedia("(min-width: 1024px)").matches;
+      const bar = over || side ? 0 : (document.querySelector(".ga-bar")?.getBoundingClientRect().bottom ?? 0);
       flushSync(() => setNet({ n, name: name ?? logo?.dataset.name ?? `Subnet ${n}`, logo: (logo?.dataset.on !== undefined && logo.querySelector("img")?.currentSrc) || null, all: to.pathname.replace(/\/[^/]+$/, ""), top: Math.max(0, bar), over }));
       if (!el.matches(":popover-open")) el.showPopover();
       clearTimeout(timer);
@@ -133,8 +136,26 @@ export default function Opening() {
       removeEventListener("pageshow", close);
     };
   }, [router]);
+  // the browser's own Back: inside the page, and to a page that is loaded again
+  useEffect(() => {
+    // the page it leaves is still the one that is drawn (the Terminal keeps its own places)
+    const back = () => {
+      if (at.current !== location.pathname && !document.querySelector(".tmv")) leave(at.current);
+      going.current = location.hash ? "" : location.pathname;
+    };
+    regainPlace();
+    addEventListener("popstate", back);
+    addEventListener("pagehide", holdPlace);
+    return () => {
+      removeEventListener("popstate", back);
+      removeEventListener("pagehide", holdPlace);
+    };
+  }, []);
   // the page that was tapped is here
-  useEffect(() => landed.current(), [path]);
+  useEffect(() => {
+    at.current = path;
+    landed.current();
+  }, [path]);
   useLayoutEffect(() => {
     if (going.current !== path) return;
     going.current = "";
@@ -157,16 +178,13 @@ export default function Opening() {
     <div ref={box} className="op" popover="manual" role="status" style={net ? { top: net.top } : undefined} data-bar={net?.top ? "" : undefined} data-over={net?.over ? "" : undefined}>
       {net ? (
         <div className="op-in">
-          <a className="op-back" href={net.all}>
-            <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><path d="M12 7H2M6 3 2 7l4 4" /></svg>
-            All subnets
-          </a>
           <div className="op-top">
+            <a className="op-back" href={net.all} aria-label="All subnets"><svg viewBox="0 0 12 20" width="11" height="18" aria-hidden="true"><path d="M10 2 2 10l8 8" /></svg></a>
             {/* eslint-disable-next-line @next/next/no-img-element -- the picture the page has already */}
             <span className="op-logo" data-on={net.logo ? "" : undefined}>{net.logo ? <img src={net.logo} alt="" /> : <i aria-hidden="true">{monogram(net.name)}</i>}</span>
             <div>
               <p className="op-name">{net.name}</p>
-              <p>Bittensor subnet {net.n}</p>
+              <p><i>SN</i><s>Bittensor subnet </s>{net.n}</p>
             </div>
           </div>
           <span className="op-room" />

@@ -107,6 +107,7 @@
 .wh-flow p > * { white-space: nowrap; } .wh-flow p > i { font-style: normal; }
 .wh-flow b { font-weight: 600; }
 .wh-flow div { display: flex; height: 8px; margin-top: 8px; overflow: hidden; border-radius: 4px; background: var(--dn); }
+.wh-flow[data-wait] div { background: var(--ctl); }
 .wh-flow div i { background: var(--up); box-shadow: 2px 0 0 var(--card); transition: width .4s ease; }
 .wh-trades li { border-top: 1px solid var(--line); }
 .wh-trades button { grid-template-columns: 40px 56px minmax(0, 1fr) auto; gap: 0 8px; min-height: 48px; margin: 0 -8px; width: calc(100% + 16px); }
@@ -173,6 +174,22 @@
   .wp .pf-plot { height: 144px; } .wp .pf-read { height: 185px; } .wp-bar .sn-pick button { padding: 0 8px; }
 }
 
+/* the page: the list and the wallet beside it are one screen high, each with its own scroll, and a wallet is two tight lines */
+.whp .wh-two { gap: 12px; }
+.whp.dk .wh-left { padding: 12px 16px 0; } .whp .wh-left > .sn-pick { margin: 0 -4px; } .whp.dk .wh-left > .sn-pick button { padding: 0 4px; } .whp .wh-left > .sg-find { margin: 8px -4px 0; }
+.whp .wh-left h2 { margin-top: 16px; font-size: 13px; }
+.whp .wh-whales .wh-who { display: flex; align-items: baseline; gap: 8px; } .whp .wh-whales .wh-who b { flex: none; max-width: 100%; font-size: 15px; } .whp .wh-whales .wh-who i { margin: 0; font-size: 13px; }
+.whp .wh-whales strong { font: 600 15px/1.3 var(--swarm-font-body); } .whp .wh-whales .wh-by { font-size: 13px; }
+.whp .wh-left .wh-whales .wh-list li > button:first-child { gap: 4px 8px; padding: 8px; }
+.whp .wh-left .sg-all { margin-bottom: 16px; }
+.whp .wp .mw-top h2 { font-size: 20px; }
+.whp .wh-moves .wh-mn { height: var(--ctl-h); }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .whp .lb-do > button:first-child:not(.wh-star) { height: 36px; min-height: 36px; padding: 0 12px; font-size: 13px; } }
+@media (min-width: 1024px) {
+  .whp .wh-left, .whp .wh-pane { position: sticky; top: calc(var(--ga-h) + 16px); height: calc(100dvh - var(--ga-h) - 32px); max-height: none; min-height: 480px; }
+  .whp .wh-left { display: flex; flex-direction: column; }
+  .whp .wh-left > :last-child { flex: 1; min-height: 0; margin: 8px -8px 0; padding: 0 8px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; } .whp .wh-left > :last-child .wh-list { margin-top: 0; }
+}
 @media (max-width: 1023px) { .wh-two { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) {
   .tm-title { padding-top: 16px; } .tm-title h1 { font-size: 28px; } .tm-title .sn-tabs { width: 100%; }
@@ -202,6 +219,7 @@
   .wh-whales .wh-n:empty + .wh-who { grid-area: 1 / 1 / 2 / 3; } .wh-whales .wh-n:empty ~ .wh-tops { grid-area: 2 / 1 / 3 / 3; }
   .wh-cols { display: none; }
 }
+@container wh (min-width: 621px) and (max-width: 800px) { .wh-tops > span:not(:only-child) b { display: none; } }
 @container wh (max-width: 380px) {
   .wh-tops > span + span { flex: none; } .wh-tops > span + span b { display: none; }
 }

@@ -6,6 +6,7 @@ import { useLabels } from "../../_member/labels";
 import TopTenList from "../../_member/TopTenList";
 import Window from "../../_member/Window";
 import Logo from "./Logo";
+import { useHas } from "./NetRooms";
 import { useSay } from "./say";
 
 /** After this long the chain is not answering, and there is no box for what it does not say. */
@@ -25,9 +26,10 @@ export default function Wallets({ rows, top, price, net, unlock, taoUsd, late }:
     const t = setTimeout(() => setWait(false), WAIT_MS);
     return () => clearTimeout(t);
   }, []);
+  useHas("wallets", rows.length > 0 || (late && wait));
   if (!rows.length) {
     return late && wait ? (
-      <section className="sw" aria-labelledby="sw-h">
+      <section className="sw" data-room="wallets" aria-labelledby="sw-h">
         <h2 id="sw-h">Biggest wallets</h2>
         <p className="sw-soon" role="status">Reading the chain</p>
       </section>
@@ -35,9 +37,13 @@ export default function Wallets({ rows, top, price, net, unlock, taoUsd, late }:
   }
   const opens = top.length > 0 && price !== null;
   return (
-    <section className="sw" aria-labelledby="sw-h">
-      <h2 id="sw-h">Biggest wallets</h2>
+    <section className="sw" data-room="wallets" aria-labelledby="sw-h">
       <div className="sw-g">
+        <div className="sw-c">
+        <header>
+          <h2 id="sw-h">Biggest wallets</h2>
+          {opens ? <button type="button" onClick={() => setMark([])}>See the top 10</button> : null}
+        </header>
         <ol className="sw-list">
           {rows.map((r, i) => {
             const inside = (
@@ -50,8 +56,8 @@ export default function Wallets({ rows, top, price, net, unlock, taoUsd, late }:
             );
             return <li key={i} data-kind={r.kind}>{opens ? <button type="button" className="sw-row" onClick={() => setMark(r.ws)}>{inside}</button> : <div className="sw-row">{inside}</div>}</li>;
           })}
-          {opens ? <li className="sw-more"><button type="button" onClick={() => setMark([])}>See the top 10 wallets</button></li> : null}
         </ol>
+        </div>
         {unlock ? (
           <div className="sw-u" data-tone={unlock.endless ? "good" : "mid"}>
             <h3>Team unlock schedule</h3>

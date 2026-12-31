@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { CANDLE_RANGES, DEFAULT_RANGE, withLive, type RangeKey } from "@/lib/hub/subnetCandles";
 import { amountText, priceText, type ChartSet, type Opens, type Unit } from "@/lib/hub/subnetView";
 import CandleView from "./CandleView";
-import HowRead from "./HowRead";
 import Pick from "./Pick";
 import { setUnit, useUnit } from "./unit";
 import { useNow } from "./useNow";
@@ -71,7 +70,6 @@ export default function CandleChart({ netuid, name, usd, tao, opens, server, sin
       aside={hasUsd ? <Pick label="Prices in" value={unit} options={UNITS} onPick={setUnit} /> : null}
     >
       {openDay ? <p className="cc-young">Trading in {name} opened on {openDay}, so there is no longer chart yet.</p> : null}
-      <HowRead />
     </CandleView>
   );
 }

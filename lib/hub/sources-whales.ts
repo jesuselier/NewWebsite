@@ -4,6 +4,7 @@ import { cache } from "react";
 import { readHead } from "./bittensorReader";
 import { cached } from "./cached";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, getBittensor, histPost, latestBuilder, settle, sized, type Builder } from "./sources";
+import { deedKey } from "./deeds";
 import { addressFrom, rawFrom } from "./ss58";
 import type { TapeCodes } from "./tape";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "./whaleNames";
@@ -44,6 +45,19 @@ export function readStakes(): Promise<Stakes> {
   read.catch(() => (recent = null));
   return read;
 }
+
+/** Less than this of anything is no holding. */
+const CRUMB = 0.05;
+/** Who holds something in a subnet or on Root, by the first four bytes of each wallet (deeds.ts): some 48,000, once a day. */
+export const holdersCached = cached(
+  async (): Promise<string> => {
+    const by = await readStakes();
+    const keys = new Set([...by].flatMap(([raw, held]) => ([...held.values()].some((x) => x > CRUMB) ? [deedKey(Buffer.from(raw.slice(0, 4), "latin1").toString("hex"))] : [])));
+    return Buffer.from(Uint32Array.from(keys).buffer).toString("base64");
+  },
+  ["hub-bt-holders-v1"],
+  { revalidate: 86400, tags: ["hub-bt-whales"] },
+);
 
 let side: { price: Prices; usd: number; then: (Stakes | null)[]; teams: Teams } | null = null;
 let prices: Prices = new Map();
@@ -160,12 +174,12 @@ const walletsCached = cached(
       const list = ((got[all.length + i] as [{ delegate: string; proxy_type?: { type?: string } }[]] | null)?.[0] ?? []).filter((p) => p.proxy_type?.type !== "Registration" && p.proxy_type?.type !== "ChildKeys").map((p) => p.delegate);
       return list.length ? [[w, [...new Set(list)]]] : [];
     });
-    const code = (event: string) => b.buildEvent("SubtensorModule", event).location;
-    const codes: TapeCodes = { pallet: code("StakeAdded")[0], added: code("StakeAdded")[1], removed: code("StakeRemoved")[1] };
+    const code = (event: string, pallet = "SubtensorModule") => b.buildEvent(pallet, event).location;
+    const codes: TapeCodes = { pallet: code("StakeAdded")[0], added: code("StakeAdded")[1], removed: code("StakeRemoved")[1], paid: code("TransactionFeePaid", "TransactionPayment"), sent: code("Transfer", "Balances") };
     const at = Date.now();
     return sized("btwhales", { data: { at, codes, whales, movers, moves, teams: held, team, names, acts }, asOf: at });
   },
-  ["hub-bt-whales-v8"],
+  ["hub-bt-whales-v9"],
   { revalidate: 1200, tags: ["hub-bt-whales"] },
 );
 

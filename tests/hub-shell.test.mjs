@@ -384,8 +384,10 @@ test("the free pages from a member's page: in the menu at the side, in the bar a
   for (const [key, name] of [["terminal", "Terminal"], ["portfolio", "Portfolio"], ["subnets", "Subnets"], ["trending", "Trending"], ["whales", "Whale Watch"], ["crypto", "Crypto"], ["affiliate", "Affiliate"], ["price", "TAO Price"], ["burns", "Burns"], ["gamma", "Gamma"], ["venice", "Venice"], ["tierlist", "Tier List"]]) {
     assert.ok(nav.includes(`{ key: "${key}", label: "${name}", `) && nav.includes(`href: links.${key} }`), name);
   }
-  // each page once, under one name (Jesus, Dec 30, 2026, on Scores and Trade or Hold: one table); the hub is the Terminal's other side
-  assert.ok(!/Scores|Trade or Hold|links\.hub/.test(nav));
+  // each page once, under one name (Jesus, Dec 30, 2026, on Scores and Trade or Hold: one table)
+  assert.ok(!/Scores|Trade or Hold/.test(nav));
+  // the hub is the Terminal's other side, and from a page beside the Terminal it is one tap as well (Dec 31, 2026)
+  assert.ok(nav.includes('{ key: "hub", label: "Analytics", href: links.hub }'));
   assert.ok(!/use client|popover/i.test(nav.replace(/\/\*[\s\S]*?\*\//g, "")), "plain links");
   const css = read(`${HUB}hub.css`).replace(/\/\*[\s\S]*?\*\//g, "");
   // the flame is a picture, not a gold one

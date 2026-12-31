@@ -1,0 +1,45 @@
+/* The members' pages beside the Terminal (.dk, Dec 31, 2026; HUB-NOTES.md "One desk"): what they all have in common, so each
+   of them looks like a part of the Terminal and not a site of its own. Controls are as low as the Terminal's: 44 px under a
+   finger, 36 under a mouse. A card's title is one line of plain words, a list has no box round it, and the numbers start at
+   the top. The subnet pages' rulebook (subnets.css): its sizes, spaces, corners, three colors and grays. */
+.dk { --ctl-h: 44px; }
+.dk .tm-title { gap: 8px 12px; min-height: 0; padding-top: 16px; }
+.dk .tm-title h1 { font-size: 28px; }
+
+/* a switch is as high as a finger needs, and its lit side stands inside its edge */
+.dk .sn-pick { padding: 0; }
+.dk .sn-pick button { min-height: var(--ctl-h); border: 2px solid transparent; background-clip: padding-box; }
+.dk .btn-out { height: var(--ctl-h); }
+.dk .gl-chips button { height: var(--ctl-h); }
+.dk .sg-find input { height: var(--ctl-h); font-size: 15px; }
+
+.dk .wh-card { padding: 16px; border-radius: 16px; }
+.dk :is(.wh-card > h2, .wh-card > header h2, .tr-head h2, .cy-head h2) { font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; }
+
+@media (min-width: 1024px) {
+  .dk .tm-title { padding-top: 24px; }
+  .dk-tabs { display: none; }
+}
+/* what to show of a phone's page, always in sight under its bar (useRooms.ts) */
+@media (max-width: 1023px) {
+  .dk-tabs { position: sticky; z-index: 5; top: var(--ga-h); margin: 16px -16px 0; padding: 8px 16px; background: var(--swarm-ground); }
+  .dk-tabs .sn-pick { display: flex; } .dk-tabs .sn-pick button { flex: 1 1 auto; padding: 0 8px; }
+}
+@media (max-width: 399px) { .dk-tabs .sn-pick button { min-width: 0; padding: 0 4px; font-size: 13px; } }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .dk { --ctl-h: 36px; }
+  .dk :is(.sn-pick button, .btn-out, .gl-chips button) { padding: 0 12px; font-size: 13px; }
+}
+
+/* on a phone the currency is in the page's bar (UnitNow.tsx, tabbar.css) */
+@media (max-width: 1023px) {
+  .dk .tm-title > .sn-pick[aria-label="Currency"], .dk .wh-picks > .sn-pick[aria-label="Currency"], .dk .vs-top > .sn-pick { display: none; }
+}
+
+/* ---------- the foot of a member's page: every page is in the menu, so only what is nowhere else ---------- */
+html[data-in] .dk .ftr { margin-top: 32px; padding: 16px 0; }
+html[data-in] .dk .ftr-top { display: block; }
+html[data-in] .dk .ftr :is(.ftr-us, nav:not(:last-child), h2, .ftr-join) { display: none; }
+html[data-in] .dk .ftr nav ul { display: flex; flex-wrap: wrap; gap: 0 24px; }
+html[data-in] .dk .ftr nav a { font-size: 13px; }
+html[data-in] .dk .ftr-say { margin-top: 8px; }

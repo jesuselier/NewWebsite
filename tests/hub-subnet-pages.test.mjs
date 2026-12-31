@@ -205,7 +205,8 @@ test("the pages: cached ten minutes, in the server's HTML, one address each, the
   assert.match(one, /alternates: \{ canonical: url \}/);
   assert.match(one, /robots: \{ index: view\.story !== null && !view\.story\.quiet, follow: true/);
   assert.match(one, /if \(slug !== view\.slug\) permanentRedirect\(/);
-  assert.match(views[1], /rel="noopener nofollow"/);
+  assert.match(views[1], /<LinkIcons links=\{linkRow\(view\.links\)\}/);
+  assert.match(read(`${DIR}_components/LinkIcons.tsx`), /rel="noopener nofollow"/);
   const css = read(`${DIR}_components/subnets.css`);
   assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /gold|F5C542/i);
   for (const f of readdirSync(new URL(`../${DIR}_components`, import.meta.url))) assert.doesNotMatch(read(`${DIR}_components/${f}`), /[\u2013\u2014]/, f);
@@ -449,7 +450,7 @@ test("his videos: the long one opens at the subnet's own chapter, the Short as a
   assert.equal(STORIES[8].videos, undefined);
 });
 
-const KIT = ["subnets/_components/subnets.css", "subnets/_components/nets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "portfolio/_components/worth.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "welcome/_components/welcome.css", "_member/lost.css", "_member/peek.css", "_member/window.css"];
+const KIT = ["subnets/_components/subnets.css", "subnets/_components/nets.css", "whales/_components/whales.css", "terminal/_components/terminal.css", "trending/_components/trending.css", "portfolio/_components/portfolio.css", "portfolio/_components/worth.css", "crypto/_components/crypto.css", "affiliate/_components/affiliate.css", "welcome/_components/welcome.css", "subnets/_components/one.css", "subnets/_components/pair.css", "_member/desk.css", "_member/lost.css", "_member/peek.css", "_member/window.css"];
 test("one design rulebook: every size, weight, gap and corner on the subnet and member pages is on its scale, and nothing to tap is under 44 px", () => {
   for (const file of KIT) {
     const css = read(`app/(swarm)/swarm/${file}`).replace(/\/\*[\s\S]*?\*\//g, "");
@@ -481,4 +482,20 @@ test("one design rulebook: every size, weight, gap and corner on the subnet and 
     if (file !== KIT[0]) continue;
     assert.match(css, /\.sn-pick button \{\s*min-height: 44px; min-width: 44px;/);
   }
+});
+
+test("what a page's bar draws is styled for everybody, and a subnet without numbers has no empty box (Dec 31, 2026)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const at = (p) => readFileSync(new URL(`../app/(swarm)/swarm/${p}`, import.meta.url), "utf8");
+  // the currency button of a phone stood as a bare gray button on the free pages: its look was in the members' file alone
+  const bar = at("_member/tabbar.css");
+  assert.match(bar, /\.ga-unit[^{]*\{ display: none; \}/);
+  assert.match(bar, /html\[data-in\] \.gam:not\(\.mp\) \.ga-unit \{/);
+  // one that doesn't trade yet
+  assert.match(at("subnets/_views/SubnetDesk.tsx"), /const rooms: Room\[\] = tiles\.length \? \["stats"\] : \[\];/);
+  assert.match(at("subnets/_views/SubnetOne.tsx"), /view\.tiles\.length \?/);
+  // minutes of live trades are not said to be its day
+  assert.match(at("whales/_components/NetTrades.tsx"), /\{!read && trades\.length \? \(/);
+  // no price of the scale under the one now, however low the chart is
+  assert.match(at("subnets/_components/subnets.css"), /\.cc-y \{ position: relative; container-type: size;/);
 });

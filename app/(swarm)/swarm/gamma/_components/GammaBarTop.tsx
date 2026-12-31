@@ -5,6 +5,7 @@ import Finder from "../../subnets/_components/Finder";
 import MemberNav from "../../_member/MemberNav";
 import StillRoom from "../../_member/StillRoom";
 import TabBar, { ClaimLink, MoreButton } from "../../_member/TabBar";
+import UnitNow from "../../_member/UnitNow";
 import "../../_member/member.css";
 
 /**
@@ -21,7 +22,9 @@ import "../../_member/member.css";
  * bar stands at the side with the members' menu in it (MemberNav.tsx), on every page but the Terminal. A server component.
  */
 const NAMES = { portfolio: "Portfolio", trending: "Trending", terminal: "Terminal", whales: "Whale Watch", crypto: "Crypto", affiliate: "Affiliate" } as const;
-export default function GammaBarTop({ links, title, tabs, tools, here = "gamma", live = false }: { links: HubLinks; title?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome" | "none"; /** The page has the live prices (SubnetLife). */ live?: boolean }) {
+/** The members' pages whose amounts are in dollars or TAO: on a phone their bar has the switch. */
+const MONEY: ReadonlySet<string> = new Set(["portfolio", "subnets", "trending", "whales"]);
+export default function GammaBarTop({ links, title, back, tabs, tools, here = "gamma", live = false }: { links: HubLinks; title?: string; /** A subnet's page: on a phone the way back to the list is where the logo is. */ back?: string; tabs?: ReactNode; tools?: ReactNode; here?: SwarmTab | "hub" | "whales" | "terminal" | "trending" | "portfolio" | "crypto" | "affiliate" | "welcome" | "none"; /** The page has the live prices (SubnetLife). */ live?: boolean }) {
   const now = title ?? (here in NAMES ? NAMES[here as keyof typeof NAMES] : null);
   return (
     <>
@@ -31,9 +34,11 @@ export default function GammaBarTop({ links, title, tabs, tools, here = "gamma",
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />
         </a>
+        {back ? <a className="ga-back" href={links.subnets}>{back}</a> : null}
         {now ? <span className="ga-name" aria-hidden="true">{now}</span> : null}
         {tabs ?? <PageTabs links={links} here={here} />}
         <nav className="ga-r" aria-label="Swarm">
+          {MONEY.has(here) ? <UnitNow /> : null}
           {tools ?? <Finder base={links.subnets} bar />}
           <ClaimLink links={links} />
           <a className="join-side ga-join" href={links.join} data-join="">

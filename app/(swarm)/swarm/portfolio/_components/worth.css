@@ -31,41 +31,42 @@
 /* ---------- holdings ---------- */
 .pf-hold ul { margin: 12px 0 0; padding: 0; list-style: none; }
 .pf-hold li { border-top: 1px solid var(--line); }
-.pf-hold li > :is(button, div), .pf-cols { display: grid; grid-template-columns: 40px minmax(0, 5fr) minmax(0, 2fr) minmax(0, 3fr) 48px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 0 16px; }
-@media (min-width: 1024px) and (max-width: 1279px) { .pf-hold li > :is(button, div), .pf-cols { grid-template-columns: 40px minmax(0, 5fr) minmax(0, 2fr) 88px 48px minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr); } .pf-hold .pf-part { grid-template-columns: 72px; } .pf-hold .pf-part i { display: none; } }
-.pf-hold li > :is(button, div) { width: calc(100% + 16px); min-height: 72px; margin: 0 -8px; padding: 8px; border: 0; border-radius: 12px; background: none; font: 400 17px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); text-align: left; }
+.pf-hold li > :is(button, div), .pf-cols { display: grid; grid-template-columns: 36px minmax(0, 5fr) minmax(0, 2fr) 64px minmax(0, 3fr) 48px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr); align-items: center; gap: 0 12px; }
+@media (min-width: 1024px) and (max-width: 1279px) { .pf-hold li > :is(button, div), .pf-cols { grid-template-columns: 36px minmax(0, 5fr) minmax(0, 2fr) 56px 72px 48px minmax(0, 4fr) minmax(0, 3fr) minmax(0, 2fr); } .pf-hold .pf-part { grid-template-columns: 72px; padding: 0; } .pf-hold .pf-part i { display: none; } }
+.pf-hold li > :is(button, div) { width: calc(100% + 16px); min-height: 56px; margin: 0 -8px; padding: 8px; border: 0; border-radius: 12px; background: none; font: 400 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); text-align: left; }
 .pf-hold li > button { cursor: pointer; }
 @media (hover: hover) { .pf-hold li > button:hover { background: var(--card-2); } }
-.pf-cols { margin-top: 16px; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.pf-cols span:first-child { grid-column: 1 / 3; } .pf-cols span:nth-child(3) { padding-left: 16px; } .pf-cols span:nth-child(n + 5), .pf-cols span:nth-child(2) { text-align: right; }
+.pf-cols { margin-top: 12px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.pf-cols span:first-child { grid-column: 1 / 3; } .pf-cols span:nth-child(4) { padding-left: 16px; } .pf-cols span:nth-child(n + 6), .pf-cols span:nth-child(2), .pf-cols span:nth-child(3) { text-align: right; }
 .pf-name { min-width: 0; } .pf-name b { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.pf-name i { display: block; margin-top: 2px; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
-.pf-px { text-align: right; }
-.pf-part { display: grid; grid-template-columns: minmax(0, 1fr) 72px; align-items: center; gap: 12px; padding-left: 16px; font-size: 15px; color: var(--swarm-text-muted); }
+.pf-name i { display: block; margin-top: 2px; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.pf-px, .pf-day { text-align: right; } .pf-day { font-weight: 600; } .pf-day u { display: none; font-weight: 400; text-decoration: none; color: var(--swarm-text-muted); }
+.pf-part { display: grid; grid-template-columns: minmax(0, 1fr) 72px; align-items: center; gap: 12px; padding-left: 16px; font-size: 13px; color: var(--swarm-text-muted); }
 .pf-part i { height: 8px; overflow: hidden; border-radius: 4px; background: var(--fill); } .pf-part u { display: block; height: 100%; border-radius: 4px; background: #C7C7CC; }
 .pf-gain { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 12px; font-weight: 600; }
-.pf-hold strong { font: 800 17px/1.3 var(--swarm-font-display); text-align: right; }
+.pf-hold strong { font: 600 15px/1.3 var(--swarm-font-body); text-align: right; }
 
 /* what staking added */
 .pf-more { text-align: right; white-space: nowrap; } .pf-more b { display: block; font-weight: 600; } .pf-more u { display: none; text-decoration: none; }
-.pf-more :is(i, small) { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
-.pf-gain i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.pf-more :is(i, small) { font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.pf-gain i { font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 .pf-gain small { flex: 0 0 100%; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
 /* recent trades: the same rows */
-.pf-deals .pf-cols, .pf-deals li > :is(button, div) { grid-template-columns: 40px minmax(0, 4fr) minmax(0, 2fr) minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr); }
-.pf-deals .pf-cols span:nth-child(3) { padding: 0; } .pf-deals .pf-cols span:nth-child(n + 2) { text-align: right; }
+.pf-deals .pf-cols, .pf-deals li > :is(button, div) { grid-template-columns: 36px minmax(0, 4fr) minmax(0, 2fr) minmax(0, 4fr) minmax(0, 4fr) minmax(0, 2fr); }
+.pf-deals .pf-cols span:nth-child(4) { padding: 0; } .pf-deals .pf-cols span:nth-child(n + 2) { text-align: right; }
 .pf-deals .pf-name i { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; } .pf-deals .pf-name i b { font-weight: 600; } .pf-deals .pf-name u { display: none; text-decoration: none; }
-.pf-when { font-size: 15px; color: var(--swarm-text-muted); text-align: right; }
+.pf-when { font-size: 13px; color: var(--swarm-text-muted); text-align: right; }
 
 @media (max-width: 1023px) {
   .pf-cols { display: none; }
-  .pf-hold li > :is(button, div) { grid-template-columns: 40px minmax(0, 1fr) auto; }
+  .pf-hold li > :is(button, div) { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .pf-hold :is(.pf-px, .pf-part, .pf-score) { display: none; }
-  .pf-hold strong { grid-area: 1 / 3; align-self: end; } .pf-gain { grid-area: 2 / 3; gap: 0 8px; font-size: 15px; }
-  .pf-deals li > :is(button, div) { grid-template-columns: 40px minmax(0, 1fr) auto; } .pf-deals .pf-when { display: none; } .pf-deals .pf-name u { display: inline; } .pf-deals .pf-name i { gap: 0 4px; }
+  .pf-hold strong { grid-area: 1 / 3; align-self: end; } .pf-gain { grid-area: 2 / 3; gap: 0 8px; font-size: 13px; }
+  .pf-deals li > :is(button, div) { grid-template-columns: 36px minmax(0, 1fr) auto; } .pf-deals .pf-when { display: none; } .pf-deals .pf-name u { display: inline; } .pf-deals .pf-name i { gap: 0 4px; }
   .pf-hold > .sn-pick { display: flex; } .pf-hold > .sn-pick button { flex: 1 1 0; }
   .pf-hold .sn-logo, .pf-hold .pf-name { grid-row: 1 / 3; }
-  .pf-more { grid-area: 3 / 2 / auto / -1; display: flex; align-items: baseline; gap: 8px; font-size: 15px; } .pf-more:empty { display: none; } .pf-more :is(b, u) { display: inline; } .pf-more u { color: var(--swarm-text-muted); }
+  .pf-hold :is(.pf-day, .pf-more) { margin-top: 4px; font-size: 13px; } .pf-hold :is(.pf-day, .pf-more):empty { display: none; }
+  .pf-day { grid-area: 3 / 2; text-align: left; } .pf-more { grid-area: 3 / 3; } .pf-hold :is(.pf-day, .pf-more) :is(b, u) { display: inline; margin-left: 4px; } .pf-hold :is(.pf-day, .pf-more) u { margin: 0 4px 0 0; color: var(--swarm-text-muted); } .pf-more small { display: none; }
 }
 @media (max-width: 767px) {
   .pf-total { font-size: 48px; }

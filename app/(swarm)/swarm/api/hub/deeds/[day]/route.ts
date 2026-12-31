@@ -1,0 +1,27 @@
+import type { NextRequest } from "next/server";
+import { dayDeeds } from "@/lib/hub/sources-deeds";
+import { isMember } from "@/lib/member/request";
+
+// A day's notes on which wallets did something in which block (Dec 31, 2026; lib/hub/deeds.ts), the same file for everybody:
+// the member's browser looks for its own wallet in it by itself, and no address comes here. For Swarm members only. GET
+// only, not for search engines.
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+export const maxDuration = 20;
+
+const HEAD = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" };
+
+export async function GET(request: NextRequest, { params }: { params: Promise<{ day: string }> }): Promise<Response> {
+  if (!isMember(request)) return Response.json({ error: "members only" }, { status: 403, headers: HEAD });
+  const { day } = await params;
+  if (!/^[1-9][0-9]{2,4}$/.test(day)) return Response.json({ error: "no such day" }, { status: 404, headers: HEAD });
+  try {
+    const got = await dayDeeds(Number(day));
+    if (!got) return Response.json({ error: "not read" }, { status: 404, headers: HEAD });
+    // a day that is whole never changes
+    return new Response(new Uint8Array(got.body), { headers: { ...HEAD, "Content-Type": "application/octet-stream", "Cache-Control": got.whole ? "private, max-age=2592000, immutable" : "private, max-age=60" } });
+  } catch (e) {
+    console.warn(`[hub] deeds: ${(e as Error)?.message}`);
+    return Response.json({ error: "no answer" }, { status: 503, headers: HEAD });
+  }
+}

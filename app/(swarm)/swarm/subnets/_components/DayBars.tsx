@@ -27,7 +27,7 @@ export function Sides({ bought, sold, amount }: { bought: number; sold: number; 
   const buying = part >= 0.5;
   return (
     <div className="dy-c">
-      <p><Term label="Bought and sold, 24h">What people put into the token in the past day, and what they took out. What Bittensor itself buys with emissions is left out.</Term><b className={buying ? "up" : "dn"}>{Math.round((buying ? part : 1 - part) * 100)}% {buying ? "bought" : "sold"}</b></p>
+      <p><Term label="Bought and sold 24H">What people put into the token in the past day, and what they took out. What Bittensor itself buys with emissions is left out.</Term><b className={buying ? "up" : "dn"}>{Math.round((buying ? part : 1 - part) * 100)}% {buying ? "bought" : "sold"}</b></p>
       <div className="dy-s" aria-hidden="true"><i style={{ width: `${(part * 100).toFixed(1)}%` }} /></div>
       <p><span>Bought <b>{amount(bought)}</b></span><span>Sold <b>{amount(sold)}</b></span></p>
     </div>

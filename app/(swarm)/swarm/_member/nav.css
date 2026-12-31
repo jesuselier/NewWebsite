@@ -29,7 +29,7 @@
   /* what a subscription is for: filled in, its candles in color */
   .mem-nav .mn-terminal { background: #F5F5F7; color: #0B0B0D; }
   .mem-nav .mn-terminal::before { background: var(--term-mark) center / contain no-repeat; -webkit-mask: none; mask: none; }
-  .mn-l { display: none; }
+  .mn-l, .mn-px { display: none; }
   .mn-end { display: flex; flex-direction: column; align-items: center; margin-top: auto; }
   .mn-end a, .mn-end button { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: #A1A1A6; font: 600 13px/1 var(--swarm-font-body); cursor: pointer; }
 }
@@ -45,11 +45,21 @@
   html[data-in] :is(.gam:not(.tmv), .burns) > .pt-bar .fd-btn { width: 100%; justify-content: flex-start; padding: 0 12px; border-radius: 12px; font: 400 15px/1 var(--swarm-font-body); color: #A1A1A6; }
   .mem-nav a { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 12px; font: 600 15px/1 var(--swarm-font-body); }
   .mn-l { display: inline; } .mn-s { display: none; }
+  /* TAO's price now, beside the page it is on */
+  .mn-px { display: inline; margin-left: auto; font: 400 13px/1 var(--swarm-font-body); font-style: normal; font-variant-numeric: tabular-nums; }
   .mn-end { flex-direction: row; }
   .mn-end form { margin-left: auto; }
   .mn-end button { padding: 0 12px; }
 }
 /* a laptop with a short window: nothing of the menu under its edge */
-@media (min-width: 1280px) and (max-height: 799px) { .mem-nav a { min-height: 40px; } }
-@media (min-width: 1280px) and (max-height: 799px) and (pointer: coarse) { .mem-nav a { min-height: 44px; } }
+@media (min-width: 1280px) and (max-height: 819px) {
+  html[data-in] :is(.gam:not(.tmv), .burns) > .pt-bar { gap: 8px; padding: 12px 16px 8px; }
+  .mem-nav a { min-height: 40px; }
+}
+@media (min-width: 1280px) and (max-height: 819px) and (pointer: coarse) { .mem-nav a { min-height: 44px; } }
+@media (min-width: 1024px) and (max-width: 1279px) and (max-height: 859px) {
+  html[data-in] :is(.gam:not(.tmv), .burns) > .pt-bar { gap: 2px; padding: 8px 8px 0; }
+  .mem-nav { gap: 0; } .mem-nav + .mem-nav { padding-top: 4px; } .mem-nav a { min-height: 44px; border-radius: 8px; }
+}
+@media (min-width: 1024px) and (max-width: 1279px) and (max-height: 819px) and (pointer: fine) { .mem-nav a { min-height: 40px; } }
 @media (forced-colors: active) { .mem-nav a::before { forced-color-adjust: none; background: ButtonText; } }

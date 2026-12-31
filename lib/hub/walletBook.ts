@@ -51,42 +51,87 @@ const startOf = (line: readonly Look[], from: number): number => line.findLastIn
 
 /** Questions in one POST, and once there are many places to look at. */
 const PER = 8;
-const MANY = 12;
+const MANY = 24;
+/** So many of the newest are closed in on at once. The node answers no more a second however many are asked, so a wallet with hundreds of changes shows its trades from the newest back, not all of them at the end. */
+const WIDE = 40;
+/** Where only a few changes are left to be found, each is closed in on by sixteenths: 4,096 blocks are three trips. */
+const FEW_OPEN = 3;
+const SIXTEENTHS = 15;
+/** Where questions are scarce (`short`) the middle alone is asked about from here on: each answer halves a stretch. */
+const SCARCE = 12;
 /** The newest trades are found one by one, as fast as can be; the others many at a time. */
 const FIRST = 5;
 /** A stretch nobody looked at yet is looked at this many blocks apart (some 14 hours), four rounds of eighths from a very block; a long one at no more than so many places. */
 const GRID = 4_096;
-const PLACES = 40;
+const PLACES = 80;
 const NOBODY: ReadonlySet<number> = new Set();
+
+// Where to look, from our server's notes (deeds.ts, Dec 31, 2026): each block they name is asked about with the one before
+// it, and what is left between those is the same on both sides, or is looked for as ever.
+/** The blocks the notes name for a wallet, and whether tokens moved in each. */
+export type Hints = ReadonlyMap<number, boolean>;
+const NO_HINTS: Hints = new Map();
+/** The named blocks since `from`, the newest first, and no more of them than are looked for. */
+const named = (hints: Hints, from: number, to: number): number[] => [...hints.keys()].filter((b) => b > from && b <= to).sort((a, b) => b - a).slice(0, MOST_DEEDS);
+/** The two sides of each named block that are not known yet, the newest first. */
+export function hintLooks(line: readonly Look[], from: number, hints: Hints): number[] {
+  if (!line.length || !hints.size) return [];
+  const known = new Set(line.map((l) => l[0]));
+  const out = new Set(named(hints, from, line[line.length - 1][0]).flatMap((b) => [b, b - 1]));
+  return [...out].filter((b) => !known.has(b)).sort((a, b) => b - a);
+}
+/** The days (of `per` blocks) in which something happened that is not known to its block, the newest first: their notes are of use. */
+export function openDays(line: readonly Look[], from: number, per: number): number[] {
+  const first = Math.max(0, startOf(line, from));
+  const out = new Set<number>();
+  let deeds = 0;
+  for (let i = line.length - 2; i >= first && deeds < MOST_DEEDS; i--) {
+    if (!changed(line[i], line[i + 1])) continue;
+    deeds++;
+    const [a, b] = [Math.max(from, line[i][0]), line[i + 1][0]];
+    if (b - line[i][0] > 1) for (let d = Math.floor(b / per); d >= Math.floor((a + 1) / per); d--) out.add(d);
+  }
+  return [...out].sort((a, b) => b - a);
+}
 /**
  * Blocks to look at next, for one POST; none: everything since `from` is known to its block, or MOST_DEEDS are, or what
  * is left is being asked already (`busy`). `lead`: the newest change alone, closed in on as fast as can be, so that there
  * is something to show at once. The others take the ones after it, several at a time once there are many: a question about
- * each of eight says more than eight about one.
+ * each of eight says more than eight about one. `waits`: a stretch the notes may still say something of.
+ * `isNamed`: a block whose name is known, so that it can be asked about right away.
+ * `short`: there is little left to ask with, so what each question tells counts for more than how many trips it takes.
  */
-export function nextLooks(line: readonly Look[], from: number, lead = true, busy: ReadonlySet<number> = NOBODY): number[] {
+export function nextLooks(line: readonly Look[], from: number, lead = true, busy: ReadonlySet<number> = NOBODY, waits: (a: number, b: number) => boolean = () => false, isNamed: (b: number) => boolean = () => true, short = false): number[] {
   if (!line.length) return [];
   const first = startOf(line, from);
-  if (first < 0) return gridOf(line, from).filter((b) => !busy.has(b)).slice(-PER);
+  if (first < 0) return gridOf(line, from).filter((b) => !busy.has(b)).slice(-MANY);
   const asked = [...busy];
   const open: number[] = [];
   let deeds = 0;
+  /** Those not known to their block, the ones that are being asked about with them. */
+  let left = 0;
   /** Those at the newest end that are known to their block. */
   let done = 0;
-  for (let i = line.length - 2; i >= first && deeds < MOST_DEEDS; i--) {
+  for (let i = line.length - 2; i >= first && deeds < MOST_DEEDS && left < WIDE; i--) {
     if (!changed(line[i], line[i + 1])) continue;
     deeds++;
     const [a, b] = [line[i][0], line[i + 1][0]];
     if (b - a === 1) done += deeds === done + 1 ? 1 : 0;
-    else if (!asked.some((x) => x > a && x < b)) open.push(i);
+    else {
+      left++;
+      if (!asked.some((x) => x > a && x < b) && !waits(a, b)) open.push(i);
+    }
   }
   if (lead && done >= FIRST) lead = false;
-  // sevenths, thirds or the middle: all of them places aheadOf() names
-  const each = lead || open.length < 5 ? PER - 1 : open.length < 16 ? 3 : 1;
+  // all of them places aheadOf() names: another trip is half a second, another place in it next to nothing (past.ts sends many as several requests at once)
+  const each = short ? (left <= FEW_OPEN ? PER - 1 : left < SCARCE ? 3 : 1) : left <= FEW_OPEN ? SIXTEENTHS : lead || left < MANY ? PER - 1 : left < 60 ? 3 : 1;
   const out: number[] = [];
   for (const i of open) {
-    const next = cut(line[i][0], line[i + 1][0], each);
-    if (out.length + next.length > (each === 1 ? MANY : PER)) break;
+    const [a, b] = [line[i][0], line[i + 1][0]];
+    const way = (n: number) => (b - a > GRID * PER && left < 60 ? wide(a, b).filter((x) => !busy.has(x)) : cut(a, b, n));
+    // fewer places whose names are known are sooner told than more that have to be named first
+    const next = each > PER - 1 && !way(each).every(isNamed) && way(PER - 1).every(isNamed) ? way(PER - 1) : way(each);
+    if (out.length && out.length + next.length > (lead ? PER : MANY)) break;
     out.push(...next);
     if (lead && out.length > PER / 2) break;
   }
@@ -95,19 +140,22 @@ export function nextLooks(line: readonly Look[], from: number, lead = true, busy
 /** Where a stretch began, and the way there cut up already. */
 export const gridOf = (line: readonly Look[], from: number): number[] => {
   const known = new Set(line.map((l) => l[0]));
-  const to = line[line.length - 1][0];
-  let step = GRID;
-  while (stepsIn(from, to, step) > PLACES) step *= 2;
-  return [from, ...steps(from, to, step)].filter((b) => !known.has(b));
+  return [from, ...wide(from, line[line.length - 1][0])].filter((b) => !known.has(b));
 };
+/** The places a long stretch is looked at first. */
+export function wide(a: number, b: number): number[] {
+  let step = GRID;
+  while (stepsIn(a, b, step) > PLACES) step *= 2;
+  return steps(a, b, step);
+}
 /** The multiples of `step` between two blocks: how many, and which. */
 const stepsIn = (a: number, b: number, step: number): number => Math.max(0, Math.ceil(b / step) - Math.floor(a / step) - 1);
 const steps = (a: number, b: number, step: number): number[] => Array.from({ length: stepsIn(a, b, step) }, (_, i) => (Math.floor(a / step) + 1 + i) * step);
-/** Up to `n` blocks between two others: always multiples of 1, 2, 4, 8 and so on, so that whoever asks lands on the same ones and what is known of them is of use again. */
-function cut(a: number, b: number, n: number): number[] {
+/** Up to `n` blocks between two others, no closer together than is of use (`near`): always multiples of 1, 2, 4, 8 and so on, so that whoever asks lands on the same ones and what is known of them is of use again. */
+function cut(a: number, b: number, n: number, near = 1): number[] {
   if (b - a < 2) return [];
   let step = 1;
-  while (stepsIn(a, b, step) > n) step *= 2;
+  while (stepsIn(a, b, step) > n || (step * 2 <= near && stepsIn(a, b, step * 2) > 0)) step *= 2;
   return steps(a, b, step);
 }
 
@@ -115,7 +163,8 @@ function cut(a: number, b: number, n: number): number[] {
 export function aheadOf(line: readonly Look[], blocks: readonly number[]): number[] {
   const all = [...new Set([...line.map((l) => l[0]), ...blocks])].sort((a, b) => a - b);
   const mine = new Set(blocks);
-  return all.slice(1).flatMap((b, i) => (mine.has(b) || mine.has(all[i]) ? cut(all[i], b, PER - 1) : []));
+  const each = blocks.length > SIXTEENTHS ? PER - 1 : SIXTEENTHS;
+  return all.slice(1).flatMap((b, i) => (mine.has(b) || mine.has(all[i]) ? cut(all[i], b, each) : []));
 }
 
 /** The blocks at which something happened, the newest first, and the block since which all of them are known. */
@@ -130,8 +179,8 @@ export function deedBlocks(line: readonly Look[], from: number): { at: number[];
   return { at, since: line[Math.max(0, first)]?.[0] ?? Infinity };
 }
 
-/** The blocks known to have something in them whose events were not read yet, the newest first, behind a gap or not. */
-export function nextActs(k: Kept, from: number): number[] {
+/** The blocks known to have something in them whose events were not read yet, the newest first, behind a gap or not. `hints`: those in which tokens moved are known before anything was asked. */
+export function nextActs(k: Kept, from: number, hints: Hints = NO_HINTS): number[] {
   const line = lineOf(k);
   const first = Math.max(0, startOf(line, from));
   const have = new Set(k.acts.map((a) => a.b));
@@ -147,6 +196,7 @@ export function nextActs(k: Kept, from: number): number[] {
     const [a, c] = [k.fulls[i - 1], k.fulls[i]];
     if (c.b - a.b === 1 && a.b >= line[first][0] && !have.has(c.b) && !out.includes(c.b) && leftOf(a, c, []).some((l) => Math.abs(l.by) > l.may)) out.push(c.b);
   }
+  if (line.length && hints.size) for (const b of named(hints, from, line[line.length - 1][0])) if (hints.get(b) && !have.has(b) && !out.includes(b)) out.push(b);
   return out.sort((a, b) => b - a);
 }
 
@@ -155,6 +205,13 @@ export const readSince = once((k: Kept): number => {
   const { at, since } = deedBlocks(lineOf(k), 0);
   const have = new Set(k.acts.map((a) => a.b));
   return at.find((b) => !have.has(b)) ?? since;
+});
+
+/** The stretches in which something is still to be found or read, the newest first: their first and last block. */
+const openOf = once((k: Kept): readonly (readonly [number, number])[] => {
+  const line = lineOf(k);
+  const have = new Set(k.acts.map((a) => a.b));
+  return line.slice(1).flatMap((l, i) => (changed(line[i], l) && (l[0] - line[i][0] > 1 || !have.has(l[0])) ? [[line[i][0], l[0]] as const] : [])).reverse();
 });
 
 /** Tokens this much more than what was bought, for every day they were held, are rewards: on no subnet is it more than 0.52% a day (all 132 of them measured, Dec 30, 2026). */
@@ -175,53 +232,152 @@ const ROUGH = 7;
 const APART = 45 * DAY_BLOCKS;
 const MOST_FULLS = 240;
 const MOST_ROUGH = 400;
+/** So many stretches at a time are closed in on. */
+const GAPS = 4;
 const worthOf = (h: readonly Holding[], px: (n: number) => number): number => h.reduce((s, [n, x]) => s + x * px(n), 0);
+
+/** Unless fewer trades than this are left to be found. */
+const SOME = 4;
+/** The first moments anything but the account is asked about: the start, and a few after it. */
+export const roughOf = (from: number, to: number): number[] => [from, ...cut(from, to, ROUGH)];
+
+/**
+ * What the chain counted as a token's shares at some blocks (myWallet.ts shareKeys), null where it can't be asked: only a
+ * trade or a transfer changes them. The same at two moments, and nothing came between them; and as the count is one small
+ * question where all that is held takes the node a second, what came by itself is found by it.
+ */
+export type Prints = ((n: number) => ReadonlyMap<number, string> | null) & { /** Whether the validators of all that was held at a block are among those that are counted. A reading of an earlier visit says no more than the tokens. */ all?: (b: number) => boolean; /** How many counts were asked for so far. */ asked?: number };
+const NO_PRINTS: Prints = () => null;
+const NONE: ReadonlyMap<number, readonly number[]> = new Map();
+/** A token that was traded more often than this between two readings is not followed so. */
+const OWN = 12;
+/** Each token that came is closed in on by itself, in some eighty questions. When it's more of them than this, a few readings of everything say it of all at once. */
+const EACH = 6;
+/** Nor when so many counts were asked for already: the node takes some 38 questions a second. */
+const COUNTED = 500;
+/** The newest block between two readings at which a token's shares changed by no trade; or where to look for it; "same": there is none. Null: they can't tell. */
+function cameAt(a: number, c: number, n: number, acts: readonly Act[], prints: Prints, sure: boolean): { block: number } | { look: number[] } | "same" | null {
+  const had = prints(n);
+  if (!had) return null;
+  const own = new Set(acts.filter((x) => x.b > a && x.b <= c && x.m.some((l) => l[0] === n)).map((x) => x.b));
+  if (own.size > OWN) return null;
+  const missing = [...new Set([a, c, ...[...own].flatMap((b) => [b - 1, b])])].filter((b) => !had.has(b));
+  // where something came for certain, the first question asks where as well
+  if (missing.length) return { look: [...missing, ...(sure && !own.size ? cut(a, c, ROUGH) : [])].filter((b) => !had.has(b)) };
+  const at = [...had.keys()].filter((b) => b >= a && b <= c).sort((x, y) => x - y);
+  // in more than so many places, by nobody's trade: a payout every so often, and each of them is not followed to its block
+  if (at.filter((q, i) => i > 0 && had.get(at[i - 1]) !== had.get(q) && ![...own].some((b) => b > at[i - 1] && b <= q)).length > OFTEN) return null;
+  for (let i = at.length - 1; i > 0; i--) {
+    const [p, q] = [at[i - 1], at[i]];
+    if (had.get(p) === had.get(q) || (q - p === 1 && own.has(q))) continue;
+    return q - p === 1 ? { block: q } : { look: cut(p, q, SIXTEENTHS) };
+  }
+  return "same";
+}
+/** Where a change is looked for next, whichever of the places that are being asked about it turns out to lie between: their names can come along. `had`: those that are known. */
+export function besideOf(had: Iterable<number>, asked: ReadonlySet<number>): number[] {
+  const at = [...new Set([...had, ...asked])].sort((x, y) => x - y);
+  return at.flatMap((q, i) => (i && (asked.has(q) || asked.has(at[i - 1])) ? cut(at[i - 1], q, SIXTEENTHS) : []));
+}
 
 /**
  * The blocks everything held is needed at: at the start and, for the screen's own range (`rough`), at a few moments after
  * it; and once all trades are known, where the wallet came to hold something else than they say, until its block is found.
  */
-export function nextFulls(k: Kept, from: number, px: (n: number) => number, rough = false): number[] {
+export const nextFulls = (k: Kept, from: number, px: (n: number) => number, rough = false): number[] => nextHeld(k, from, px, rough).fulls;
+/** The same, and the blocks the shares of some tokens are needed at (`prints`: which ones, by block). */
+export function nextHeld(k: Kept, from: number, px: (n: number) => number, rough = false, known: Prints = NO_PRINTS): { fulls: number[]; prints: ReadonlyMap<number, readonly number[]> } {
   const newest = k.fulls[k.fulls.length - 1];
-  if (!newest) return [];
+  if (!newest) return { fulls: [], prints: NONE };
   // a moment that was read before, on another visit, does as well
   const near = (b: number, by: number) => k.fulls.some((r) => Math.abs(r.b - b) <= by);
   const since = readSince(k);
-  // once every trade is known the line follows from them
-  const n = rough ? (since > from ? ROUGH : 0) : Math.ceil((newest.b - from) / APART) - 1;
-  const want = [...(k.fulls[0].b <= from ? [] : [from]), ...(n > 0 ? cut(from, newest.b, n) : []).filter((b) => !near(b, (newest.b - from) / (n * 3)))];
-  if (want.length) return want.sort((a, b) => a - b);
+  // once every trade is known the line follows from them, and a few that are missing are found sooner than all of these are read
+  const slow = rough && since > from && openOf(k).filter((x) => x[1] > from).length >= SOME;
+  const want = [...(k.fulls[0].b <= from ? [] : [from]), ...(slow ? cut(from, newest.b, ROUGH).filter((b) => !near(b, (newest.b - from) / (ROUGH * 3))) : [])];
+  if (want.length) return { fulls: want.sort((a, b) => a - b), prints: NONE };
   const most = worthOf(newest.h, px);
   // one step of the chart is near enough, and further back a day
   const fine = (b: number) => (rough ? Math.min(DAY_BLOCKS, Math.max(256, (newest.b - from) / 42)) : nearAt(newest.b - b));
   const did = new Set(k.acts.map((x) => x.b));
-  const open: number[] = [];
+  // what the trades don't explain is known once those between the two readings are: those before and after may be open still
+  const unread = openOf(k);
+  const open: { a: number; b: number; to: number }[] = [];
   const pairs = new Set<number>();
+  const prints = new Map<number, Set<number>>();
   /** How often each token came by itself, of those times that are known to their block. */
   const times = new Map<number, number>();
   for (const x of k.acts) for (const [n, by, tao] of x.m) if (by > 0 && tao === 0) times.set(n, (times.get(n) ?? 0) + 1);
-  for (let i = k.fulls.length - 2; i >= 0 && k.fulls.length < (rough ? MOST_ROUGH : MOST_FULLS) && open.length < 12; i--) {
+  /** And how often it let go of more than it can have had, by its trades alone: of a payout every so often, each time. */
+  const paid = new Map<number, number>();
+  for (const s of shortAt(k.fulls[0], newest.b, k.acts)) paid.set(s.n, (paid.get(s.n) ?? 0) + 1);
+  for (let i = k.fulls.length - 2; i >= 0 && k.fulls.length < (rough ? MOST_ROUGH : MOST_FULLS) && open.length < GAPS; i--) {
     const [a, c] = [k.fulls[i], k.fulls[i + 1]];
-    if (a.b < since || c.b <= from) break;
-    if (c.b - a.b <= 1) continue;
+    if (c.b <= from) break;
+    if (c.b - a.b <= 1 || unread.some(([x, y]) => x < c.b && y > a.b)) continue;
     const part = Math.max(worthOf(a.h, px), worthOf(c.h, px), most / 3);
     const left = leftOf(a, c, k.acts);
     const odd = (way: 1 | -1, of = left) => of.reduce((s, l) => s + Math.max(0, l.by * way - l.may) * px(l.n), 0);
     const gone = odd(-1) > GONE * part;
     // one for the other is a trade, to be found to its block. A sale shows in the wallet's TAO by itself, and what was only sent away needs no more than the hour
     const swap = gone && odd(1) > odd(-1) / 2;
+    // over a long time much of what came would pass for rewards, where there was anything to earn them
+    const long = !rough && c.b - a.b > (APART * 4) / 3 && [a, c].some((r) => r.h.some(([n, x]) => n !== 0 && x > 0));
+    const few = Math.max(LEAST_FLOW, part / 500);
     // a good part of one of its tokens, and more than crumbs, is looked for as well, or that one's entry would never be known
-    if (!gone && odd(1) <= SENT * part && !left.some((l) => l.by > l.may + PART * l.most && l.by * px(l.n) > Math.max(LEAST_FLOW, part / 500))) continue;
+    const more = odd(1) > SENT * part || left.some((l) => l.by > l.may + PART * l.most && l.by * px(l.n) > few);
+    // what came and was gone again between the two shows right before it went
+    const short = paid.size ? shortAt(a, c.b, k.acts).filter((s) => s.by * px(s.n) > few && (paid.get(s.n) ?? 0) <= OFTEN && !near(s.b - 1, 0)) : [];
+    for (const s of short) pairs.add(s.b - 1);
+    if (short.length || (!gone && !more && !long)) continue;
     const fresh = left.filter((l) => l.by > l.may && (times.get(l.n) ?? 0) < OFTEN);
     const big = odd(1, fresh) > BIG * part;
     // the ones being closed in on count too: not all of them at once
     if (big) for (const l of fresh) times.set(l.n, (times.get(l.n) ?? 0) + 1);
     // a block in which it signed something that was no trade comes first
-    const maybe = k.acts.filter((x) => x.b > a.b && x.b <= c.b && !x.m.some((l) => l[2] > 0) && !near(x.b, 0)).slice(-3);
+    // (where nothing is missing there is nothing to find in them: somebody who sends TAO every day has hundreds)
+    const maybe = gone || more ? k.acts.filter((x) => x.b > a.b && x.b <= c.b && !x.m.some((l) => l[2] > 0) && !near(x.b, 0)).slice(-8) : [];
     if (maybe.length) for (const x of maybe) pairs.add(x.b).add(x.b - 1);
-    else if (c.b - a.b > fine(a.b) || swap || big || did.has(c.b)) open.push(...cut(a.b, c.b, 3));
+    if (maybe.length) continue;
+    // what came by itself, by the shares of it: to the very block
+    const by = gone ? [] : [...new Set([...fresh.map((l) => l.n), ...(long ? c.h.filter(([n, x]) => x * px(n) > few && (times.get(n) ?? 0) < OFTEN).map((x) => x[0]) : [])])].filter((n) => n !== 0);
+    // "same", and yet there is more of it: rewards, unless it came to a validator nobody knows of here, and then only a reading of everything shows it
+    const said = by.map((n) => cameAt(a.b, c.b, n, k.acts, known, more)).map((x, j) => (x === "same" && !known.all?.(c.b) && fresh.some((l) => l.n === by[j]) ? null : x));
+    const met = said.filter((x, j) => x !== null && x !== "same" && [a.b, c.b].every((b) => known(by[j])?.has(b))).length;
+    if (met > EACH || (met && (known.asked ?? 0) > COUNTED)) said.fill(null);
+    said.forEach((x, j) => {
+      if (x === null || x === "same") return;
+      if ("block" in x) pairs.add(x.block).add(x.block - 1);
+      else for (const b of x.look) prints.set(b, (prints.get(b) ?? new Set()).add(by[j]));
+    });
+    if (said.some((x) => x !== null && x !== "same")) continue;
+    const settled = !gone && by.length > 0 && !said.includes(null);
+    if (settled) continue;
+    if (long && !gone && !more) open.push({ a: a.b, b: c.b, to: APART });
+    else if (swap || big || did.has(c.b)) open.push({ a: a.b, b: c.b, to: 1 });
+    else if (c.b - a.b > fine(a.b)) open.push({ a: a.b, b: c.b, to: fine(a.b) });
   }
-  return (pairs.size ? [...pairs].sort((a, b) => b - a) : open).filter((b) => !near(b, 0));
+  // three places in each: the node takes such readings one after the other, up to a second each where nobody asked before, so more of them cost more than another round
+  return { fulls: (pairs.size ? [...pairs].sort((a, b) => b - a) : open.flatMap((o) => cut(o.a, o.b, 3, o.to))).filter((b) => !near(b, 0)), prints: new Map([...prints].map(([b, ns]) => [b, [...ns]])) };
+}
+/**
+ * The blocks in which it let go of more tokens than its trades since `a` can have left it with, all rewards counted: some
+ * came by themselves before that. Two readings far apart don't show it, when all of them were gone again by the second.
+ */
+function shortAt(a: Full, to: number, acts: readonly Act[]): { n: number; b: number; by: number }[] {
+  const has = new Map(a.h.map(([n, x]) => [n, { x, b: a.b }]));
+  const short: { n: number; b: number; by: number }[] = [];
+  for (const act of acts) {
+    if (act.b <= a.b || act.b > to) continue;
+    for (const [n, by] of act.m) {
+      if (n === 0) continue;
+      const was = has.get(n) ?? { x: 0, b: a.b };
+      const x = was.x * (1 + (GROWS * (act.b - was.b)) / DAY_BLOCKS) + by;
+      if (x < SENT * by) short.push({ n, b: act.b, by: -x });
+      has.set(n, { x: Math.max(0, x), b: act.b });
+    }
+  }
+  return short;
 }
 /** What changed between two readings that the wallet's trades don't explain, in tokens, and how much of that may be rewards. */
 function leftOf(a: Full, c: Full, acts: readonly Act[]): { n: number; by: number; may: number; most: number }[] {
@@ -290,6 +446,19 @@ export function upToDate(k: Kept, now: { x: number; f?: number; h: readonly Hold
   const [was, is] = [new Map(last.h), new Map(now.h)];
   const most = Math.max(worthOf(last.h, px), worthOf(now.h, px));
   return [...new Set([...was.keys(), ...is.keys()])].reduce((s, n) => s + Math.abs((is.get(n) ?? 0) - (was.get(n) ?? 0)) * px(n), 0) <= SENT * most;
+}
+
+/** Whether the search goes back past `from` for certain, so that what is before it need not wait for what comes after: the wallet did next to nothing since, or it had a good part of something then that it still has. */
+export function goesOn(k: Kept, from: number, px: (n: number) => number): boolean {
+  const newest = k.fulls[k.fulls.length - 1];
+  const line = lineOf(k);
+  const at = line[startOf(line, from)];
+  if (newest && at && at[1] > 0 && newest.x - at[1] < RECENT) return true;
+  const then = k.fulls.findLast((r) => r.b <= from);
+  if (!newest || !then || then === newest) return false;
+  const least = Math.max(LEAST_FLOW, worthOf(newest.h, px) / 500);
+  const was = new Map(then.h);
+  return newest.h.some(([n, x]) => n !== 0 && Math.min(x, was.get(n) ?? 0) * px(n) >= least);
 }
 
 const LEAST = 0.0005;
@@ -435,10 +604,14 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
   return out.sort((x, y) => x.b - y.b);
 });
 
-/** What the wallet held at a block, as far as the book knows: at the last moment before it that is known, else at the first. */
+/** What the wallet held at a block, as far as the book knows: at the last moment before it that is known, with the rewards since; else at the first. */
 export function heldAt(k: Kept, b: number): Map<number, number> {
   const all = pointsOf(k);
-  return new Map((all.findLast((r) => r.b <= b) ?? all[0])?.h ?? []);
+  const i = all.findLastIndex((r) => r.b <= b);
+  const [p, q] = [all[Math.max(0, i)], all[i + 1]];
+  if (!p || !q || p.b >= b) return new Map(p?.h ?? []);
+  const next = new Map(q.h);
+  return new Map(p.h.map(([n, x]) => [n, x + ((next.get(n) ?? x) - x) * ((b - p.b) / (q.b - p.b))]));
 }
 
 /** A subnet's tokens bought or sold: how many, and the TAO that was paid or came back, fees with it. */

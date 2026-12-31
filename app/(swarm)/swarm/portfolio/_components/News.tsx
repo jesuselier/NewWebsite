@@ -10,30 +10,26 @@ import { Mark, Pct } from "../../terminal/_components/bits";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import { putSeen, useSeen } from "./store";
 
-const FIRST = 5;
-
 /** What happened to what they hold, the newest first; a dot on what they have not seen yet (Jesus, Dec 28, 2026: "With alerts on if things have happened to their bags, major moves"). */
-export default function News({ news, rows, view, now, amount, onLook, bare }: { /** The list alone, all of it: a tile has its own name and scrolls. */ bare?: boolean; news: readonly Item[]; rows: readonly TermRow[]; view: WhaleView; now: number; amount: (usd: number) => string; onLook: (look: { n?: number; w?: string }) => void }) {
+export default function News({ news, rows, view, now, amount, onLook, bare, off }: { /** Behind another list: nothing on it was seen yet. */ off?: boolean; /** The list alone, all of it: a tile has its own name and scrolls. */ bare?: boolean; news: readonly Item[]; rows: readonly TermRow[]; view: WhaleView; now: number; amount: (usd: number) => string; onLook: (look: { n?: number; w?: string }) => void }) {
   const seen = useSeen();
   // as it was when the page opened: a dot stays for the whole visit
   const [before] = useState(() => new Set(seen ?? []));
-  const [all, setAll] = useState(false);
   const labels = useLabels();
   const keys = useMemo(() => news.map((x) => x.key).join(), [news]);
   useEffect(() => {
-    if (!keys) return;
+    if (!keys || off) return;
     const t = setTimeout(() => {
       const now = keys.split(",");
       const was = seen ?? [];
       if (now.some((k) => !was.includes(k))) putSeen([...was.filter((k) => !now.includes(k)), ...now]);
     }, 3_000);
     return () => clearTimeout(t);
-  }, [keys, seen]);
+  }, [keys, seen, off]);
   const fresh = news.filter((x) => !before.has(x.key)).length;
-  const shown = all || bare ? news : news.slice(0, FIRST);
   const list = news.length ? (
     <ul className="tm-rows tm-feed">
-      {shown.map((x) => {
+      {news.map((x) => {
         const row = rows.find((r) => r.n === x.n) ?? null;
         const by = x.is === "whale" ? calledAs(x.w, view.who[x.w], labels[x.w]).name : "";
         const what = x.is === "hour" ? `${x.by > 0 ? "Up" : "Down"} over 5% in an hour` : x.is === "day" ? (x.by > 0 ? "Big day up" : "Big day down") : x.is === "whale" ? `${by} ${x.team ? (x.usd > 0 ? "added" : "moved out") : x.usd > 0 ? "bought" : "sold"}` : "Could be removed from Bittensor";
@@ -53,7 +49,6 @@ export default function News({ news, rows, view, now, amount, onLook, bare }: { 
     <section className="wh-card pf-news" aria-labelledby="pf-news-t">
       <header><h2 id="pf-news-t">Alerts</h2>{fresh ? <b>{fresh} new</b> : null}</header>
       {list}
-      {news.length > FIRST ? <button type="button" className="btn-out pf-all" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${news.length}`}</button> : null}
     </section>
   );
 }

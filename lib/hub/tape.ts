@@ -10,8 +10,8 @@
 
 /** System.Events' storage key. */
 export const EVENTS_KEY = "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7";
-/** The numbers of SubtensorModule and of its events in the runtime's metadata. */
-export type TapeCodes = { pallet: number; added: number; removed: number };
+/** The numbers of SubtensorModule and of its events in the runtime's metadata. `paid`, `sent`: a pallet and an event each, of who paid for a transaction and of TAO that was sent (deeds.ts). */
+export type TapeCodes = { pallet: number; added: number; removed: number; paid?: readonly [number, number]; sent?: readonly [number, number] };
 export type Trade = { /** The same trade, whoever reports it. */ id: string; block: number; ts: number; /** The wallet's 32 bytes, hex. */ w: string; n: number; buy: boolean; tao: number };
 
 /** The smallest trade a list shows, in dollars. */

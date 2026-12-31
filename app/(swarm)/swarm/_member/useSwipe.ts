@@ -39,8 +39,10 @@ export function useSwipe<E extends HTMLElement>(keys: readonly string[], at: str
   useEffect(() => {
     const el = zone.current;
     if (!el || !on) return;
-    const was = el.style.touchAction;
-    el.style.touchAction = "pan-y pinch-zoom";
+    // under a short tab (one still being read) the empty page is its place too
+    const page = el.closest<HTMLElement>(".gam") ?? el;
+    const both = [el, page].map((x) => [x, x.style.touchAction] as const);
+    for (const [x] of both) x.style.touchAction = "pan-y pinch-zoom";
     const still = matchMedia("(prefers-reduced-motion: reduce)");
     let held: { id: number; x: number; y: number; dx: number; moved: boolean; t: number; v: number } | null = null;
     const put = (transform: string, opacity: string) => Object.assign(el.style, { transform, opacity });
@@ -55,7 +57,9 @@ export function useSwipe<E extends HTMLElement>(keys: readonly string[], at: str
       if (e.pointerType !== "touch") return;
       // a second finger: it is a pinch
       if (held) return back();
-      if (e.clientX < EDGE || e.clientX > innerWidth - EDGE || taken(e.target, el)) return;
+      const spot = e.target instanceof Element ? e.target : el;
+      if (e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
+      if (el.contains(spot) ? taken(spot, el) : !spot.contains(el) || e.clientY < el.getBoundingClientRect().bottom) return;
       held = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, moved: false, t: e.timeStamp, v: 0 };
     };
     const move = (e: PointerEvent) => {
@@ -88,15 +92,15 @@ export function useSwipe<E extends HTMLElement>(keys: readonly string[], at: str
       if (!still.matches) el.animate([{ transform: `translateX(${by * 96}px)`, opacity: 0.1 }, { transform: "none", opacity: 1 }], { duration: 220, easing: EASE });
     };
     const off = (e: PointerEvent) => held?.id === e.pointerId && back();
-    el.addEventListener("pointerdown", down);
+    page.addEventListener("pointerdown", down);
     // the row under the finger may be gone by then (a list that changes by itself): heard from the window
     addEventListener("pointermove", move);
     addEventListener("pointerup", up);
     addEventListener("pointercancel", off);
     return () => {
-      el.style.touchAction = was;
+      for (const [x, was] of both) x.style.touchAction = was;
       put("", "");
-      el.removeEventListener("pointerdown", down);
+      page.removeEventListener("pointerdown", down);
       removeEventListener("pointermove", move);
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", off);

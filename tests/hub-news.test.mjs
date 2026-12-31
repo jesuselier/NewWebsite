@@ -317,6 +317,7 @@ test("a subnet's page has its own account's last three posts, and asks X for not
   assert.match(read("lib/hub/sources-news.ts"), /\["SET", `news:likes:\$\{today\}`, 1, "NX", "EX", 90_000\]\]\);\s*if \(first === "OK"\) await storeRun\(\[\["HINCRBY", STATE, month\(\), again\]\]\);/);
   const pages = read("lib/hub/sources-subnet-pages.ts");
   assert.doesNotMatch(pages.slice(pages.indexOf("export const getSubnetPage"), pages.indexOf("export const getMemberSubnetPage")), /getNetNews/, "the free page holds none of it");
-  assert.match(read(`${W}subnets/_views/SubnetOne.tsx`), /\{member \? <LatestNews n=\{view\.n\} first=\{member\.news\} \/> : null\}/);
+  assert.match(read(`${W}subnets/_views/SubnetDesk.tsx`), /<LatestNews n=\{view\.n\} first=\{view\.news\} \/>/);
+  assert.doesNotMatch(read(`${W}subnets/_views/SubnetOne.tsx`), /LatestNews/, "the free page has none");
   assert.doesNotMatch(read(`${W}subnets/_components/LatestNews.tsx`), /<img|<script|dangerously|twimg|api\.x\.com|widgets/);
 });

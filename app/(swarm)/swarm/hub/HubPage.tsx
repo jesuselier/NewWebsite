@@ -17,6 +17,7 @@ import { Updated } from "./_components/Section";
 import SentimentSection from "./_components/SentimentSection";
 import "./hub.css";
 import "../subnets/_components/subnets.css";
+import "../_member/site.css";
 import "./parts.css";
 import "./viz-tokens.css";
 import "./charts-bittensor.css";
@@ -109,7 +110,7 @@ export default async function HubPage() {
   return (
     <>
       <HatchDefs />
-      <div className="hub" id="top">
+      <div className="hub kit" id="top">
         <main className="main" id="main" data-rendered-at={renderedAt}>
           {/* the part, its panels and when the first was read, on one line under the bar (Parts.tsx); the page's name is in
               the bar, and here for search and screen readers; the disclaimer is in the footer */}

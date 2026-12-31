@@ -25,7 +25,7 @@ type Side = {
 /** The page's tiles, in the order shown: each label is the tile's own. */
 const TILES: readonly { label: string; more?: 1; note: string }[] = [
   { label: "Market cap", more: 1, note: NOTES.cap },
-  { label: "24h volume", more: 1, note: "Everything bought and sold in the past day." },
+  { label: "Volume 24H", more: 1, note: "Everything bought and sold in the past day." },
   { label: "Holders", more: 1, note: "Wallets with at least one token." },
   { label: "Emissions", more: 1, note: "Its share of the new TAO Bittensor makes for all subnets." },
   { label: "Shorts", note: "What is bet on its price going down." },

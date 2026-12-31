@@ -1,0 +1,93 @@
+/* Two subnets side by side (Compare.tsx; Dec 31, 2026, HUB-NOTES.md "One desk"): a card each, then a line a question, the
+   answer that is ahead lit up. Its own file: the free pages do without it. The subnet pages' rulebook (subnets.css): its
+   sizes, spaces, corners, three colors and grays, nothing of its own. */
+.vs-top { display: flex; align-items: center; gap: 12px; padding-top: 24px; }
+.vs-top > .sn-pick { margin-left: auto; }
+.vs-back { display: grid; place-items: center; width: 36px; height: 44px; margin: 0 -4px 0 -12px; border-radius: 12px; color: var(--swarm-text-muted); }
+.vs-back::before { content: ""; width: 12px; height: 18px; background: currentColor; -webkit-mask: var(--back-mark) center / contain no-repeat; mask: var(--back-mark) center / contain no-repeat; }
+@media (hover: hover) { .vs-back:hover { color: var(--swarm-text); } }
+.vs-top h1 { margin: 0; font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); overflow-wrap: anywhere; }
+.vs-top h1 i { font: 400 17px/1 var(--swarm-font-body); font-style: normal; letter-spacing: 0; color: var(--swarm-text-muted); }
+
+/* a card: the name and the price in one line, then its score beside its month */
+.vs-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+/* (each line goes by its own: the score and the month take nothing from the name and the price over them) */
+.vs-two article { position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 8px 16px; padding: 16px; border-radius: 16px; background: var(--card); }
+.vs-two article::after { content: ""; flex: 1 0 100%; order: 1; }
+.vs-two header { flex: 1 1 0; grid-area: h; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.vs-two header > a { display: flex; align-items: center; gap: 12px; min-width: 0; color: inherit; text-decoration: none; }
+.vs-two header > a > span:last-child { min-width: 0; }
+.vs-two h2 { margin: 0; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); overflow-wrap: anywhere; }
+@media (hover: hover) { .vs-two header > a:hover h2 { text-decoration: underline; text-underline-offset: 4px; } }
+.vs-two header i { display: block; margin-top: 2px; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
+.vs-two header .btn-out { flex: none; }
+.vs-two .pn { flex: none; grid-area: p; text-align: right; }
+.vs-two .pn-big { font: 800 28px/1.2 var(--swarm-font-display); }
+.vs-two .pn-sub { justify-content: flex-end; gap: 0 12px; margin-top: 2px; font-size: 15px; line-height: 1.3; }
+.vs-two .pn-sub i { font-style: normal; }
+.vs-score { flex: none; order: 2; grid-area: s; display: flex; align-items: center; gap: 16px; }
+.vs-score .rg { --s: 96px; }
+.vs-score > p { margin: 0; }
+.vs-score strong { display: block; font: 800 20px/1.2 var(--swarm-font-display); color: var(--swarm-text); }
+.vs-score > p > span { white-space: nowrap; display: flex; align-items: center; gap: 8px; margin-top: 4px; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
+.vs-score > p > span:not([data-on]) .ah { display: none; }
+.vs-score > p > span[data-on] { font-weight: 600; color: var(--swarm-text); }
+.vs-shape { flex: 1 1 0; order: 2; grid-area: c; min-width: 0; height: 96px; }
+.vs-shape .sh { width: 100%; height: 100%; }
+.vs-line { flex: 1 0 100%; order: 3; grid-area: l; margin: 8px 0 0; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
+
+/* the questions: the number by the question, its bar outward from there */
+.vs-all { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; }
+.vs-g { min-width: 0; padding: 16px 16px 4px; border-radius: 16px; background: var(--card); }
+.vs-g h2 { margin: 0 0 4px; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.vs-g table { display: block; width: 100%; }
+.vs-g tbody { display: block; }
+.vs-g tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) 148px minmax(0, 1fr); align-items: center; gap: 0 16px; min-height: 52px; border-top: 1px solid var(--line); }
+.vs-g tbody tr:first-child { border-top: 0; }
+.vs-g th { padding: 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; text-wrap: balance; }
+.vs-g td { display: grid; align-items: center; gap: 0 16px; min-width: 0; padding: 0; }
+.vs-g td b { grid-area: b; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px; border-radius: 999px; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vs-g td[data-won="no"] b { color: var(--swarm-text-muted); }
+.vs-g td[data-won="yes"] b { background: color-mix(in srgb, var(--up) 20%, transparent); }
+.vs-g td > i { grid-area: i; height: 8px; border-radius: 4px; background: var(--swarm-text-muted); }
+.vs-g td.up > i { background: var(--up); } .vs-g td.dn > i { background: var(--dn); }
+.vs-g td .mt { grid-area: i; }
+/* a number of one day in a row of weeks says so, under itself */
+.vs-g td small { grid-area: d; padding: 0 12px; font: 400 13px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.vs-g td[data-c="a"] { grid-template: "i b" auto "i d" auto / minmax(0, 1fr) 116px; } .vs-g td[data-c="b"] { grid-template: "b i" auto "d i" auto / 116px minmax(0, 1fr); }
+.vs-g td[data-c="a"] :is(b, small) { justify-self: end; } .vs-g td[data-c="b"] :is(b, small) { justify-self: start; }
+.vs-g td[data-c="a"] > i { justify-self: end; }
+.vs-g td[data-c="a"] .mt { direction: rtl; }
+@media (min-width: 1280px) {
+  .vs-all { grid-template: auto 1fr / repeat(2, minmax(0, 1fr)); align-items: start; }
+  .vs-all > .vs-g:first-child { grid-row: span 2; }
+}
+@media (max-width: 1023px) { .vs-top { padding-top: 16px; } .vs-back { display: none; } }
+/* the name first: what stands under the price goes on two lines */
+@media (min-width: 960px) and (max-width: 1439px) { .vs-two .pn-sub { flex-direction: column; align-items: flex-end; } }
+/* two narrow cards: one thing under the other, and what changes the subnet at the foot */
+@media (max-width: 959px) {
+  .vs-two { gap: 8px; }
+  .vs-two article::after { content: none; }
+  .vs-two article { display: grid; grid-template: "h" auto "p" auto "s" auto "c" auto / minmax(0, 1fr); align-content: start; gap: 12px; padding: 12px 12px 64px; }
+  .vs-two header { flex-wrap: wrap; } .vs-two header > a { flex: 1 1 100%; min-height: 44px; }
+  .vs-two header .btn-out { position: absolute; right: 12px; bottom: 8px; left: 12px; justify-content: center; }
+  .vs-two .pn { grid-row: auto; margin: 0; text-align: left; } .vs-two .pn-big { font-size: 20px; } .vs-two .pn-sub { justify-content: flex-start; font-size: 13px; }
+  .vs-shape { height: 64px; }
+  .vs-line { display: none; }
+}
+/* a phone, and two columns on a laptop: the numbers at the outer edges, their bars meeting under the question */
+@media (max-width: 767px), (min-width: 1280px) and (max-width: 1599px) {
+  .vs-g td[data-c="a"], .vs-g td[data-c="b"] { grid-template: "b" auto "d" auto "i" auto / minmax(0, 1fr); gap: 4px; }
+  .vs-g td[data-c="a"] :is(b, small) { justify-self: start; } .vs-g td[data-c="b"] :is(b, small) { justify-self: end; }
+  .vs-g td b { gap: 4px; height: 24px; padding: 0; } .vs-g td small { padding: 0; } .vs-g td[data-won="yes"] b { padding: 0 8px 0 4px; }
+}
+@media (max-width: 767px) {
+  .vs-top h1 { font-size: 20px; }
+  .vs-two .pn-sub { flex-direction: column; }
+  .vs-score { gap: 8px; } .vs-score .rg { --s: 56px; } .vs-score .rg b { font-size: 20px; } .vs-score strong { font-size: 15px; } .vs-score > p > span { font-size: 13px; white-space: normal; text-wrap: balance; } .vs-score > p > span .ah { display: none; }
+  .vs-g tbody tr { grid-template-columns: minmax(0, 1fr) 112px minmax(0, 1fr); gap: 0 12px; min-height: 64px; }
+  .vs-g th { font-size: 13px; }
+}
+/* a small one: the ring over its word */
+@media (max-width: 399px) { .vs-score { flex-direction: column; align-items: flex-start; } .vs-g tbody tr { grid-template-columns: minmax(0, 1fr) 88px minmax(0, 1fr); gap: 0 8px; } }

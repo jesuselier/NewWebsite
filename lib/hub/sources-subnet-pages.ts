@@ -327,7 +327,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, note: `The price times every token there is. It is the ${i === 0 ? "" : `${ordinal(i + 1)} `}biggest of ${rows.length} subnets` });
   if (r.started && flows.vol24hTao !== null) {
     const busy = timesUsual(flows.vol24hTao, usualDay(points, book.at));
-    tiles.push({ label: "24h volume", tao: flows.vol24hTao, ...(busy === null ? {} : { sub: usualWords(busy) }), note: "Everything bought and sold in the past day. A normal day is the middle one of its last 30" });
+    tiles.push({ label: "Volume 24H", tao: flows.vol24hTao, ...(busy === null ? {} : { sub: usualWords(busy) }), note: "Everything bought and sold in the past day. A normal day is the middle one of its last 30" });
   }
   if (r.started && holders) tiles.push({ label: "Holders", text: holders[1].toLocaleString("en-US"), size: holders[1], note: "Wallets with at least one token" });
   if (r.started && r.emissionShare !== null) {

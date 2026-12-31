@@ -85,6 +85,17 @@ export function signedOf(raw: unknown): number {
  * each), netuid, stake, locked, emission, tao_emission and drain (compact each), is_registered (a byte).
  */
 export function stakesOf(raw: unknown): [netuid: number, tokens: number][] {
+  const by = new Map<number, number>();
+  eachStake(raw, (n, stake) => by.set(n, (by.get(n) ?? 0) + stake));
+  return [...by].sort((x, y) => y[1] - x[1]);
+}
+/** With whom each of them is: the validator's 32 bytes, hex. */
+export function placesOf(raw: unknown): [netuid: number, hotkey: string][] {
+  const out: [number, string][] = [];
+  eachStake(raw, (n, _, hotkey) => out.push([n, hotkey()]));
+  return out;
+}
+function eachStake(raw: unknown, f: (n: number, stake: number, hotkey: () => string) => void): void {
   const b = toBytes(raw);
   let at = 0;
   const compact = (): number => {
@@ -100,17 +111,37 @@ export function stakesOf(raw: unknown): [netuid: number, tokens: number][] {
     at += n;
     return x;
   };
-  const by = new Map<number, number>();
   const count = compact();
   for (let i = 0; i < count; i++) {
+    const from = at;
     at += 64;
     const n = compact();
     const stake = compact() / 1e9;
     for (let k = 0; k < 4; k++) compact();
     if (le(b, at, 1) > 1) throw new Error("wallet: not a stake");
     at += 1;
-    if (stake > 0) by.set(n, (by.get(n) ?? 0) + stake);
+    if (stake > 0) f(n, stake, () => hex(b.subarray(from, from + 32)));
   }
   if (at !== b.length) throw new Error("wallet: a layout this page doesn't know");
-  return [...by].sort((x, y) => y[1] - x[1]);
+}
+const SHARES = ["421d8174603a6a6036511a7619b402f0", "7261f9a8fde18018cccf70368697902f"] as const;
+/**
+ * Where the chain counts the shares a wallet has of what is staked with a validator in a subnet (SubtensorModule.AlphaV2,
+ * and Alpha before mid 2026): a purchase, a sale or a transfer changes them, and rewards don't.
+ */
+export function shareKeys(raw: Uint8Array, hotkey: string, n: number): string[] {
+  const hot = Uint8Array.from({ length: 32 }, (_, i) => parseInt(hotkey.slice(i * 2, i * 2 + 2), 16));
+  const rest = [hot, raw].map((k) => hex(blake2b(k, { dkLen: 16 })) + hex(k)).join("") + hex(Uint8Array.of(n & 255, n >> 8));
+  return SHARES.map((map) => `0x658faa385070e074c85bf6b568cf0555${map}${rest}`);
+}
+/** Before this block there was only the older one of the two (the newer came some days after it). */
+export const SHARES_NEW = 8_000_000;
+/** How many they are, from what is under those two (null: nothing). The older one counts until the wallet's first deed after the change. */
+export function sharesOf([now, old]: readonly unknown[]): number {
+  const [b, count] = now ? [toBytes(now), 16] : old ? [toBytes(old), 16] : [new Uint8Array(0), 0];
+  let x = 0;
+  for (let i = count - 1; i >= 0; i--) x = x * 256 + b[i];
+  // a whole number and by how many tens it is to be multiplied; or 64 bits of it behind the point
+  const by = now ? 10 ** new DataView(b.buffer, b.byteOffset).getInt32(16, true) : 2 ** -64;
+  return Number((x * by).toPrecision(9));
 }

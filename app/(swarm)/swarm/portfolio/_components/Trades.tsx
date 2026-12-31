@@ -36,7 +36,7 @@ export default function Trades({ b, first, small, onCoin }: { b: Bagful; /** How
           const price = t.price === null ? "" : priceWords(t.price, unit);
           const inside = (
             <>
-              <Mark row={t.row ?? { n: t.n, name: `Subnet ${t.n}`, logo: null }} size={small ? 28 : 40} />
+              <Mark row={t.row ?? { n: t.n, name: `Subnet ${t.n}`, logo: null }} size={small ? 28 : 36} />
               <span className="pf-name"><b>{t.row?.name ?? `Subnet ${t.n}`}</b><i><TradeMark buy={t.buy} /><b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b><u>{price ? `at ${price}, ` : ""}{since(now - t.t)}</u></i></span>
               <span className="pf-px">{price}</span>
               <span className="pf-when">{etTime(t.t)}</span>

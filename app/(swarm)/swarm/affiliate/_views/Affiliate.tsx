@@ -21,7 +21,7 @@ const PRICES = [["sale", SALE_COPY.now], ["regular", REGULAR_COPY.price]] as con
 // price changes by the visitor's clock, as on the hub (sale.ts). For members: everyone else gets affiliate/page.tsx.
 export default function Affiliate({ links }: { links: HubLinks }) {
   return (
-    <div className="gam sn wh afp">
+    <div className="gam sn wh dk afp">
       <GammaBarTop links={links} here="affiliate" />
       <main>
         <div className="sn-in">

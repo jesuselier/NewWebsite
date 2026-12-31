@@ -61,7 +61,7 @@ html:not([data-seg]) .pb { position: static; }
   /* the stamp is the chain's */
   html[data-seg="market"] .ab > .sec-upd { visibility: hidden; }
   html[data-panel] .main > .sec { margin-top: 0; }
-  html[data-panel="us-macro"] .mac { grid-column: 1 / -1; max-width: none; }
+  html[data-panel="us-macro"] .mac { grid-column: 1 / -1; max-width: none; } .hub.kit .panel:has(> .p-body > .mac), html[data-panel="us-macro"] .hub.kit .panel { max-width: 720px; }
   html[data-panel="us-macro"] .mac-t { font-size: 22px; }
 }
 @media (min-width: 1024px) and (pointer: fine) { .ab { height: 56px; } .ab > .ps { height: 36px; padding: 2px; } }
@@ -74,6 +74,16 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] .main > .sec:not(.panel) { margin-top: 8px; }
 }
 @media (forced-colors: active) { .pb a[aria-current]::after { background: Highlight; } }
+
+/* ---------- one desk (Dec 31, 2026; HUB-NOTES.md): a panel is a card like the Terminal's beside it ---------- */
+.hub.kit .panel { border-radius: 16px; }
+@media (min-width: 641px) {
+  .hub.kit .panel .p-title { font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; }
+  .hub.kit .panel > .p-head { min-height: 48px; padding: 12px 16px 0 20px; } .hub.kit .panel .p-tool { top: 4px; }
+}
+@media (min-width: 1024px) and (pointer: fine) { .hub.kit .seg { padding: 0; } .hub.kit .seg button { padding: 0 12px; border: 2px solid transparent; background-clip: padding-box; font-size: 13px; } }
+.hub .foot { margin-top: 32px; padding: 16px 0; }
+.hub .foot :is(.foot-dis, .foot-links) { margin: 0; font: 400 13px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); } .hub .foot-links a { color: inherit; }
 
 /* ---------- a phone: a panel is a screen (Jesus, Dec 28, 2026: "I need the site as a whole to be more mobile friendly") ----------
    No box around it: its name as large as a page's, its rows as wide as the phone, nothing to read under 13 px but a
@@ -91,7 +101,7 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] #tao.panel.bt-tao > .p-head > .p-title { margin-right: 0; }
   html[data-panel] .panel.snt > .p-head > .p-src { position: static; flex-basis: 100%; }
   html[data-panel] .main .xch-tb :is(tr, th, td) { padding-inline: 0; }
-  html[data-panel] .panel .p-title, html[data-panel="us-macro"] .mac-t { font: 800 24px/1.15 var(--swarm-font-display); letter-spacing: -.02em; }
+  html[data-panel] .panel .p-title, html[data-panel="us-macro"] .mac-t { font: 800 20px/1.2 var(--swarm-font-display); letter-spacing: -.02em; }
   html[data-panel] .main .p-tool { top: 12px; right: -13px; }
   html[data-panel] .main #attention .panel { margin-bottom: 16px; }
   html[data-panel] .main #attention .p-title { font-size: 20px; }

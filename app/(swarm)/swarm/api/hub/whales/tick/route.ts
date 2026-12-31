@@ -15,11 +15,12 @@ import { growBook } from "@/lib/hub/sources-trades";
 // anyone asks for them (lib/hub/ready.ts), tells Swarm's Discord about new moves over $100,000 (lib/hub/whaleAlerts.ts) and
 // the members' phones about what they hold (lib/hub/bagAlerts.ts), and reads twice a day when each team last changed its
 // code (lib/hub/sources-code.ts) and posted on X (lib/hub/sources-posts.ts), and each time what they posted (sources-news.ts). Then
-// the subnets' own trades (sources-trades.ts).
+// the subnets' own trades (sources-trades.ts), and with the time that is left the notes on who did something when
+// (sources-deeds.ts): a month of them takes some thirty turns, and from then on they come with the trades.
 // Anyone may call it: it takes nothing, says nothing but how it went, and a second call finds nothing left to do.
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 180;
+export const maxDuration = 300;
 
 const HEAD = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
@@ -35,7 +36,7 @@ export async function GET(): Promise<Response> {
     // the news knows whose a post is from the reading before it
     const news = posts.then(async () => newsTick(await teams, until)).catch(() => 0);
     // the subnets' trades since the last time (lib/hub/sources-trades.ts), once this is answered
-    after(() => Promise.all([growBook(until + 8_000), newsLooks()]));
+    after(() => Promise.all([growBook(until + 170_000), newsLooks()]));
     return Response.json({ last, alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), code: await code, ...(newsOn() ? { posts: await posts, news: await news } : { posts: "off", news: "off" }), feed: feedState(), signals: await signalsState() }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);

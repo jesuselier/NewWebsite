@@ -15,7 +15,7 @@
   --fire-foot: 72px; /* FIRE_FOOT in fireShader.ts: the room under the flames, behind the first panel */
   --burns-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M12 7H2M6 3 2 7l4 4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   --burns-out: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Cpath d='M4 10 10 4M5.5 4H10v4.5' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  min-height: 100vh;
+  min-height: calc(100svh - var(--tabbar, 0px));
   background: var(--swarm-ground);
 }
 @media (max-width: 1023px) { .burns { --pad: 32px; --bb-h: 56px; } }

@@ -9539,3 +9539,95 @@ Jesus: "Just optimizations overall and design tweaks to make it look better".
 - **News:** a wallet that buys and sells one subnet back and forth is one line, "Traded 4 times by", with the total
   (`inRuns` in `lib/hub/activity.ts`). It filled the list before.
 - Small windows (1280x720): nothing in the Portfolio, Buy/Sell and Trades tiles is cut off or laid over something else.
+
+## Dec 31, 2026: one desk (every members' page outside the Terminal)
+
+Jesus: "Maybe just overhaul where the non-terminal information shows up, how it's presented for mobile, desktop & overall
+design upgrades to make it look more professional". Every page now looks like it belongs to the Terminal, and says the same
+in half the height or less.
+
+- **One set of sizes** (`_member/desk.css`, class `dk` on each page's root): titles 28 px, cards 16 px in and 16 px round,
+  card names 17 px, controls 36 px with a mouse and 44 px for a finger. The currency is one button in a phone's bar.
+- **A member's subnet page is its own** (`subnets/_views/SubnetDesk.tsx`, `one.css`): chart left, the numbers beside it, the
+  score's parts under it. On a phone it has rooms (`NetRooms.tsx`) under a switch that stays on the screen. The page anyone
+  may read (`SubnetOne.tsx`) is as it was.
+- **Portfolio:** worth, chart and results in one card, alerts beside it, holdings and trades behind one switch. On a phone
+  three rooms: holdings, trades, alerts.
+- **Whale Watch and Trending are one screen high** on a laptop; each list scrolls by itself. Between 1024 and 1279 px too.
+- **Compare** (`pair.css`): both subnets at the top, then one table for the score and two for price and size. A row has one
+  kind of bar: steps or a plain one. Under 960 px the two cards stand one thing under the other.
+- **Analytics** wears the same flat panels (`kit`), and is in the side menu of every other page.
+- **Back to a long list** (`regainPlace` in `_member/place.ts`): the subnets' rows are drawn as one scrolls, so a browser's Back
+  got no further than the first forty. Opening.tsx now goes on to where one was, as the list grows.
+
+## Dec 31, 2026: a wallet's trades, found faster
+
+Jesus: "I wonder if for the portfolio tab we can have it find your trades faster and for whale wallets / It's kinda slow in
+putting that information up".
+
+- The chain keeps no list of a wallet's trades. The member's browser closed in on each by asking what the wallet had at one
+  block and at another: some 130 questions for a month.
+- **Our server notes who did something in which block** (`lib/hub/deeds.ts`, `sources-deeds.ts`) while it reads the blocks
+  for the subnets' trades: four bytes of the wallet and the block's place in the day. The same file for everybody, 70 KB a day.
+- The browser takes the days its wallet changed in, looks for the wallet by itself (`_member/deedNotes.ts`) and asks the chain
+  about those very blocks. **No address goes to our server**, and what a block did to the wallet still comes from the chain.
+- For the wallets on Whale Watch the server keeps what each block did, too. They are handed out in sixteen lots.
+- What the notes don't have is looked for as before (`hintLooks`, `openDays` in `lib/hub/walletBook.ts`). Accounts with more
+  than 60 blocks in four hours are left out: machines.
+- **After going live the notes fill from the newest day back**, with what is left of each turn of the clock. The archive node
+  gives some 40 answers a second for long and says no after that, so a part of 100 blocks takes 3.5 s or more.
+- **The search itself is quicker as well** (`nextLooks`, `nextHeld`, `past.ts`): while the newest reading is on its way the
+  names of all the places it will look at are asked for; a stretch with few changes left is cut in sixteen, one with many in
+  eight; fourteen questions at once, and those with many parts in several requests, for the node reads one request from top
+  to bottom. Trades come first and the few full readings after them.
+- **What came without a trade is found by the chain's own count of a wallet's shares** (`shareKeys`, SubtensorModule.AlphaV2,
+  Alpha before mid 2026): rewards leave it as it is, a transfer changes it. One small question where a full reading takes a
+  second or more, and up to eight at a block of an old runtime.
+- The same wallet, one after the other: all 50 of its trades after 7.3 s instead of 19.3, everything after 14.5 instead of
+  20.5, the same trades at the same prices. The node's limits: 370 requests a minute, 1,000 questions and then 40 a second.
+
+## Dec 31, 2026: the free pages and the Terminal, the same pass
+
+Jesus: "I'd like to increase scope for overnight work".
+
+- **A subnet's page for everyone** (`SubnetOne.tsx`) stands on the members' layout (`.nd` with `.nf`, one.css): name and price on
+  one line, the numbers and his video beside the chart on a laptop, what members get after them, "What is it?" folded on a
+  phone. 3,206 to 2,094 px on a laptop, 3,950 to 2,987 on a phone. The fold on how to read candles is gone.
+- **A subnet that doesn't trade yet** has no box for numbers, on either page: its chart's place takes the whole width.
+- **The foot of a free page**: its three lists side by side on phones, 350 px less.
+- **What the bar draws is styled in a file every page loads** (`tabbar.css`): the phone's currency button was styled in
+  desk.css alone, which visitors' pages don't load.
+- **Under 375 px the bar fits**: the menu button stood 8 px over the edge.
+- **Pages are as tall as the room between the bars**, not 57 px taller: short ones no longer slide for nothing.
+- **The Terminal**: on a phone the chart's screen fits exactly; on a small laptop the Buy button stays under its two boxes; the
+  chart's scale leaves out a price within 20 px of the one now, however tall the chart is (`--far` and `1cqh`); a subnet's
+  trades say "Reading its trades" until its day is here, where a few live minutes were added up as if they were all.
+
+## Dec 31, 2026: both of them read again by somebody else
+
+Two readers went over the night's work, one through the pages at every width, one through the search for trades with a chain
+made up for it (random wallets, a miner's, an owner's, one that sends TAO every day, visits cut short).
+
+- **A miner's or an owner's wallet** was read for minutes: every payout changes the count of its shares and was followed to its
+  own block. In more than two such places the count says nothing any more (`cameAt`), and it's the readings of before.
+- **Tokens sent to a validator nobody counts** passed for rewards. "The same count" is only trusted when the validators of that
+  reading are among those counted (`Prints.all`).
+- **What came and was sold again between two far readings** shows in neither. A sale of more than the trades can have left says
+  so (`shortAt`), and the block before it is read. The live code had this one wrong as well.
+- **The node's 40 questions a second** are kept to, not only its 370 requests a minute (`spend`).
+- **The count of shares is for a few tokens**: past six at once, or 500 counts, everything is read instead (`EACH`, `COUNTED`).
+  A real wallet with 36 tokens took 76 s with it and 32 without.
+- **The newest first, once questions are scarce** (`WIDE`, `SHORT`): a wallet that signed hundreds of things was closed in on
+  everywhere at once, and its first trade showed when nearly all was read. Now the newest 40 changes at a time, by halves.
+  First trade in a wallet with 150 changes: 20 s instead of 48; with 400: 53 instead of 73. A place without a trade between two
+  full readings is cut in four, not sixteen: the node reads those one after the other.
+- **An answer to somebody never waits for the list the notes need** (sources-trades.ts, `LIST_MS`): on the Terminal that was up
+  to 25 s once an hour.
+- **On the pages**: a total ran under a button at 1,024 px; long names of subnets were cut on phones; the browser's Back then
+  Forward landed at the wrong place; the menu at the side went under the edge of a short window; the card that answers a tap
+  stands exactly where the page will; the coins of the Crypto page have two lines up to 879 px; a page's own CSS wins over
+  desk.css by one class more, for which file loads first depends on the page somebody came from.
+- **A swipe under a short tab** (`useSwipe.ts`): while a subnet's trades were still being read their tile was a line high, and a
+  finger on the empty page under it turned nothing. The empty page belongs to the open tab now.
+- **Compare's two cards** are lines of their own, not columns: the sentence about a subnet set the width of the price's column
+  and left the name none.
