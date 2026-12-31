@@ -60,6 +60,30 @@ export function nextHole(read: readonly Range[], head: number, back: number, mos
   return to < least ? null : [Math.max(least, under + 1, to - most + 1), to];
 }
 
+/**
+ * What a node gives of these blocks: those it refuses are asked for again after each of the `rests` (`rest` says whether
+ * there is time for one). An answer that does not come at all is one that refused them all; when none came, its error is thrown.
+ */
+export async function askTill<T>(
+  ask: (blocks: readonly number[]) => readonly (Promise<readonly (readonly [number, T])[]> | readonly (readonly [number, T])[])[],
+  blocks: readonly number[],
+  rests: readonly number[],
+  rest: (ms: number) => Promise<boolean>,
+): Promise<Map<number, T>> {
+  const got = new Map<number, T>();
+  let why: unknown = null;
+  for (let i = 0; ; i++) {
+    const parts = await Promise.allSettled(ask(blocks.filter((n) => !got.has(n))));
+    for (const p of parts) {
+      if (p.status === "rejected") why = p.reason;
+      else for (const [n, t] of p.value) got.set(n, t);
+    }
+    if (got.size >= blocks.length || i >= rests.length || !(await rest(rests[i]))) break;
+  }
+  if (!got.size) throw why ?? new Error("trades: no block was read");
+  return got;
+}
+
 /** What our server says about one subnet: its trades from block `from` to `block`, none missing between; `at`: when `block` was, ms. `more`: earlier blocks are still being read. */
 export type Book = { block: number; at: number; from: number; more: boolean; trades: Slim[] };
 

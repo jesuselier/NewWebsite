@@ -9631,3 +9631,7 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
   finger on the empty page under it turned nothing. The empty page belongs to the open tab now.
 - **Compare's two cards** are lines of their own, not columns: the sentence about a subnet set the width of the price's column
   and left the name none.
+- **On the live server the notes stood still at first**: the archive node refused some of the questions there, and one refusal
+  threw a whole round away. Now only the blocks it refused are asked for again, after 5, 10, 20 and 30 seconds
+  (`askTill`, tradeBook.ts), and what was read of a round is written down. The clock's answer (`whales/tick`) says how many days
+  are `noted`, how many blocks of the past day the `trades` hold, and how the last round went.

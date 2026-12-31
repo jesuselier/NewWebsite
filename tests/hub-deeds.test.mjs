@@ -111,8 +111,11 @@ test("no address is ever sent for the notes: a day, or a sixteenth of the whales
 
 test("the notes are taken from the blocks the trades are read from, and the month before them only with time to spare", () => {
   const src = read("lib/hub/sources-trades.ts");
-  assert.match(src, /state = await readPart\(rpc, hole, state, codes, notes\?\.notes\(\) \?\? null\);/);
+  assert.match(src, /state = await readPart\(rpc, hole, state, codes, notes\?\.notes\(\) \?\? null, until, parts === Infinity \? RESTS_MS : ONCE\);/);
   assert.match(src, /parts === Infinity && until - Date\.now\(\) > OLD_MS \? notes\?\.hole\(head, OLD\) : null/);
+  // a refusal costs a round only what was refused: what was read of it is written down (Dec 31, 2026: live, no round got to its end)
+  assert.match(src, /if \(why\) \{\s*went\.why = why\.message;\s*break;\s*\}\s*least = from;/);
+  assert.match(src, /if \(least > older\[1\]\) return;\s*await mine\.save\(least, older\[1\]\);/);
   // a failure of theirs costs the trades nothing
   assert.match(src, /await notes\?\.save\(from, to\)\.catch\(/);
   assert.match(src, /const taking = clerk\(codes\)\.catch\(/);
