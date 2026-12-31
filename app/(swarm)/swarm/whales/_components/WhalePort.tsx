@@ -16,6 +16,7 @@ import Named from "../../subnets/_components/Named";
 import Pick from "../../subnets/_components/Pick";
 import Term from "../../subnets/_components/Term";
 import { Change, Star, usePrices } from "./bits";
+import Links from "./Links";
 import { warmNet } from "./SubnetCard";
 import { useWhale, type PortView } from "./useWhale";
 
@@ -26,7 +27,7 @@ const FIRST = 10;
 /** A holding shows from this much (TAO), or from a hundredth of a small wallet: a big one has a hundred crumbs. */
 const LEAST = 5;
 
-type Props = { w: string; page: PortView; rows: readonly NetRow[]; /** Pasted: read from the chain whatever the lists say. */ whole?: boolean; /** The page's numbers did not come. */ off?: boolean; onNet: (n: number) => void };
+type Props = { w: string; page: PortView; rows: readonly NetRow[]; /** Pasted: read from the chain whatever the lists say. */ whole?: boolean; /** The page's numbers did not come. */ off?: boolean; onNet: (n: number) => void; /** One of its linked wallets was tapped. */ onWallet: (w: string) => void };
 
 /**
  * A whale, pulled up like a portfolio (Jesus, Dec 30, 2026: "easier to get to what the whales are holding, showcase it in an
@@ -34,7 +35,7 @@ type Props = { w: string; page: PortView; rows: readonly NetRow[]; /** Pasted: r
  * holds with its share, and every trade. On whale watch beside the list, everywhere else in the window (Sheet.tsx).
  * What the page's lists know shows at once; the line and the profit come as the browser reads the wallet's past.
  */
-export default function WhalePort({ w, page, rows, whole, off, onNet }: Props) {
+export default function WhalePort({ w, page, rows, whole, off, onNet, onWallet }: Props) {
   const { x, view, bags, codes, sure, wait, not } = useWhale({ page, rows, w, whole });
   if (not === "typo") return <><header className="mw-top"><h2>Not a wallet</h2></header><p className="wh-none">No Bittensor wallet has this address. Please copy it again.</p></>;
   return (
@@ -43,6 +44,7 @@ export default function WhalePort({ w, page, rows, whole, off, onNet }: Props) {
       {!x ? <p className="wh-none" role="status">{not === "failed" || off ? <>The chain didn&rsquo;t answer. Please try again in a minute.</> : "Reading the chain"}</p>
         : codes ? <Read x={x} view={view} bags={bags} codes={codes} wait={wait} onNet={onNet} />
         : <Body x={x} view={view} range="30d" wait={wait} onNet={onNet} />}
+      {x ? <Links w={w} view={view} onWallet={onWallet} /> : null}
     </div>
   );
 }
@@ -143,7 +145,7 @@ function Title({ w, view, sure }: { w: string; view: PortView; sure: boolean }) 
   const label = useLabels()[w];
   const [edit, setEdit] = useState(false);
   const known = who?.name ?? (who && who.kind !== "whale" ? KIND_TAG[who.kind] : null);
-  const about = label ? known : !known ? (sure ? "Owner not known" : null) : who?.name && who.kind !== "team" ? (who.note ?? KIND_TAG[who.kind]) : null;
+  const about = label ? known : !known ? (who?.note ?? (sure ? "Owner not known" : null)) : who?.name && who.kind !== "team" && who.kind !== "likely" ? (who.note ?? KIND_TAG[who.kind]) : null;
   const { name } = calledAs(w, who, label);
   return (
     <div>
@@ -152,7 +154,7 @@ function Title({ w, view, sure }: { w: string; view: PortView; sure: boolean }) 
           <h2>{name}</h2>
           <p className="wp-who">
             {about ? <span>{about}</span> : null}
-            {who?.kind === "likely" ? <Term label="Why likely?">It got most of its tokens straight from the team&rsquo;s own wallet. Nobody has confirmed whose it is.</Term> : null}
+            {who?.kind === "likely" ? <Term label="Why likely?">Its first TAO or most of its tokens came straight from the team&rsquo;s own wallet. Nobody has confirmed whose it is.</Term> : null}
             <Address w={w} said={name === shortWallet(w)} />
           </p>
         </div>

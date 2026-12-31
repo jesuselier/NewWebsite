@@ -9757,3 +9757,14 @@ Measured with a processor four times slower than a fast phone's.
 - Jesus: "signal text gets cut off a bit when you scroll over bubble". The card at a trader's picture on the chart (`SaidCard`, Signals.tsx) held two lines; it now holds the post. Over 160 characters it is wider (up to 480 px).
 - A card taller than its chart grows up over the rest of the tile (`fit`). Only a post too long for that too ends in "…"; the Signals tile has it whole.
 - The trader's name is no longer shortened on a phone.
+
+## Who is behind the big wallets, and what connects them (Dec 31, 2026)
+
+- Jesus: "go through top wallets on each subnet & tried to find connections to each wallet, who they're from / Are we missing any team wallets, whales, funds, etc."
+- **What was read.** The ten biggest wallets of every subnet and the 150 biggest whales: who put the first TAO in each (the block its account began in, and that block's transfers), subnet tokens that went straight from one wallet to another (74 days of the past year side by side, then the exact block and its events), and which wallets buy and sell the same subnets at the same moments (the same 74 days, and the exact blocks of the last 28).
+- **Likely teams** (`LIKELY_TEAM`, whaleNames.ts). A subnet's own team wallet put the first TAO in it, or sent it at least half of the tokens it holds. Only one of the subnet's ten biggest that holds next to nothing else counts: every wallet a team began is like that, against half of the other big ones. Still only "Likely": nobody has confirmed whose they are, and an early buyer can look the same. A likely team with nothing locked counts again as a whale that could sell (since Dec 29 it did not): it is a guess, and a guess must not lift a subnet's score.
+- **Lium payments** has a name because Lium gave the address itself on X.
+- **Linked wallets** (`lib/hub/walletLinks.ts`, the readings in `walletLinksSeed.json`). Under a wallet's holdings: which others trade as one with it, who sent its first TAO, and big token transfers. Two wallets trade as one when a third or more of their trades are within five minutes of each other (six at least), or when the same wallet put the first TAO in both and they changed the same subnets in the same weeks. The lists say "1 of 8 linked wallets". It says what the chain shows and never who owns them.
+- Left out as they link nobody: exchanges, the bridge, and wallets with 4,000 deeds or more that are no team's and no validator's (a service many people use).
+- `/swarm/api/hub/whales/links` is for members and gives the whole list, once a visit, so the address somebody opens never reaches us.
+- Not found: xTAO and TAO Synergies hold their TAO with a custodian and have not published an address. The funds that put a name on the chain themselves (Yuma, tao5, Crucible Labs, General Tensor and others) had it already.

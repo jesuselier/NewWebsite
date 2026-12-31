@@ -250,7 +250,7 @@ export function whaleRows(top: readonly string[], now: Stakes, then: readonly (S
 
 // ---------- what the pages show
 
-export type Who = { kind: WalletKind | "bridge" | "contract"; /** What to call it; null: nobody has put a name to it. */ name: string | null; /** Its team's subnet. */ of: number | null; /** The subnet its owner works with, without being its team. */ works?: number; /** That, in words (sources-whales.ts). */ note?: string };
+export type Who = { kind: WalletKind | "bridge" | "contract"; /** What to call it; null: nobody has put a name to it. */ name: string | null; /** Its team's subnet. */ of: number | null; /** The subnet its owner works with, without being its team. */ works?: number; /** That, in words, or what the chain says about a wallet nobody has named (sources-whales.ts). */ note?: string };
 export type WhaleNet = { name: string; slug: string; logo: string | null; tag?: string };
 export type Group = [worth: number, change: number | null];
 export type WhaleView = {
@@ -407,5 +407,5 @@ export function calledAs(w: string, who: Who | undefined, label: string | undefi
   const known = who?.name ?? (kind === "whale" ? null : KIND_TAG[kind]);
   if (label) return { name: label, sub: known ? `${known} · ${shortWallet(w)}` : shortWallet(w) };
   if (who?.name) return { name: who.name, sub: who.of === null && kind !== "team" ? `${who.note ?? KIND_TAG[kind]} · ${shortWallet(w)}` : shortWallet(w) };
-  return known ? { name: known, sub: shortWallet(w) } : { name: shortWallet(w), sub: null };
+  return known ? { name: known, sub: shortWallet(w) } : { name: shortWallet(w), sub: who?.note ?? null };
 }

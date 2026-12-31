@@ -11,7 +11,7 @@ import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
 import { getNetNews } from "./sources-news";
-import { getBigWallets, namedWallets } from "./sources-whales";
+import { getBigWallets, linkedNote, namedWallets } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays, getTaoLead } from "./sources-price";
@@ -391,7 +391,7 @@ export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberS
       : [];
   const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
   const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
-  const top = raw?.top && pool ? topRows(raw.top, raw.held, pool, called, page.name) : [];
+  const top = raw?.top && pool ? topRows(raw.top, raw.held, pool, called, page.name, linkedNote) : [];
   return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null, news, late: raw === undefined };
 });
 
@@ -422,7 +422,7 @@ export async function getTopTen(netuid: number): Promise<TopTen | null> {
   if (!got || !pool || got.r.priceTao === null) return null;
   const raw = await getSubnetFacts(netuid, got.holders, true);
   if (!raw?.top) return null;
-  return { n: netuid, price: got.r.priceTao, rows: topRows(raw.top, raw.held, pool, (n) => got.rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null, nameOf(got.r)) };
+  return { n: netuid, price: got.r.priceTao, rows: topRows(raw.top, raw.held, pool, (n) => got.rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null, nameOf(got.r), linkedNote) };
 }
 
 /** Whale watch, for members: the wallets and the moves, every subnet by the name and logo its own page has. */

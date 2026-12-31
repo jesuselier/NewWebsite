@@ -293,7 +293,7 @@ test("the biggest wallets: the team's as one, the first three, the team's own an
 });
 
 test("the whale the score asks about: nobody we know, nothing locked", () => {
-  assert.deepEqual(["whale", "miner", "team", "likely", "peer", "exchange", "foundation", "validator", "chain"].filter((k) => couldSell("x", k, 100, 0)), ["whale", "miner"]);
+  assert.deepEqual(["whale", "miner", "team", "likely", "peer", "exchange", "foundation", "validator", "chain"].filter((k) => couldSell("x", k, 100, 0)), ["whale", "miner", "likely"], "a likely team is our guess: it still counts as one that could sell");
   assert.deepEqual([0, 0.4, 0.5, 90].map((locked) => couldSell("x", "whale", 100, locked)), [true, true, false, false]);
   assert.equal(couldSell("5GZJzCoZ6PcWjDtGp6gKSh7rHgpMxWgd6vHMq8rUq6eKSsBs", "whale", 100, 0), false, "Algod works with the subnet");
 });

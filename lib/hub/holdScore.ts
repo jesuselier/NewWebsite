@@ -15,7 +15,7 @@ import { poolOf, type PoolInput } from "./tradeCost.ts";
 import { SOCIAL_MOST, SOCIAL_RULE, socialOf, type Social } from "./social.ts";
 import { GONE_POINTS } from "./xPosts.ts";
 
-/** What the chain says about one subnet's token (hub-bt-score-v6). */
+/** What the chain says about one subnet's token (cached as hub-bt-score). */
 export type ScoreRaw = {
   n: number;
   /** The block it registered at: a number that changed hands is another subnet. */
