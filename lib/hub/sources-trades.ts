@@ -22,6 +22,8 @@ const BOOK = "trades-4";
 const BIG = "big";
 /** Every move from one subnet to another (rotation.ts). */
 const SHIFTS = "shifts";
+/** How the clock's last round went, for its answer (growState). */
+const WENT = "went";
 const LOCK = "trades:lock";
 /** The newest blocks may still be replaced by others. */
 const SETTLE = 3;
@@ -94,10 +96,10 @@ async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: C
 }
 
 /** Reads the blocks nobody read yet, the newest first, until `until` or for so many parts. One server at a time; the others go without. */
-async function grow(until: number, parts = Infinity): Promise<void> {
+async function grow(until: number, parts = Infinity, went: { parts: number; old: number; why: string } = { parts: 0, old: 0, why: "" }): Promise<void> {
   // held for as long as this can take: two at once each lose what the other wrote
   const [mine] = await storeRun([["SET", LOCK, 1, "NX", "EX", Math.max(60, Math.ceil((until - Date.now()) / 1_000) + 10)]]);
-  if (mine !== "OK") return;
+  if (mine !== "OK") return void (went.why = "taken");
   try {
     const rpc = createRpc({ urls: [BT_ARCHIVE], gapMs: 0, deadline: until });
     const [codes, [header], [was]] = await Promise.all([codesNow(), rpc.batch([["chain_getHeader", []]]) as Promise<[{ number: string }]>, storeRun([["HGET", BOOK, "state"]])]);
@@ -106,14 +108,16 @@ async function grow(until: number, parts = Infinity): Promise<void> {
     let state = parse<State>(was);
     // the trades never wait for the notes, nor go without them for the lack of a list. Nor does whoever is looking at them:
     // the list of who holds what can take half a minute, and the clock's next run writes down what this one leaves out
-    const taking = clerk(codes).catch((e) => (console.warn(`[hub] deeds: ${(e as Error)?.message}`), null));
+    const taking = clerk(codes).catch((e) => (console.warn(`[hub] deeds: ${(went.why = (e as Error)?.message)}`), null));
     const notes: Clerk | null = await (parts === Infinity ? taking : within(LIST_MS, taking, null));
     for (let i = 0; i < parts; i++) {
       // a part takes some four seconds
       if (until - Date.now() < 8_000) return;
       const hole = nextHole(state?.read ?? [], head, DAY_BLOCKS, PART);
-      if (hole) state = await readPart(rpc, hole, state, codes, notes?.notes() ?? null);
-      else {
+      if (hole) {
+        state = await readPart(rpc, hole, state, codes, notes?.notes() ?? null);
+        went.parts++;
+      } else {
         const older = parts === Infinity && until - Date.now() > OLD_MS ? notes?.hole(head, OLD) : null;
         if (!older) return;
         const mine = notes!.notes();
@@ -123,6 +127,7 @@ async function grow(until: number, parts = Infinity): Promise<void> {
           await pause(next - Date.now());
         }
         await mine.save(older[0], older[1]);
+        went.old++;
       }
       // a long reading keeps up with the chain: somebody may be looking at the newest trades
       if (Date.now() - asked > AGAIN_MS) {
@@ -175,5 +180,16 @@ export async function dayShifts(): Promise<{ shifts: Shift[]; at: number; from: 
 
 /** The hours before, until `until`: after an answer, and with the clock's work. Never throws. */
 export async function growBook(until: number): Promise<void> {
-  if (storeOpen) await grow(until).catch((e) => console.warn(`[hub] trades: ${(e as Error)?.message}`));
+  if (!storeOpen) return;
+  const went = { parts: 0, old: 0, why: "" };
+  await grow(until, Infinity, went).catch((e) => console.warn(`[hub] trades: ${(went.why = (e as Error)?.message)}`));
+  if (went.parts || went.old || went.why) await storeRun([["HSET", BOOK, WENT, `${went.parts} ${went.old} ${went.why}`.trim().slice(0, 120)]]).catch(() => null);
+}
+
+/** How many blocks of the past day's trades are there, and how the clock's last round went: parts of the day, rounds of the month's notes, and what stopped it. */
+export async function growState(): Promise<[number, string] | null> {
+  if (!storeOpen) return null;
+  const [[state, went]] = (await storeRun([["HMGET", BOOK, "state", WENT]])) as [[unknown, unknown]];
+  const [from, to] = parse<State>(state)?.read[0] ?? [1, 0];
+  return [to - from + 1, typeof went === "string" ? went : ""];
 }

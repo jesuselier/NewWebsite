@@ -86,7 +86,7 @@ export async function clerk(codes: TapeCodes): Promise<Clerk> {
 export async function daysNoted(): Promise<number | null> {
   if (!storeOpen) return null;
   const [text] = await storeRun([["HGET", NOTES, "read"]]);
-  return Math.round((10 * (parse<Range[]>(text) ?? []).reduce((sum, [from, to]) => sum + to - from + 1, 0)) / DEED_DAY) / 10;
+  return Math.round((1_000 * (parse<Range[]>(text) ?? []).reduce((sum, [from, to]) => sum + to - from + 1, 0)) / DEED_DAY) / 1_000;
 }
 
 const days = new Map<number, { at: number; whole: boolean; body: Uint8Array }>();
