@@ -62,7 +62,7 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
  * The live trades are beside Trending (Dec 28, 2026: "Live trades should be by the trending tab").
  */
 export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows: readonly NetRow[]; base: string }) {
-  useWarmPast();
+  useWarmPast(true);
   const [show, setShow] = useBack<Show>("whales-show", "worth", isShow);
   const [find, setFind] = useState("");
   const [span, setSpan] = useBack<SpanKey>("whales-span", "1d", isSpan);

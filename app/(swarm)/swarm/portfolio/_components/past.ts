@@ -3,11 +3,12 @@
 import { useEffect, useId, useMemo, useRef, useSyncExternalStore } from "react";
 import { holdingsOf, type Holding, type Reading } from "@/lib/hub/bags";
 import { ARCHIVE_HTTP, KEY, rpcBody, uintLE } from "@/lib/hub/burnsLive";
-import { DEED_DAY, DEED_DAYS, NO_NOTES, deedKey, joinOwn, ownOf, type Own } from "@/lib/hub/deeds";
+import { DEED_DAY, DEED_DAYS, LIST_DAYS, NO_NOTES, deedKey, joinOwn, listedIn, ownOf, type Own } from "@/lib/hub/deeds";
 import { SHARES_NEW, accountKey, bytesOf, freeTao, placesOf, shareKeys, sharesOf, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 import { EVENTS_KEY, actOf, bytesOfHex, rawOfAddress, type TapeCodes } from "@/lib/hub/tape";
-import { NO_BOOK, aheadOf, besideOf, daysIn, doneOf, goesOn, gridOf, knownAt, lineOf, nextActs, nextHeld, nextLooks, openDays, standing, thin, toldLooks, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look, type Prints } from "@/lib/hub/walletBook";
-import { dayNotes, notedSince } from "../../_member/deedNotes";
+import { NO_BOOK, aheadOf, besideOf, daysToRead, doneOf, goesOn, knownAt, lineOf, longIn, nextActs, nextHeld, nextLooks, standing, thin, toldLooks, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look, type Prints } from "@/lib/hub/walletBook";
+import { dayList, dayNotes, notedSince } from "../../_member/deedNotes";
+import { bookOfWhale, whaleBooks } from "../../_member/whaleBooks";
 import { askLight, readAccounts, readOwed, readWallet } from "../../terminal/_components/wallet";
 import { myWallets } from "./store";
 
@@ -464,10 +465,18 @@ function isDone(w: string, k: Kept, from: number, px: (n: number) => number, rou
  * What our server's notes say each wallet did (lib/hub/deeds.ts), so that it need not be looked for. They come by the day,
  * the same for everybody, and the wallet is looked up in them here: its address goes nowhere.
  */
-type Noted = Own & { /** The days that were asked for. */ days: ReadonlySet<number> };
+type Noted = Own & {
+  /** The days that were asked for. */
+  days: ReadonlySet<number>;
+  /** The lists (deeds.ts packList) that were, the days they know of, and those on which it did something: the others need not be asked for. */
+  lists: ReadonlySet<number>;
+  whole: ReadonlySet<number>;
+  did: ReadonlySet<number>;
+};
 const noted = new Map<string, Noted>();
-const notesOf = (w: string): Noted => noted.get(w) ?? { ...NO_NOTES, days: new Set() };
-/** On somebody's first visit the notes of this many days are asked for before anything else is known. */
+const NOBODYS = new Set<number>();
+const notesOf = (w: string): Noted => noted.get(w) ?? { ...NO_NOTES, days: NOBODYS, lists: NOBODYS, whole: NOBODYS, did: NOBODYS };
+/** On somebody's first visit the notes of this many days are asked for before anything else is known, where no list says which. */
 const FIRST_DAYS = 7;
 /** And no more of them at once than this. */
 const DAYS_AT_ONCE = 8;
@@ -479,26 +488,45 @@ async function readDays(w: string, days: readonly number[], newest: number): Pro
   await Promise.all(days.map(async (d) => {
     const b = await dayNotes(d, newest);
     if (!b) return;
-    noted.set(w, { ...joinOwn([notesOf(w), ownOf(b, key)]), days: notesOf(w).days });
+    noted.set(w, { ...notesOf(w), ...joinOwn([notesOf(w), ownOf(b, key)]) });
+    put(w, []);
+  }));
+}
+/** What the lists say: on which days there is anything to read of it, and that on the others there was nothing. */
+async function readLists(w: string, ns: readonly number[]): Promise<void> {
+  noted.set(w, { ...notesOf(w), lists: new Set([...notesOf(w).lists, ...ns]) });
+  const key = deedKey(rawOfAddress(w));
+  await Promise.all(ns.map(async (n) => {
+    const b = await dayList(n);
+    if (!b) return;
+    const [did, whole] = [listedIn(b, key)].flatMap((x) => [x.did, x.whole]).map((l) => l.map((i) => n * LIST_DAYS + i));
+    const had = notesOf(w);
+    const idle = whole.filter((d) => !did.includes(d)).map((d) => [d * DEED_DAY, (d + 1) * DEED_DAY - 1] as const);
+    noted.set(w, { ...had, ...joinOwn([had, { deeds: NO_NOTES.deeds, told: idle }]), whole: new Set([...had.whole, ...whole]), did: new Set([...had.did, ...did]) });
     put(w, []);
   }));
 }
 
 let warm = false;
-/** Where somebody is about to open a wallet: what every first reading needs is here by then, and no wallet is named for it. */
-export function useWarmPast(): void {
+/** Where somebody is about to open a wallet (`whales`: a big one): what every first reading needs is here by then, and no wallet is named for it. */
+export function useWarmPast(whales = false): void {
   useEffect(() => {
     if (warm || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
     const id = setTimeout(() => {
       warm = true;
+      if (whales) void whaleBooks();
       nameEarly(DEEPER).then((b) => {
-        for (let i = 0; i < FIRST_DAYS; i++) void dayNotes(Math.floor(b / DEED_DAY) - i, b);
+        const today = Math.floor(b / DEED_DAY);
+        void dayNotes(today, b);
+        for (const n of new Set([today, today - 30].map((d) => Math.floor(d / LIST_DAYS)))) void dayList(n);
       }, () => (warm = false));
     }, 800);
     return () => clearTimeout(id);
-  }, []);
+  }, [whales]);
 }
 
+/** Somebody else's wallets whose past was looked for among the books that came with the site (lib/hub/whaleBooks.ts). */
+const booked = new Set<string>();
 /** So many full readings at once, so that there is always room for the quick questions. */
 const FULLS = 10;
 /** The accounts one question asks about, where the blocks are known. */
@@ -564,7 +592,16 @@ function next(led: boolean): Job | null {
           });
           if (got) return got;
         }
-        if (!now || !k.fulls.length) continue;
+        // a big wallet's past came with the site: from there on it's what happened since
+        if (!want.shallow && !booked.has(w) && !myWallets().includes(w)) {
+          const got = job("book", w, [0], async () => {
+            booked.add(w);
+            const book = await bookOfWhale(w);
+            if (book) put(w, book.looks, book.fulls, book.acts);
+          });
+          if (got) return got;
+        }
+        if (!now || !k.fulls.length || asked("book", w).size) continue;
         let before = false;
         for (const days of !deep ? [want.days] : want.shallow ? [] : [want.days, ...DEEPER.filter((d) => d > want.days)]) {
           if (before && wholeStory(k, want.px, blockOf(k, want.days))) break;
@@ -574,23 +611,28 @@ function next(led: boolean): Job | null {
           const newest = newestOf(k);
           const today = Math.floor(newest / DEED_DAY);
           const began = line[0][0] <= from;
-          // the account where the range begins and at the start of every day the notes can have, and where the longer ranges
-          // begin: how often it had signed by then says how far back it has to go
-          // of a longer stretch: the ends of its days, for one look at each costs next to nothing and a day's notes 200 KB
-          const noted = Math.max(today - DEED_DAYS + 1, notedSince()) * DEED_DAY;
-          const marks = began ? daysIn(line, from, noted, DEED_DAY) : [...gridOf(line, from, noted, DEED_DAY), ...(rough ? DEEPER.map((d) => blockOf(k, d)).filter((b) => b < from) : [])];
-          const starts = marks.filter((b) => !asked("look", w).has(b)).sort((a, b) => b - a).slice(0, SIDES);
-          // the notes: of the past days at once, of those before them only where something happened
-          const older = (began || note.days.size ? openDays(line, from, DEED_DAY) : Array.from({ length: FIRST_DAYS }, (_, i) => today - i)).filter((d) => d > today - DEED_DAYS && d >= Math.floor(from / DEED_DAY) && !note.days.has(d)).slice(0, DAYS_AT_ONCE);
           const noting = asked("notes", w);
-          const waits = (a: number, b: number) => [...noting].some((d) => d >= Math.floor((a + 1) / DEED_DAY) && d <= Math.floor(b / DEED_DAY));
+          // what the notes can have of it. Who did something on which day is asked first: then nothing but those days is, and the chain not at all which ones they are
+          const first = Math.max(today - DEED_DAYS + 1, notedSince(), Math.floor(from / DEED_DAY));
+          const listing = asked("list", w).size > 0;
           // and the account where they end: what they say leads up to there
-          const ends = note.told.flatMap(([a, b]) => [a - 1, b]).filter((b) => b > from && b < newest && !knownAt(line, b) && !asked("look", w).has(b));
+          const open = listing || noting.size ? [] : note.told.flatMap(([a, b]) => [a - 1, b]).filter((b) => b > from && b < newest && !knownAt(line, b));
+          const ends = open.filter((b) => !asked("look", w).has(b));
+          const ending = open.length > 0 && !(ends.length && given(`look ${w} ${ends[0]}`));
+          const about = { ...note, asked: note.days, recent: FIRST_DAYS, pending: noting.size > 0 || ending, listing };
+          const lists = longIn(line, from, first * DEED_DAY, DEED_DAY) ? Array.from({ length: Math.floor(today / LIST_DAYS) - Math.floor(first / LIST_DAYS) + 1 }, (_, i) => Math.floor(today / LIST_DAYS) - i).filter((n) => !note.lists.has(n)) : [];
+          // the account where the range begins, where the longer ranges begin (how often it had signed by then says how far
+          // back it has to go), and at the end of every day that the notes don't lead over
+          const some = daysToRead(line, from, first, today, DEED_DAY, about);
+          const marks = [...some.looks, ...(!began && rough ? DEEPER.map((d) => blockOf(k, d)).filter((b) => b < from) : [])];
+          const starts = marks.filter((b) => !asked("look", w).has(b)).sort((a, b) => b - a).slice(0, SIDES);
+          const older = some.notes.slice(0, DAYS_AT_ONCE);
+          const waits = (a: number, b: number) => listing || ending || [...noting].some((d) => d >= Math.floor((a + 1) / DEED_DAY) && d <= Math.floor(b / DEED_DAY));
           // the first time it goes further back, what was held at the start of each part of that is asked at once: it says how far back there is anything to find
           const far = !rough && k.fulls[0].b > from ? DEEPER.filter((d) => d >= days).map((d) => blockOf(k, d)) : null;
           // the node takes such readings of one question one after the other, a second each at times: each by itself, unless they are many
           // and until the notes are in, or the account at the start of each day, nobody knows whether there is anything the trades don't explain
-          const early = noting.size > 0 || marks.length > 0 || !began;
+          const early = listing || about.pending || marks.length > 0 || !began;
           const held = far || early ? { fulls: far ?? (k.fulls[0].b > from ? [from] : []), prints: new Map<number, readonly number[]>() } : nextHeld(k, from, want.px, rough, printsOf(w));
           const whole = held.fulls.filter((b) => !asked("full", w).has(b));
           const fulls = asked("full", w).size < FULLS ? whole.slice(0, Math.min(6, Math.ceil(whole.length / LANES))) : [];
@@ -600,7 +642,8 @@ function next(led: boolean): Job | null {
           const found = nextActs(k, from).filter((b) => !asked("act", w).has(b));
           const acts = found.slice(0, found.length > 6 ? 3 : 1);
           const looks = began ? [!led, false].map((lead) => ({ lead, blocks: nextLooks(line, from, lead, asked("look", w), waits, (b) => hashes.has(b), spend().calls < SHORT).filter((b) => b <= newest) })).find((x) => x.blocks.length) : null;
-          const got = (older.length ? job("notes", w, older, () => readDays(w, older, newest)) : null)
+          const got = (lists.length ? job("list", w, lists, () => readLists(w, lists)) : null)
+            ?? (older.length ? job("notes", w, older, () => readDays(w, older, newest)) : null)
             ?? (starts.length ? job("look", w, starts, async () => put(w, await readLooks(w, starts))) : null)
             ?? (ends.length ? job("look", w, ends, async () => put(w, await readLooks(w, ends))) : null)
             ?? (acts.length ? job("act", w, acts, async () => {

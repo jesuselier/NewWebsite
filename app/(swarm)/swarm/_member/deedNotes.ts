@@ -15,7 +15,7 @@ let since = Infinity;
 /** 0 until an answer said it. */
 export const notedSince = (): number => (since < Infinity ? since : 0);
 
-const ask = (day: number): Promise<Uint8Array | null> =>
+const ask = (day: number | `w${number}`): Promise<Uint8Array | null> =>
   fetch(`/swarm/api/hub/deeds/${day}`, { signal: AbortSignal.timeout(WAIT_MS) }).then(async (r) => {
     since = Math.min(since, Number(r.headers.get("X-Since")) || Infinity);
     return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
@@ -32,5 +32,17 @@ export function dayNotes(day: number, newest: number): Promise<Uint8Array | null
   days.set(day, { at: Date.now(), got });
   // one that did not come is asked for again
   void got.then((x) => x === null && setTimeout(() => days.get(day)?.got === got && days.delete(day), FRESH_MS));
+  return got;
+}
+
+const lists = new Map<number, { at: number; got: Promise<Uint8Array | null> }>();
+/** Who did something on which of the 32 days from `n` * 32 on (lib/hub/deeds.ts listedIn), 100 KB for everybody: it says which days' notes are of use. */
+export function dayList(n: number): Promise<Uint8Array | null> {
+  if (!Number.isInteger(n)) return Promise.resolve(null);
+  const had = lists.get(n);
+  if (had && Date.now() - had.at < 10 * FRESH_MS) return had.got;
+  const got = ask(`w${n}`);
+  lists.set(n, { at: Date.now(), got });
+  void got.then((x) => x === null && setTimeout(() => lists.get(n)?.got === got && lists.delete(n), FRESH_MS));
   return got;
 }

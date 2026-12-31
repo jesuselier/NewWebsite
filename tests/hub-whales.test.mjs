@@ -9,6 +9,8 @@ import { addressStart, bytesOfHex, mergeTrades, rawOfAddress, tapeFlow, actOf, t
 import { topRows, walletRows } from "../lib/hub/subnetWallets.ts";
 import { groupSizes, linksOf, oneOf } from "../lib/hub/walletLinks.ts";
 import { EXCHANGE_WALLETS, KNOWN, LIKELY_TEAM } from "../lib/hub/whaleNames.ts";
+import * as W3 from "../lib/hub/walletBook.ts";
+import * as B from "../lib/hub/whaleBooks.ts";
 import * as W from "../lib/hub/whales.ts";
 
 const root = new URL("../", import.meta.url);
@@ -239,6 +241,49 @@ test("names: every wallet once and its checksum right, an exchange never by name
   for (const a of all) assert.equal(addressFrom(rawFrom(a)), a);
   assert.deepEqual([W.KIND_TAG.exchange, W.KIND_TAG.likely], ["Exchange", "Likely team"]);
   assert.ok(!/kraken|binance|coinbase|kucoin|mexc|gate\.io|bybit|bitget/i.test(read("lib/hub/whaleNames.ts")), "no exchange is named");
+});
+
+test("the biggest wallets' past comes with the site: out of the file as it went in, whole for everybody, for members only", () => {
+  const book = {
+    looks: [[9_000_000, 3, 1.123456789], [9_000_001, 4, 0.5]],
+    fulls: [{ b: 4_920_360, t: 1_739_483_076_000, x: 0, f: 0, h: [] }, { b: 9_100_000, t: 1_789_000_008_000, x: 4, f: 0.5, h: [[0, 12.5], [64, 515_260.12], [120, 0.00012345]] }],
+    acts: [{ b: 9_000_001, t: 1_788_000_000_000, m: [[64, 100.5, 0.623456], [0, -2, 0]] }, { b: 9_000_500, m: [] }],
+  };
+  const [a, b] = ["00ff10203040506070".slice(0, 16), "fe00000000000001"];
+  const file = B.packBooks([[a, W3.NO_BOOK], [b, book]]);
+  const near = (x, y) => assert.ok(Math.abs(x - y) <= Math.abs(y) * 1e-7, `${x} ${y}`);
+  const got = B.bookOf(file, b);
+  assert.deepEqual([got.looks, got.fulls.map((r) => [r.b, r.t, r.x, r.f, r.h.map((h) => h[0])]), got.acts.map((x) => [x.b, x.t, x.m.map((l) => l[0])])], [book.looks, book.fulls.map((r) => [r.b, r.t, r.x, r.f, r.h.map((h) => h[0])]), book.acts.map((x) => [x.b, x.t, x.m.map((l) => l[0])])]);
+  got.fulls[1].h.forEach((h, i) => near(h[1], book.fulls[1].h[i][1]));
+  got.acts[0].m.flat().forEach((x, i) => near(x, book.acts[0].m.flat()[i]));
+  assert.deepEqual(B.bookOf(file, a), W3.NO_BOOK);
+  assert.equal(B.bookOf(file, "00ff102030405061"), null);
+  assert.throws(() => B.bookOf(file.slice(0, -1), b));
+  // the file that ships: every book in it can be read and told, and none is there twice
+  const ships = new Uint8Array(gunzipSync(readFileSync(new URL("data/books/whales.bin.gz", root))));
+  assert.ok(ships.length < 2_000_000, `${ships.length}`);
+  const v = new DataView(ships.buffer, ships.byteOffset, ships.length);
+  const keys = new Set();
+  for (let at = 0; at < ships.length; at += 12 + v.getUint32(at + 8)) {
+    const key = Buffer.from(ships.slice(at, at + 8)).toString("hex");
+    assert.ok(!keys.has(key));
+    keys.add(key);
+    const k = B.bookOf(ships, key);
+    assert.ok(k.fulls.length && k.fulls.every((r, i) => r.b >= 4_920_360 && (!i || r.b > k.fulls[i - 1].b)), key);
+    assert.equal(typeof W3.wholeStory(k, () => 0.01), "boolean");
+  }
+  assert.ok(keys.size >= 14);
+  // which wallet somebody opens is not said: the file is asked for by one address, whole
+  const ask = read("app/(swarm)/swarm/_member/whaleBooks.ts");
+  assert.deepEqual([...ask.matchAll(/fetch\(([^,]*),/g)].map((m) => m[1]), ['"/swarm/api/hub/whales/books"']);
+  const route = read("app/(swarm)/swarm/api/hub/whales/books/route.ts");
+  assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, /);
+  assert.ok(!/searchParams|public|s-maxage/.test(route.replace(/\/\/[^\n]*/g, "")));
+  // it goes out packed and Next takes a Content-Encoding off: the browser opens it itself
+  assert.doesNotMatch(route, /Content-Encoding/);
+  assert.match(ask, /b\[0\] === 0x1f && b\[1\] === 0x8b \? new Uint8Array\(await new Response\(new Blob\(\[b\]\)\.stream\(\)\.pipeThrough\(new DecompressionStream\("gzip"\)\)\)\.arrayBuffer\(\)\) : b;/);
+  // a member's own wallets are read as ever: the books are for somebody else's
+  assert.match(read("app/(swarm)/swarm/portfolio/_components/past.ts"), /if \(!want\.shallow && !booked\.has\(w\) && !myWallets\(\)\.includes\(w\)\) \{/);
 });
 
 test("members only: the desk's numbers and the wallets ask who is there first, are never stored, and are not for search engines", () => {
