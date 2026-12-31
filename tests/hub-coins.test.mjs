@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { AGAINST, AGAINST_AT, MEASURES } from "../lib/hub/coinRules.ts";
 import {
+  coinsIn, EVERY_COIN, isCoinShow, KINDS,
   CHECKS, COINS, COIN_PARTS, COIN_RANGES, HOLD_WORDS, MOODS, SIGNS, chartOfCoin, coinLogo, checksOf, closesOf, coinScore, coinsView, foldBars, grewOf, growTone, growWords, heldFor, lineOf, litOf,
   momTone, momWord, moodOf, moodsOf, parseBars, parseDays, parseListing, signsOf, sortCoins, supplyOf, unitOf,
 } from "../lib/hub/coins.ts";
@@ -191,6 +192,27 @@ test("the rows in the order asked for: the largest, the most checks on, the high
   const mom = sortCoins(v.rows, "mom").map((r) => r.mom.filter((x) => x > 0).length);
   assert.deepEqual(mom, [...mom].sort((a, b) => b - a));
   assert.deepEqual(sortCoins(v.rows.map((r) => ({ ...r, out: null })), "size").map((r) => r.s), v.rows.map((r) => r.s), "no market caps: as they are listed");
+});
+
+test("which coins: how they stand, what they are for, both at once, in the order they came", () => {
+  const rows = sortCoins(view().rows, "score");
+  assert.deepEqual(coinsIn(rows, EVERY_COIN), rows);
+  // no coin is of no kind, and every one named is one of ours
+  assert.deepEqual(COINS.map((c) => c.s).filter((s) => !KINDS.some((k) => k.of.includes(s))), []);
+  for (const k of KINDS) assert.deepEqual(k.of.filter((s) => !COINS.some((c) => c.s === s)), [], k.key);
+  assert.ok(KINDS.every((k) => new Set(k.of).size === k.of.length));
+  const some = rows.map((r, i) => ({ ...r, was: [i % 3 === 0 ? r.px * 2 : i % 3 === 1 ? r.px / 2 : null, null, null], mom: i % 2 ? [1, 1, 1, 1, 1, -1] : null, score: i % 4 ? { ...r.score, verdict: "hold" } : null }));
+  const at = (show) => coinsIn(some, { ...EVERY_COIN, ...show }).map((r) => some.indexOf(r));
+  const all = some.map((_, i) => i);
+  assert.deepEqual(at({ stand: "hold" }), all.filter((i) => i % 4), "a coin without a score is no hold");
+  assert.deepEqual(at({ stand: "mom" }), all.filter((i) => i % 2));
+  assert.deepEqual(at({ stand: "day" }), all.filter((i) => i % 3 === 1), "no price a day ago is not up");
+  const pay = KINDS.find((k) => k.key === "pay").of;
+  assert.deepEqual(at({ kind: "pay" }), all.filter((i) => pay.includes(some[i].s)));
+  assert.deepEqual(at({ stand: "hold", kind: "pay" }), all.filter((i) => i % 4 && pay.includes(some[i].s)));
+  // what an older version kept is refused
+  assert.ok(isCoinShow({ stand: "mom", kind: null }) && isCoinShow(EVERY_COIN));
+  for (const x of [null, "ai", {}, { stand: "up", kind: null }, { stand: null, kind: "layer" }]) assert.ok(!isCoinShow(x));
 });
 
 test("one coin's chart: every range in its own candles, in dollars a coin, and no range it cannot fill", () => {

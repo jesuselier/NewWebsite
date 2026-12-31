@@ -52,7 +52,10 @@
 .sn-logo { position: relative; display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: #636366; }
 .sn-logo i { font: 600 1em/1 var(--swarm-font-body); font-style: normal; color: #fff; }
 .sn-logo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s ease; }
-.sn-logo[data-on] { background: #EEEBE4; }
+/* what is see-through in a logo stands on a light disc. The disc ends 1 px inside the edge: one as large as the picture shines through
+   round it as a pale ring (Jesus, Dec 31, 2026: "there seems to be a white outline that looks bad") */
+.sn-logo[data-on] { background: none; }
+.sn-logo[data-on]::before { content: ""; position: absolute; inset: 1px; border-radius: 50%; background: #EEEBE4; }
 .sn-logo[data-on] img { opacity: 1; }
 .sn-logo[data-on] i { visibility: hidden; }
 
@@ -316,8 +319,8 @@
 .td-at small { display: grid; place-items: center; height: 22px; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .td-at circle { stroke: var(--card); stroke-width: 2; paint-order: stroke; }
 /* who spoke of this subnet, over the candle of that moment */
-.td-face { display: grid; flex: none; place-items: center; overflow: hidden; width: 28px; height: 28px; border-radius: 50%; background: var(--on); box-shadow: 0 0 0 2px var(--card); } .td-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.td-face[data-on] { scale: 1.2; box-shadow: 0 0 0 2px var(--swarm-text); }
+.td-face { display: grid; flex: none; place-items: center; overflow: hidden; width: 28px; height: 28px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); } .td-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.td-face[data-on] { scale: 1.2; }
 /* what was bought or sold at the circle pointed at: over the half of the chart it is not in, and never past the chart's edges */
 .td-tip { position: absolute; z-index: 3; top: 0; left: clamp(var(--in, 0px), calc(var(--x) - 168px), calc(100% - 336px)); width: min(336px, 100% - var(--in, 0px)); padding: 4px 16px; border-radius: 12px; background: var(--card-2); pointer-events: none; font-variant-numeric: tabular-nums; }
 .td-tip[data-low] { top: auto; bottom: 0; }

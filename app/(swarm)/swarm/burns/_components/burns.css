@@ -429,7 +429,11 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 /* the subnet's logo (ScreenerLogo, the hub's logo route) at 28 px, on its monogram; copied from charts-bittensor.css */
 .sn-lg .scr-logo, .sn-lg .scr-mono, .sn-lg .scr-lw { flex: none; width: 28px; height: 28px; border-radius: 8px; }
 .sn-lg .scr-lw { position: relative; }
-.sn-lg .scr-lw .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; background: #EEEBE4; box-shadow: 0 0 0 1px rgba(238, 235, 228, .55); object-fit: cover; }
+.sn-lg .scr-lw .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; object-fit: cover; }
+/* what is see-through in a logo stands on a light ground that ends 1 px inside its edge, and its letter goes once it is there: either shines through round a dark logo as a ring (Jesus, Dec 31, 2026) */
+.sn-lg .scr-lw::before { content: ""; position: absolute; inset: 1px; border-radius: inherit; background: #EEEBE4; opacity: 0; transition: opacity .2s ease; }
+.sn-lg .scr-lw:has(.on)::before, html:not([data-js]) .sn-lg .scr-lw::before { opacity: 1; }
+.sn-lg .scr-lw:has(.on) .scr-mono, html:not([data-js]) .sn-lg .scr-lw .scr-mono { visibility: hidden; transition: visibility 0s .2s; }
 .sn-lg .scr-lw .scr-logo.on { opacity: 1; }
 html:not([data-js]) .sn-lg .scr-lw .scr-logo { opacity: 1; }
 /* a subnet without a logo: its letter on grey, so the only warm colour in a list is what was burned */

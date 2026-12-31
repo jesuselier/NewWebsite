@@ -54,8 +54,12 @@
 }
 .hm .hm-img {
   position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: contain; opacity: 0;
-  background: #EEEBE4; box-shadow: 0 0 0 1px rgba(238, 235, 228, .55); transition: opacity .2s ease;
+  transition: opacity .2s ease;
 }
+/* what is see-through in a logo stands on a light ground that ends 1 px inside its edge, and its letter goes once it is there: either shines through round a dark logo as a ring (Jesus, Dec 31, 2026) */
+.hm .hm-lg::before { content: ""; position: absolute; inset: 1px; border-radius: inherit; background: #EEEBE4; opacity: 0; transition: opacity .2s ease; }
+.hm .hm-lg:has(.on)::before, html:not([data-js]) .hm .hm-lg::before { opacity: 1; }
+.hm .hm-lg:has(.on) .hm-mono, html:not([data-js]) .hm .hm-lg .hm-mono { visibility: hidden; transition: visibility 0s .2s; }
 .hm .hm-img.on { opacity: 1; }
 html:not([data-js]) .hm .hm-img { opacity: 1; }
 .hm .hm-logos.is-hover .hm-lg:not(.on) { opacity: var(--hm-dim); }

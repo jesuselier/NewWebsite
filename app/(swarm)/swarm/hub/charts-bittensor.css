@@ -126,12 +126,15 @@
 .hm-sn { --up: var(--viz-up); --dn: var(--viz-down); }
 
 .scr-logo, .scr-mono { flex: none; width: 16px; height: 16px; border-radius: 50%; }
-/* a logo sits on its monogram (shown until the image has loaded, then the image fades in over it) on a light backing
-   with a 1 px light ring, so a dark logo never disappears into the row */
+/* a logo sits on its monogram (shown until the image has loaded, then the image fades in over it) */
 .scr-lw { position: relative; flex: none; width: 16px; height: 16px; border-radius: 50%; }
-.scr-lw .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; background: #EEEBE4; box-shadow: 0 0 0 1px rgba(238, 235, 228, .55); }
+.scr-lw .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; }
+/* what is see-through in a logo stands on a light ground that ends 1 px inside its edge, and its letter goes once it is there: either shines through round a dark logo as a ring (Jesus, Dec 31, 2026) */
+.scr-lw::before { content: ""; position: absolute; inset: 1px; border-radius: inherit; background: #EEEBE4; opacity: 0; transition: opacity .2s ease; }
+.scr-lw:has(.on)::before, html:not([data-js]) .scr-lw::before { opacity: 1; }
+.scr-lw:has(.on) .scr-mono, html:not([data-js]) .scr-lw .scr-mono { visibility: hidden; transition: visibility 0s .2s; }
 .scr-lw .scr-logo.on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) { .scr-lw .scr-logo { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .scr-lw::before, .scr-lw .scr-logo { transition: none; } }
 html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 /* the monogram disc: categorical colours by netuid, its letter in ink or cream by contrast (viz-tokens.css) */
 .scr-mono { display: inline-flex; align-items: center; justify-content: center; font: 700 9px/1 var(--swarm-font-body); color: var(--viz-on-fill-dark); }

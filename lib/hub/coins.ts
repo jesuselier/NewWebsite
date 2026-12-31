@@ -338,6 +338,36 @@ export function sortCoins(rows: readonly CoinRow[], by: CoinSort): CoinRow[] {
   return size.sort((a, b) => key(b) - key(a));
 }
 
+// ---------- which of them to show (Jesus, Dec 31, 2026: "I should be able to filter coins on crypto section")
+
+/** How a coin stands now: its score, its momentum, its past day. */
+export const STANDS = [
+  { key: "hold", label: "Holds", is: (r: CoinRow) => r.score?.verdict === "hold" },
+  { key: "mom", label: "Momentum up", is: (r: CoinRow) => r.mom !== null && momTone(onOf(r.mom)) === "good" },
+  { key: "day", label: "Up today", is: (r: CoinRow) => r.was[0] !== null && r.px > r.was[0] },
+] as const;
+/** What a coin is for. By hand, beside CoinMarketCap's own categories (Dec 31, 2026): a coin can be of two kinds, and none is of no kind (tests/hub-coins.test.mjs). */
+export const KINDS = [
+  { key: "ai", label: "AI", of: ["TAO", "NEAR", "ICP", "RENDER", "FET", "WLD", "VVV", "FIL"] },
+  { key: "chain", label: "Layer 1 and 2", of: ["ETH", "BNB", "SOL", "TRX", "HYPE", "ADA", "SUI", "AVAX", "HBAR", "NEAR", "DOT", "ICP", "ATOM", "ARB", "ALGO", "APT", "INJ"] },
+  { key: "defi", label: "DeFi", of: ["HYPE", "LINK", "UNI", "AAVE", "ONDO", "ENA", "INJ", "JUP"] },
+  { key: "meme", label: "Memes", of: ["DOGE", "SHIB", "PEPE", "PUMP"] },
+  { key: "pay", label: "Payments", of: ["BTC", "XRP", "ZEC", "XMR", "XLM", "BCH", "LTC"] },
+] as const satisfies readonly { key: string; label: string; of: readonly string[] }[];
+/** One of each at most: AI coins that are holds. Null: any. */
+export type CoinShow = { stand: (typeof STANDS)[number]["key"] | null; kind: (typeof KINDS)[number]["key"] | null };
+export const EVERY_COIN: CoinShow = { stand: null, kind: null };
+export function isCoinShow(x: unknown): x is CoinShow {
+  const s = x as CoinShow | null;
+  return !!s && (s.stand === null || STANDS.some((k) => k.key === s.stand)) && (s.kind === null || KINDS.some((k) => k.key === s.kind));
+}
+/** The rows of what was picked, in the order they came. */
+export function coinsIn(rows: readonly CoinRow[], show: CoinShow): CoinRow[] {
+  const stand = STANDS.find((k) => k.key === show.stand);
+  const of: readonly string[] | undefined = KINDS.find((k) => k.key === show.kind)?.of;
+  return rows.filter((r) => (!stand || stand.is(r)) && (!of || of.includes(r.s)));
+}
+
 // ---------- one coin's chart
 
 export type CoinRange = "7d" | "30d" | "90d" | "1y" | "all";
