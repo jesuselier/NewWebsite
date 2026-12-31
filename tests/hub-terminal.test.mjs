@@ -348,7 +348,7 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   // what moves opens on the chart, from here and from Trending ("If I'm on radar and I click on a trending subnet it should take me to it on the trader tab")
   for (const l of ["<HotList", "<NewList", "<Feed", "<News"]) assert.match(tiles, new RegExp(`return ${l} [^\\n]*=\\{desk\\.focus\\}|^ +${l} [^\\n]*=\\{desk\\.focus\\}`, "m"), l);
   const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");
-  assert.match(board, /const go = \(n: number\) => \(openOn\(n\) \? location\.assign\(terminal\) : setLook\(\{ n \}\)\);/);
+  assert.match(board, /const go = \(n: number\) => \(openOn\(n\) \? router\.push\(terminal\) : setLook\(\{ n \}\)\);/);
   assert.ok(!/on(?:Look|Net)=\{\(n\) =>/.test(board), "every list there goes the same way");
   // the rating's candles do not fade in: they are shown by the tile's height, and the fade started over at every price ("the chart seems to be spazzing out")
   assert.match(css, /^\.tm-stats \.cc-in \{ animation: none; \}/m);

@@ -157,7 +157,9 @@ test("a tap on a subnet is answered at once, from every list", () => {
   for (const p of ["/subnets", "/subnets/scores", "/subnets/64-vs-51", "/subnets/64-chutes/x", "/hub/subnets/64-chutes", "/subnets/0-x"]) assert.equal(n(p), null, p);
   // a new tab, and a tap the page answers itself, are not its business
   assert.match(src, /e\.defaultPrevented \|\| e\.button \|\| e\.metaKey \|\| e\.ctrlKey \|\| e\.shiftKey \|\| e\.altKey \|\| \(a\.target && a\.target !== "_self"\)/);
-  assert.doesNotMatch(src, /preventDefault|location\.(?:href|assign)\s*[=(][^=]/);
+  // a subnet's page is loaded as every page is: only the member's own pages change without it (below)
+  assert.doesNotMatch(src, /location\.(?:href|assign)\s*[=(][^=]/);
+  assert.equal(src.match(/preventDefault\(\)/g).length, 2, "the open tab, and a page that changes inside");
   // gone when the page is left, and when the new one never comes
   assert.match(src, /addEventListener\("pagehide", close\);/);
   assert.match(src, /setTimeout\(close, LONGEST_MS\)/);
@@ -185,12 +187,51 @@ test("a tab is the open one as soon as it is tapped, and its page is asked for a
   assert.match(src, /const close = \(\) => \{\n\s*clearTimeout\(timer\);\n\s*untap\(\);/);
 });
 
+test("between a member's own pages nothing is loaded anew (Jesus, Dec 31, 2026: \"more clicky on mobile\")", () => {
+  const src = read(`${W}subnets/_components/Opening.tsx`);
+  const mine = new RegExp(/const MINE = \/(.+)\/;/.exec(src)[1]);
+  for (const p of ["/portfolio", "/subnets", "/trending", "/whales", "/terminal", "/hub", "/crypto", "/affiliate", "/swarm/terminal"]) assert.ok(mine.test(p), p);
+  // a subnet's page is loaded (Back in a list stands where one was), and so is every page anyone may read
+  for (const p of ["/subnets/64-chutes", "/subnets/scores", "/burns", "/gamma", "/venice", "/tierlist", "/bittensor", "/", "/welcome", "/swarm/api/member/out"]) assert.ok(!mine.test(p), p);
+  // members only, and never a link to a place on a page
+  assert.match(src, /dataset\.in !== undefined && \(MINE\.test\(from\) \|\| PAGE\.test\(from\)\) && MINE\.test\(to\.pathname\) && !to\.hash/);
+  assert.match(src, /startTransition\(\(\) => router\.push\(to\.pathname\)\)/);
+  // asked for as the finger lands; a visitor's tabs keep the browser's own way
+  assert.match(src, /addEventListener\("pointerover", near\)/);
+  assert.match(src, /const tabs = document\.documentElement\.dataset\.in === undefined;/);
+  // the tab stays lit until the page is there, not after
+  assert.match(src, /useEffect\(\(\) => landed\.current\(\), \[path\]\);/);
+  // the Terminal's first script runs in a page that was not loaded too, once, before anything is drawn
+  const desk = read(`${W}terminal/_views/DeskView.tsx`);
+  const js = /dangerouslySetInnerHTML=\{\{ __html: (`[^`]+`) \}\}/.exec(desk)[1];
+  assert.ok(desk.includes(`<DeskStart js={${js}} />`), "the same script");
+  const start = read(`${W}terminal/_components/DeskStart.tsx`);
+  assert.match(start, /useLayoutEffect\(\(\) => \{\n\s*if \(document\.documentElement\.dataset\.panel\) return;/);
+});
+
+test("the open tab, tapped again, goes to the top", () => {
+  const src = read(`${W}subnets/_components/Opening.tsx`);
+  assert.match(src, /if \(here && !to\.hash && a\.closest\("\.tb"\)\) \{/);
+  assert.match(src, /prefers-reduced-motion: reduce/);
+});
+
+test("under a finger everything that can be tapped answers", () => {
+  const css = read("app/(swarm)/press.css");
+  assert.match(read("app/(swarm)/layout.tsx"), /import "\.\/press\.css";/);
+  assert.match(css, /@media \(pointer: coarse\) \{[^@]*\.swarm :is\(a, button, summary\):active:not\(:disabled\) \{ opacity: \.55; \}/);
+  // what moves, moves only for those who let it
+  for (const part of css.split("@media").slice(1)) if (/scale|animation/.test(part)) assert.match(part, /^ \(pointer: coarse\) and \(prefers-reduced-motion: no-preference\)/);
+  // the two sites beside the hub
+  for (const f of ["app/(funnel)/funnel.css", "public/swarm-site/swarm-site.css"]) assert.match(read(f), /@media \(pointer: coarse\) \{ [^\n]*:active \{ opacity/, f);
+});
+
 test("a subnet page is only ever asked for by a tap: no list in view and no scrolling finger costs a page", () => {
   const src = read(`${W}subnets/_components/Opening.tsx`);
   const rules = new Function(`return ${/const ASK_SOONER = JSON\.stringify\((\{.+\})\);/.exec(src)[1]}`)();
   assert.deepEqual(rules.prefetch.map((r) => r.eagerness), ["conservative"]);
   // a mouse only: a finger that scrolls a list presses too
-  assert.match(src, /const mouse = matchMedia\("\(hover: hover\) and \(pointer: fine\)"\)\.matches;\n\s*const all = mouse \? \[add\(ASK_SOONER\), add\(TABS_SOONER\.mouse\)\] : \[add\(TABS_SOONER\.touch\)\];/);
+  assert.match(src, /const mouse = matchMedia\("\(hover: hover\) and \(pointer: fine\)"\)\.matches;/);
+  assert.match(src, /const all = \[mouse && add\(ASK_SOONER\), tabs && add\(mouse \? TABS_SOONER\.mouse : TABS_SOONER\.touch\)\]/);
   // whoever leaves for a subnet without a link says it first
   const all = readdirSync(new URL(`../${W}`, import.meta.url), { recursive: true }).filter((f) => f.endsWith(".tsx"));
   const leaves = all.filter((f) => /location\.href = (?!=)/.test(read(W + f)));

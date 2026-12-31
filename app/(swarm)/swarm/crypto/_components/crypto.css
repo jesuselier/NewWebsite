@@ -10,6 +10,8 @@
 .cyp .cy-mood h2 { color: var(--t); } .cy-mood small { display: block; margin-top: 4px; font: 400 13px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text-muted); }
 .cy-signs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
 .cy-signs li > :is(span, b) { display: block; overflow: hidden; padding-right: 4px; text-overflow: ellipsis; white-space: nowrap; }
+/* what is over and under a name is its tap too (subnets.css .tl), and is not cut off */
+.cy-signs li > span { margin: -4px 0 -12px; padding-block: 12px; }
 .cy-signs span { margin-top: 8px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .cy-signs b { margin-top: 2px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; }
 .cy-on { position: relative; display: block; height: 12px; overflow: hidden; border-radius: 4px; background: var(--fill); }

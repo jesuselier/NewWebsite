@@ -23,7 +23,7 @@ html { --tabbar: 0px; }
   .pt, .mb-tabs { display: none !important; }
   /* a members' page has its name in the bar, so what it shows starts right under it */
   html[data-in] .gam:not(.mp) .ga-name { display: block; margin: 0 auto 0 -4px; font: 800 20px/1.2 var(--swarm-font-display); letter-spacing: -.01em; color: #F5F5F7; white-space: nowrap; }
-  html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) { width: 36px; overflow: hidden; }
+  html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) { box-sizing: border-box; width: 44px; margin-left: -8px; padding-left: 8px; overflow: hidden; }
   html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) img { width: 120px; max-width: none; }
   html[data-in] .gam:not(.mp) :is(.wh-hero, .tm-title > h1, .tm-title:not(:has(> :nth-child(2))), .sn-mb > h1, .sn-mb > p) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
   html[data-in] .gam:not(.mp) .sn-mb { padding-top: 16px; }

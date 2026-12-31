@@ -22,6 +22,8 @@ h1, h2 { font-family: var(--display), system-ui, sans-serif; font-weight: 600; l
 }
 .ny-btn:hover { filter: brightness(1.05); box-shadow: 0 0 0 6px rgb(245 197 66 / .24); }
 .ny-btn:active { scale: .98; }
+/* under a finger everything that can be tapped answers at once */
+@media (pointer: coarse) { :is(a, button) { -webkit-tap-highlight-color: transparent; } :is(a, button):active { opacity: .6; } .ny-btn:active { scale: .95; } }
 
 .ny-hero {
   position: relative; isolation: isolate; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 14px var(--pad) 18px; overflow: hidden; text-align: center;

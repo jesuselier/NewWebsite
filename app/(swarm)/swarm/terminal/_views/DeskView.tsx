@@ -10,6 +10,7 @@ import "../../gamma/_components/gamma.css";
 import SubnetLife from "../../subnets/_components/SubnetLife";
 import "../../subnets/_components/subnets.css";
 import "../../whales/_components/whales.css";
+import DeskStart from "../_components/DeskStart";
 import DeskSwitch from "../_components/DeskSwitch";
 import EditBar from "../_components/EditBar";
 import { OnTrade, TradeRoom } from "../_components/Rooms";
@@ -32,6 +33,7 @@ export default function DeskView({ links, children }: { links: HubLinks; childre
       {/* which panel shows and how the heatmaps open, said before anything is drawn (hubParts.ts, bubbleView.ts); here and
           not in the hub's page, whose scripts would not run when a member comes to it from Trade */}
       <script dangerouslySetInnerHTML={{ __html: `${heatViewScript()};${partsScript()}` }} />
+      <DeskStart js={`${heatViewScript()};${partsScript()}`} />
       <div className="gam sn wh tmv">
         <GammaBarTop links={links} live here="terminal" tabs={<><DeskSwitch trade={links.terminal} analytics={links.hub} /><MemberTabs links={links} /></>} tools={<OnTrade><EditBar /></OnTrade>} />
         <TradeRoom>

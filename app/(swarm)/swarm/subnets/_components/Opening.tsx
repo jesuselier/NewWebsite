@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { monogram } from "@/lib/hub/bittensorScreener";
 import "./opening.css";
@@ -21,6 +22,12 @@ const TABS = ".pt, .sn-tabs, .tb, .mem-nav";
  * finger or a pointer is nearly always the next page (Jesus, Dec 30, 2026: "make sure loading times are crisp"). */
 const TABS_SOONER = { mouse: JSON.stringify({ prefetch: [{ where: { selector_matches: ":is(.pt, .sn-tabs, .mem-nav) a" }, eagerness: "moderate" }] }), touch: JSON.stringify({ prefetch: [{ where: { selector_matches: ".tb a" }, eagerness: "conservative" }] }) };
 
+/** The members' own pages, and a subnet's: that one leads to them, and is itself opened as before (back in a list of
+ * subnets, one stands where one was). */
+const MINE = /^(?:\/swarm)?\/(?:portfolio|subnets|trending|whales|terminal|hub|crypto|affiliate)$/;
+/** One of a member's pages leads to another: the page changes without a new one being loaded. */
+const inside = (from: string, to: URL): boolean => document.documentElement.dataset.in !== undefined && (MINE.test(from) || PAGE.test(from)) && MINE.test(to.pathname) && !to.hash;
+
 type Net = { n: string; name: string; logo: string | null; /** The list of all of them. */ all: string; top: number; /** On top of an open window. */ over: boolean };
 
 /**
@@ -29,9 +36,17 @@ type Net = { n: string; name: string; logo: string | null; /** The list of all o
  * looks as if it did nothing. This puts the top of the subnet's page there at once, its logo and name where they are
  * going to be. It only draws: the link does what it always did. Over an open window too, so a popover.
  * A tapped tab is the open one at once, for the same reason, as in a phone's apps.
+ *
+ * Between a member's own pages nothing is loaded anew (Dec 31, 2026: "more clicky on mobile"): on a phone every tab was a
+ * whole page, its code read and run once more, a second each time on a slower one; an iPhone does not ask for it any
+ * sooner (TABS_SOONER is Chrome's). What such a page needs is asked for as the finger lands. The open tab, tapped again,
+ * goes to the top, as in a phone's apps; at the top already, it asks for newer numbers.
  */
 export default function Opening() {
+  const router = useRouter();
+  const path = usePathname();
   const box = useRef<HTMLDivElement>(null);
+  const landed = useRef(() => {});
   const [net, setNet] = useState<Net | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -42,6 +57,7 @@ export default function Opening() {
       const el = box.current;
       if (typeof el?.hidePopover === "function" && el.matches(":popover-open")) el.hidePopover();
     };
+    landed.current = close;
     const open = (href: string, name?: string) => {
       const el = box.current;
       const to = new URL(href, location.href);
@@ -65,20 +81,39 @@ export default function Opening() {
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self")) return;
       const nav = a.closest(TABS);
       const to = new URL(a.href);
-      if (!nav || to.origin !== location.origin || to.pathname === location.pathname) return open(a.href, a.dataset.net);
+      const here = to.origin === location.origin && to.pathname === location.pathname;
+      if (here && !to.hash && a.closest(".tb")) {
+        e.preventDefault();
+        if (scrollY < 8) return router.refresh();
+        return scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+      }
+      const go = to.origin === location.origin && !here && inside(location.pathname, to);
+      if (go) {
+        e.preventDefault();
+        startTransition(() => router.push(to.pathname));
+      }
+      if (!nav || to.origin !== location.origin || here) return go ? undefined : open(a.href, a.dataset.net);
       close();
       const was = nav.querySelector("[aria-current]");
       was?.removeAttribute("aria-current");
       a.setAttribute("aria-current", "page");
+      a.dataset.going = "";
       untap = () => {
         a.removeAttribute("aria-current");
+        delete a.dataset.going;
         was?.setAttribute("aria-current", "page");
         untap = () => {};
       };
       timer = setTimeout(close, LONGEST_MS);
     };
+    // a mouse over a link, or a finger as it lands
+    const near = (e: PointerEvent) => {
+      const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (a && a.origin === location.origin && a.pathname !== location.pathname && inside(location.pathname, new URL(a.href))) router.prefetch(a.pathname);
+    };
     const said = (e: Event) => open(...(e as CustomEvent<[href: string, name: string]>).detail);
     addEventListener("click", tap);
+    addEventListener("pointerover", near);
     addEventListener(OPENING, said);
     // the page may be kept and come back with the back button
     addEventListener("pagehide", close);
@@ -86,11 +121,14 @@ export default function Opening() {
     return () => {
       close();
       removeEventListener("click", tap);
+      removeEventListener("pointerover", near);
       removeEventListener(OPENING, said);
       removeEventListener("pagehide", close);
       removeEventListener("pageshow", close);
     };
-  }, []);
+  }, [router]);
+  // the page that was tapped is here
+  useEffect(() => landed.current(), [path]);
   useEffect(() => {
     if (!HTMLScriptElement.supports?.("speculationrules")) return;
     const add = (textContent: string) => {
@@ -99,7 +137,9 @@ export default function Opening() {
       return rules;
     };
     const mouse = matchMedia("(hover: hover) and (pointer: fine)").matches;
-    const all = mouse ? [add(ASK_SOONER), add(TABS_SOONER.mouse)] : [add(TABS_SOONER.touch)];
+    // a member's tabs are asked for above
+    const tabs = document.documentElement.dataset.in === undefined;
+    const all = [mouse && add(ASK_SOONER), tabs && add(mouse ? TABS_SOONER.mouse : TABS_SOONER.touch)].filter((x) => x !== false);
     return () => all.forEach((rules) => rules.remove());
   }, []);
   return (

@@ -438,7 +438,7 @@
 @media (max-width: 1023px) {
   /* in the place of the page's name, beside the logo's mark (tabbar.css) */
   html[data-in] .gam.tmv .ga-name { display: none; }
-  .tmv .ga-logo:has(+ .ga-name) { width: 36px; overflow: hidden; } .tmv .ga-logo:has(+ .ga-name) img { width: 120px; max-width: none; }
+  .tmv .ga-logo:has(+ .ga-name) { box-sizing: border-box; width: 44px; margin-left: -8px; padding-left: 8px; overflow: hidden; } .tmv .ga-logo:has(+ .ga-name) img { width: 120px; max-width: none; }
 }
 
 /* ---------- a computer: the tiles fill the window ---------- */
@@ -596,12 +596,14 @@
 }
 @media (max-width: 767px) {
   /* the price stands under the name, so the links have their room beside both */
-  .tm-head:has(.lk) { min-height: 64px; padding-right: 0; } .wh .tm-head:has(.lk) h2 { flex-direction: column; align-items: flex-start; gap: 0; } .tm-head:has(.lk) .tm-name { max-width: 100%; min-height: 44px; } .tm-head:has(.lk) .tm-name .sn-logo { width: 24px !important; height: 24px !important; } .tm-head:has(.lk) .tm-px { margin: -12px 0 0; padding-left: 32px; }
+  .tm-head:has(.lk) { min-height: 64px; padding-right: 0; } .wh .tm-head:has(.lk) h2 { flex-direction: column; align-items: flex-start; gap: 0; } .tm-head:has(.lk) .tm-name { max-width: 100%; min-height: 44px; } .tm-head:has(.lk) .tm-name .sn-logo { width: 24px !important; height: 24px !important; } .tm-head:has(.lk) .tm-px { margin: -12px 0 0; padding-left: 32px; pointer-events: none; }
   .tm-strip { grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-columns: 88px; grid-auto-flow: column; margin: 0 -16px 12px; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .tm-strip::-webkit-scrollbar { display: none; }
   .tm-empty { padding: 16px; border-radius: 16px; }
   .tm-kinds { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .tm-soon { min-height: 444px; }
-  .tm-body .cc-box { grid-template: "plot y" 288px "x ." 32px / minmax(0, 1fr) 62px; }
+  /* as tall as the phone leaves it over the tabs at the bottom */
+  .tmv { --plot: clamp(288px, calc(100svh - var(--tabbar, 57px) - 515px), 480px); }
+  .tm-soon { min-height: calc(156px + var(--plot)); }
+  .tm-body .cc-box { grid-template: "plot y" var(--plot) "x ." 32px / minmax(0, 1fr) 62px; }
 }
 
 @media (max-width: 767px) {
