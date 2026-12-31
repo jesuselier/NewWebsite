@@ -342,6 +342,12 @@ for (const entry of readdirSync(out, { recursive: true })) {
 // "Year End Sale" are allowed, since the sale is real; a "locked in" price and a "Coming soon" checkout still fail.
 const EARLY_BIRD_URL = "https://whop.com/swarmai/earlybirdvip/";
 const SWARM_MONTHLY_URL = "https://whop.com/swarmai/swarm-monthly/";
+// Swarm Monthly's page on Whop had no price and no button (Dec 30 and 31, 2026), so from END the page's fallback link stays
+// on the early bird's until it does (Jesus, Dec 31: "Yes do that"). Then turn this and MONTHLY_OPEN in lib/hub/joinWhop.ts
+// true, and M in index.html's head script back to SWARM_MONTHLY_URL. The embedded checkout sells Swarm Monthly from END
+// either way: its plan takes buyers (looked at on Whop's own checkout on Dec 31).
+const MONTHLY_OPEN = false;
+const ENDED_URL = MONTHLY_OPEN ? SWARM_MONTHLY_URL : EARLY_BIRD_URL;
 const PRICES = ["$49.99", "$99", "$850"];
 // The page joins words with &nbsp; to control wraps, so a space here may also be written as an entity, and a hyphen
 // ("locked-in", "coming-soon") counts as a space.
@@ -453,8 +459,8 @@ const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
     }
     if (/\bonComplete\b/.test(code)) problems.push(`${name}: sets onComplete on Whop's checkout; Whop records the sale itself`);
   }
-  if (home.split(SWARM_MONTHLY_URL).length !== 2) {
-    problems.push(`index.html: ${SWARM_MONTHLY_URL} must appear exactly once, in the clock script (the ENDED link)`);
+  if (home.split(SWARM_MONTHLY_URL).length !== (MONTHLY_OPEN ? 2 : 1)) {
+    problems.push(`index.html: ${SWARM_MONTHLY_URL} must appear ${MONTHLY_OPEN ? "exactly once, in the clock script (the ENDED link)" : "nowhere while MONTHLY_OPEN is false"}`);
   }
   if (/keychain\.club/i.test(home)) problems.push("index.html: still mentions keychain.club (the buttons go to Whop now)");
   if (existsSync(`${out}img/swarm-og-black-friday-1200x630.png`)) problems.push("img/swarm-og-black-friday-1200x630.png is still published");
@@ -494,11 +500,11 @@ const TIMER_CAP = 2147483647;
       if (found[k] !== iso) problems.push(`index.html: the sale clock's ${k} is ${found[k] || "missing"}, expected ${iso}`);
     }
     // Run the clock on the page's own links: before END every link stays as it is; from END (to the millisecond) every
-    // link to the early bird goes to exactly SWARM_MONTHLY_URL, both when it is tapped before the page is parsed (the
+    // link to the early bird goes to exactly ENDED_URL, both when it is tapped before the page is parsed (the
     // buttons are on screen before DOMContentLoaded, which waits for the page's scripts) and once the page is parsed, and
     // nothing else changes.
-    if (![`'${SWARM_MONTHLY_URL}'`, `"${SWARM_MONTHLY_URL}"`].some((q) => first[1].includes(q))) {
-      problems.push(`index.html: the sale clock must send the ENDED links to exactly ${SWARM_MONTHLY_URL}`);
+    if (![`M='${ENDED_URL}'`, `M="${ENDED_URL}"`].some((q) => first[1].includes(q))) {
+      problems.push(`index.html: the sale clock must send the ENDED links to exactly ${ENDED_URL}`);
     }
     const staticHrefs = [...home.matchAll(/<a\b[^>]*\bhref="([^"]*)"/g)].map(([, href]) => href);
     // Loads the page in node:vm with its clock at `iso`; the clock can then be moved and the page's events fired. As in
@@ -561,7 +567,7 @@ const TIMER_CAP = 2147483647;
       c.overCap = () => c.asked.filter((ms) => !(ms >= 0 && ms <= TIMER_CAP));
       return c;
     };
-    const endedHrefs = staticHrefs.map((href) => (href === EARLY_BIRD_URL ? SWARM_MONTHLY_URL : href));
+    const endedHrefs = staticHrefs.map((href) => (href === EARLY_BIRD_URL ? ENDED_URL : href));
     const wrongLinks = (list, hrefs) => [...new Set(list.map((href, i) => href !== hrefs[i] && `a link to ${staticHrefs[i]} reads ${href}, expected ${hrefs[i]}`).filter(Boolean))].join("; ");
     const at = (ms) => new Date(ms).toISOString();
     const [open, launch, end] = ["OPEN", "LAUNCH", "END"].map((k) => Date.parse(EARLY_BIRD[k]));
@@ -872,9 +878,9 @@ const bar = "!".repeat(96);
 if (Date.now() >= Date.parse(EARLY_BIRD.END)) {
   console.warn(
     `\n${bar}\n  THE YEAR END SALE HAS ENDED (${EARLY_BIRD.END}). The page shows $99/mo and its script sends the Whop links to\n` +
-      `  ${SWARM_MONTHLY_URL} and its embedded checkout to Swarm Monthly (${CHECKOUT_PLANS.ended}). But readers without\n` +
+      `  ${ENDED_URL} and its embedded checkout to Swarm Monthly (${CHECKOUT_PLANS.ended}). But readers without\n` +
       `  JavaScript still see the sale words and the checkout's fallback to ${EARLY_BIRD_URL}. So at the next edit,\n` +
-      `  hardcode ${SWARM_MONTHLY_URL} in the static HTML (and in this script's link guard) and retire the\n` +
+      `  hardcode ${ENDED_URL} in the static HTML (and in this script's link guard) and retire the\n` +
       `  WAITLIST, OPEN and SALE spans (keep the ENDED FAQ line and the Terms: members who joined by Dec 31 keep\n` +
       `  $49.99/mo). Check on Whop that Swarm Monthly is visible and sells (the checkout's fallback link needs it; don't\n` +
       `  rely on the embed showing a hidden plan),\n` +

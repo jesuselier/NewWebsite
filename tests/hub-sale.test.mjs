@@ -10,6 +10,9 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 // The pitch page's Whop links (the checkout's "Pay on Whop" fallback) and the plans its embedded checkout sells.
 const EARLY_BIRD_URL = "https://whop.com/swarmai/earlybirdvip/";
 const MONTHLY_URL = "https://whop.com/swarmai/swarm-monthly/";
+// where a Join leads once the sale is over: not to Swarm Monthly's page before that has a button (Dec 31, 2026)
+const { MONTHLY_OPEN, WHOP_PAGE } = await import("../lib/hub/joinWhop.ts");
+const AFTER_URL = MONTHLY_OPEN ? MONTHLY_URL : EARLY_BIRD_URL;
 const PLAN = { earlyBird: "plan_s0q2KX44Mir3X", monthly: "plan_BYjKfLju3VFs1" };
 
 // The Year End Sale's edges in Eastern Time (EST, UTC-5 all December): launch day starts Fri Dec 4, 12:00 AM ET, and the
@@ -118,7 +121,9 @@ test("every Join Swarm button goes straight to Whop, through one address of ours
   for (const env of ["production", "preview", undefined]) assert.equal(hubLinks(env).join, "/swarm/api/join", String(env));
   const { joinAt, joinKeep } = await import("../lib/hub/joinWhop.ts");
   assert.equal(joinAt(SALE_END_MS - 1, ""), EARLY_BIRD_URL);
-  assert.equal(joinAt(SALE_END_MS, ""), MONTHLY_URL);
+  assert.equal(joinAt(SALE_END_MS, ""), AFTER_URL);
+  assert.equal(joinAt(SALE_END_MS + 30 * 86_400_000, "?a=marcus_w"), `${AFTER_URL}?a=marcus_w`);
+  assert.deepEqual(WHOP_PAGE, { sale: EARLY_BIRD_URL, regular: MONTHLY_URL });
   // whoever sent them comes along, and nothing else
   assert.equal(joinAt(0, "?a=marcus_w&utm_source=youtube&ref=x&next=https://evil.example"), `${EARLY_BIRD_URL}?a=marcus_w&utm_source=youtube`);
   for (const bad of ["?a=a b", "?a=%3Cb%3E", `?a=${"x".repeat(65)}`, "?utm_source=%3Cscript%3E", `?utm_source=${"y".repeat(201)}`, "?a="]) assert.equal(joinAt(0, bad), EARLY_BIRD_URL, bad);
@@ -163,6 +168,7 @@ test("the hub and the pitch switch at the same instant, with the same Whop plans
   };
   assert.equal(pick(/^const EARLY_BIRD_URL = "([^"]+)";$/m), EARLY_BIRD_URL);
   assert.equal(pick(/^const SWARM_MONTHLY_URL = "([^"]+)";$/m), MONTHLY_URL);
+  assert.equal(pick(/^const MONTHLY_OPEN = (true|false);$/m), String(MONTHLY_OPEN), "both Joins open Swarm Monthly's page together");
   assert.equal(pick(/^const EARLY_BIRD = \{[^}]*\bEND: "([^"]+)"/m), SALE_END_ISO);
   assert.equal(pick(/^const EARLY_BIRD = \{[^}]*\bLAUNCH: "([^"]+)"/m), ET.dec4);
   assert.equal(pick(/^const CHECKOUT_PLANS = \{ sale: "([^"]+)"/m), PLAN.earlyBird);
@@ -220,8 +226,8 @@ test("the pitch clock: open through Thu Dec 3, sale from launch day through Thu 
     // around setTimeout's cap from the end (Mon Dec 7, about 3:28 AM ET): no delay over 2147483647 ms
     ...[1, 10, 20, 21, 40].map((back) => [new Date(SALE_END_MS - 2147483647 + back).toISOString(), "sale", EARLY_BIRD_URL]),
     [ET.dec31Last, "sale", EARLY_BIRD_URL],
-    [ET.jan1, "ended", MONTHLY_URL],
-    ["2027-01-02T17:00:00Z", "ended", MONTHLY_URL],
+    [ET.jan1, "ended", AFTER_URL],
+    ["2027-01-02T17:00:00Z", "ended", AFTER_URL],
   ]) {
     const p = pitch(iso);
     assert.equal(p.state, state, `pitch at ${iso}`);
@@ -249,7 +255,7 @@ test("the pitch clock: open through Thu Dec 3, sale from launch day through Thu 
   b.set("2027-01-01T05:00:01Z");
   b.listeners.visibilitychange[0]();
   assert.equal(b.state, "ended");
-  assert.deepEqual(b.links(), [MONTHLY_URL, "#join"]);
+  assert.deepEqual(b.links(), [AFTER_URL, "#join"]);
 });
 
 const pitchPage = () => read("design-lab/landing/a-core-glow/index.html");
