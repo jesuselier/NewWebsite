@@ -6,8 +6,11 @@ import { KINDS, MAX_TILES, START, TABS, TILES, addTile, dropTile, isOne, lookAt,
 import { isFresh } from "@/lib/hub/signals";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
+import { useBack } from "../../_member/back";
 import Peek from "../../_member/Peek";
+import { leave, placeOf, toPlace } from "../../_member/place";
 import { useDesk } from "../../_member/useDesk";
+import { useSwipe } from "../../_member/useSwipe";
 import Window from "../../_member/Window";
 import Wallets from "../../portfolio/_components/Wallets";
 import { useNow } from "../../hub/_components/clock";
@@ -27,7 +30,7 @@ import { useNews } from "./news";
 import { useSignals } from "./signals";
 import TabTitle from "./TabTitle";
 import { useKeys } from "./keys";
-import { backToOld, keepLayout, keptNow, moveIn, putBack, useNarrow, useReady, useSaved } from "./store";
+import { OPEN_TILE, backToOld, keepLayout, keptNow, moveIn, putBack, useNarrow, useReady, useSaved } from "./store";
 import Safe from "./Safe";
 import { useSteady } from "./useSteady";
 import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
@@ -35,11 +38,17 @@ import { WalletStars } from "./WatchWallets";
 
 /** Scrolls to a tile that is off the screen, once it is there. */
 const show = (id: string) => requestAnimationFrame(() => document.querySelector(`.tm-tile[data-id="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
-/** On a phone a list was scrolled down: the next tile starts right under its tab. */
-const toTop = () => requestAnimationFrame(() => {
+/** On a phone a list was scrolled down: the next tile starts right under its tab, or where it was left a moment ago. */
+const toTile = (y: number, slow = false) => requestAnimationFrame(() => {
   const top = (document.querySelector(".tm-grid")?.getBoundingClientRect().top ?? 0) - (document.querySelector(".tm-tabs")?.getBoundingClientRect().bottom ?? 0);
-  if (top < 0) scrollBy({ top });
+  if (y > scrollY + top) toPlace(y);
+  else if (top < 0) scrollBy({ top, behavior: slow && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant" });
 });
+/** A tile's place is its own for each subnet it shows. */
+const spotOf = (t: TileState): string => `tile ${t.id} ${t.n ?? ""}`;
+const isId = (x: unknown): x is string => typeof x === "string";
+/** The phone's tabs, in the order they stand in: what can't be done yet comes last. */
+const inTabs = (tiles: readonly TileState[]): TileState[] => [...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap"));
 type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "wallets" } | { is: "hold"; by: boolean } | null;
 const OF_TREND: readonly TileKind[] = ["board", "trending", "fresh", "feed", "alerts"];
 const WINDOWS = { add: "Add a tile", order: "Edit", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile" } as const;
@@ -62,7 +71,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const [undo, setUndo] = useState<{ was: Saved; words: string } | null>(null);
   /** The tile with the whole window (a computer), and the one that is open (a phone). */
   const [full, setFull] = useState<string | null>(null);
-  const [at, setAt] = useState<string | null>(null);
+  const [at, setAt] = useBack(OPEN_TILE, "", isId);
   const layout = saved.layout ?? START;
   const trend = useDesk<TrendPage>(layout.tiles.some((t) => OF_TREND.includes(t.kind)) ? "trending" : null);
   const news = useNews(layout.tiles.some((t) => t.kind === "news"));
@@ -108,22 +117,26 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
 
   const chart = layout.tiles.find((t) => t.kind === "chart" && !t.pin);
   const charted = view.rows.find((r) => r.n === chart?.n) ?? null;
-  // a phone opens on the chart, also when a tap on another page brought the member here
+  // a phone opens on the chart, also when a tap on another page brought the member here; else on the tile that was open last
   const tab = layout.tiles.find((t) => t.id === at) ?? chart ?? layout.tiles[0];
   /** Brings a tile up: its tab on a phone, its place on a computer. */
-  const go = (id: string) => {
+  const go = (id: string, fresh = false) => {
     if (!narrow) {
       if (big && big !== id) setFull(null);
       return show(id);
     }
-    setAt(id);
-    toTop();
+    const next = layout.tiles.find((t) => t.id === id);
+    // the open one's own tab: up to its top. A subnet that was just picked, and a tile that was just added, start there too
+    if (id === tab.id && !fresh) return toTile(0, true);
+    leave(spotOf(tab));
+    setAt(() => id);
+    toTile(next && !fresh ? placeOf(spotOf(next)) : 0);
   };
   const add = (kind: TileKind) => {
     const next = addTile(layout, kind);
     change(next);
     close();
-    go(next.tiles[next.tiles.length - 1].id);
+    go(next.tiles[next.tiles.length - 1].id, true);
   };
   /** The start again, or the layout from before it. */
   const turn = (words: string, to: () => void) => {
@@ -143,7 +156,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const focus = useSteady((n: number) => {
     if (!lead) return setLook({ n });
     change(lookAt(layout, n));
-    go((chart ?? lead).id);
+    go((chart ?? lead).id, true);
   });
   const pick = useSteady((id: string, n: number) => change(layout.tiles.find((t) => t.id === id)?.pin ? setTile(layout, id, { n }) : lookAt(layout, n)));
   const edit = useCallback((id: string) => setOpen({ is: "edit", id }), []);
@@ -196,6 +209,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     told: layout.tiles.some((t) => t.kind === "feed"),
     posted: layout.tiles.some((t) => t.kind === "signals"),
   };
+  const zone = useSwipe<HTMLDivElement>(inTabs(layout.tiles).map((t) => t.id), tab?.id ?? "", go, narrow && layout.tiles.length > 0);
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;
   const packed = layout.tiles.length >= MAX_TILES;
   /** Two of a kind are told apart by their subnets. */
@@ -207,7 +221,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
       {layout.tiles.length ? <Tabs tiles={layout.tiles} on={tab.id} word={word} unit={view.taoUsd === null ? null : unit} lit={signals.data?.signals[0]?.at ?? 0} onPick={go} /> : null}
 
       {layout.tiles.length ? (
-        <Grid
+        <div ref={zone}><Grid
           layout={narrow ? { v: 1, tiles: [tab] } : layout}
           narrow={narrow}
           big={big}
@@ -223,7 +237,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
             </>
           )}
           body={(t) => <Safe key={`${t.id}${t.n ?? ""}`}>{narrow ? <TileBody t={t} desk={desk} /> : <Soon><TileBody t={t} desk={desk} /></Soon>}</Safe>}
-        />
+        /></div>
       ) : (
         <div className="tm-empty">
           <h2>Pick your first tile</h2>
@@ -278,7 +292,7 @@ function Tabs({ tiles, on, word, unit, lit, onPick }: { tiles: readonly TileStat
   return (
     <div className="tm-tabs">
       <div ref={row} role="group" aria-label="Tiles">
-        {[...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap")).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}{t.kind === "signals" && t.id !== on && lit > seen ? <Lit at={lit} /> : null}</button>)}
+        {inTabs(tiles).map((t) => <button key={t.id} type="button" aria-pressed={t.id === on} onClick={() => onPick(t.id)}>{word(t)}{t.kind === "signals" && t.id !== on && lit > seen ? <Lit at={lit} /> : null}</button>)}
       </div>
       {unit ? <button type="button" className="tm-unit" onClick={() => setUnit(unit === "usd" ? "tao" : "usd")}><span className="sr-only">Prices in </span>{unit === "usd" ? "$" : "TAO"}</button> : null}
     </div>

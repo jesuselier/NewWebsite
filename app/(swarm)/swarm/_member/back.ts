@@ -8,6 +8,17 @@ const listen = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
+/** As at the start again, said by another page than the one that shows it. */
+export function dropBack(key: string): void {
+  kept.delete(key);
+  try {
+    sessionStorage.removeItem(`swarm-back-${key}`);
+  } catch {
+    // storage is off: nothing was kept
+  }
+  for (const l of listeners) l();
+}
+export const isYesNo = (x: unknown): x is boolean => typeof x === "boolean";
 
 /**
  * How a list was set when a subnet on it was opened, for the way back to it (Dec 30, 2026: "Down most", a subnet, and back,

@@ -25,6 +25,8 @@ function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick
   const start = Math.max(from ?? now, now - DAY);
   const { bought, sold } = tapeFlow(trades, start);
   const all = bought + sold;
+  // each trade's size next to the biggest one shown: its root, so a small one is seen beside it
+  const most = Math.max(...shown.map((t) => t.tao));
   return (
     <div className="wh-tape wh-own">
       {all > 0 ? (
@@ -41,6 +43,7 @@ function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick
                 <span className="wh-t">{since((still ?? now) - t.ts)}</span>
                 <b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b>
                 <strong>{amount(t.tao)}</strong>
+                <s aria-hidden="true" data-buy={t.buy || undefined} style={{ width: `${(Math.sqrt(t.tao / most) * 100).toFixed(1)}%` }} />
                 <i>{name(t.w)}</i>
               </button>
             </li>

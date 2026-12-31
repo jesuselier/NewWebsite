@@ -4,6 +4,7 @@ import { memo, useState, type ReactNode } from "react";
 import { bytesOf } from "@/lib/hub/myWallet";
 import { isWallet } from "@/lib/hub/walletLook";
 import { KIND_TAG, SPANS, calledAs, flowOf, totalOf, type SpanKey, type Whale, type WhaleView } from "@/lib/hub/whales";
+import { isYesNo, useBack } from "../../_member/back";
 import { useLabels } from "../../_member/labels";
 import Logo from "../../subnets/_components/Logo";
 import Pick from "../../subnets/_components/Pick";
@@ -24,7 +25,7 @@ type ListProps = { view: WhaleView; span: SpanKey; rows?: number; /** Whale watc
 function WhaleList({ view, span, rows = 20, by, find = "", on, onWhale }: ListProps) {
   const { price, amount } = usePrices(view);
   const [mine, setSort] = useState<Sort>("worth");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useBack(by ? "whales-all" : "whales-tile-all", false, isYesNo);
   const labels = useLabels();
   const sort = by ?? mine;
   /** Among the biggest: what a search for one says. Else its place in the order that was chosen. */
@@ -58,7 +59,7 @@ function WhaleList({ view, span, rows = 20, by, find = "", on, onWhale }: ListPr
       ) : (
         <p className="wh-none">{q ? "No wallet matches." : sort === "added" ? "Nobody added in this time." : "Nobody sold in this time."}</p>
       )}
-      {sort !== "mine" && list.length > shown.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(true)}>Show all {list.length}</button> : null}
+      {sort !== "mine" && list.length > shown.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(() => true)}>Show all {list.length}</button> : null}
     </div>
   );
 }

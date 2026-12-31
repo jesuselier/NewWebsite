@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { memo, useMemo, useState } from "react";
-import { orders, since, type Act } from "@/lib/hub/activity";
+import { inRuns, orders, since, type Act } from "@/lib/hub/activity";
 import { accountUrl, faceUrl, partsOf, postUrl, type NewsView, type Talk } from "@/lib/hub/news";
 import { rawOfAddress } from "@/lib/hub/tape";
 import { changeOf, noChange, type TermRow, type TermView } from "@/lib/hub/terminal";
@@ -125,7 +125,7 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
     const heard = new Set(tape.trades.map((t) => t.id));
     const all = [...tape.trades, ...(big ?? []).map(([net, ...t]) => tradeOf(t, net)).filter((t) => !heard.has(t.id))].sort((a, b) => b.ts - a.ts);
     const min = BIG_USD / (usd ?? 200);
-    return orders(all).filter((o) => o.tao >= min || (o.tao >= BIG_TAO && known.has(o.w)));
+    return inRuns(orders(all).filter((o) => o.tao >= min || (o.tao >= BIG_TAO && known.has(o.w))));
   }, [tape.trades, big, usd, known]);
   if (stars && !starred?.length) return <div className="tm-none-yet"><Icon of="star" size={32} /><p>Star a subnet to see its news here</p><button type="button" className="btn-out sg-all" onClick={onStars}>Add subnets</button></div>;
 

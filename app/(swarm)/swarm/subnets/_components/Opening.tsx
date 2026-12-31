@@ -1,9 +1,10 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { startTransition, useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { monogram } from "@/lib/hub/bittensorScreener";
+import { forget, leave, placeOf, toPlace } from "../../_member/place";
 import "./opening.css";
 
 /** What a tap that is not on a link says before it leaves (CandleField.tsx): the address it goes to, and the subnet's name. */
@@ -40,13 +41,15 @@ type Net = { n: string; name: string; logo: string | null; /** The list of all o
  * Between a member's own pages nothing is loaded anew (Dec 31, 2026: "more clicky on mobile"): on a phone every tab was a
  * whole page, its code read and run once more, a second each time on a slower one; an iPhone does not ask for it any
  * sooner (TABS_SOONER is Chrome's). What such a page needs is asked for as the finger lands. The open tab, tapped again,
- * goes to the top, as in a phone's apps; at the top already, it asks for newer numbers.
+ * goes to the top, as in a phone's apps; at the top already, it asks for newer numbers. A tab opens where its page was left
+ * a moment ago (place.ts); any other link opens at the top.
  */
 export default function Opening() {
   const router = useRouter();
   const path = usePathname();
   const box = useRef<HTMLDivElement>(null);
   const landed = useRef(() => {});
+  const going = useRef("");
   const [net, setNet] = useState<Net | null>(null);
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -76,6 +79,8 @@ export default function Opening() {
       timer = setTimeout(close, LONGEST_MS);
     };
     const tap = (e: MouseEvent) => {
+      // whatever was tapped may lead away from here (the Terminal's Analytics stands at a hash, and opens on Trade again)
+      (location.hash ? forget : leave)(location.pathname);
       const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
       // a new tab, or a tap the page answers itself
       if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self")) return;
@@ -90,7 +95,8 @@ export default function Opening() {
       const go = to.origin === location.origin && !here && inside(location.pathname, to);
       if (go) {
         e.preventDefault();
-        startTransition(() => router.push(to.pathname));
+        going.current = nav ? to.pathname : "";
+        startTransition(() => router.push(to.pathname, { scroll: !nav }));
       }
       if (!nav || to.origin !== location.origin || here) return go ? undefined : open(a.href, a.dataset.net);
       close();
@@ -129,6 +135,11 @@ export default function Opening() {
   }, [router]);
   // the page that was tapped is here
   useEffect(() => landed.current(), [path]);
+  useLayoutEffect(() => {
+    if (going.current !== path) return;
+    going.current = "";
+    toPlace(placeOf(path));
+  }, [path]);
   useEffect(() => {
     if (!HTMLScriptElement.supports?.("speculationrules")) return;
     const add = (textContent: string) => {

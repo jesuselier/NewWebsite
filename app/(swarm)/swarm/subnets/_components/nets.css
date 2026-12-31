@@ -111,8 +111,9 @@
   .nb-top, .nb .nb-r > :is(.wh-star, .nb-c[data-k]:not([data-k="wk"])), .sn .nb-id .nt-u, .nb-ud { display: none; }
   .nb[data-view="prices"] .nb-c[data-k="wk"] { display: block; }
   .nb .tm-title > .sn-pick.wide { flex: 1; margin: 0; } .nb .tm-title > .sn-pick.wide button { flex: 1 1 0; }
-  .nb-tools { display: block; } .nb-tools .gl-chips { margin-right: calc(-1 * var(--pad)); padding-right: var(--pad); }
-  .nb-sort { margin-top: 12px; } .nb-sort label { display: block; min-width: 0; } .nb-flip { display: grid; place-items: center; width: 44px; padding: 0; }
+  /* the filters stay under the bar while the list goes by */
+  .nb-tools { display: contents; } .nb-tools .gl-chips { position: sticky; top: var(--ga-h); z-index: 4; margin: 8px calc(-1 * var(--pad)) 0; padding-right: var(--pad); background: var(--swarm-ground); }
+  .nb-sort { margin-top: 8px; } .nb-sort label { display: block; min-width: 0; } .nb-flip { display: grid; place-items: center; width: 44px; padding: 0; }
   .nb-sort select { width: 100%; padding: 0 16px; font-size: 17px; } .nb-cmp { margin-left: auto; }
   .nb-flip::before { content: "\2193"; } .nb-flip[data-flip]::before { content: "\2191"; } .nb-flip:disabled { opacity: .4; }
   .nb-list { margin-top: 8px; }

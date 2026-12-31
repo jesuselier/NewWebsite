@@ -195,7 +195,8 @@ test("between a member's own pages nothing is loaded anew (Jesus, Dec 31, 2026: 
   for (const p of ["/subnets/64-chutes", "/subnets/scores", "/burns", "/gamma", "/venice", "/tierlist", "/bittensor", "/", "/welcome", "/swarm/api/member/out"]) assert.ok(!mine.test(p), p);
   // members only, and never a link to a place on a page
   assert.match(src, /dataset\.in !== undefined && \(MINE\.test\(from\) \|\| PAGE\.test\(from\)\) && MINE\.test\(to\.pathname\) && !to\.hash/);
-  assert.match(src, /startTransition\(\(\) => router\.push\(to\.pathname\)\)/);
+  // a tab opens where its page was left, any other link at the top
+  assert.match(src, /startTransition\(\(\) => router\.push\(to\.pathname, \{ scroll: !nav \}\)\)/);
   // asked for as the finger lands; a visitor's tabs keep the browser's own way
   assert.match(src, /addEventListener\("pointerover", near\)/);
   assert.match(src, /const tabs = document\.documentElement\.dataset\.in === undefined;/);
@@ -207,6 +208,55 @@ test("between a member's own pages nothing is loaded anew (Jesus, Dec 31, 2026: 
   assert.ok(desk.includes(`<DeskStart js={${js}} />`), "the same script");
   const start = read(`${W}terminal/_components/DeskStart.tsx`);
   assert.match(start, /useLayoutEffect\(\(\) => \{\n\s*if \(document\.documentElement\.dataset\.panel\) return;/);
+});
+
+test("a tab opens where it was left, for ten minutes", async () => {
+  const seen = [];
+  const doc = { tall: 5000 };
+  const heard = new Map();
+  Object.assign(globalThis, {
+    scrollY: 0,
+    scrollTo: ({ top, behavior }) => { seen.push(behavior); globalThis.scrollY = Math.min(top, doc.tall); },
+    document: { body: {} },
+    addEventListener: (k, f) => heard.set(k, f),
+    removeEventListener: (k) => heard.delete(k),
+    ResizeObserver: class { constructor(f) { doc.grew = f; } observe() {} disconnect() { doc.grew = null; } },
+  });
+  const { leave, forget, placeOf, toPlace } = await import(`../${W}_member/place.ts`);
+  scrollY = 1200; leave("/subnets"); scrollY = 40; leave("tile a 47");
+  assert.deepEqual([placeOf("/subnets"), placeOf("tile a 47"), placeOf("/whales")], [1200, 40, 0]);
+  forget("tile a 47"); assert.equal(placeOf("tile a 47"), 0);
+  const now = Date.now; Date.now = () => now() + 600_001;
+  assert.equal(placeOf("/subnets"), 0, "what is new is at the top"); Date.now = now;
+  // a list that is still being drawn: as far as it goes, then on as it grows
+  doc.tall = 300; toPlace(1200); assert.equal(scrollY, 300);
+  doc.tall = 2000; doc.grew(); assert.equal(scrollY, 1200); assert.equal(doc.grew, null);
+  // whoever scrolls meanwhile is not pulled back
+  doc.tall = 300; toPlace(1200); heard.get("pointerdown")(); assert.equal(doc.grew, null); assert.equal(heard.size, 0);
+  assert.ok(seen.every((b) => b === "instant"));
+  const src = read(`${W}subnets/_components/Opening.tsx`);
+  assert.match(src, /\(location\.hash \? forget : leave\)\(location\.pathname\);/);
+  assert.match(src, /if \(going\.current !== path\) return;\n\s*going\.current = "";\n\s*toPlace\(placeOf\(path\)\);/);
+  // a subnet tapped on another page opens the chart, not the tile that was open last
+  assert.match(read(`${W}terminal/_components/store.ts`), /dropBack\(OPEN_TILE\);\s*return true;/);
+});
+
+test("a sideways swipe goes to the next tab, and leaves alone what moves sideways itself", () => {
+  const src = read(`${W}_member/useSwipe.ts`);
+  // the phone's own swipe back, charts, wide rows and fields
+  assert.match(src, /e\.clientX < EDGE \|\| e\.clientX > innerWidth - EDGE \|\| taken\(e\.target, el\)/);
+  assert.match(src, /css\.touchAction !== "auto" && css\.touchAction !== "manipulation"/);
+  assert.match(src, /e\.pointerType !== "touch"/);
+  assert.match(src, /prefers-reduced-motion: reduce/);
+  // what slides out at the side must not make the page wider: a phone would zoom out
+  assert.match(read("app/(swarm)/swarm.css"), /html \{ overflow-x: clip;/);
+  // every page with a row of tabs over one list has it
+  for (const f of ["terminal/_components/Terminal.tsx", "trending/_components/TrendBoard.tsx", "whales/_components/WhaleWatch.tsx", "subnets/_components/NetTable.tsx"]) assert.match(read(W + f), /useSwipe<HTML\w+>\(/, f);
+  // on a phone the subnets' filters stay under the bar, and another list starts at its top
+  assert.match(read(`${W}subnets/_components/nets.css`), /\.nb-tools \{ display: contents; \} \.nb-tools \.gl-chips \{ position: sticky; top: var\(--ga-h\);/);
+  // and every chart says itself which way it is dragged
+  const all = readdirSync(new URL(`../${W}`, import.meta.url), { recursive: true }).filter((f) => f.endsWith(".css")).map((f) => read(W + f)).join("\n");
+  for (const c of ["cc-plot", "pf-plot"]) assert.match(all, new RegExp(`\\.${c}[^{}]*\\{[^}]*touch-action: (?:pan-y|none)`), c);
 });
 
 test("the open tab, tapped again, goes to the top", () => {

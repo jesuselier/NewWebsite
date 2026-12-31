@@ -74,7 +74,7 @@ export default function Swap({ row, sell, desk }: { row: TermRow | null; sell: b
       </div>
       <ul>{sizes.map((s) => <li key={s.say}><button type="button" aria-pressed={Math.abs(pay - s.x) <= s.x * 1e-4} aria-label={`${s.say} ${sell ? row.name : "TAO"}`} onClick={() => setText(sell && held ? amount(s.x) : String(s.x))}>{s.say}</button></li>)}</ul>
       {pool ? <dl className="tsw-facts"><div><dt>1 {row.name}</dt><dd>{num(pool.price, 4)} TAO</dd></div><div><dt>Fee</dt><dd>{num(pool.fee * 100, 2)}%</dd></div></dl> : null}
-      <p className={`tsw-go ${sell ? "dn" : "up"}`}><b>{sell ? "Sell" : "Buy"} {row.name}</b><span>Coming soon</span></p>
+      <p className={`tsw-go ${sell ? "dn" : "up"}`}><b>{sell ? "Sell" : "Buy"}<i> {row.name}</i></b><span>Coming soon</span></p>
     </div>
   );
 }
