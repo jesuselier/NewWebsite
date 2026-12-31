@@ -6,7 +6,7 @@ import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook, getTaoHours } from "./sources-candles";
 import { getCode } from "./sources-code";
-import { getPosts } from "./sources-posts";
+import { getPosts, getWriters } from "./sources-posts";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
@@ -37,6 +37,7 @@ import type { NetNews } from "./news";
 import { daysCode, repoOf, type CodeSeen } from "./codeFeed";
 import { flagsOf, linkRow, whaleSums } from "./glance";
 import { BITTENSOR_X, xHandle, xUrl } from "./subnetX";
+import { writersOf } from "./social";
 import { daysQuiet } from "./xPosts";
 import type { SubnetIdentity } from "./bittensorIdentity";
 import type { Side } from "@/app/(swarm)/swarm/subnets/_components/Compare";
@@ -134,7 +135,7 @@ const inflows = new Map<string, number>();
 
 /** What a score is made of, read once; a subnet's page scores its own row only, as all of them take half its time (Dec 30, 2026). */
 const scoring = cache(async (): Promise<{ rows: readonly SubnetRow[]; of: (r: SubnetRow) => Score | null; through: string }> => {
-  const [got, recent, raw, money, posts, code] = await Promise.all([read(), getSubnetRecent(), getScoreRaw(), getRevenue(), getPosts(), getCode()]);
+  const [got, recent, raw, money, posts, writers, code] = await Promise.all([read(), getSubnetRecent(), getScoreRaw(), getRevenue(), getPosts(), getWriters(), getCode()]);
   if (!got) return { rows: [], of: () => null, through: money.through };
   const line = got.rows.filter((r) => r.deregRank !== null).length;
   const flows = recent.ok ? recent.data.flows : null;
@@ -148,7 +149,7 @@ const scoring = cache(async (): Promise<{ rows: readonly SubnetRow[]; of: (r: Su
     const first = points[0];
     const from = opensOf(points, got.book.at)["90d"] ?? (first && got.book.at - first[0] >= YOUNG_DAYS * DAY ? first[1] : null);
     const change = from && r.priceTao && got.book.taoUsd !== null ? (r.priceTao * got.book.taoUsd) / from - 1 : null;
-    return scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), code: daysCode(code[repoIn(linksOf(r, got.ids[r.netuid])) ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
+    return scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), people: writersOf(writers[r.netuid], got.asOf, first?.[0] ?? null), code: daysCode(code[repoIn(linksOf(r, got.ids[r.netuid])) ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
   };
   return { rows: got.rows, of, through: money.through };
 });
@@ -231,7 +232,7 @@ export async function getSubnetTable(term: TermView, whales: WhaleView | null): 
         es: r.emissionShare === null ? null : Number(r.emissionShare.toPrecision(4)),
         em: r.emissionShare !== null && r.marketCapTao && size > 0 ? Number((r.emissionShare / (r.marketCapTao / size)).toPrecision(3)) : null,
         wh: sums ? (sums.get(x.n) ?? [0, 0, 0]) : null,
-        post: s?.quiet ?? null,
+        post: s?.social?.say ?? null,
         ...(seen ? { code: seen } : {}),
         fl: s ? flagsOf(s.parts.map((p, i) => ({ key: SCORE_PARTS[i].key, tone: p.tone })), r.thinPool) : [],
         cells: s ? s.parts.map(({ got, tone, w, x: v }) => ({ tone, w, x: v, level: levelOf(tone, got) })) : null,

@@ -61,6 +61,9 @@ test("a team that posts gets points on top, one silent for a month loses some (J
   const plain = of(null).score;
   assert.deepEqual([0, 13, 14, 29, 30, 59, 60, 200].map((d) => of(d).score - plain), [10, 10, 0, 0, -10, -10, -20, -20]);
   assert.deepEqual([0, 14, 30, 60].map((d) => part(of(d), "posts").w), [["+10"], ["0"], ["-10"], ["-20"]]);
+  // and people talking in its Discord channel, on top of either
+  assert.deepEqual([[1, 30], [1, 2], [47, 30]].map(([d, people]) => of(d, { people }).score - plain), [15, 10, -5]);
+  assert.deepEqual([SCORE_PARTS[at("posts")].max, part(of(1, { people: 30 }), "posts").w], [15, ["+15"]]);
   // never over 100 and never under 0
   const best = { money: { ...MONEY, year: 90_000_000, total: 90_000_000 }, raw: { ...RAW, perDay: 10, whale: 0, team: [577_331, 577_331, 0] }, change: 1, flow7d: 90_000 };
   assert.deepEqual([of(null, best).score, of(1, best).score], [100, 100]);

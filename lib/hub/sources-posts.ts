@@ -3,6 +3,7 @@ import { cache } from "react";
 import { cached } from "./cached";
 import { readFaces, type Faces, type NewsBook } from "./news";
 import { putReady, takeReady } from "./ready";
+import type { Writers } from "./social";
 import { storeOpen, storeRun } from "./store";
 import { dueOf, facesDue, newerPosts, readPosts, type PostBook } from "./xPosts";
 
@@ -87,3 +88,16 @@ const bookCached = cached(
 
 /** Every account's newest post, by its name in small letters; empty until the first reading. */
 export const getPosts = cache(async (): Promise<PostBook> => bookCached().catch(() => ({})));
+
+const writersCached = cached(
+  async (): Promise<Writers> => {
+    const [ready] = await takeReady(["writers"]);
+    if (!ready) throw new Error("writers: nothing counted yet");
+    return JSON.parse(ready.body) as Writers;
+  },
+  ["hub-writers-v1"],
+  { revalidate: 3600, tags: ["hub-posts"] },
+);
+
+/** How many people wrote in each subnet's Discord channel this week, as the news' clock counted them (sources-talk.ts); empty until then. */
+export const getWriters = cache(async (): Promise<Writers> => writersCached().catch(() => ({})));

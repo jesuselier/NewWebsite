@@ -12,7 +12,8 @@ import type { NameRow } from "./subnetNames.ts";
 import { signedPct } from "./format.ts";
 import { dollars, fallTone, fallWords, flowTone, lockedSoon, pct, removalOf, sale, teamTone, type Tone, type Words } from "./subnetFacts.ts";
 import { poolOf, type PoolInput } from "./tradeCost.ts";
-import { ACTIVE_POINTS, GONE_FROM, GONE_POINTS, pointWords, postPoints, postShare, postTone, QUIET_FROM, SILENT_FROM, SILENT_POINTS } from "./xPosts.ts";
+import { SOCIAL_MOST, SOCIAL_RULE, socialOf, type Social } from "./social.ts";
+import { GONE_POINTS } from "./xPosts.ts";
 
 /** What the chain says about one subnet's token (hub-bt-score-v6). */
 export type ScoreRaw = {
@@ -56,7 +57,7 @@ export const SCORE_PARTS: readonly { key: ScoreKey; label: string; max: number; 
   { key: "inflation", label: "Inflation a year", max: 15, rule: "New tokens made in a year, next to all that exist now. Full points at 10% or less, none at 100%." },
   { key: "team", label: "Team tokens locked", max: 12, rule: "How much of the team's tokens can't be sold. Ones that are unlocking now count half. A team too small to move the price gets part of the points." },
   { key: "holders", label: "If biggest whale sells", max: 12, rule: "How far the price would fall if the biggest whale sold everything. Only a wallet with nothing locked counts, and never the team's or one we know." },
-  { key: "posts", label: "Social score", max: ACTIVE_POINTS, off: GONE_POINTS, rule: `On top of the 100: ${ACTIVE_POINTS} points more when the team's own account posted on X in the past ${QUIET_FROM} days, ${-SILENT_POINTS} less after ${SILENT_FROM} days of silence, ${-GONE_POINTS} less after ${GONE_FROM}. Accounts we can't check don't count.` },
+  { key: "posts", label: "Social score", max: SOCIAL_MOST, off: GONE_POINTS, rule: `On top of the 100: ${SOCIAL_RULE} What we can't check doesn't count.` },
   { key: "code", label: "Code updates", max: CODE_POINTS, off: 0, rule: `On top of the 100: ${CODE_POINTS} points more when the team changed its public code in the past ${CODE_WEEK} days, ${CODE_SOME} more in the past ${CODE_MONTH}. An older date takes nothing off, as teams also work where nobody can see.` },
   { key: "flow", label: "Token inflows, 7 days", max: 2, rule: "What went into the token over the past week, minus what came out, next to its size." },
   { key: "pool", label: "Pool liquidity a year", max: 2, rule: "The TAO emissions put in its pool, minus what the pool tax burns, at today's pace. Full points when the pool gains." },
@@ -93,8 +94,8 @@ export type Score = {
   company: number | null;
   /** Its revenue began in the last month. */
   fresh: boolean;
-  /** Days since its team posted on X; null: not known. */
-  quiet: number | null;
+  /** Whether its team posts on X and people talk in its Discord channel; null: not known. */
+  social: Social | null;
   /** Days since its team changed its public code; null: not known. */
   code: number | null;
   /** Whether its pool gains or loses TAO: emissions against the pool tax. */
@@ -115,7 +116,7 @@ export function levelOf(tone: Tone | undefined, got: number | null): number | nu
 }
 
 type Row = PoolInput & { started: boolean; priceTao: number | null; marketCapTao: number | null; registeredAt: number; protectedDaysLeft: number | null; deregRank: number | null; thinPool: boolean };
-export type ScoreInput = { row: Row; raw: ScoreRaw | null; money: Revenue | null; /** Its price in dollars now, next to 90 days ago or to when it opened (-0.5: half gone); null: too new. */ change: number | null; flow7d: number | null; /** Days since its team posted on X (xPosts.ts) and changed its code (codeFeed.ts); null: not known. */ quiet: number | null; code: number | null; line: number; taoUsd: number | null };
+export type ScoreInput = { row: Row; raw: ScoreRaw | null; money: Revenue | null; /** Its price in dollars now, next to 90 days ago or to when it opened (-0.5: half gone); null: too new. */ change: number | null; flow7d: number | null; /** Days since its team posted on X (xPosts.ts) and changed its code (codeFeed.ts), and how many people wrote in its Discord channel this week; null: not known. */ quiet: number | null; people?: number | null; code: number | null; line: number; taoUsd: number | null };
 
 const clamp = (x: number): number => Math.max(0, Math.min(1, x));
 
@@ -141,7 +142,7 @@ export function paidOf(year: number, bought: number, used: number): { revenue: n
 }
 
 /** One subnet's score; null: it has not opened trading, or the chain or TAO's price did not answer. */
-export function scoreOf({ row: r, raw, money, change, flow7d, quiet, code, line, taoUsd }: ScoreInput): Score | null {
+export function scoreOf({ row: r, raw, money, change, flow7d, quiet, people = null, code, line, taoUsd }: ScoreInput): Score | null {
   if (!raw || raw.reg !== r.registeredAt || !r.started || !r.priceTao || !r.marketCapTao || taoUsd === null) return null;
   const pool = poolOf(r);
   if (!pool) return null;
@@ -159,13 +160,14 @@ export function scoreOf({ row: r, raw, money, change, flow7d, quiet, code, line,
   const fall = raw.whale === null ? null : sale(pool, raw.whale).fall;
   const out = removalOf(r.deregRank === null ? null : r.deregRank - 1, r.protectedDaysLeft, line);
   const liquidity = liquidityOf(r.poolTao, raw.emitted, raw.tax);
+  const social = socialOf(quiet, people);
   const by: Record<ScoreKey, ScorePart> = {
     revenue: { got: Math.sqrt(clamp(cover / 0.5)) * (fresh ? 0.5 : 1), tone: coverTone(cover), w: [revenue >= 1 ? dollars(revenue) : "None"], x: revenue },
     price: { got: change === null ? null : clamp(1 + change / 0.5), ...(change === null ? {} : { tone: priceTone(change) }), w: [change === null ? "Too new" : signedPct(change, 0)], x: change },
     inflation: { got: clamp((1 - inflation) / 0.9), tone: inflationTone(inflation), w: [inflationWords(inflation)], x: inflation },
     team: { got: Math.max(soon, 0.6 * (1 - clamp(teamFall / 0.3))), ...(held < 1 ? {} : { tone: teamTone(soon, teamFall) }), w: [held < 1 ? "None held" : pct(lock)], x: held < 1 ? null : lock },
     holders: { got: fall === null ? null : 1 - clamp(fall / 0.4), ...(fall === null ? {} : { tone: fallTone(fall) }), w: [fall === null ? "Not known" : fallWords(raw.whale!, fall)], x: fall },
-    posts: quiet === null ? { got: null, w: ["Not known"], x: null } : { got: postShare(quiet), tone: postTone(quiet), w: [pointWords(quiet)], x: quiet },
+    posts: social ? { got: social.share, tone: social.tone, w: [social.word], x: social.points } : { got: null, w: ["Not known"], x: null },
     code: code === null ? { got: null, w: ["Not known"], x: null } : { got: codePoints(code) / CODE_POINTS, ...(codePoints(code) ? { tone: "good" as const } : {}), w: [codeWords(code)], x: code },
     flow: { got: flow7d === null ? null : clamp(0.5 + flow7d / r.marketCapTao / 0.04), ...(flow7d === null ? {} : { tone: flowTone(flow7d, r.marketCapTao) }), w: flow7d === null ? ["Not known"] : [flow7d >= 0 ? "+" : "-", { tao: Math.abs(flow7d) }], x: flow7d },
     pool: liquidity ? { got: liquidity.taxed > 0 ? clamp(liquidity.emitted / liquidity.taxed) : 1, tone: poolTone(liquidity), w: [poolWords(liquidity.year)], x: liquidity.year } : { got: null, w: ["Not known"], x: null },
@@ -181,11 +183,11 @@ export function scoreOf({ row: r, raw, money, change, flow7d, quiet, code, line,
     got += g * p.max;
     of += p.max;
   });
-  const score = Math.round(Math.max(0, Math.min(100, (got / of) * 100 + (quiet === null ? 0 : postPoints(quiet)) + (code === null ? 0 : codePoints(code)))));
+  const score = Math.round(Math.max(0, Math.min(100, (got / of) * 100 + (social?.points ?? 0) + (code === null ? 0 : codePoints(code)))));
   const ugly = change === null || priceTone(change) === "risk";
   const danger = r.thinPool ? THIN : r.protectedDaysLeft === null && r.deregRank !== null && r.deregRank <= 5 ? "Could be removed" : null;
   const kept = !danger && score >= HOLD_FROM && ugly;
   const why = danger ?? (kept ? (change === null ? "Too new" : "Weak chart") : null);
   const verdict: Verdict = danger ? "high" : kept ? "mixed" : score >= HOLD_FROM ? "hold" : score >= MIXED_FROM ? "mixed" : "trade";
-  return { score, verdict, why, parts, inflation, cover, revenue, gamma, idle, company: mine?.company ?? null, fresh, quiet, code, liquidity };
+  return { score, verdict, why, parts, inflation, cover, revenue, gamma, idle, company: mine?.company ?? null, fresh, social, code, liquidity };
 }

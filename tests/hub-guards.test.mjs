@@ -222,7 +222,7 @@ const PURE = [
   "bags",
   "walletBook",
   // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
-  "glance", "codeFeed", "subnetX", "xPosts", "news", "teamTalk",
+  "glance", "codeFeed", "subnetX", "xPosts", "social", "news", "teamTalk",
   // the clarity round (Dec 29, 2026): what each subnet does in two words, its day next to its usual one, what a label means
   "subnetTags", "marketDay", "labelNotes",
   // the Terminal's charts back to the first day (Dec 29, 2026): the packed readings and the window over them

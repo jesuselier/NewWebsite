@@ -8,5 +8,5 @@ export const NOTES = {
   whales: "What wallets that moved $100,000 or more bought in the past week, minus what they sold.",
   emissions: "Emissions are the new TAO Bittensor pays out. 2x its size: it gets twice what its market cap alone would bring.",
   code: "When the team last changed its public code.",
-  posts: "Points for a team that posts on X. A month of silence is a red flag.",
+  posts: "Points for a team that posts on X and a busy Discord channel. A month of silence on X is a red flag.",
 } as const;

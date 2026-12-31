@@ -1,8 +1,10 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { SWARM_ORIGIN } from "../swarm";
+import { putReady, takeReady } from "./ready";
+import { BUSY_FROM, type Writers } from "./social";
 import { storeOpen, storeRun } from "./store";
-import { goneFrom, keepTalk, readBatch, readNets, readPage, type TeamPost } from "./teamTalk";
+import { goneFrom, keepTalk, readBatch, readNets, readPage, readWriters, type TeamPost } from "./teamTalk";
 
 // What the teams write on Bittensor's Discord (teamTalk.ts), from Ditto (Jesus, Dec 30, 2026: "ditto just sent me this to
 // add bittensor discord webhook to your site"). Two ways, both from server to server, so a member's browser never hears of it:
@@ -11,6 +13,9 @@ import { goneFrom, keepTalk, readBatch, readNets, readPage, type TeamPost } from
 //   looks after it (keepHook); each call is signed with a secret that only the two of them have.
 // - A few channels at a time are read as well (talkTick, by the news' clock): all of them at the start, one again when Ditto
 //   says it missed something, and each once a day, which is how a message that was deleted there goes here too.
+//
+// And once a day it is counted how many people wrote in each channel in the past week (countWriters), for the social score
+// (social.ts): the number is kept, and nobody's name, number or words.
 //
 // The key is DITTO_API_KEY, a server variable. Their package is not used: this is all of it that is needed.
 
@@ -28,6 +33,12 @@ const EACH_MS = 600_000;
 const AT_ONCE = 3;
 const ROUND = 12;
 const PAGE = 25;
+/** Channels counted in a round, at the least; more of them while there is little else to read. */
+const COUNT = 4;
+const FULL = 100;
+/** How far back a very busy channel is read: more pages would not change what is said of it. */
+const PAGES = 3;
+const COUNTS_KEEP_S = 10 * 86_400;
 const DAY = 86_400_000;
 const HOUR = 3600_000;
 const WAIT_MS = 10_000;
@@ -185,12 +196,44 @@ export async function talkTick(until: number): Promise<number> {
       await write(stay.filter((p) => had.get(p.id) !== JSON.stringify(p)), kept.filter((p) => !ids.has(p.id)).map((p) => p.id), marks);
       if (bad) throw bad;
     }
-    state = "on";
+    state = `on, ${await countWriters(nets, began, until, Math.max(COUNT, ROUND - due.length))} counted`;
   } catch (e) {
     state = e instanceof Refused ? e.code : "error";
     console.warn(`[hub] talk: ${(e as Error)?.message}`);
   }
   return fresh;
+}
+
+/** How many people wrote in each channel in the past week, one channel after the other and each once a day; how many are known now. */
+async function countWriters(nets: readonly number[], now: number, until: number, most: number): Promise<number> {
+  const [had] = await takeReady(["writers"]);
+  const book = (had ? JSON.parse(had.body) : {}) as Writers;
+  const seen = (n: number): number => (book[n]?.[1] ?? 0) * 1000;
+  const due = nets.filter((n) => now - seen(n) > DAY).sort((a, b) => seen(a) - seen(b)).slice(0, most);
+  const next: Writers = Object.fromEntries(nets.flatMap((n) => (book[n] ? [[n, book[n]]] : [])));
+  let bad: unknown = null;
+  let read = 0;
+  for (const n of due) {
+    if (Date.now() >= until) break;
+    try {
+      const who = new Set<string>();
+      let before: string | null = null;
+      for (let i = 0; i < PAGES && who.size < BUSY_FROM; i++) {
+        const page = readWriters(await ask(`/messages?netuid=${n}&limit=${FULL}${before ? `&before=${before}` : ""}`), now, FULL);
+        for (const id of page.ids) who.add(id);
+        if (!(before = page.before)) break;
+      }
+      next[n] = [who.size, Math.floor(now / 1000)];
+    } catch (e) {
+      // a channel they can't open is one to try again tomorrow; anything else stops the round
+      if (!(e instanceof Refused && (e.status === 403 || e.status === 404))) { bad = e; break; }
+      next[n] = [-1, Math.floor(now / 1000)];
+    }
+    read++;
+  }
+  if (read) await putReady([{ name: "writers", at: now, body: JSON.stringify(next) }], COUNTS_KEEP_S);
+  if (bad) throw bad;
+  return Object.values(next).filter(([people]) => people >= 0).length;
 }
 
 // ---------- what is kept

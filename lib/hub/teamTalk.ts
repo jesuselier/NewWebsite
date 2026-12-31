@@ -84,6 +84,20 @@ export function readPage(json: unknown, n: number, now: number): { ids: string[]
   return { ids: idsOf(all), posts: all.flatMap((m) => teamPostOf(m, n, ch, now) ?? []) };
 }
 
+/** Who wrote on a page of a channel in the past week, by their number on Discord, bots left out: to be counted, and not to be
+ * kept. `before`: its oldest message, when the page is full and the week goes on past it. */
+export function readWriters(json: unknown, now: number, full: number): { ids: string[]; before: string | null } {
+  const o = obj(json);
+  if (!o || (o.messages !== null && o.messages !== undefined && !Array.isArray(o.messages))) throw new BadData("ditto: not a page of messages");
+  const all = list(o.messages).flatMap((m) => {
+    const at = typeof m.id === "string" && ID.test(m.id) ? snowflakeTime(m.id) : null;
+    return at === null || at > now + 60_000 ? [] : [{ id: m.id as string, at, by: obj(m.author) }];
+  });
+  const ids = all.flatMap(({ at, by }) => (now - at < WEEK_MS && by && by.bot !== true && typeof by.id === "string" && ID.test(by.id) ? [by.id] : []));
+  const oldest = all.reduce<(typeof all)[number] | null>((a, b) => (a && a.at <= b.at ? a : b), null);
+  return { ids: [...new Set(ids)], before: oldest && all.length >= full * 0.9 && now - oldest.at < WEEK_MS ? oldest.id : null };
+}
+
 /** The subnets that have a channel there. */
 export function readNets(json: unknown): number[] {
   const o = obj(json);
