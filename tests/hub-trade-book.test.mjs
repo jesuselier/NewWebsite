@@ -87,3 +87,25 @@ test("the past day is for members, comes from our server alone, and is read by o
   assert.match(source, /const PART = 100;/);
   assert.doesNotMatch(read("app/(swarm)/swarm/whales/_components/netTrades.ts"), /https?:|wss?:/);
 });
+
+test("what the node refuses is asked for again, and only that, as long as there is time", async () => {
+  const { askTill } = await import("../lib/hub/tradeBook.ts");
+  const asked = [];
+  // gives three blocks a time, and the first time one of its two answers never comes
+  const node = (ns) => {
+    asked.push([...ns]);
+    const give = ns.slice(0, 3).map((n) => [n, `b${n}`]);
+    return asked.length === 1 ? [Promise.reject(new Error("TimeoutError")), Promise.resolve(give)] : [Promise.resolve(give), []];
+  };
+  const rests = [];
+  const got = await askTill(node, [9, 8, 7, 6, 5, 4, 3], [5, 10, 20], async (ms) => (rests.push(ms), true));
+  assert.deepEqual([...got.keys()], [9, 8, 7, 6, 5, 4, 3]);
+  assert.deepEqual(asked.map((a) => a.length), [7, 4, 1]);
+  assert.deepEqual(rests, [5, 10]);
+  // no time for a rest: what there is
+  asked.length = 0;
+  assert.equal((await askTill(node, [9, 8, 7, 6], [5], async () => false)).size, 3);
+  // nothing at all: why
+  await assert.rejects(askTill(() => [Promise.reject(new Error("HTTP 429"))], [1, 2], [0], async () => true), /HTTP 429/);
+  await assert.rejects(askTill(() => [[]], [1, 2], [0], async () => true), /no block was read/);
+});
