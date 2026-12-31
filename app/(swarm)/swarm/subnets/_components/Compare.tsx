@@ -115,9 +115,11 @@ export default function Compare({ base, a, b, moves, size, know, taoUsd }: { bas
 
 function Answer({ c, cell, part, won, signed, hot, say }: { c: "a" | "b"; cell: Cell | null; part: number | null; won: "a" | "b" | null; signed?: boolean; hot?: boolean; say: (w: Cell["w"]) => string }) {
   const dir = signed && cell?.x ? (cell.x > 0 ? "up" : "dn") : undefined;
+  const [words, day] = cell ? say(cell.w).split(/ (?=today$)/) : ["Not known"];
   return (
     <td data-c={c} data-won={won === null ? undefined : won === c ? "yes" : "no"} className={dir}>
-      <b data-hot={(hot && cell?.tone === "risk") || undefined}>{won === c ? <Ahead /> : null}{cell ? say(cell.w) : "Not known"}</b>
+      <b data-hot={(hot && cell?.tone === "risk") || undefined}>{won === c ? <Ahead /> : null}{words}</b>
+      {day ? <small>{day}</small> : null}
       {cell?.level !== undefined ? <Meter tone={cell.tone} level={cell.level} /> : part === null ? null : <i aria-hidden="true" style={{ width: `${Math.max(part * 100, 1.5)}%` }} />}
     </td>
   );

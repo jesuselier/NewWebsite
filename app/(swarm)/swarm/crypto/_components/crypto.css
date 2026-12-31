@@ -84,15 +84,9 @@
 @media (max-width: 1023px) {
   .cyp .cy-mood { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
-@media (max-width: 767px) {
-  .cyp .wh-card { padding: 24px 16px; }
-  .cyp .cy-mood { padding: 16px; } .cyp .cy-mood h2 { display: flex; align-items: baseline; justify-content: space-between; }
+/* a coin is two lines and its month where all of it doesn't fit in one */
+@media (max-width: 879px) {
   .cy-signs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
-  .cy-btc .cc-box { grid-template: "plot y" 300px "s ." 16px "x ." 32px / minmax(0, 1fr) 62px; }
-  .cy-btc .mt-key { justify-content: center; }
-  /* no box round the list: its rows are as wide as the phone */
-  .cyp .cy-coins { margin-top: 32px; padding: 0; border-radius: 0; background: none; }
-  .cy-head .sn-pick { width: 100%; } .cy-head .sn-pick button { flex: 1 1 auto; }
   .cy-cols { display: none; }
   .cy-coins ul { margin-top: 8px; }
   .cy-row { grid-template: "l w s p" auto "l w s c" auto "l m m m" auto / 40px minmax(0, 1fr) 72px 112px; gap: 0 12px; padding: 12px 8px; }
@@ -100,6 +94,15 @@
   .cy-row > .cy-logo { grid-area: l; align-self: start; } .cy-who { grid-area: w; } .cy-px { grid-area: p; } .cy-ch { grid-area: c; } .cy-sh { grid-area: s; }
   .cy-mo { grid-area: m; width: calc(100% - 136px); margin-top: 12px; } .cy-mom { gap: 8px; }
   .cy-so { grid-area: m; justify-self: end; flex-direction: row-reverse; margin-top: 12px; } .cy-so .pk-l { display: none; } .cy-so .pk-s { display: inline; }
+}
+@media (max-width: 767px) {
+  .cyp .wh-card { padding: 24px 16px; }
+  .cyp .cy-mood { padding: 16px; } .cyp .cy-mood h2 { display: flex; align-items: baseline; justify-content: space-between; }
+  .cy-btc .cc-box { grid-template: "plot y" 300px "s ." 16px "x ." 32px / minmax(0, 1fr) 62px; }
+  .cy-btc .mt-key { justify-content: center; }
+  /* no box round the list: its rows are as wide as the phone */
+  .cyp .cy-coins { margin-top: 32px; padding: 0; border-radius: 0; background: none; }
+  .cy-head .sn-pick { width: 100%; } .cy-head .sn-pick button { flex: 1 1 auto; }
   .cy-checks { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
 }
 @media (max-width: 399px) { .cy-signs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; } .cy-row { grid-template-columns: 40px minmax(0, 1fr) 48px 112px; } }

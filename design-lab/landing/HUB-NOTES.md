@@ -9602,3 +9602,24 @@ Jesus: "I'd like to increase scope for overnight work".
 - **The Terminal**: on a phone the chart's screen fits exactly; on a small laptop the Buy button stays under its two boxes; the
   chart's scale leaves out a price within 20 px of the one now, however tall the chart is (`--far` and `1cqh`); a subnet's
   trades say "Reading its trades" until its day is here, where a few live minutes were added up as if they were all.
+
+## Dec 31, 2026: both of them read again by somebody else
+
+Two readers went over the night's work, one through the pages at every width, one through the search for trades with a chain
+made up for it (random wallets, a miner's, an owner's, one that sends TAO every day, visits cut short).
+
+- **A miner's or an owner's wallet** was read for minutes: every payout changes the count of its shares and was followed to its
+  own block. In more than two such places the count says nothing any more (`cameAt`), and it's the readings of before.
+- **Tokens sent to a validator nobody counts** passed for rewards. "The same count" is only trusted when the validators of that
+  reading are among those counted (`Prints.all`).
+- **What came and was sold again between two far readings** shows in neither. A sale of more than the trades can have left says
+  so (`shortAt`), and the block before it is read. The live code had this one wrong as well.
+- **The node's 40 questions a second** are kept to, not only its 370 requests a minute (`spend`).
+- **The count of shares is for a few tokens**: past six at once, or 500 counts, everything is read instead (`EACH`, `COUNTED`).
+  A real wallet with 36 tokens took 76 s with it and 32 without.
+- **An answer to somebody never waits for the list the notes need** (sources-trades.ts, `LIST_MS`): on the Terminal that was up
+  to 25 s once an hour.
+- **On the pages**: a total ran under a button at 1,024 px; long names of subnets were cut on phones; the browser's Back then
+  Forward landed at the wrong place; the menu at the side went under the edge of a short window; the card that answers a tap
+  stands exactly where the page will; the coins of the Crypto page have two lines up to 879 px; a page's own CSS wins over
+  desk.css by one class more, for which file loads first depends on the page somebody came from.

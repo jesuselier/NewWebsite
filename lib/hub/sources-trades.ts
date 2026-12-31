@@ -1,4 +1,5 @@
 import "server-only";
+import { within } from "./cached";
 import { BT_ARCHIVE, createRpc, type Rpc } from "./sources";
 import { clerk, type Clerk, type Notes } from "./sources-deeds";
 import { codesNow, readBlocks } from "./sources-tape";
@@ -37,6 +38,8 @@ const PACE_MS = 3_500;
 const REST_MS = 5_000;
 /** In a long reading the chain's newest block is asked for this often. */
 const AGAIN_MS = 90_000;
+/** So long an answer to somebody waits for what the notes need. */
+const LIST_MS = 2_000;
 const KEEP_S = 3 * 86_400;
 const BLOCK_MS = 12_000;
 
@@ -101,8 +104,10 @@ async function grow(until: number, parts = Infinity): Promise<void> {
     let head = parseInt(header.number, 16) - SETTLE;
     let asked = Date.now();
     let state = parse<State>(was);
-    // the trades never wait for the notes, nor go without them for the lack of a list
-    const notes: Clerk | null = await clerk(codes).catch((e) => (console.warn(`[hub] deeds: ${(e as Error)?.message}`), null));
+    // the trades never wait for the notes, nor go without them for the lack of a list. Nor does whoever is looking at them:
+    // the list of who holds what can take half a minute, and the clock's next run writes down what this one leaves out
+    const taking = clerk(codes).catch((e) => (console.warn(`[hub] deeds: ${(e as Error)?.message}`), null));
+    const notes: Clerk | null = await (parts === Infinity ? taking : within(LIST_MS, taking, null));
     for (let i = 0; i < parts; i++) {
       // a part takes some four seconds
       if (until - Date.now() < 8_000) return;

@@ -75,15 +75,16 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const [went, setWent] = useState(false);
   const narrow = useNarrow();
   const face: Face = room === "trades" ? "trades" : "holds";
-  const { bar, zone, go } = useRooms(KEYS, room, (next) => { setRoom(() => next); if (next === "alerts") setWent(true); }, narrow);
+  const { bar, zone, go } = useRooms(KEYS, room, (next) => { setRoom(() => next); if (next === "alerts" || room === "alerts") setWent(true); }, narrow);
   const b = useBags(view, whales.codes);
   const { live, usd } = useNows(view);
   const byN = useMemo(() => new Map(view.rows.map((r) => [r.n, r])), [view]);
   const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, extra, money, signed } = b;
-  if (b.waiting) return <><Title name="Portfolio" />{b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />}</>;
+  const edit = <button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button>;
+  if (b.waiting) return <><Title name="Portfolio">{b.lost ? edit : null}</Title>{b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />}</>;
   const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
   const dayOf = (t: number) => (range === "1d" ? etClock(t) : etDay(t));
-  const does = <><Hide on={hide} /><button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button></>;
+  const does = <><Hide on={hide} />{edit}</>;
   const was = view.taoWas[0];
   const day = (n: number): ReactNode => {
     const r = byN.get(n);

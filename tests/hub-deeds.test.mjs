@@ -115,5 +115,8 @@ test("the notes are taken from the blocks the trades are read from, and the mont
   assert.match(src, /parts === Infinity && until - Date\.now\(\) > OLD_MS \? notes\?\.hole\(head, OLD\) : null/);
   // a failure of theirs costs the trades nothing
   assert.match(src, /await notes\?\.save\(from, to\)\.catch\(/);
-  assert.match(src, /await clerk\(codes\)\.catch\(/);
+  assert.match(src, /const taking = clerk\(codes\)\.catch\(/);
+  // nor does somebody who waits for the trades wait for the list the notes need: on the Terminal that was up to 25 s
+  assert.match(src, /parts === Infinity \? taking : within\(LIST_MS, taking, null\)/);
+  assert.ok(Number(/const LIST_MS = ([\d_]+);/.exec(src)[1].replace("_", "")) <= 2_000);
 });

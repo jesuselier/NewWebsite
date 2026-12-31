@@ -68,6 +68,7 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
   const narrow = useNarrow();
   const [picked, setPicked] = useState(() => biggest(view));
   const pane = useRef<HTMLElement>(null);
+  const list = useRef<HTMLElement>(null);
   const starred = useFollowed().length > 0;
   const unit = useUnit(view.taoUsd !== null);
   const on = narrow ? null : picked;
@@ -80,7 +81,12 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
   const onWallet = (w: string) => onLook({ w });
   const onNet = (n: number) => onLook({ n });
   const q = find.trim();
-  const turn = (next: Show) => { setFind(""); setShow(() => next); };
+  const turn = (next: Show) => {
+    setFind("");
+    setShow(() => next);
+    // on a wide screen the list has a scroll of its own
+    list.current?.lastElementChild?.scrollTo(0, 0);
+  };
   const zone = useSwipe<HTMLDivElement>(ORDER, show, (next) => { turn(next as Show); scrollTo({ top: 0, behavior: "instant" }); }, narrow);
   return (
     <>
@@ -92,7 +98,7 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
         </div>
       </Title>
       <div className="wh-two">
-        <section className="wh-card wh-left" aria-label="Wallets">
+        <section ref={list} className="wh-card wh-left" aria-label="Wallets">
           <Pick wide label="Which wallets" value={show} options={SHOWS} onPick={turn} />
           <label className="sg-find">
             <span className="sr-only">Find a wallet by name or address</span>

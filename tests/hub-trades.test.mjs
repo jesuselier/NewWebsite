@@ -44,7 +44,7 @@ function chain(acts, start = { x: 0, f: 0, h: {} }, rewards = 0) {
 function find(c, from, each = () => {}, k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]), known = null) {
   let rounds = 0;
   const had = new Map();
-  const prints = known && ((n) => had.get(n) ?? new Map());
+  const prints = known && Object.assign((n) => had.get(n) ?? new Map(), { all: () => known !== "kept" });
   for (; ; rounds++) {
     assert.ok(rounds < 400, "it comes to an end");
     const acts = W.nextActs(k, from).slice(0, 3);
@@ -191,6 +191,24 @@ test("tokens somebody sent are found to their block by the chain's own count of 
   const rich = chain([{ b: 650_000, tao: -20, h: { 64: 1000 } }], { x: 3, f: 50, h: {} }, 4e-6);
   assert.deepEqual(came(find(rich, 600_000, undefined, undefined, "counts").k).filter((f) => f[1] !== 64), []);
   assert.ok(rich.count().fulls <= 3 && rich.prints() < 20, `${rich.count().fulls} ${rich.prints()}`);
+});
+
+test("tokens that came and were sold again between two readings far apart: the sale says so", () => {
+  // nobody signed for them, and at the second reading they are gone: without this the purchase after it had the wrong amount
+  const c = chain([{ b: 210_000, tao: -59, h: { 3: 590 } }, { b: 240_000, tao: 59, h: { 3: -590 } }, { b: 380_000, x: 0, h: { 3: 630 } }, { b: 450_000, tao: 63, h: { 3: -630 } }, { b: 480_000, tao: -67, h: { 3: 670 } }, { b: 990_000, tao: -5, h: { 64: 50 } }], { x: 2, f: 300, h: {} });
+  // (they were with a validator that holds none of it now, so nobody counts them)
+  const { k } = find({ ...c, print: (b, n) => (n === 3 ? String(b >= 480_000) : c.print(b, n)) }, 100_000, undefined, undefined, "far");
+  const s = W.storyOf([k], px);
+  assert.deepEqual(s.deeds.filter((d) => d.n === 3).map((d) => [d.b, d.buy, Math.round(d.tokens)]), [[480_000, true, 670], [450_000, false, 630], [240_000, false, 590], [210_000, true, 590]]);
+  assert.ok(W.heldAt(k, 449_999).get(3) > 629 && c.count().fulls <= 8, `${c.count().fulls}`);
+});
+
+test("the count of what is held where a reading of before knew it says nothing of a validator nobody knows", () => {
+  // the tokens came to one that is not counted: its count stands still, and yet there is more of them
+  const c = chain([{ b: 803_217, x: 0, h: { 51: 300 } }], { x: 3, f: 50, h: { 51: 20 } });
+  const blind = { ...c, print: () => "1" };
+  const came = (k) => W.storyOf([k], px).flows.filter((f) => f.n === 51).length;
+  assert.equal(came(find(blind, 600_000, undefined, undefined, "kept").k), 1, "read again until it is found");
 });
 
 test("a wallet's shares: where the chain counts them, and how many they are", () => {

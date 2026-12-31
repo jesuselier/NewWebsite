@@ -1,8 +1,8 @@
 /* The members' Portfolio (joinswarm.ai/portfolio, Dec 28, 2026). The subnet pages' rulebook (subnets.css): its sizes,
    spaces, corners, three colors and grays. The rows of the alerts are the Terminal's (terminal.css). */
-.pfv main .btn-out { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--ctl-h); padding: 0 16px; border-color: transparent; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
-.pfv main .mw-sheet .btn-out { height: 44px; }
-@media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .pfv .tm-title .btn-out { padding: 0 12px; font-size: 13px; } }
+.dk.pfv main .btn-out { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: var(--ctl-h); padding: 0 16px; border-color: transparent; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; }
+.dk.pfv main .mw-sheet .btn-out { height: 44px; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .dk.pfv main .tm-title .btn-out { padding: 0 12px; font-size: 13px; } }
 .pf-eye { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--ctl); color: var(--swarm-text); cursor: pointer; }
 .pfv .pf-eye { width: var(--ctl-h); height: var(--ctl-h); }
 .pf-eye svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -31,16 +31,18 @@
 .pf-news .tm-feed li[data-new] .sn-logo img { border-radius: 50%; }
 .pf-news .wh-none { margin: 12px 0 0; }
 @media (min-width: 1024px) {
-  .pf-side > .pf-news { position: absolute; inset: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  .dk .pf-side > .pf-news { position: absolute; inset: 0; display: flex; flex-direction: column; padding-bottom: 0; }
   .pf-side .tm-feed { flex: 1; min-height: 0; margin: 4px -8px 0; padding: 0 8px 8px; overflow-y: auto; scrollbar-width: none; }
   /* the ranges beside the total they are about */
   .pf-worth > .sn-pick { position: absolute; top: 16px; right: 16px; }
 }
 @media (min-width: 1024px) and (max-width: 1279px) { .pf-two { grid-template-columns: minmax(0, 1fr) 304px; } }
+/* seven figures beside the ranges */
+@media (min-width: 1024px) and (max-width: 1099px) { .pfv .pf-worth .pf-total { font-size: 34px; } }
 
 /* ---------- a new member: the field, and beside it what it will look like ---------- */
 .hi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 32px; }
-.hi > .wh-card { padding: 24px; }
+.dk .hi > .wh-card { padding: 24px; }
 .dk .hi h2 { margin: 0; font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text); }
 .dk .hi .hi-add > h2 { font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
 .hi-add > p { max-width: 480px; margin: 12px 0 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
@@ -71,6 +73,8 @@
 @media (max-width: 1023px) {
   .pf-two, .hi { grid-template-columns: minmax(0, 1fr); }
   .pfv .pf .tm-title { display: none; }
+  /* a long total has the line to itself */
+  .pf-worth .pf-sum { flex-wrap: wrap; gap: 8px 12px; }
   .pf-worth .sn-pick { display: flex; margin-top: 16px; } .pf-worth .sn-pick button { flex: 1 1 0; padding: 0 8px; }
   .pf-worth .wh-nums { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .pfv .pf-hold { padding-top: 4px; } .pfv .pf-hold ul { margin: 0; } .pfv .pf-hold li:first-child { border-top: 0; }
@@ -81,7 +85,7 @@
   .pfv .pf-worth { margin: 0 -16px; padding: 0 16px; border-radius: 0; background: none; }
   .pfv .pf-worth .pf-total { font-size: 34px; }
   .pf-first { margin: 24px 0 48px; padding: 24px 16px; }
-  .hi { gap: 12px; margin: 16px 0 48px; } .hi > .wh-card { padding: 24px 16px; }
+  .hi { gap: 12px; margin: 16px 0 48px; } .dk .hi > .wh-card { padding: 24px 16px; }
   .hi-add li { padding: 12px; } .hi-or { flex-direction: column; } .hi-or > * { flex: none; }
   .hi-ex .pf-total { font-size: 34px; } .hi-ex .pf-plot, .hi-ex .pf-read { min-height: 200px; } .hi-ex li { grid-template-columns: 32px minmax(0, 1fr) 64px 72px; font-size: 15px; }
 }

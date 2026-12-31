@@ -132,12 +132,16 @@ const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const LANES = 14;
 const BURST = 250;
 const EACH_SECOND = 2;
+/** Of questions it is a little less than it takes: one that is refused was asked for nothing. */
+const CALLS = 900;
+const CALLS_EACH_SECOND = 38;
 let lanes = LANES;
-let purse = { left: BURST, t: 0 };
-const spend = (by: number): number => {
+let purse = { left: BURST, calls: CALLS, t: 0 };
+/** Takes one request with so many questions out of what may be asked; with none it only says what that is now. */
+const spend = (calls = 0): typeof purse => {
   const t = Date.now();
-  purse = { left: Math.min(BURST, purse.left + ((t - purse.t) / 1000) * EACH_SECOND) - by, t };
-  return purse.left;
+  const s = (t - purse.t) / 1000;
+  return (purse = { left: Math.min(BURST, purse.left + s * EACH_SECOND) - (calls && 1), calls: Math.min(CALLS, purse.calls + s * CALLS_EACH_SECOND) - calls, t });
 };
 /** It said no: nothing is asked for a moment, longer each time, and then fewer at once. Those that were under way are the same no. */
 let quiet = 0;
@@ -164,15 +168,15 @@ async function send(): Promise<void> {
   if (sending) return;
   sending = true;
   while (waiting.length) {
-    const left = spend(0);
-    const still = Math.max(quiet - Date.now(), ((1 - left) * 1000) / EACH_SECOND);
+    const { left, calls } = spend();
+    const still = Math.max(quiet - Date.now(), ((1 - left) * 1000) / EACH_SECOND, ((waiting[0].calls.length - calls) * 1000) / CALLS_EACH_SECOND);
     if (still > 0) {
       await wait(still);
       continue;
     }
     const some = [waiting.shift()!];
     for (let n = some[0].calls.length; left < SPARE && waiting.length && (n += waiting[0].calls.length) <= TOGETHER; ) some.push(waiting.shift()!);
-    spend(1);
+    spend(some.reduce((s, x) => s + x.calls.length, 0));
     void post(some);
   }
   sending = false;
@@ -205,7 +209,7 @@ async function post(some: readonly Asked[]): Promise<void> {
 async function ask(calls: readonly Call[], ms = 12_000, ahead: readonly number[] = []): Promise<unknown[]> {
   // the node reads what is in one request one after the other (some 0.06 s for an account, where nobody asked before), and
   // refuses more than 50: so while there are requests to spare, many questions go as several at the same time
-  const most = spend(0) > RICH ? FEW : TOGETHER;
+  const most = spend().left > RICH ? FEW : TOGETHER;
   if (calls.length > most) {
     const n = Math.ceil(calls.length / most);
     const parts = Array.from({ length: n }, (_, i) => calls.slice(Math.round((i * calls.length) / n), Math.round(((i + 1) * calls.length) / n)));
@@ -257,7 +261,10 @@ const AHEAD = 1_000;
 const moved = new WeakMap<Map<number, number>, number>();
 /** The wallets of which they could not be had: everything they held is read instead. */
 const uncounted = new Set<string>();
-const placed = (w: string, stakes: unknown): void => {
+/** The blocks at which everything a wallet held was read on this visit, and so with whom. */
+const seenAt = new Map<string, Set<number>>();
+const placed = (w: string, b: number, stakes: unknown): void => {
+  seenAt.set(w, (seenAt.get(w) ?? new Set()).add(b));
   const mine = shares.get(w) ?? new Map<number, Map<string, Map<number, number>>>();
   shares.set(w, mine);
   for (const [n, hotkey] of placesOf(stakes)) {
@@ -266,11 +273,11 @@ const placed = (w: string, stakes: unknown): void => {
     if (!all.has(hotkey)) all.set(hotkey, new Map());
   }
 };
-const printsOf = (w: string): Prints => (n) => {
+const printsOf = (w: string): Prints => Object.assign((n: number) => {
   const all = [...(shares.get(w)?.get(n)?.values() ?? [])];
   if (!all.length || uncounted.has(w)) return null;
   return new Map([...all[0].keys()].filter((b) => all.every((x) => x.has(b))).map((b) => [b, all.map((x) => x.get(b)).join()]));
-};
+}, { all: (b: number) => seenAt.get(w)?.has(b) ?? false, asked: [...(shares.get(w)?.values() ?? [])].reduce((s, all) => [...all.values()].reduce((x, had) => x + had.size, s), 0) });
 /** The shares of some tokens at some blocks. */
 async function readShares(w: string, at: readonly (readonly [b: number, ns: readonly number[]])[]): Promise<void> {
   const raw = bytesOf(w)!;
@@ -302,7 +309,7 @@ async function readFulls(w: string, blocks: readonly number[], known: (b: number
     const [st, t, acc] = got.slice(at, (at += is ? 1 : 3));
     if (st === undefined || (!is && (!t || acc === undefined))) return null;
     const then = is ?? { t: timeOf(t), x: signedOf(acc), f: freeTao(acc) };
-    placed(w, st);
+    placed(w, b, st);
     return short({ b, ...then, h: holdingsOf(then.f, stakesOf(st)) });
   }));
 }
@@ -310,7 +317,7 @@ async function readFulls(w: string, blocks: readonly number[], known: (b: number
 async function readNewest(w: string): Promise<Full> {
   const [a, t, acc, st, b] = await ask([["chain_getHeader", []], ["state_getStorage", [KEY.now]], ...walletAsks(bytesOf(w)!), ["chain_getHeader", []]], 20_000);
   if (numberOf(a) !== numberOf(b) || !t || acc === undefined || st === undefined) throw new Error("past: no answer");
-  placed(w, st);
+  placed(w, numberOf(a), st);
   return short({ b: numberOf(a), t: timeOf(t), x: signedOf(acc), f: freeTao(acc), h: holdingsOf(freeTao(acc), stakesOf(st)) });
 }
 /** What some blocks' own events say they did to each of the wallets. `moved`: what the first one's TAO did in them. */
@@ -475,6 +482,12 @@ const COUNTS = 24;
 /** What is being asked right now, and how often a question went unanswered. */
 const busy = new Map<string, Set<number>>();
 const tries = new Map<string, number>();
+/** Those that failed the last time; and whether one of them was let go in this reading. */
+const lost = new Set<string>();
+let gaveUp = false;
+/** Trades from before the range that nobody answered for are asked about again this often, while the page is open. */
+const ROUNDS = 5;
+let rounds = 0;
 type Job = { key: string; /** One of a kind at a time. */ lead?: boolean; run: () => Promise<void> };
 const put = (w: string, looks: readonly Look[], fulls: readonly Full[] = [], acts: readonly Act[] = []) => void reading.set(w, withRead(reading.get(w) ?? NO_BOOK, looks, fulls, acts));
 /** The next thing to read, the screen's range first; null: nothing is missing that is not being asked. `led`: somebody is after the newest trade already. */
@@ -484,7 +497,10 @@ function next(led: boolean): Job | null {
   const given = (key: string) => (tries.get(key) ?? 0) >= TRIES;
   const job = (kind: string, w: string, blocks: readonly number[], run: Job["run"], lead = false): Job | null => {
     const key = `${kind} ${w} ${blocks[0]}`;
-    if (given(key)) return null;
+    if (given(key)) {
+      if (lost.has(key)) gaveUp = true;
+      return null;
+    }
     const mine = busy.get(`${kind} ${w}`) ?? new Set();
     busy.set(`${kind} ${w}`, mine);
     for (const b of blocks) mine.add(b);
@@ -581,6 +597,8 @@ async function readAll(): Promise<void> {
   let missed = 0;
   let since = 0;
   tries.clear();
+  lost.clear();
+  gaveUp = false;
   while (document.visibilityState === "visible") {
     const still = quiet - Date.now();
     for (let job; still <= 0 && running.size < lanes && (job = next([...running.values()].some((j) => j.lead))); ) {
@@ -589,12 +607,14 @@ async function readAll(): Promise<void> {
       const run: Promise<void> = mine.run().then(
         () => {
           missed = 0;
+          lost.delete(mine.key);
           // no question is of use twice in one reading, but for what the wallet has now
           if (mine.key.startsWith("now ")) tries.delete(mine.key);
           else tries.set(mine.key, (tries.get(mine.key) ?? 0) + 1);
         },
         () => {
           tries.set(mine.key, (tries.get(mine.key) ?? 0) + 1);
+          lost.add(mine.key);
           if (began < since) return;
           since = Date.now();
           quiet = Math.max(quiet, since + REST_MS[Math.min(missed++, REST_MS.length - 1)]);
@@ -604,9 +624,10 @@ async function readAll(): Promise<void> {
     }
     if (missed > REST_MS.length + 2) return show({ failed: true, deeper: false });
     if (!running.size && still <= 0) {
-      // what went unanswered every time: asked again at the next look at the wallet
-      const left = [...wants.values()].some((x) => x.wallets.some((w) => reading.get(w)?.fulls.length && !isDone(w, reading.get(w)!, blockOf(reading.get(w)!, x.days), x.px, true)));
-      return left ? show({ failed: true, deeper: false }) : undefined;
+      // what went unanswered every time: asked again in a while. A wallet that isn't read yet as it is now only waits for that
+      const now = heldNow().now;
+      const left = [...wants.values()].some((x) => x.wallets.some((w) => now.has(w) && reading.get(w)?.fulls.length && !isDone(w, reading.get(w)!, blockOf(reading.get(w)!, x.days), x.px, true)));
+      return left || (gaveUp && rounds++ < ROUNDS) ? show({ failed: true, deeper: false }) : undefined;
     }
     await Promise.race([...running.keys(), ...(still > 0 ? [wait(still)] : [])]);
     if (Date.now() - shownAt > TELL_MS) show({ failed: false, deeper: true });

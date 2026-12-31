@@ -164,7 +164,9 @@ test("a tap on a subnet is answered at once, from every list", () => {
   assert.match(src, /addEventListener\("pagehide", close\);/);
   assert.match(src, /setTimeout\(close, LONGEST_MS\)/);
   // the bars at the top and the bottom stay; over an open window (the search) it covers everything
-  assert.match(src, /const over = !!document\.querySelector\("dialog\[open\]"\);\n\s*const bar = over \? 0 :/);
+  assert.match(src, /const over = !!document\.querySelector\("dialog\[open\]"\);/);
+  assert.match(src, /const bar = over \|\| side \? 0 :/);
+  assert.match(src, /const side = document\.documentElement\.dataset\.in !== undefined && matchMedia\("\(min-width: 1024px\)"\)\.matches;/);
   assert.match(read(`${W}subnets/_components/opening.css`), /\.op\[data-over\] \{ bottom: 0; \}/);
   // the logo and the name are the tapped row's
   assert.match(read(`${W}subnets/_components/Logo.tsx`), /className="sn-logo" data-n=\{netuid\} data-name=\{name\}/);
@@ -201,7 +203,9 @@ test("between a member's own pages nothing is loaded anew (Jesus, Dec 31, 2026: 
   assert.match(src, /addEventListener\("pointerover", near\)/);
   assert.match(src, /const tabs = document\.documentElement\.dataset\.in === undefined;/);
   // the tab stays lit until the page is there, not after
-  assert.match(src, /useEffect\(\(\) => landed\.current\(\), \[path\]\);/);
+  assert.match(src, /useEffect\(\(\) => \{\n\s*at\.current = path;\n\s*landed\.current\(\);\n\s*\}, \[path\]\);/);
+  // the browser's own Back keeps the place of the page it leaves, which is the one still drawn
+  assert.match(src, /if \(at\.current !== location\.pathname && !document\.querySelector\("\.tmv"\)\) leave\(at\.current\);/);
   // the Terminal's first script runs in a page that was not loaded too, once, before anything is drawn
   const desk = read(`${W}terminal/_views/DeskView.tsx`);
   const js = /dangerouslySetInnerHTML=\{\{ __html: (`[^`]+`) \}\}/.exec(desk)[1];

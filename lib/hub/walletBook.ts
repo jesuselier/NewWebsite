@@ -241,11 +241,15 @@ export const roughOf = (from: number, to: number): number[] => [from, ...cut(fro
  * trade or a transfer changes them. The same at two moments, and nothing came between them; and as the count is one small
  * question where all that is held takes the node a second, what came by itself is found by it.
  */
-export type Prints = (n: number) => ReadonlyMap<number, string> | null;
+export type Prints = ((n: number) => ReadonlyMap<number, string> | null) & { /** Whether the validators of all that was held at a block are among those that are counted. A reading of an earlier visit says no more than the tokens. */ all?: (b: number) => boolean; /** How many counts were asked for so far. */ asked?: number };
 const NO_PRINTS: Prints = () => null;
 const NONE: ReadonlyMap<number, readonly number[]> = new Map();
 /** A token that was traded more often than this between two readings is not followed so. */
 const OWN = 12;
+/** Each token that came is closed in on by itself, in some eighty questions. When it's more of them than this, a few readings of everything say it of all at once. */
+const EACH = 6;
+/** Nor when so many counts were asked for already: the node takes some 38 questions a second. */
+const COUNTED = 500;
 /** The newest block between two readings at which a token's shares changed by no trade; or where to look for it; "same": there is none. Null: they can't tell. */
 function cameAt(a: number, c: number, n: number, acts: readonly Act[], prints: Prints, sure: boolean): { block: number } | { look: number[] } | "same" | null {
   const had = prints(n);
@@ -256,6 +260,8 @@ function cameAt(a: number, c: number, n: number, acts: readonly Act[], prints: P
   // where something came for certain, the first question asks where as well
   if (missing.length) return { look: [...missing, ...(sure && !own.size ? cut(a, c, ROUGH) : [])].filter((b) => !had.has(b)) };
   const at = [...had.keys()].filter((b) => b >= a && b <= c).sort((x, y) => x - y);
+  // in more than so many places, by nobody's trade: a payout every so often, and each of them is not followed to its block
+  if (at.filter((q, i) => i > 0 && had.get(at[i - 1]) !== had.get(q) && ![...own].some((b) => b > at[i - 1] && b <= q)).length > OFTEN) return null;
   for (let i = at.length - 1; i > 0; i--) {
     const [p, q] = [at[i - 1], at[i]];
     if (had.get(p) === had.get(q) || (q - p === 1 && own.has(q))) continue;
@@ -297,6 +303,9 @@ export function nextHeld(k: Kept, from: number, px: (n: number) => number, rough
   /** How often each token came by itself, of those times that are known to their block. */
   const times = new Map<number, number>();
   for (const x of k.acts) for (const [n, by, tao] of x.m) if (by > 0 && tao === 0) times.set(n, (times.get(n) ?? 0) + 1);
+  /** And how often it let go of more than it can have had, by its trades alone: of a payout every so often, each time. */
+  const paid = new Map<number, number>();
+  for (const s of shortAt(k.fulls[0], newest.b, k.acts)) paid.set(s.n, (paid.get(s.n) ?? 0) + 1);
   for (let i = k.fulls.length - 2; i >= 0 && k.fulls.length < (rough ? MOST_ROUGH : MOST_FULLS) && open.length < GAPS; i--) {
     const [a, c] = [k.fulls[i], k.fulls[i + 1]];
     if (c.b <= from) break;
@@ -312,18 +321,25 @@ export function nextHeld(k: Kept, from: number, px: (n: number) => number, rough
     const few = Math.max(LEAST_FLOW, part / 500);
     // a good part of one of its tokens, and more than crumbs, is looked for as well, or that one's entry would never be known
     const more = odd(1) > SENT * part || left.some((l) => l.by > l.may + PART * l.most && l.by * px(l.n) > few);
-    if (!gone && !more && !long) continue;
+    // what came and was gone again between the two shows right before it went
+    const short = paid.size ? shortAt(a, c.b, k.acts).filter((s) => s.by * px(s.n) > few && (paid.get(s.n) ?? 0) <= OFTEN && !near(s.b - 1, 0)) : [];
+    for (const s of short) pairs.add(s.b - 1);
+    if (short.length || (!gone && !more && !long)) continue;
     const fresh = left.filter((l) => l.by > l.may && (times.get(l.n) ?? 0) < OFTEN);
     const big = odd(1, fresh) > BIG * part;
     // the ones being closed in on count too: not all of them at once
     if (big) for (const l of fresh) times.set(l.n, (times.get(l.n) ?? 0) + 1);
     // a block in which it signed something that was no trade comes first
-    const maybe = k.acts.filter((x) => x.b > a.b && x.b <= c.b && !x.m.some((l) => l[2] > 0) && !near(x.b, 0)).slice(-8);
+    // (where nothing is missing there is nothing to find in them: somebody who sends TAO every day has hundreds)
+    const maybe = gone || more ? k.acts.filter((x) => x.b > a.b && x.b <= c.b && !x.m.some((l) => l[2] > 0) && !near(x.b, 0)).slice(-8) : [];
     if (maybe.length) for (const x of maybe) pairs.add(x.b).add(x.b - 1);
     if (maybe.length) continue;
     // what came by itself, by the shares of it: to the very block
     const by = gone ? [] : [...new Set([...fresh.map((l) => l.n), ...(long ? c.h.filter(([n, x]) => x * px(n) > few && (times.get(n) ?? 0) < OFTEN).map((x) => x[0]) : [])])].filter((n) => n !== 0);
-    const said = by.map((n) => cameAt(a.b, c.b, n, k.acts, known, more));
+    // "same", and yet there is more of it: rewards, unless it came to a validator nobody knows of here, and then only a reading of everything shows it
+    const said = by.map((n) => cameAt(a.b, c.b, n, k.acts, known, more)).map((x, j) => (x === "same" && !known.all?.(c.b) && fresh.some((l) => l.n === by[j]) ? null : x));
+    const met = said.filter((x, j) => x !== null && x !== "same" && [a.b, c.b].every((b) => known(by[j])?.has(b))).length;
+    if (met > EACH || (met && (known.asked ?? 0) > COUNTED)) said.fill(null);
     said.forEach((x, j) => {
       if (x === null || x === "same") return;
       if ("block" in x) pairs.add(x.block).add(x.block - 1);
@@ -339,6 +355,25 @@ export function nextHeld(k: Kept, from: number, px: (n: number) => number, rough
   // so many places in each that one round is enough, when they are few: another round is seconds more, another place in it is not
   const each = Math.max(3, Math.floor((GAPS * 4) / Math.max(1, open.length)) - 1);
   return { fulls: (pairs.size ? [...pairs].sort((a, b) => b - a) : open.flatMap((o) => cut(o.a, o.b, each, o.to))).filter((b) => !near(b, 0)), prints: new Map([...prints].map(([b, ns]) => [b, [...ns]])) };
+}
+/**
+ * The blocks in which it let go of more tokens than its trades since `a` can have left it with, all rewards counted: some
+ * came by themselves before that. Two readings far apart don't show it, when all of them were gone again by the second.
+ */
+function shortAt(a: Full, to: number, acts: readonly Act[]): { n: number; b: number; by: number }[] {
+  const has = new Map(a.h.map(([n, x]) => [n, { x, b: a.b }]));
+  const short: { n: number; b: number; by: number }[] = [];
+  for (const act of acts) {
+    if (act.b <= a.b || act.b > to) continue;
+    for (const [n, by] of act.m) {
+      if (n === 0) continue;
+      const was = has.get(n) ?? { x: 0, b: a.b };
+      const x = was.x * (1 + (GROWS * (act.b - was.b)) / DAY_BLOCKS) + by;
+      if (x < SENT * by) short.push({ n, b: act.b, by: -x });
+      has.set(n, { x: Math.max(0, x), b: act.b });
+    }
+  }
+  return short;
 }
 /** What changed between two readings that the wallet's trades don't explain, in tokens, and how much of that may be rewards. */
 function leftOf(a: Full, c: Full, acts: readonly Act[]): { n: number; by: number; may: number; most: number }[] {

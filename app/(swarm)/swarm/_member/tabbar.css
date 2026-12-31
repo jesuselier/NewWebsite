@@ -33,6 +33,7 @@ html { --tabbar: 0px; }
   .ga-back::before { content: ""; width: 12px; height: 20px; background: currentColor; -webkit-mask: var(--back-mark) center / contain no-repeat; mask: var(--back-mark) center / contain no-repeat; }
   html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) { box-sizing: border-box; width: 44px; margin-left: -8px; padding-left: 8px; overflow: hidden; }
   html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) img { width: 120px; max-width: none; }
+  @media (max-width: 359px) { html[data-in] .gam:not(.mp) .ga-logo:has(+ .ga-name) { display: none; } html[data-in] .gam:not(.mp) .ga-name { margin-left: 0; font-size: 17px; } }
   html[data-in] .gam:not(.mp) :is(.wh-hero, .tm-title > h1, .tm-title:not(:has(> :nth-child(2))), .sn-mb > h1, .sn-mb > p) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
   html[data-in] .gam:not(.mp) .sn-mb { padding-top: 16px; }
   html[data-in] .gam:not(.mp) .sn-mb .sn-tabs:not(.mb-tabs) { display: flex; margin: 0; }
