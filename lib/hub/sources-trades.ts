@@ -2,7 +2,7 @@ import "server-only";
 import { within } from "./cached";
 import { BT_ARCHIVE, createRpc, type Rpc } from "./sources";
 import { clerk, type Clerk, type Notes } from "./sources-deeds";
-import { codesNow, readBlocks } from "./sources-tape";
+import { codesNow, readOld } from "./sources-tape";
 import { mergeShifts, shiftsOf, type Shift } from "./rotation";
 import { storeOpen, storeRun } from "./store";
 import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, askTill, cover, mergeBig, mergeBook, nextHole, slimOf, type Big, type Book, type Range, type Slim } from "./tradeBook";
@@ -35,8 +35,8 @@ const PART = 100;
 /** The month's notes are read so many blocks at once, which is written down once: that takes some twenty seconds, or this long at most. */
 const OLD = 400;
 const OLD_MS = 45_000;
-/** The node takes some 40 questions a second for long, and a block is one: a part no sooner than this after the last. */
-const PACE_MS = 3_500;
+/** For long the node gives some 18 old blocks a second: a part no sooner than this after the last. */
+const PACE_MS = 5_500;
 /** The clock has time: what the node refuses (it has a budget of questions, and the other readings take from it too) is asked for again after each of these. */
 const RESTS_MS = [5_000, 10_000, 20_000, 30_000] as const;
 /** Somebody is waiting: once more, at once. */
@@ -57,9 +57,9 @@ const whole = (s: State): boolean => s.read[0][1] - s.read[0][0] >= DAY_BLOCKS -
 type Codes = Awaited<ReturnType<typeof codesNow>>;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
 /** Every block of a part, with its trades; each one's events are shown to `also` on the way. `rests`: the moments, ms, before what the node would not give is asked for again. */
-async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["see"], until: number, rests: readonly number[]) {
+async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["see"], until: number, rests: readonly number[], times: boolean) {
   const blocks = Array.from({ length: to - from + 1 }, (_, i) => to - i);
-  const ask = (ns: readonly number[]) => [ns.slice(0, 50), ns.slice(50)].map((part) => (part.length ? readBlocks(rpc, part, codes, also).then((bs) => bs.map((b) => [b.block, b] as const)) : []));
+  const ask = (ns: readonly number[]) => [ns.slice(0, 50), ns.slice(50)].map((part) => (part.length ? readOld(rpc, part, codes, also, times).then((bs) => bs.map((b) => [b.block, b] as const)) : []));
   const got = await askTill(ask, blocks, rests, async (ms) => {
     if (Date.now() + ms > until - 6_000) return false;
     await pause(ms);
@@ -73,7 +73,7 @@ async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["
 }
 
 async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: Codes, notes: Notes | null, until: number, rests: readonly number[]): Promise<State> {
-  const got = await blocksOf(rpc, [from, to], codes, (events, block) => notes?.see(events, block), until, rests);
+  const got = await blocksOf(rpc, [from, to], codes, (events, block) => notes?.see(events, block), until, rests, true);
   const by = new Map<number, Slim[]>();
   const big: Big[] = [];
   const shifts = [...got.values()].flatMap((b) => shiftsOf(b.trades));
@@ -127,7 +127,7 @@ async function grow(until: number, parts = Infinity, went: { parts: number; old:
         for (let to = older[1]; to >= older[0]; to = least - 1) {
           const next = Date.now() + PACE_MS;
           const from = Math.max(older[0], to - PART + 1);
-          const why = await blocksOf(rpc, [from, to], codes, mine.see, until, RESTS_MS).then(() => null, (e: unknown) => e as Error);
+          const why = await blocksOf(rpc, [from, to], codes, mine.see, until, RESTS_MS, false).then(() => null, (e: unknown) => e as Error);
           if (why) {
             went.why = why.message;
             break;
