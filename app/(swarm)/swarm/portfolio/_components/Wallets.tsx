@@ -12,8 +12,8 @@ import Icon from "../../terminal/_components/Icon";
 import { homeIs } from "./home";
 import { putOwn, toggleWallet, useOwn, useWallets } from "./store";
 
-/** One public address, checked before it is kept. `paste`: a button that takes what was copied, and shows the portfolio when it is one. */
-export function AddWallet({ first, paste }: { first?: boolean; paste?: boolean }) {
+/** One public address, checked before it is kept. `paste`: a button that takes what was copied, and shows the portfolio when it is one. `onAdd`: who keeps it in place of this. */
+export function AddWallet({ first, paste, onAdd }: { first?: boolean; paste?: boolean; onAdd?: (w: string) => void }) {
   const field = useRef<HTMLInputElement>(null);
   const wallets = useWallets();
   const [text, setText] = useState("");
@@ -22,6 +22,7 @@ export function AddWallet({ first, paste }: { first?: boolean; paste?: boolean }
     const w = said.trim();
     if (!bytesOf(w)) return setWrong("That is not a Bittensor address. It starts with a 5 and has 48 characters.");
     if (wallets.includes(w)) return setWrong("That one is here already.");
+    if (onAdd) return onAdd(w);
     toggleWallet(w);
     homeIs("portfolio");
     setText("");
@@ -37,8 +38,8 @@ export function AddWallet({ first, paste }: { first?: boolean; paste?: boolean }
   return (
     <form className="tm-ask pf-ask" onSubmit={(e) => { e.preventDefault(); save(text); }}>
       <label>
-        <span>{paste ? "Your Bittensor address" : "Bittensor address"}</span>
-        <input ref={field} value={text} onChange={(e) => { setText(e.target.value); setWrong(null); }} placeholder="5..." autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={wrong !== null || undefined} />
+        <span className={paste ? "sr-only" : undefined}>{paste ? "Your Bittensor address" : "Bittensor address"}</span>
+        <input ref={field} value={text} onChange={(e) => { setText(e.target.value); setWrong(null); }} placeholder={paste ? "Your address, 5..." : "5..."} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={wrong !== null || undefined} />
       </label>
       {paste ? <button type="button" className="hi-paste" onClick={take}>Paste</button> : null}
       <button type="submit" className={first ? "pf-go" : "btn-out"}>{first ? "Show my portfolio" : "Add wallet"}</button>

@@ -39,7 +39,7 @@ test("a subnet opened from an Analytics panel lands on Trade's chart without a n
 test("a new member's page: why, the three steps, one field, an example, and the way past it", () => {
   const hi = code(`${W}portfolio/_components/Welcome.tsx`);
   assert.deepEqual([...hi.matchAll(/<li>([A-Z][^<]*)<\/li>/g)].map((m) => m[1]), ["Open your wallet app", "Tap Receive", "Copy the address"]);
-  assert.match(hi, /<AddWallet first paste \/>/);
+  assert.match(hi, /<AddWallet first paste onAdd=\{/);
   assert.match(hi, /onClick=\{\(\) => homeIs\("terminal"\)\}>Skip to the Terminal<\/a>/);
   // the example is a real wallet that belongs to nobody with a name, and says that it is one
   assert.match(hi, /kind \?\? "whale"\) === "whale" && !whales\.who\[x\.w\]\?\.name/);
@@ -49,6 +49,21 @@ test("a new member's page: why, the three steps, one field, an example, and the 
   assert.match(hi, /\[1, -1\]\.every\(\(way\) => week\.some/);
   assert.match(hi, /changeOf\(row, "d7", live\(row\), view\)/, "its subnets over the same week");
   assert.ok(!/fetch\(|\/api\//.test(hi), "an address never leaves the browser for our server");
+});
+
+test("the first visit is every subnet on Swarm's honeycomb, and a wallet lights its own up on the way to the page", () => {
+  const hi = code(`${W}portfolio/_components/Welcome.tsx`);
+  const hive = code(`${W}portfolio/_components/Hive.tsx`);
+  const css = read(`${W}portfolio/_components/hive.css`);
+  // one honeycomb for all of it: made anew, its subnets would fly in a second time instead of moving to the middle
+  assert.equal([...hi.matchAll(/<Hive /g)].length, 1);
+  assert.match(hi, /const wait = !w \? null : got \? \(held\?\.length \? LOOK_MS : 0\) : failed \? 0 : WAIT_MS;/, "nobody waits here for a node that is down, or for a wallet without subnets");
+  assert.match(hi, /flushSync\(/);
+  assert.match(hi, /startViewTransition/);
+  assert.match(hive, /changeOf\(r, "d1", now, view\)/, "the day change every page shows");
+  assert.match(hive, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);
+  assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.ok(!/fetch\(|\/api\//.test(hive));
 });
 
 test("joinswarm.ai opens on the Terminal for who skipped it, and on the Portfolio again once a wallet is in", () => {

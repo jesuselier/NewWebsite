@@ -41,18 +41,29 @@
 @media (min-width: 1024px) and (max-width: 1099px) { .pfv .pf-worth .pf-total { font-size: 34px; } }
 
 /* ---------- a new member: the field, and beside it what it will look like ---------- */
-.hi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 16px 0 32px; }
+.hi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; margin: 16px 0 32px; }
 .dk .hi > .wh-card { padding: 24px; }
 .dk .hi h2 { margin: 0; font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text); }
-.dk .hi .hi-add > h2 { font: 800 28px/1.2 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
-.hi-add > p { max-width: 480px; margin: 12px 0 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.hi-add ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 24px 0; padding: 0; list-style: none; counter-reset: step; }
-.hi-add li { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card-2); font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); counter-increment: step; }
+.hi-add { align-self: center; max-width: 480px; padding: 24px; }
+.dk .hi h1 { margin: 0; font: 800 48px/1.05 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); }
+.hi-add > p, .hi-say p { margin: 12px 0 24px; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.hi-add summary { display: flex; align-items: center; min-height: 44px; margin-top: 4px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; list-style: none; } .hi-add summary::-webkit-details-marker { display: none; }
+.hi-add summary::after { content: ""; width: 8px; height: 8px; margin: 0 0 4px 12px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .hi-add details[open] summary::after { margin-bottom: -4px; transform: rotate(-135deg); }
+.hi-add ol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; padding: 0; list-style: none; counter-reset: step; }
+.hi-add li { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: 16px; background: var(--card); font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); counter-increment: step; }
 .hi-add li::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--on); color: var(--ink); font: 800 15px/1 var(--swarm-font-body); }
+/* a wallet was pasted: what it came to stands where the headline was, and nothing under it jumps up */
+.hi[data-went] { min-height: 90vh; align-content: start; } .hi-got { font-variant-numeric: tabular-nums; animation: hi-got .5s ease both; }
+@keyframes hi-got { from { opacity: 0; transform: translateY(12px); } }
+.hi > :is(.hi-now, .hi-ex) { grid-column: 1 / -1; }
+.hi-now ul { display: flex; gap: 32px; } .hi-now li { flex: 1 1 0; min-width: 0; }
+.hi-now ul { margin: 8px 0 0; padding: 0; list-style: none; }
+.hi-now button { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; width: 100%; min-height: 72px; padding: 0; border: 0; background: none; font: 600 17px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); text-align: left; cursor: pointer; }
+.hi-now span > :is(small, b) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .hi-now small { margin-bottom: 4px; font: 400 15px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .hi .tm-ask { position: relative; max-width: none; } .hi .tm-ask input { padding-right: 96px; } .hi .pf-ask p { text-align: left; }
-.hi-paste { position: absolute; top: 32px; right: 4px; height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--card-2); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); cursor: pointer; }
-.hi-or { display: flex; gap: 8px; margin-top: 24px; } .hi-or > * { flex: 1 1 0; text-decoration: none; }
-.hi-ex { display: flex; flex-direction: column; } .hi-ex header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; } .hi-ex header span { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
+.hi-paste { position: absolute; top: 12px; right: 4px; height: 44px; padding: 0 16px; border: 0; border-radius: 8px; background: var(--card-2); color: var(--swarm-text); font: 600 15px/1 var(--swarm-font-body); cursor: pointer; }
+.hi-or { display: flex; gap: 8px; margin-top: 12px; } .hi-or > * { flex: 1 1 0; text-decoration: none; }
+.hi-ex { display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 48px; } .hi-ex > * { grid-column: 1; } .hi-ex > header { grid-column: 1 / -1; } .hi-ex > ul { grid-area: 2 / 2 / 5 / 3; align-self: center; } .hi-ex > .btn-out { grid-area: 5 / 2; } .hi-ex > :is(.pf-chart, .pf-read) { grid-row: 4 / 6; } .hi-ex header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; } .hi-ex header span { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
 /* the line takes the room the other card leaves; its dates and its key are for the page itself */
 .hi-ex .pf-sum { margin-top: 12px; } .hi-ex .pf-total { font-size: 48px; }
 .hi-ex .pf-chart { display: flex; flex: 1; flex-direction: column; margin: 16px 0; } .hi-ex .pf-plot { flex: 1; height: auto; min-height: 136px; } .hi-ex .pf-plot > svg { position: absolute; inset: 0; } .hi-ex .pf-read { flex: 1; height: auto; min-height: 136px; margin-bottom: 16px; } .hi-ex :is(.pf-dates, .td-key) { display: none; }
@@ -71,7 +82,8 @@
 .pf-add { width: 100%; margin-top: 12px; }
 
 @media (max-width: 1023px) {
-  .pf-two, .hi { grid-template-columns: minmax(0, 1fr); }
+  .pf-two, .hi { grid-template-columns: minmax(0, 1fr); } .hi-add { max-width: 640px; margin: 0 auto; }
+  .hi-ex { display: flex; flex-direction: column; }
   .pfv .pf .tm-title { display: none; }
   /* a long total has the line to itself */
   .pf-worth .pf-sum { flex-wrap: wrap; gap: 8px 12px; }
@@ -85,7 +97,10 @@
   .pfv .pf-worth { margin: 0 -16px; padding: 0 16px; border-radius: 0; background: none; }
   .pfv .pf-worth .pf-total { font-size: 34px; }
   .pf-first { margin: 24px 0 48px; padding: 24px 16px; }
-  .hi { gap: 12px; margin: 16px 0 48px; } .dk .hi > .wh-card { padding: 24px 16px; }
-  .hi-add li { padding: 12px; } .hi-or { flex-direction: column; } .hi-or > * { flex: none; }
+  .hi { gap: 12px; margin: 16px 0 48px; } .hi-now ul { display: block; } .hi-now li + li { border-top: 1px solid var(--line); } .dk .hi > .wh-card { padding: 24px 16px; }
+  .hi-add { max-width: none; padding: 0; } .dk .hi h1 { font-size: 34px; text-align: center; } .hi-add > p, .hi-say p { margin: 8px 0 16px; text-align: center; } .hi-got { margin: 0 auto; } .hi-add summary { justify-content: center; } 
+  .hi-add li { padding: 12px; } .hi-or { margin-top: 4px; } .pfv .hi-or .btn-out { padding: 0 8px; }
   .hi-ex .pf-total { font-size: 34px; } .hi-ex .pf-plot, .hi-ex .pf-read { min-height: 200px; } .hi-ex li { grid-template-columns: 32px minmax(0, 1fr) 64px 72px; font-size: 15px; }
 }
+/* a small phone: the headline on one line, and the button in the first screen */
+@media (max-width: 400px) { .dk .hi h1 { font-size: 28px; } } @media (max-width: 767px) and (max-height: 700px) { .hi .hv { max-width: 44vh; } }
