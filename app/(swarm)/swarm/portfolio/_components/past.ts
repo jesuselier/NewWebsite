@@ -6,8 +6,8 @@ import { ARCHIVE_HTTP, KEY, rpcBody, uintLE } from "@/lib/hub/burnsLive";
 import { DEED_DAY, DEED_DAYS, NO_NOTES, deedKey, joinOwn, ownOf, type Own } from "@/lib/hub/deeds";
 import { SHARES_NEW, accountKey, bytesOf, freeTao, placesOf, shareKeys, sharesOf, signedOf, stakesOf, walletAsks } from "@/lib/hub/myWallet";
 import { EVENTS_KEY, actOf, bytesOfHex, rawOfAddress, type TapeCodes } from "@/lib/hub/tape";
-import { NO_BOOK, aheadOf, besideOf, doneOf, goesOn, gridOf, knownAt, lineOf, nextActs, nextHeld, nextLooks, openDays, standing, thin, toldLooks, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look, type Prints } from "@/lib/hub/walletBook";
-import { dayNotes } from "../../_member/deedNotes";
+import { NO_BOOK, aheadOf, besideOf, daysIn, doneOf, goesOn, gridOf, knownAt, lineOf, nextActs, nextHeld, nextLooks, openDays, standing, thin, toldLooks, upToDate, wholeStory, withRead, type Act, type Full, type Kept, type Look, type Prints } from "@/lib/hub/walletBook";
+import { dayNotes, notedSince } from "../../_member/deedNotes";
 import { askLight, readAccounts, readOwed, readWallet } from "../../terminal/_components/wallet";
 import { myWallets } from "./store";
 
@@ -343,7 +343,7 @@ async function nameEarly(days: readonly number[]): Promise<number> {
   const [h] = await askLight([["chain_getHeader", []]]);
   const b = numberOf(h);
   const today = Math.floor(b / DEED_DAY);
-  ahead([...Array.from({ length: DEED_DAYS }, (_, i) => (today - i) * DEED_DAY), ...days.flatMap((d) => [0, 1, 2].map((more) => daysBefore(b + more, d)))].filter((x) => x > 0));
+  ahead([...Array.from({ length: DEED_DAYS }, (_, i) => (today - i) * DEED_DAY - 1), ...days.flatMap((d) => [0, 1, 2].map((more) => daysBefore(b + more, d)))].filter((x) => x > 0));
   return b;
 }
 /** The same at the newest block, in one trip: the node was asked which one before and after. */
@@ -446,7 +446,7 @@ const listen = (l: () => void) => {
   };
 };
 
-type Want = { wallets: readonly string[]; days: number; px: (n: number) => number; codes: () => TapeCodes; };
+type Want = { wallets: readonly string[]; days: number; px: (n: number) => number; codes: () => TapeCodes; /** The range and nothing before it: not where what was held in it came from. */ shallow: boolean };
 const wants = new Map<string, Want>();
 /** When a wallet was last read at the archive's newest block. */
 const fresh = new Map<string, number>();
@@ -566,7 +566,7 @@ function next(led: boolean): Job | null {
         }
         if (!now || !k.fulls.length) continue;
         let before = false;
-        for (const days of deep ? [want.days, ...DEEPER.filter((d) => d > want.days)] : [want.days]) {
+        for (const days of !deep ? [want.days] : want.shallow ? [] : [want.days, ...DEEPER.filter((d) => d > want.days)]) {
           if (before && wholeStory(k, want.px, blockOf(k, want.days))) break;
           const rough = days === want.days;
           const from = blockOf(k, days);
@@ -576,7 +576,10 @@ function next(led: boolean): Job | null {
           const began = line[0][0] <= from;
           // the account where the range begins and at the start of every day the notes can have, and where the longer ranges
           // begin: how often it had signed by then says how far back it has to go
-          const starts = (began ? [] : [...gridOf(line, from, (today - DEED_DAYS + 1) * DEED_DAY, DEED_DAY), ...(rough ? DEEPER.map((d) => blockOf(k, d)).filter((b) => b < from) : [])]).filter((b) => !asked("look", w).has(b)).sort((a, b) => b - a).slice(0, SIDES);
+          // of a longer stretch: the ends of its days, for one look at each costs next to nothing and a day's notes 200 KB
+          const noted = Math.max(today - DEED_DAYS + 1, notedSince()) * DEED_DAY;
+          const marks = began ? daysIn(line, from, noted, DEED_DAY) : [...gridOf(line, from, noted, DEED_DAY), ...(rough ? DEEPER.map((d) => blockOf(k, d)).filter((b) => b < from) : [])];
+          const starts = marks.filter((b) => !asked("look", w).has(b)).sort((a, b) => b - a).slice(0, SIDES);
           // the notes: of the past days at once, of those before them only where something happened
           const older = (began || note.days.size ? openDays(line, from, DEED_DAY) : Array.from({ length: FIRST_DAYS }, (_, i) => today - i)).filter((d) => d > today - DEED_DAYS && d >= Math.floor(from / DEED_DAY) && !note.days.has(d)).slice(0, DAYS_AT_ONCE);
           const noting = asked("notes", w);
@@ -587,7 +590,7 @@ function next(led: boolean): Job | null {
           const far = !rough && k.fulls[0].b > from ? DEEPER.filter((d) => d >= days).map((d) => blockOf(k, d)) : null;
           // the node takes such readings of one question one after the other, a second each at times: each by itself, unless they are many
           // and until the notes are in, or the account at the start of each day, nobody knows whether there is anything the trades don't explain
-          const early = noting.size > 0 || !began;
+          const early = noting.size > 0 || marks.length > 0 || !began;
           const held = far || early ? { fulls: far ?? (k.fulls[0].b > from ? [from] : []), prints: new Map<number, readonly number[]>() } : nextHeld(k, from, want.px, rough, printsOf(w));
           const whole = held.fulls.filter((b) => !asked("full", w).has(b));
           const fulls = asked("full", w).size < FULLS ? whole.slice(0, Math.min(6, Math.ceil(whole.length / LANES))) : [];
@@ -692,8 +695,8 @@ async function dig(): Promise<void> {
 export type Past = Told & { /** Still reading what the screen shows: the part that is done, 0 to 1. */ busy: number | null; /** All the wallets held can be drawn over the range, though not every trade in it is known yet. */ line: boolean };
 /** What is known of the wallets' past in this browser, without asking for more. */
 export const useBooks = (): ReadonlyMap<string, Kept> => useSyncExternalStore(listen, toldNow, () => UNTOLD).books;
-/** Everything the wallets held and did over so many days, and after that until every coin's entry is known. `px`: each token's price in TAO, to know a big change from a small one. */
-export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Reading>, days: number, px: (n: number) => number, codes: TapeCodes): Past {
+/** Everything the wallets held and did over so many days, and after that until every coin's entry is known (`shallow`: not that). `px`: each token's price in TAO, to know a big change from a small one. */
+export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Reading>, days: number, px: (n: number) => number, codes: TapeCodes, shallow = false): Past {
   const all = useSyncExternalStore(listen, toldNow, () => UNTOLD);
   const { books, failed } = all;
   const id = useId();
@@ -704,10 +707,10 @@ export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Rea
   const key = wallets.join();
   useEffect(() => {
     if (!key) return;
-    wants.set(id, { wallets: key.split(","), days, px: (n) => last.current.px(n), codes: () => last.current.codes });
+    wants.set(id, { wallets: key.split(","), days, px: (n) => last.current.px(n), codes: () => last.current.codes, shallow });
     void dig();
     return () => void wants.delete(id);
-  }, [id, key, days]);
+  }, [id, key, days, shallow]);
   useEffect(() => {
     if (!failed) return;
     const t = setTimeout(() => void dig(), AGAIN_MS);

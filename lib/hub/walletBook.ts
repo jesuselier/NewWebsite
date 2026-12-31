@@ -115,7 +115,11 @@ export function toldLooks(line: readonly Look[], from: number, noted: Noted): Lo
   }
   return out;
 }
-/** The days (of `per` blocks) in which something happened that is not known to its block, the newest first: their notes are of use. */
+/**
+ * The days (of `per` blocks) in which something happened that is not known to its block, the newest first: their notes are
+ * of use. A stretch longer than a day says nothing about which: daysIn looks at its days first. (Dec 31, 2026: every day of
+ * three months was asked for, some 200 KB each, for a wallet that traded on five of them.)
+ */
 export function openDays(line: readonly Look[], from: number, per: number): number[] {
   const first = Math.max(0, startOf(line, from));
   const out = new Set<number>();
@@ -124,7 +128,7 @@ export function openDays(line: readonly Look[], from: number, per: number): numb
     if (!changed(line[i], line[i + 1])) continue;
     deeds++;
     const [a, b] = [Math.max(from, line[i][0]), line[i + 1][0]];
-    if (b - line[i][0] > 1) for (let d = Math.floor(b / per); d >= Math.floor((a + 1) / per); d--) out.add(d);
+    if (b - line[i][0] > 1 && b - line[i][0] <= per) for (let d = Math.floor(b / per); d >= Math.floor((a + 1) / per); d--) out.add(d);
   }
   return [...out].sort((a, b) => b - a);
 }
@@ -172,13 +176,26 @@ export function nextLooks(line: readonly Look[], from: number, lead = true, busy
   }
   return out;
 }
+/** The last blocks of the days (of `per` blocks) from `a` on and before `b`: from one to the next is one day's notes. */
+const endsOf = (a: number, b: number, per: number): number[] => steps(a, b + 1, per).map((x) => x - 1);
 /** Where a stretch began, and the way there cut up already: since `noted` a day at a time (of `per` blocks), as the notes are. */
 export const gridOf = (line: readonly Look[], from: number, noted = Infinity, per = GRID): number[] => {
   const known = new Set(line.map((l) => l[0]));
   const to = line[line.length - 1][0];
   const since = Math.min(to, Math.max(from, noted));
-  return [from, ...wide(from, since), ...(since < to ? steps(since - 1, to, per) : [])].filter((b, i, all) => !known.has(b) && all.indexOf(b) === i);
+  return [from, ...wide(from, since), ...(since < to ? [since > from ? since - 1 : from, ...endsOf(since, to, per)] : [])].filter((b, i, all) => !known.has(b) && all.indexOf(b) === i);
 };
+/** So many days are looked at one by one; of more, the weeks first. */
+const FEW_DAYS = 24;
+/** The same for the stretches of more than a day in which something happened, as far back as there are notes: a look at the end of each day (or week) says in which. */
+export function daysIn(line: readonly Look[], from: number, noted: number, per: number): number[] {
+  return line.flatMap(([b], i) => {
+    const a = Math.max(from, noted, line[i - 1]?.[0] ?? b);
+    if (b - a <= per || !changed(line[i - 1], line[i])) return [];
+    const days = endsOf(a, b, per);
+    return (days.length <= FEW_DAYS ? days : endsOf(a, b, per * 7)).filter((x) => x > a);
+  });
+}
 /** The places a long stretch is looked at first. */
 export function wide(a: number, b: number): number[] {
   let step = GRID;
