@@ -126,7 +126,7 @@ export function signedPct(x: number | null | undefined, decimals = 2): string {
   if (!ok(x)) return NA;
   const pct = Math.abs(x) * 100;
   // 1,000% and up (a new subnet far above its EMA) drops the decimals and groups thousands, so the cell keeps its width.
-  const body = pct >= 1000 ? Math.round(pct).toLocaleString("en-US") : pct.toFixed(decimals);
+  const body = pct >= 1000 ? num(pct) : pct.toFixed(decimals);
   if (Number(body) === 0) return `${(0).toFixed(decimals)}%`;
   return `${x < 0 ? "-" : "+"}${body}%`;
 }
@@ -147,8 +147,10 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 // Every time of day on the site is New York's (Dec 30, 2026; the Portfolio's trades said UTC and the card on its chart ET).
 // A day of candles or burns stays Bittensor's own, which turns at 00:00 UTC: utcDay.
+// In the browser never toLocaleString for a date: it builds a new writer at every call, and a chart's few dates took 25 ms
+// of a fast phone and 100 of a slow one (measured Dec 31, 2026).
 /** New York's clock at `ms`, to be read with the getUTC functions: summer time is from the second Sunday of March to the first of November, at 2 in the morning. */
-function newYork(ms: number): Date {
+export function newYork(ms: number): Date {
   const y = new Date(ms).getUTCFullYear();
   const sunday = (month: number, nth: number) => Date.UTC(y, month, 7 * nth - ((new Date(Date.UTC(y, month, 1)).getUTCDay() + 6) % 7));
   const summer = ms >= sunday(2, 2) + 7 * 3_600_000 && ms < sunday(10, 1) + 6 * 3_600_000;
@@ -180,6 +182,12 @@ export function utcDay(ms: number): string {
   const d = new Date(ms);
   return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
 }
+
+/** "Dec 2, 2026" (UTC day). */
+export const utcDate = (ms: number): string => (ok(ms) ? `${utcDay(ms)}, ${new Date(ms).getUTCFullYear()}` : NA);
+
+/** "Dec 2026" (UTC month). */
+export const utcMonth = (ms: number): string => (ok(ms) ? `${MONTHS[new Date(ms).getUTCMonth()]} ${new Date(ms).getUTCFullYear()}` : NA);
 
 /** How long ago, for the freshness lines: "under 1 min ago", "4 min ago", "2 h ago", "3 days ago". */
 export function ageText(ms: number, now: number): string {

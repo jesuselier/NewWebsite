@@ -42,6 +42,8 @@
 
 /* ---------- a new member: the field, and beside it what it will look like ---------- */
 .hi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; margin: 16px 0 32px; }
+/* until its cards are there the foot of the page stays out of sight, and nothing jumps when they come */
+.hi:not(:has(> .wh-card)) { align-content: start; min-height: 100vh; }
 .dk .hi > .wh-card { padding: 24px; }
 .dk .hi h2 { margin: 0; font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text); }
 .hi-add { align-self: center; max-width: 480px; padding: 24px; }

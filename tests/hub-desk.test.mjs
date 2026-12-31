@@ -59,6 +59,10 @@ test("the first visit is every subnet on Swarm's honeycomb, and a wallet lights 
   assert.equal([...hi.matchAll(/<Hive /g)].length, 1);
   assert.match(hi, /const wait = !w \? null : got \? \(held\?\.length \? LOOK_MS : 0\) : failed \? 0 : WAIT_MS;/, "nobody waits here for a node that is down, or for a wallet without subnets");
   assert.match(hi, /flushSync\(/);
+  // the server draws it, so it stands before any code is there; a browser that keeps a wallet never sees it
+  assert.match(code(`${W}portfolio/_components/Portfolio.tsx`), /\{ready && any \? null : <Welcome early=\{!ready\} /);
+  assert.match(hi, /data-early=\{early \|\| undefined\}[^>]*inert=\{early\}/);
+  assert.match(read(`${W}_member/waiting.css`), /html\[data-bags\] \.hi\[data-early\] \{ display: none; \}/);
   assert.match(hi, /startViewTransition/);
   assert.match(hive, /changeOf\(r, "d1", now, view\)/, "the day change every page shows");
   assert.match(hive, /matchMedia\("\(prefers-reduced-motion: reduce\)"\)/);

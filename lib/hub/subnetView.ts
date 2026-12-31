@@ -3,7 +3,7 @@
 // dollars and in TAO.
 import type { Verdict } from "./holdScore.ts";
 import { CANDLE_RANGES, DAY, enough, foldCandles, openAt, inUsd, packShape, spanCandle, taoAt, type Point, type RangeKey, type SpanCandle, type SubCandle, type TaoRate } from "./subnetCandles.ts";
-import { compact, usdPrice } from "./format.ts";
+import { compact, etDay, newYork, usdPrice, utcMonth } from "./format.ts";
 import type { CodeSeen } from "./codeFeed.ts";
 import type { LinkRow, Sig } from "./glance.ts";
 
@@ -113,13 +113,11 @@ export function axisTicks(lo: number, hi: number, n: number): number[] {
 }
 
 /** The words for how long ago: "Mar 2025". */
-export function monthYear(ms: number): string {
-  return new Date(ms).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
-}
+export const monthYear = utcMonth;
 
 /** "Dec 27, 2026", the day in New York. */
 export function monthDay(ms: number): string {
-  return new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+  return `${etDay(ms)}, ${newYork(ms).getUTCFullYear()}`;
 }
 
 /** 1st, 2nd, 3rd, 4th, 11th, 21st. */

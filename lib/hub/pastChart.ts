@@ -4,6 +4,7 @@
 // needs them (public/swarm/past, scripts/build-past-seed.mjs), the candles made of them, and the window a member drags
 // and zooms over those candles.
 import { DAY, foldCandles, HOUR, MINUTE, packPrice, packVol, startOf, unpackPrice, unpackVol, type Point, type SubCandle } from "./subnetCandles.ts";
+import { newYork } from "./format.ts";
 import { joinBars, type Bar } from "./taoPrice.ts";
 
 // ---------- packed readings
@@ -264,18 +265,6 @@ export function zoomed(v: View, by: number, x: number, key: string, rungs: reado
 
 // ---------- the dates under it
 
-const offsets = new Map<number, number>();
-/** How far New York's clock is from UTC on a day (ms). */
-function newYork(t: number): number {
-  const d = Math.floor(t / DAY);
-  let o = offsets.get(d);
-  if (o === undefined) {
-    const noon = d * DAY + 12 * HOUR;
-    const h = Number(new Date(noon).toLocaleString("en-US", { hour: "numeric", hourCycle: "h23", timeZone: "America/New_York" }));
-    offsets.set(d, (o = (h - 12) * HOUR));
-  }
-  return o;
-}
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 /**
  * A date under every so many candles, at most `want` of them. They belong to their own times: dragged along, they move
@@ -283,7 +272,7 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  */
 export function dateMarks(t0: number, n: number, step: number, want: number): { i: number; text: string }[] {
   const span = n * step;
-  const local = (t: number) => (step >= DAY ? t : t + newYork(t));
+  const local = (t: number) => (step >= DAY ? t : newYork(t).getTime());
   const month = (t: number) => {
     const d = new Date(local(t));
     return d.getUTCFullYear() * 12 + d.getUTCMonth();

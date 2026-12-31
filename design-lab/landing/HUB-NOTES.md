@@ -9685,3 +9685,13 @@ Jesus: "work on optimizations for the site". Until its numbers came, a members' 
 - It uses the page's own classes, tab lists and row heights. When a page's top changes, change its `Waits` too.
 - Portfolio's shape shows only in a browser that keeps a wallet (deskAsk.ts BAGS sets html[data-bags]), so a first visit goes straight to the honeycomb.
 - The numbers under Portfolio's chart have their room while the wallet is read, and the waiting line is as high as the chart.
+
+## Lighter on phones (Dec 31, 2026)
+
+Measured with a processor four times slower than a fast phone's.
+- Subnets: a phone's row draws only what it shows (NetTable.tsx `drawn`, `usePhone`). It used to draw the laptop's columns too, hidden: 5,400 elements in the Score view. The page is half as heavy, and a tap on Prices, Whales or Score answers in about 230 ms and not 350.
+- No date and no number of a members' page is written with toLocaleString any more: the browser builds a new writer at every call. A chart's few dates took 100 ms, the Terminal's holder count 100 ms. format.ts writes the same words by itself (72,256 times of four years compared, no difference).
+- A window that is not open is no longer scrolled to its top, which made every members' page lay itself out twice as it opened.
+- The Terminal measures its tiles' places only where tiles can slide: not on a phone.
+- The first visit (Portfolio without a wallet) is in the page's own text: honeycomb, heading and field stand before any code has run (`Welcome early`), and the subnets fly in once their numbers are there. It was an empty page with the footer at the top for a second.
+- An answer with a day's notes says how far back there are any (`X-Since`), and only the past seven days are asked for without knowing it: a visit asked for all ninety, and some 75 were not noted yet.

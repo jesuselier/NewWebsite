@@ -1,5 +1,5 @@
 import type { NextRequest } from "next/server";
-import { dayDeeds } from "@/lib/hub/sources-deeds";
+import { dayDeeds, notedSince } from "@/lib/hub/sources-deeds";
 import { isMember } from "@/lib/member/request";
 
 // A day's notes on which wallets did something in which block (Dec 31, 2026; lib/hub/deeds.ts), the same file for everybody:
@@ -17,9 +17,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!/^[1-9][0-9]{2,4}$/.test(day)) return Response.json({ error: "no such day" }, { status: 404, headers: HEAD });
   try {
     const got = await dayDeeds(Number(day));
-    if (!got) return Response.json({ error: "not read" }, { status: 404, headers: HEAD });
+    // how far back there are any, so that nobody asks for days that aren't noted yet
+    const since = notedSince();
+    const head = since === null ? HEAD : { ...HEAD, "X-Since": String(since) };
+    if (!got) return Response.json({ error: "not read" }, { status: 404, headers: head });
     // a day that is whole never changes
-    return new Response(new Uint8Array(got.body), { headers: { ...HEAD, "Content-Type": "application/octet-stream", "Cache-Control": got.whole ? "private, max-age=2592000, immutable" : "private, max-age=60" } });
+    return new Response(new Uint8Array(got.body), { headers: { ...head, "Content-Type": "application/octet-stream", "Cache-Control": got.whole ? "private, max-age=2592000, immutable" : "private, max-age=60" } });
   } catch (e) {
     console.warn(`[hub] deeds: ${(e as Error)?.message}`);
     return Response.json({ error: "no answer" }, { status: 503, headers: HEAD });

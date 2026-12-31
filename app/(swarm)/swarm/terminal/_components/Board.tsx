@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/hub/format";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import { BOARDS, changeOf, noChange, type Board as Side, type TermRow, type TileState } from "@/lib/hub/terminal";
@@ -125,7 +126,7 @@ function Most({ by, desk }: { by: "holders" | "top"; desk: Desk }) {
   if (!rows.some((r) => r.v !== null)) return <p className="tm-note">The chain didn&rsquo;t say. Please try again later.</p>;
   return (
     <ul className="bd">
-      {(all ? rows : rows.slice(0, FIRST)).map(({ x, v }) => <li key={x.r.n}><NumLine r={x.r} tao={x.tao} px={x.px} on={x.on} onNet={x.onNet} by={x.by} num={v === null ? "Not known" : by === "holders" ? v.toLocaleString("en-US") : money(v)} /></li>)}
+      {(all ? rows : rows.slice(0, FIRST)).map(({ x, v }) => <li key={x.r.n}><NumLine r={x.r} tao={x.tao} px={x.px} on={x.on} onNet={x.onNet} by={x.by} num={v === null ? "Not known" : by === "holders" ? num(v) : money(v)} /></li>)}
       {all ? null : <li ref={end} aria-hidden="true" />}
     </ul>
   );

@@ -117,3 +117,12 @@ test("one table and no other: the hub's screener, the long list and Trade or Hol
   // its numbers are the Terminal's, by the Terminal's rule
   assert.match(table, /changeOf\(r, c\.key as Back, live, view\)/);
 });
+
+test("a phone's row draws a name and one number, not the laptop's columns hidden behind it", () => {
+  const table = read(`${W}subnets/_components/NetTable.tsx`);
+  assert.match(table, /const drawn = useMemo\(\(\) => \(phone \? cols\.filter\(\(c\) => view === "prices" && c\.key === "wk"\) : cols\), \[phone, cols, view\]\);/);
+  assert.match(table, /<Row key=\{x\.r\.n\} x=\{x\} cols=\{drawn\} phone=\{phone\} laptop=\{!narrow\}/);
+  // the same width as the style's: narrower than that, the columns are not to be seen
+  assert.match(read(`${W}terminal/_components/store.ts`), /const PHONE = "\(max-width: 679px\)";/);
+  assert.match(read(`${W}subnets/_components/nets.css`), /@container nb \(max-width: 679px\) \{\s*\.nb-top, \.nb \.nb-r > :is\(\.wh-star, \.nb-c\[data-k\]:not\(\[data-k="wk"\]\)\)/);
+});

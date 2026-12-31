@@ -118,6 +118,8 @@ const storedDay = cached(async (day: number): Promise<string> => {
 
 const days = new Map<number, { at: number; whole: boolean; body: Uint8Array }>();
 let known: { at: number; read: readonly Range[] } = { at: 0, read: [] };
+/** The first day anything is noted of, as far as this server has looked; null: it hasn't. */
+export const notedSince = (): number | null => (known.read.length ? Math.floor(Math.min(...known.read.map(([from]) => from)) / DEED_DAY) : null);
 /** A day's notes, for everybody the same; null: nothing of it was read. */
 export async function dayDeeds(day: number): Promise<{ body: Uint8Array; whole: boolean } | null> {
   const held = days.get(day);

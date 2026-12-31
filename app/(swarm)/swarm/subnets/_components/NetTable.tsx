@@ -14,7 +14,7 @@ import { useBack } from "../../_member/back";
 import Title from "../../_member/Title";
 import { useSwipe } from "../../_member/useSwipe";
 import { useLiveChain } from "../../hub/_components/liveData";
-import { useNarrow } from "../../terminal/_components/store";
+import { useNarrow, usePhone } from "../../terminal/_components/store";
 import { Change, NetStar, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
@@ -106,9 +106,9 @@ function lineOf({ r, m }: Net, view: ViewKey, by: string, s: Shown): string {
   return r.cap === null ? "" : s.amount(r.px && s.live.px !== null ? (r.cap * s.live.px) / r.px : r.cap);
 }
 
-type RowProps = { x: Net; cols: readonly Col[]; view: ViewKey; by: string; href: string; filter: FilterKey; tops: readonly (string | null)[] | null; on: boolean; picking: boolean; open: boolean; onOpen: (n: number) => void; onLook: (n: number) => void; onPick: (n: number) => void; data: NetTableView; px: number | null; usd: number | null; unit: "usd" | "tao"; at: number };
+type RowProps = { x: Net; cols: readonly Col[]; view: ViewKey; by: string; href: string; filter: FilterKey; tops: readonly (string | null)[] | null; on: boolean; picking: boolean; open: boolean; /** Which of its two shapes it can take here: what the other one would show is not drawn at all. */ phone: boolean; laptop: boolean; onOpen: (n: number) => void; onLook: (n: number) => void; onPick: (n: number) => void; data: NetTableView; px: number | null; usd: number | null; unit: "usd" | "tao"; at: number };
 /** One subnet. Drawn again only when a number of its own moved. */
-const Row = memo(function Row({ x, cols, view, by, href, filter, tops, on, picking, open, onOpen, onLook, onPick, data, px, usd, unit, at }: RowProps) {
+const Row = memo(function Row({ x, cols, view, by, href, filter, tops, on, picking, open, phone, laptop, onOpen, onLook, onPick, data, px, usd, unit, at }: RowProps) {
   const { r, m } = x;
   const { say, amount: some } = useSay(usd);
   const s: Shown = { live: { px, usd, unit, at }, view: data, amount: (tao) => some(Math.abs(tao)), say };
@@ -123,21 +123,23 @@ const Row = memo(function Row({ x, cols, view, by, href, filter, tops, on, picki
   const cell = (key: string) => <Cell c={{ key, label: "", long: "", dir: null }} x={x} s={s} filter={filter} top={null} />;
   return (
     <li className="nb-r" data-on={on || undefined}>
-      <NetStar n={r.n} name={r.name} />
+      {phone ? null : <NetStar n={r.n} name={r.name} />}
       <a className="nb-go" href={href} aria-expanded={view === "score" ? open : undefined} onClick={tap} onPointerDown={() => warmNet(r.n)}>
         <Logo netuid={r.n} name={r.name} logo={r.logo} size={32} />
         <span className="nb-id"><Named name={r.name} /><Under tag={r.tag}>SN{r.n}</Under><i className="nb-line">{lineOf(x, view, by, s)}</i></span>
       </a>
       {cols.map((c) => <span key={c.key} className="nb-c" data-k={c.key}><Cell c={c} x={x} s={s} filter={filter} top={tops && c.part !== undefined ? tops[c.part] : null} /></span>)}
-      <span className="nb-end">
+      {laptop ? null : <span className="nb-end">
         {view === "prices" ? <>{cell("px")}{cell(CHANGES.has(by) ? by : "d1")}</> : null}
         {view === "whales" ? <>{cell(by === "in1" || by === "in7" ? by : "wh")}{by === "in1" || by === "in7" ? null : cell("d1")}</> : null}
         {view === "score" && r.verdict && r.score !== null ? <>{m?.cells ? <span className="nb-bars" aria-hidden="true">{m.cells.map((k, i) => (k.level === null ? null : <i key={i} data-tone={k.tone} data-l={k.level} />))}</span> : null}<ScoreChip score={r.score} verdict={r.verdict} /></> : null}
-      </span>
-      <button type="button" className="nb-p" aria-pressed={on} onClick={() => onPick(r.n)}>
-        <span className="sr-only">{on ? `Take ${r.name} out` : `Compare ${r.name}`}</span>
-        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={on ? "M3.5 8.5 6.6 11.6 12.5 5" : "M8 3v10M3 8h10"} /></svg>
-      </button>
+      </span>}
+      {phone && !picking ? null : (
+        <button type="button" className="nb-p" aria-pressed={on} onClick={() => onPick(r.n)}>
+          <span className="sr-only">{on ? `Take ${r.name} out` : `Compare ${r.name}`}</span>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d={on ? "M3.5 8.5 6.6 11.6 12.5 5" : "M8 3v10M3 8h10"} /></svg>
+        </button>
+      )}
       {open ? (
         <div className="nb-more">
           <Readings x={x} say={say} />
@@ -209,6 +211,9 @@ export default function NetTable({ page, base, first }: { page: NetTableView; ba
   const chain = useLiveChain();
   const at = Math.max(page.at, chain?.t ?? 0);
   const cols = useMemo(() => colsOf(view, page.more), [view, page.more]);
+  const phone = usePhone();
+  // a phone's row has the week's candles beside its one number (nets.css), and none of the laptop's other columns
+  const drawn = useMemo(() => (phone ? cols.filter((c) => view === "prices" && c.key === "wk") : cols), [phone, cols, view]);
   const nets = useMemo(() => { const by = new Map(page.more.map((m) => [m.n, m])); return page.rows.map((r): Net => ({ r, m: by.get(r.n) })); }, [page]);
   const lists = useMemo(() => {
     const by = new Map<FilterKey, Net[]>();
@@ -285,7 +290,7 @@ export default function NetTable({ page, base, first }: { page: NetTableView; ba
       </div>
       <ul ref={zone} className="nb-list">
         {list.slice(0, rows).map((x) => (
-          <Row key={x.r.n} x={x} cols={cols} view={view} by={by?.key ?? ""} href={`${base}/${x.r.slug}`} filter={on} tops={tops} on={picks.includes(x.r.n)} picking={picking} open={view === "score" && open === x.r.n} onOpen={toggle} onLook={onLook} onPick={pick} data={page} px={x.r.px === null ? null : price(x.r.n)} usd={usd} unit={unit} at={at} />
+          <Row key={x.r.n} x={x} cols={drawn} phone={phone} laptop={!narrow} view={view} by={by?.key ?? ""} href={`${base}/${x.r.slug}`} filter={on} tops={tops} on={picks.includes(x.r.n)} picking={picking} open={view === "score" && open === x.r.n} onOpen={toggle} onLook={onLook} onPick={pick} data={page} px={x.r.px === null ? null : price(x.r.n)} usd={usd} unit={unit} at={at} />
         ))}
       </ul>
       {tops ? <Beside list={list} cols={cols} tops={tops} data={page} live={live} onLook={onLook} /> : null}
