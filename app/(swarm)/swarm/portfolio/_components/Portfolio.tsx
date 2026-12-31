@@ -26,6 +26,7 @@ import Safe from "../../terminal/_components/Safe";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import Alerts from "./Alerts";
+import Blocks from "./Blocks";
 import { useAny } from "./Tiles";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
 import { useBags, type Bag } from "./useBags";
@@ -78,7 +79,7 @@ function Waits({ failed = false, hush }: { failed?: boolean; hush?: boolean }) {
           <section className="wh-card pf-worth">
             <div className="pf-sum"><p className="pf-total"><Bar w={176} /></p></div>
             <p className="pf-by"><Bar w={144} h={24} /></p>
-            <div className="pf-read"><p>{"\u00a0"}</p></div>
+            <div className="pf-read"><Blocks /><p>{"\u00a0"}</p></div>
             <Pick wide label="Range" value="7d" options={BAG_RANGES} onPick={none} />
             <div className="wh-nums"><Nums n={5} /></div>
           </section>

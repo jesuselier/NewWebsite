@@ -267,7 +267,7 @@
 .pf-do { display: flex; flex: none; align-items: center; gap: 8px; } .pf-tile .pf-eye { width: 44px; height: 44px; }
 .pf-tile .pf-by { margin-top: 0; } .pf-tile .pf-by, .pf-tile .pf-by i { font-size: 15px; }
 .pf-tile .pf-chart { margin: 8px 0 0 -16px; } .pf-tile .pf-dates { padding: 0 0 0 16px; }
-.pf-tile .pf-plot { height: 232px; } .pf-tile .pf-read { height: 273px; margin-top: 8px; }
+.pf-tile .pf-plot { height: 232px; } .pf-tile .pf-read { height: 273px; margin-top: 8px; --out: 16px; }
 .pf-tile .sn-pick { display: flex; margin-top: 12px; } .pf-tile .sn-pick button { flex: 1 1 0; padding: 0 8px; }
 /* the Portfolio's trades in a tile: its phone rows, whatever the screen */
 .pf-tile .td-key { display: none; }
@@ -548,7 +548,7 @@
   @container tile (max-height: 239px) and (min-width: 300px) { .tm-body .tm-stats dl { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 8px; } .tm-body .tm-stats dl > div { padding: 2px 0; } .tm-body:has(> .tm-stats) { padding-bottom: 4px; } .tm-body .tm-score i { display: none; } .tm-body .tm-score a { min-height: 32px; } }
   @container tile (max-height: 319px) { .tm-body .tm-score a { min-height: 32px; } .tm-body .tm-stats dl { margin-top: 0; } .tm-body .tm-stats dl > div { padding: 2px 0; } .tm-body .tm-stats dd { margin: 0; } }
   /* a low tile: the coins stay in sight under the line */
-  @container tile (max-height: 479px) { .pf-tile .pf-plot { height: 112px; } .pf-tile .pf-dates { margin-top: 12px; } .pf-tile .pf-read { height: 157px; } }
+  @container tile (max-height: 479px) { .pf-tile .pf-plot { height: 112px; } .pf-tile .pf-dates { margin-top: 12px; } .pf-tile .pf-read { height: 157px; --low: 45px; } }
   /* a tall one: more of it is the line, and a wide list says what each subnet does beside its name */
   @container tile (min-height: 800px) { .pf-tile .pf-plot { height: 384px; } .pf-tile .pf-read { height: 425px; } }
   @container tile (min-height: 1000px) { .pf-tile .pf-plot { height: 512px; } .pf-tile .pf-read { height: 553px; } }

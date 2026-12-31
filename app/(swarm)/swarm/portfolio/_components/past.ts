@@ -454,6 +454,10 @@ const fresh = new Map<string, number>();
 /** The block so many days before the newest one of a book, at which its reading ends: the same one for a while, so that what is known of it stays of use. */
 const daysBefore = (b: number, days: number): number => Math.max(FIRST_BLOCK, Math.floor((b - (days * DAY_MS) / BLOCK_MS) / 64) * 64);
 const blockOf = (k: Kept, days: number): number => daysBefore(k.fulls[k.fulls.length - 1].b, days);
+/** Where the past that came with the site ends (lib/hub/whaleBooks.ts): up to there it was gone through to the end once, and what that didn't explain isn't looked for again on every visit. */
+const settled = new Map<string, number>();
+/** From where on a wallet is read for a range of so many days. */
+const fromOf = (w: string, k: Kept, days: number): number => Math.max(blockOf(k, days), settled.get(w) ?? 0);
 /** Whether everything since `from` was read. */
 function isDone(w: string, k: Kept, from: number, px: (n: number) => number, rough: boolean): boolean {
   if (nextLooks(lineOf(k), from).length || nextActs(k, from).length) return false;
@@ -597,7 +601,9 @@ function next(led: boolean): Job | null {
           const got = job("book", w, [0], async () => {
             booked.add(w);
             const book = await bookOfWhale(w);
-            if (book) put(w, book.looks, book.fulls, book.acts);
+            if (!book) return;
+            settled.set(w, book.fulls[book.fulls.length - 1].b);
+            put(w, book.looks, book.fulls, book.acts);
           });
           if (got) return got;
         }
@@ -606,7 +612,7 @@ function next(led: boolean): Job | null {
         for (const days of !deep ? [want.days] : want.shallow ? [] : [want.days, ...DEEPER.filter((d) => d > want.days)]) {
           if (before && wholeStory(k, want.px, blockOf(k, want.days))) break;
           const rough = days === want.days;
-          const from = blockOf(k, days);
+          const from = fromOf(w, k, days);
           const line = lineOf(k);
           const newest = newestOf(k);
           const today = Math.floor(newest / DEED_DAY);
@@ -707,7 +713,7 @@ async function readAll(): Promise<void> {
     if (!running.size && still <= 0) {
       // what went unanswered every time: asked again in a while. A wallet that isn't read yet as it is now only waits for that
       const now = heldNow().now;
-      const left = [...wants.values()].some((x) => x.wallets.some((w) => now.has(w) && reading.get(w)?.fulls.length && !isDone(w, reading.get(w)!, blockOf(reading.get(w)!, x.days), x.px, true)));
+      const left = [...wants.values()].some((x) => x.wallets.some((w) => now.has(w) && reading.get(w)?.fulls.length && !isDone(w, reading.get(w)!, fromOf(w, reading.get(w)!, x.days), x.px, true)));
       return left || (gaveUp && rounds++ < ROUNDS) ? show({ failed: true, deeper: false }) : undefined;
     }
     await Promise.race([...running.keys(), ...(still > 0 ? [wait(still)] : [])]);
@@ -769,8 +775,8 @@ export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Rea
     const each = wallets.map((w) => {
       const k = books.get(w);
       if (!k?.fulls.length) return { part: 0, line: false };
-      const from = blockOf(k, days);
-      return { part: isDone(w, k, from, px, true) ? 1 : Math.min(0.97, doneOf(k, from)), line: k.fulls[0].b <= from };
+      const from = fromOf(w, k, days);
+      return { part: isDone(w, k, from, px, true) ? 1 : Math.min(0.97, doneOf(k, from)), line: k.fulls[0].b <= blockOf(k, days) };
     });
     return { left: each.some((x) => x.part < 1) ? each.reduce((s, x) => s + x.part, 0) / each.length : null, line: each.every((x) => x.line) };
   }, [wallets, books, days, px]);
