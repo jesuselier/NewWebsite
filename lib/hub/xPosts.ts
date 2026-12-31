@@ -1,8 +1,8 @@
 // When each team last posted on X (Jesus, Dec 28, 2026: "if a project hasn't posted on their x in a while thats a red flag /
 // inactivity should be colored in red and factored into score"). X's own answer for an account names its newest post, and
 // the post's number holds the time it was made, so no post is read. An account that is not known to be quiet is never
-// called quiet: a reading that is missing or old says nothing. Pure; the reading is in sources-posts.ts.
-import type { Tone } from "./subnetFacts.ts";
+// called quiet: a reading that is missing or old says nothing. What it is worth to a score: social.ts. Pure; the reading is
+// in sources-posts.ts.
 
 const DAY = 86_400_000;
 /** From these many days without a post on. */
@@ -67,17 +67,12 @@ export function daysQuiet(seen: PostSeen | undefined, now: number): number | nul
   return days < QUIET_FROM || now - seen[1] * 1000 <= OLD_MS ? days : null;
 }
 
-export const postTone = (days: number): Tone => (days < QUIET_FROM ? "good" : days < SILENT_FROM ? "mid" : "risk");
 /** "Active on X", "Quiet for 23 days", "Quiet for 4 months". */
 export const postWords = (days: number): string => (days < QUIET_FROM ? "Active on X" : `Quiet for ${days < 60 ? `${days} days` : `${Math.floor(days / 30)} months`}`);
-/** Points on top of the score while it is green, off it once it is red (Jesus, Dec 30, 2026: "take off points for teams that havent posted in a month on the long term score and add some points for teams that are active"). */
+/** Points on top of the score while it posts, off it once it is silent (Jesus, Dec 30, 2026: "take off points for teams that havent posted in a month on the long term score and add some points for teams that are active"). */
 export const ACTIVE_POINTS = 10;
 export const SILENT_POINTS = -10;
 /** "if it's 2 months + you should take off extra points". */
 export const GONE_FROM = 60;
 export const GONE_POINTS = -20;
 export const postPoints = (days: number): number => (days < QUIET_FROM ? ACTIVE_POINTS : days < SILENT_FROM ? 0 : days < GONE_FROM ? SILENT_POINTS : GONE_POINTS);
-/** "+10", "0", "-10", "-20": the social score (Jesus, Dec 30, 2026: "instead of last x post you can just put social score"). */
-export const pointWords = (days: number): string => `${postPoints(days) > 0 ? "+" : ""}${postPoints(days)}`;
-/** How long its bar is: whole for two weeks, gone from 30 days on. */
-export const postShare = (days: number): number => Math.max(0, Math.min(1, (SILENT_FROM - days) / (SILENT_FROM - QUIET_FROM)));

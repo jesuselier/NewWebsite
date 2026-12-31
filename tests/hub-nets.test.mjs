@@ -16,7 +16,7 @@ const VIEW = { at: T, taoHour: [] };
 /** A row as the Terminal has it, and what the table knows besides. `pts`: a reading for each part of the score. */
 const net = (n, r = {}, m = {}) => ({
   r: { n, name: `Net ${n}`, slug: `${n}`, px: 1, cap: 1000 - n, vol: 10, in1: 0, in7: 0, busy: null, side: null, was: { tao: [null, null, null], usd: [null, null, null] }, hour: [], score: 50, verdict: "mixed", ...r },
-  m: { n, wk: ["", ""], since: T, es: 0.01, em: 1, wh: [0, 0, 0], post: 3, fl: [], cells: SCORE_PARTS.map(() => ({ tone: "good", w: ["1"], x: 1, level: 2 })), ...m },
+  m: { n, wk: ["", ""], since: T, es: 0.01, em: 1, wh: [0, 0, 0], post: "Active on X", fl: [], cells: SCORE_PARTS.map(() => ({ tone: "good", w: ["1"], x: 1, level: 2 })), ...m },
 });
 const cellsWith = (at, x) => SCORE_PARTS.map((p) => ({ tone: "good", w: [String(p.key in x ? x[p.key] : at)], x: p.key in x ? x[p.key] : at, level: 1 }));
 const live = (r) => ({ px: r.px, usd: null, unit: "tao", at: T });
@@ -79,7 +79,7 @@ test("next to each other, the best word of a reading is marked; not where all sa
   assert.equal(best[at("inflation")], "0.1", "less inflation is the better one");
   assert.equal(best[at("team")], null);
   const quiet = net(3);
-  quiet.m.cells[at("posts")] = { tone: "risk", w: ["-10"], x: 90, level: 0 };
+  quiet.m.cells[at("posts")] = { tone: "risk", w: ["-10"], x: -10, level: 0 };
   assert.ok(silent(at("posts"), "risk") && !silent(at("posts"), "good") && !silent(at("price"), "risk"));
   assert.equal(leaders([net(1), quiet], say)[at("posts")], null, "one that is not silent has nobody to beat");
 });
@@ -99,7 +99,7 @@ test("the lists (Starred, Whales buying and the rest) read the table's own numbe
   assert.deepEqual([g.n, g.cap, g.score, g.sig.wh, g.sig.in7, g.sig.fl], [64, 936, [71, "hold"], [500, 2, 0], 30, [1]]);
   assert.ok(Math.abs(g.d7 - 0.2) < 1e-9);
   // a subnet the readings do not know yet has a row all the same
-  assert.deepEqual(glanceOf({ r: net(5).r, m: undefined }).sig, { vol: 10, in1: 0, in7: 0, busy: null, side: null, wh: null, em: null, post: null, fl: [] });
+  assert.deepEqual(glanceOf({ r: net(5).r, m: undefined }).sig, { vol: 10, in1: 0, in7: 0, busy: null, side: null, wh: null, em: null, fl: [] });
   assert.equal(FILTERS[0].key, "all");
 });
 

@@ -7,7 +7,7 @@ import { CODE_MONTH, CODE_POINTS, CODE_SOME, CODE_WEEK, codePoints, codeWords, d
 import { poolTone, poolWords, type Liquidity } from "./poolLiquidity.ts";
 import type { BigWallet, TopWallet } from "./subnetWallets.ts";
 import { taoOut, type Pool } from "./tradeCost.ts";
-import { ACTIVE_POINTS, GONE_FROM, GONE_POINTS, pointWords, postTone, postWords, QUIET_FROM, SILENT_FROM, SILENT_POINTS } from "./xPosts.ts";
+import { SOCIAL_RULE, type Social } from "./social.ts";
 
 /** Everyone who holds one subnet's token: wallets with at least one, all they hold, the ten biggest's part, the top. */
 export type HolderRow = [netuid: number, wallets: number, held: number, top10: number, top: [wallet: string, tokens: number][]];
@@ -161,7 +161,7 @@ export type FactsInput = {
 };
 
 /** The money side of a subnet's score (lib/hub/holdScore.ts Score), in dollars a year and fractions. */
-export type Money = { inflation: number; cover: number; revenue: number; gamma: number; idle: number; company: number | null; fresh: boolean; quiet: number | null; code: number | null; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
+export type Money = { inflation: number; cover: number; revenue: number; gamma: number; idle: number; company: number | null; fresh: boolean; social: Social | null; code: number | null; liquidity: Liquidity | null; parts: readonly { tone?: Tone; w: Words; x: number | null }[] };
 
 /** Revenue, and the inflation it pays for. */
 function moneyFacts(m: Money, split: FactsRaw["split"]): Fact[] {
@@ -236,16 +236,16 @@ export function factsOf({ raw, holders, pool, price, cap, flow1d, flow7d, ahead,
     });
   }
 
-  const quiet = score?.quiet ?? null;
-  if (quiet !== null)
+  const social = score?.social ?? null;
+  if (social)
     out.push({
       key: "posts",
       label: "Social score",
-      tone: postTone(quiet),
-      value: [pointWords(quiet)],
-      sub: [postWords(quiet)],
-      size: quiet,
-      note: [`When the team's own account last posted on X. Under ${QUIET_FROM} days adds ${ACTIVE_POINTS} points to the score. ${SILENT_FROM} days or more is a red flag and takes ${-SILENT_POINTS} off, ${GONE_FROM} or more takes ${-GONE_POINTS}.`],
+      tone: social.tone,
+      value: [social.word],
+      sub: [social.say],
+      size: social.points,
+      note: [`Does the team post on X, and do people talk on its Discord? ${SOCIAL_RULE}`],
     });
 
   const code = score?.code ?? null;

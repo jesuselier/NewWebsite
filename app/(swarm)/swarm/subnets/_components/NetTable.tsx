@@ -10,7 +10,6 @@ import { colsOf, glanceOf, inOrder, isTableSet, leaders, OPENS, SCORE_COLS, sile
 import { priceText } from "@/lib/hub/subnetView";
 import { changeOf, netRow, noChange, type Back, type Live, type TermRow } from "@/lib/hub/terminal";
 import { ageOf } from "@/lib/hub/trendPage";
-import { pointWords, postTone, postWords } from "@/lib/hub/xPosts";
 import { useBack } from "../../_member/back";
 import Title from "../../_member/Title";
 import { useSwipe } from "../../_member/useSwipe";
@@ -329,15 +328,16 @@ function useMoreRows(all: number): [number, RefObject<HTMLDivElement | null>] {
   return [n, end];
 }
 
-/** What the window has here besides: a week of whales, emissions next to its size, the last code and X post. */
+/** What the window has here besides: a week of whales, emissions next to its size, the last code, and its social score. */
 function Cells({ x: { r, m }, at }: { x: Net; at: number }) {
   const none = <i className="wh-flat">Not known</i>;
+  const social = m?.cells?.[SCORE_PARTS.findIndex((p) => p.key === "posts")];
   return (
     <>
       <div><dt><Term label="Emissions">{NOTES.emissions}</Term></dt><dd>{m?.em == null ? none : <>{times(m.em)} <small>its size</small></>}</dd></div>
       <div><dt><Term label="Last code">{NOTES.code}</Term></dt><dd>{m?.code ? agoDays(m.code[0], at) : none}</dd></div>
       {r.own ? <div><dt>Top 10 hold</dt><dd>{Math.round(r.own[1] * 100)}%</dd></div> : null}
-      {m?.post == null ? null : <div><dt><Term label="Social score">{NOTES.posts}</Term></dt><dd><b data-tone={postTone(m.post)}>{pointWords(m.post)}</b> <small>{postWords(m.post)}</small></dd></div>}
+      {social && m?.post ? <div><dt><Term label="Social score">{NOTES.posts}</Term></dt><dd><b data-tone={social.tone}>{String(social.w[0])}</b> <small>{m.post}</small></dd></div> : null}
     </>
   );
 }

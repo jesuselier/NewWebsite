@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
+import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import * as T from "../lib/hub/teamTalk.ts";
 import { pageNews } from "../lib/hub/news.ts";
@@ -80,10 +81,22 @@ process.env.KV_REST_API_TOKEN = "t";
 process.env.DITTO_API_KEY = "k";
 register("./hub-node-hooks.mjs", import.meta.url);
 
+test("who wrote this week is counted once each, bots left out, and a full page says where to go on", () => {
+  const by = (ago, id, more) => ({ id: idAt(NOW - ago, Number(id)), content: "x", author: { id: `1000000${id}`, ...more } });
+  const H = 3_600_000;
+  assert.deepEqual(T.readWriters({ messages: [by(H, "1"), by(2 * H, "1"), by(3 * H, "2"), by(4 * H, "3", { bot: true }), by(8 * 24 * H, "4"), { id: "x" }, by(5 * H, "5", { id: null })] }, NOW, 100), { ids: ["10000001", "10000002"], before: null });
+  const full = Array.from({ length: 10 }, (_, i) => by((i + 1) * H, "7"));
+  assert.deepEqual(T.readWriters({ messages: full }, NOW, 10), { ids: ["10000007"], before: full[9].id });
+  assert.equal(T.readWriters({ messages: [...full, by(9 * 24 * H, "7")] }, NOW, 10).before, null, "the week ends on this page");
+  assert.deepEqual(T.readWriters({ messages: null }, NOW, 100), { ids: [], before: null }, "an empty channel is one where nobody wrote");
+  for (const bad of [null, {}.x, [], { messages: "no" }]) assert.throws(() => T.readWriters(bad, NOW, 100));
+});
+
 test("the live site asks Ditto to call it, once; only what is signed is taken; channels are read a few at a time", async () => {
   const hashes = new Map();
   const at = (k) => hashes.get(k) ?? hashes.set(k, new Map()).get(k);
   const P = "smart:production:";
+  const ready = new Map();
   let turn = false;
   let commands = 0;
   const asked = [];
@@ -102,6 +115,7 @@ test("the live site asks Ditto to call it, once; only what is signed is taken; c
       return Response.json(JSON.parse(init.body).map(([c, k, ...v]) => {
         commands++;
         const h = at(k);
+        if (k.includes("ready:")) return c === "SET" ? (ready.set(k, v[0]), { result: "OK" }) : { result: [ready.get(k) ?? null] };
         if (c === "SET") return { result: turn ? null : ((turn = true), "OK") };
         if (c === "HGETALL") return { result: [...h].flat() };
         if (c === "HVALS") return { result: [...h.values()] };
@@ -134,6 +148,7 @@ test("the live site asks Ditto to call it, once; only what is signed is taken; c
   };
   try {
     const { talkTick, talkState, hear, teamPosts, signedBy } = await import("../lib/hub/sources-talk.ts");
+    const news = () => asked.filter((x) => x.includes("/messages") && x.includes("owners_only=true"));
     const go = () => ((turn = false), (clock += 600_000), talkTick(clock + 20_000));
     assert.equal(talkState(), "waiting");
     // Ditto's own reading is not switched on yet: nothing breaks, nothing is asked for, and the site says what it was told
@@ -145,15 +160,14 @@ test("the live site asks Ditto to call it, once; only what is signed is taken; c
     down = false;
     pages.set("2", [{ ...msg(0, LONG), id: idAt(clock - 50_000) }, { ...msg(0, "gm"), id: idAt(clock - 60_000) }]);
     assert.equal(await go(), 1);
-    assert.equal(talkState(), "on");
+    assert.match(talkState(), /^on, \d+ counted$/);
     assert.deepEqual(hooks.map((w) => w.id), ["theirs", "new"], "one of ours without its secret makes way; no other is touched");
-    assert.equal(asked.filter((x) => x.includes("/messages")).length, 12, "a few at a time");
-    assert.ok(asked.filter((x) => x.includes("/messages")).every((x) => x.includes("owners_only=true")));
+    assert.equal(news().length, 12, "a few at a time");
     await go();
-    assert.equal(asked.filter((x) => x.includes("/messages")).length, 14, "then the others");
+    assert.equal(news().length, 14, "then the others");
     const [n, c] = [asked.length, commands];
     await go();
-    assert.deepEqual([asked.length, commands - c], [n, 2], "nothing due: two commands, and Ditto is not asked");
+    assert.deepEqual([asked.length, commands - c], [n, 3], "nothing due: three commands, and Ditto is not asked");
     // a call
     const body = (ms, content, more) => JSON.stringify({ event: "bittensor.discord.message.batch", event_id: "e", timestamp: 1, webhook_id: "new", data: { channel_id: "1111111111", netuid: 7, messages: [{ ...msg(0, content), id: idAt(ms) }], ...more } });
     const head = (raw, secret = "s3cret", stamp = Math.floor(clock / 1000)) => new Headers({ "X-Ditto-Timestamp": String(stamp), "X-Ditto-Signature-256": `sha256=${createHmac("sha256", secret).update(`${stamp}.${raw}`).digest("hex")}` });
@@ -181,7 +195,7 @@ test("the live site asks Ditto to call it, once; only what is signed is taken; c
     assert.equal(await hear(head(off), off), "taken");
     assert.deepEqual((await teamPosts(made())).map((p) => p.n), [2]);
     await go();
-    assert.equal(asked.at(-1), "GET /messages?netuid=7&owners_only=true&limit=25");
+    assert.equal(news().at(-1), "GET /messages?netuid=7&owners_only=true&limit=25");
     const test1 = JSON.stringify({ event: "bittensor.discord.test", data: { message: "hi" } });
     assert.equal(await hear(head(test1), test1), "taken");
     await assert.rejects(hear(head("{"), "{"), "no message: Ditto may send it again");
@@ -214,6 +228,65 @@ test("the live site asks Ditto to call it, once; only what is signed is taken; c
     Date.now = real.now;
     console.warn = real.warn;
     delete process.env.VERCEL_ENV;
+  }
+});
+
+test("each channel is counted once a day, further back only while it is not known to be busy, and only numbers are kept", async () => {
+  process.env.DITTO_API_KEY = "k";
+  const kept = new Map();
+  let turn = false;
+  const asked = [];
+  const real = { fetch: globalThis.fetch, now: Date.now, warn: console.warn };
+  let clock = NOW + 40 * 86_400_000;
+  Date.now = () => clock;
+  console.warn = () => {};
+  const people = { 1: 30, 2: 3, 3: 0 };
+  let refuse = null;
+  globalThis.fetch = async (url, init) => {
+    const u = new URL(url);
+    if (u.host === "store.test") return Response.json(JSON.parse(init.body).map(([c, k, ...v]) => {
+      if (c === "MGET") return { result: [kept.get(k) ?? null] };
+      if (c === "SET" && k.includes("ready:")) return kept.set(k, v[0]), { result: "OK" };
+      if (c === "SET") return { result: turn ? null : ((turn = true), "OK") };
+      if (c === "HGETALL") return { result: [...(kept.get(k) ?? new Map())].flat() };
+      if (c === "HVALS") return { result: [] };
+      if (c === "HSET") { const h = kept.get(k) ?? kept.set(k, new Map()).get(k); for (let i = 0; i < v.length; i += 2) h.set(String(v[i]), String(v[i + 1])); }
+      return { result: 1 };
+    }));
+    if (u.pathname.endsWith("/channels")) return Response.json({ channels: [1, 2, 3, 4].map((n) => ({ id: `${n}`, netuid: n })) });
+    if (u.searchParams.get("owners_only")) return Response.json({ messages: [] });
+    const n = Number(u.searchParams.get("netuid"));
+    asked.push([n, u.searchParams.get("before")]);
+    if (n === 4) return Response.json({ error: "no_access" }, { status: 403 });
+    if (refuse === n) return Response.json({ error: "rate_limited" }, { status: 429 });
+    // channel 2 is three people who fill page after page
+    const from = u.searchParams.get("before") ? Number((BigInt(u.searchParams.get("before")) >> 22n) + 1420070400000n) : clock;
+    return Response.json({ messages: people[n] ? Array.from({ length: 100 }, (_, i) => ({ id: idAt(from - (i + 1) * 60_000), content: "secret words", author: { id: String(9_000_000 + (i % people[n])), username: "somebody" } })) : [] });
+  };
+  try {
+    const { talkTick, talkState } = await import("../lib/hub/sources-talk.ts?counted");
+    const go = () => ((turn = false), (clock += 600_000), talkTick(clock + 20_000));
+    const book = () => JSON.parse(gunzipSync(Buffer.from([...kept].find(([k]) => k.endsWith("ready:writers"))[1].split(" ")[1], "base64")).toString());
+    await go();
+    assert.deepEqual(asked.map(([n]) => n), [1, 2, 2, 2, 3, 4], "one page tells a busy channel; three are the most");
+    assert.ok(asked[2][1] && asked[3][1] && asked[2][1] !== asked[3][1]);
+    assert.deepEqual(Object.values(book()).map(([p]) => p), [30, 3, 0, -1]);
+    assert.equal(talkState(), "on, 3 counted");
+    assert.doesNotMatch(JSON.stringify(book()), /secret|somebody|9000/);
+    await go();
+    assert.equal(asked.length, 6, "once a day");
+    // refused half way: what was counted is kept, and the rest is for the next round
+    clock += 86_400_000;
+    refuse = 2;
+    await go();
+    assert.deepEqual([asked.slice(6).map(([n]) => n), talkState()], [[1, 2], "rate_limited"]);
+    refuse = null;
+    await go();
+    assert.deepEqual(asked.slice(8).map(([n]) => n), [2, 2, 2, 3, 4]);
+  } finally {
+    Object.assign(globalThis, { fetch: real.fetch });
+    Date.now = real.now;
+    console.warn = real.warn;
   }
 });
 

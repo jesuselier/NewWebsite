@@ -9670,3 +9670,10 @@ Jesus: "I really want the design after they enter swarm for the first time to be
 - A wallet that is pasted ripples through the honeycomb while it is read; then its subnets move to the middle and light up, what they are worth stands under them, and that number moves on into the Portfolio's head (a view transition; browsers without it change at once). Its past is read meanwhile. It takes about 2.7 s, 1.9 of them to look at it; a node that doesn't answer is waited for 6 s at most, and the page then says so itself.
 - The honeycomb is one element from the first look to the last: made anew, its tiles would fly in a second time. Closer up, only the rings that fit are drawn. Only transform, scale and opacity move, and nothing does for who asked for less motion.
 - The address stays in the browser, as before.
+
+## Discord in the social score (Dec 31, 2026)
+Jesus: "for the discord we hook from ditto we can have it read discord activity inside of these subnets as an extra rating on social score … Don't bloat the ratings page though make sure it's easy to see and understand". The Social score stays one row with one number (lib/hub/social.ts): X as before, and 5 points more when 10 or more different people wrote in the subnet's channel on Bittensor's Discord in the past week. Its line then reads "Active on X, busy on Discord". Nothing else on the page changed.
+- People are counted and not messages, and bots are left out: in one channel half of the messages are a bot's. A calm channel takes nothing off, as a team can have a Discord of its own, and a month of silence on X stays red.
+- The news' clock counts (lib/hub/sources-talk.ts countWriters): each channel once a day, one after the other, at most three pages of a hundred messages and no more than it takes to know that it is busy. Only the number is kept ("writers", ten days), never a name, a number of a person or a word. A count older than three days, a channel nobody could read and a subnet younger than the week that was counted say nothing.
+- The clock's answer says how many channels are counted ("talk": "on, 128 counted").
+- The table sorts by the points now (it was by days on X).

@@ -21,8 +21,8 @@ export type NetMore = {
   /** That part next to its part of all subnets' market cap: 2 is twice its size. */
   em: number | null;
   wh: Sig["wh"];
-  /** Days since its team posted on X. */
-  post: number | null;
+  /** What its social score is made of, in words ("Active on X, busy on Discord"). */
+  post: string | null;
   code?: CodeSeen;
   /** Places in glance.ts FLAGS. */
   fl: number[];
@@ -45,7 +45,7 @@ const PARTS: Record<ScoreKey, [short: string, long: string, dir: 1 | -1]> = {
   inflation: ["Inflation", "Inflation a year", 1],
   team: ["Locked", "Team locked", -1],
   holders: ["Whale", "Biggest whale sells", 1],
-  posts: ["Social", "Social score", 1],
+  posts: ["Social", "Social score", -1],
   code: ["Code", "Code updates", 1],
   flow: ["Inflows", "Token inflows", -1],
   pool: ["Liquidity", "Liquidity a year", -1],
@@ -92,7 +92,7 @@ export const glanceOf = ({ r, m }: Net): Glance => {
     n: r.n, cap: r.cap, d7: was && r.px !== null ? r.px / was - 1 : null,
     ...(r.score !== null && r.verdict ? { score: [r.score, r.verdict] as [number, NonNullable<TermRow["verdict"]>] } : {}),
     ...(m?.code ? { code: m.code } : {}),
-    sig: { vol: r.vol, in1: r.in1, in7: r.in7, busy: r.busy, side: r.side, wh: m?.wh ?? null, em: m?.em ?? null, post: m?.post ?? null, fl: m?.fl ?? [] },
+    sig: { vol: r.vol, in1: r.in1, in7: r.in7, busy: r.busy, side: r.side, wh: m?.wh ?? null, em: m?.em ?? null, fl: m?.fl ?? [] },
   };
 };
 
@@ -128,7 +128,7 @@ export function inOrder(rows: readonly Net[], sort: Sort, cols: readonly Col[], 
     .map((x) => x.x);
 }
 
-/** A team that went silent on X is a red flag: its words are red too, and it never leads a column. */
+/** A team that went silent is a red flag: its words are red too, and it never leads a column. */
 export const silent = (part: number, tone?: string): boolean => SCORE_PARTS[part].key === "posts" && tone === "risk";
 
 /** Of a few picked subnets next to each other: the words that lead each reading; null where they all say the same. */
