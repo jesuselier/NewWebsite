@@ -53,8 +53,10 @@ export default function Grid({ layout, narrow, big, veil, onLayout, title, bare,
   // the tiles that had to make room slide to their new places
   useLayoutEffect(() => {
     now.current = layout;
-    // one tile has the screen: the others are where they were when it gives it back
-    if (big) return;
+    // one tile has the screen: the others are where they were when it gives it back. On a phone one always has it, and to
+    // measure them all held the page up as it opened
+    if (narrow) spots.current.clear();
+    if (big || narrow) return;
     const quiet = calm();
     for (const el of tiles()) {
       const was = spots.current.get(el.dataset.id!);
@@ -64,12 +66,12 @@ export default function Grid({ layout, narrow, big, veil, onLayout, title, bare,
     }
     note();
     follow();
-  }, [layout, big, note]);
+  }, [layout, big, narrow, note]);
   useEffect(() => {
-    if (big) return;
+    if (big || narrow) return;
     addEventListener("resize", note);
     return () => removeEventListener("resize", note);
-  }, [big, note]);
+  }, [big, narrow, note]);
 
   const overWhich = (): void => {
     const h = held.current;

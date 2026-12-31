@@ -1,14 +1,12 @@
 "use client";
 
 import { useState, type PointerEvent } from "react";
-import { signedPct, usdPrice } from "@/lib/hub/format";
+import { signedPct, usdPrice, utcDate, utcMonth } from "@/lib/hub/format";
 import { axisTicks } from "@/lib/hub/subnetView";
 import { trendState, type TermView } from "@/lib/hub/terminal";
 import { useNows } from "./live";
 
 const STATES = { above: ["Above its band", "good"], inside: ["Inside its band", "mid"], below: ["Below its band", "risk"] } as const;
-const week = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-const month = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
 /** TAO's weekly closes against the 20-week average and the 21-week EMA, the two lines most traders judge a trend by. */
 export function TrendTile({ view }: { view: TermView }) {
@@ -34,7 +32,7 @@ export function TrendTile({ view }: { view: TermView }) {
   return (
     <div className="tm-trend">
       <p data-tone={tone}>
-        {sel ? <><b>{usdPrice(sel[1])}</b><i>Week of {week(sel[0])}{sel[2] && sel[3] ? `, band ${band(sel[2], sel[3])}` : ""}</i></> : <><b className="tm-word">{word}</b><i>TAO {usdPrice(usd)}, band {band(trend.avg, trend.ema)}</i></>}
+        {sel ? <><b>{usdPrice(sel[1])}</b><i>Week of {utcDate(sel[0])}{sel[2] && sel[3] ? `, band ${band(sel[2], sel[3])}` : ""}</i></> : <><b className="tm-word">{word}</b><i>TAO {usdPrice(usd)}, band {band(trend.avg, trend.ema)}</i></>}
       </p>
       <div className="tm-plot">
         <div onPointerDown={find} onPointerMove={find} onPointerLeave={() => setAt(null)}>
@@ -47,7 +45,7 @@ export function TrendTile({ view }: { view: TermView }) {
         </div>
         <ol aria-hidden="true">{axisTicks(lo, hi, 3).map((v) => <li key={v} style={{ top: `${y(v) / 4}%` }}>${v}</li>)}</ol>
       </div>
-      <p className="tm-ends" aria-hidden="true"><span>{month(weeks[0][0])}</span><span>{month(weeks[weeks.length - 1][0])}</span></p>
+      <p className="tm-ends" aria-hidden="true"><span>{utcMonth(weeks[0][0])}</span><span>{utcMonth(weeks[weeks.length - 1][0])}</span></p>
       <p className="tm-key"><span>TAO</span><span>20-week average to 21-week EMA</span></p>
     </div>
   );

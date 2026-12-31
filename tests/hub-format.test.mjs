@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
 import {
   NA, ageText, compact, compactAmount, compactUsd, direction, num, price, protectionDays, share,
   sig, signedCompactUsd, signedPct, typed, usdPrice, etClock, etDay, etTime, utcDay,
+  utcDate,
+  utcMonth,
 } from "../lib/hub/format.ts";
 
 const DASHES = /[–—]/;
@@ -121,6 +124,11 @@ test("a time of day is New York's, on the server and in every browser alike; age
       }
     }
   }
+  const utc = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  for (let at = Date.UTC(2024, 1, 27); at < Date.UTC(2028, 2, 2); at += 40_000_000) {
+    assert.equal(utcDate(at), utc.format(at));
+    assert.equal(utcMonth(at), utc.format(at).replace(/ \d+,/, ""));
+  }
   assert.equal(ageText(t, t + 59_999), "under 1 min ago");
   assert.equal(ageText(t, t + 60_000), "1 min ago");
   assert.equal(ageText(t, t + 59 * 60_000), "59 min ago");
@@ -132,4 +140,14 @@ test("a time of day is New York's, on the server and in every browser alike; age
 test("no formatter output contains an en or em dash", () => {
   const outs = [num(-5), usdPrice(-3), compactUsd(-5e6), signedCompactUsd(-5e6), signedPct(-0.1), etTime(0), etClock(0), etDay(0), ageText(0, 1e9)];
   for (const o of outs) assert.ok(!DASHES.test(o), o);
+});
+
+test("a members' page writes no date and no number with toLocaleString: it builds a new writer at every call", () => {
+  // on a slow phone a chart opened 100 ms later for a handful of dates, and the Terminal for one holder count (Dec 31, 2026).
+  // Still.tsx's line is written once, and only while the chain stands still
+  const root = new URL("../app/(swarm)/swarm/", import.meta.url);
+  for (const d of ["_member", "terminal/_components", "portfolio/_components", "whales/_components", "trending/_components", "crypto/_components", "subnets/_components"]) {
+    for (const f of readdirSync(new URL(`${d}/`, root)).filter((x) => /\.tsx?$/.test(x) && x !== "Still.tsx")) assert.doesNotMatch(readFileSync(new URL(`${d}/${f}`, root), "utf8"), /toLocale(Date|Time)?String\(/, f);
+  }
+  for (const f of ["pastChart", "subnetView", "format", "holdScore"]) assert.doesNotMatch(readFileSync(new URL(`../lib/hub/${f}.ts`, import.meta.url), "utf8"), /\.toLocale(Date|Time)?String\(/, f);
 });

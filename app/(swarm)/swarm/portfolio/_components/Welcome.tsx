@@ -26,7 +26,7 @@ const ROWS = 3;
 /** Its subnets are looked at this long before the page opens, and a node that doesn't answer is waited for no longer than this. */
 const LOOK_MS = 1_900;
 const WAIT_MS = 6_000;
-type Props = { data: { view: TermView; whales: WhaleView } | null; base: string; onHand: () => void; onLook: (look: Look) => void };
+type Props = { /** Drawn by the server, for a browser it knows nothing of yet. */ early: boolean; data: { view: TermView; whales: WhaleView } | null; base: string; onHand: () => void; onLook: (look: Look) => void };
 
 /**
  * A member's first page (Jesus, Dec 31, 2026: "I really want the design after they enter swarm for the first time to be
@@ -35,12 +35,12 @@ type Props = { data: { view: TermView; whales: WhaleView } | null; base: string;
  * which has been read behind it by then. Under it what is going on right now, and what the page will look like, from a
  * whale's wallet. Whoever would rather trade goes to the Terminal, and joinswarm.ai opens there from then on (home.ts).
  */
-export default function Welcome({ data, base, onHand, onLook }: Props) {
+export default function Welcome({ early, data, base, onHand, onLook }: Props) {
   const [mine, setMine] = useState<string | null>(null);
   const { got, held, total } = useArriving(data?.view ?? null, mine);
   useWarmPast();
   return (
-    <div className="hi" data-went={mine ? "" : undefined}>
+    <div className="hi" data-early={early || undefined} data-went={mine ? "" : undefined} inert={early}>
       <Hive view={data?.view ?? null} held={held} seek={!!mine && !got} onPick={(n) => (mine ? undefined : onLook({ n }))} />
       <section className="hi-add">
         {mine ? (

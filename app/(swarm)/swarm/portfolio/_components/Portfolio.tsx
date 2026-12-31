@@ -56,14 +56,15 @@ export default function Portfolio({ base }: { base: string }) {
   const any = useAny();
   const [open, setOpen] = useState<"all" | "hand" | null>(null);
   const [look, setLook] = useState<Look | null>(null);
-  if (!ready) return <Waits hush />;
+  // until its code is there the page has both in its text, and the browser shows the one that is this member's (deskAsk.ts BAGS)
   return (
     <>
-      {!any ? <Welcome data={data} base={base} onHand={() => setOpen("hand")} onLook={setLook} /> : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <Waits failed={failed} />}
+      {ready && any ? null : <Welcome early={!ready} data={data} base={base} onHand={() => setOpen("hand")} onLook={setLook} />}
+      {!ready ? <Waits hush /> : !any ? null : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <Waits failed={failed} />}
       <Window open={open !== null} label="What you hold" at="mine" onClose={() => setOpen(null)}>
         <Wallets rows={data?.view.rows ?? null} by={open === "hand"} />
       </Window>
-      {!any && data ? <Sheet view={data.whales} rows={data.view.rows} look={look} base={base} onLook={setLook} /> : null}
+      {ready && !any && data ? <Sheet view={data.whales} rows={data.view.rows} look={look} base={base} onLook={setLook} /> : null}
     </>
   );
 }

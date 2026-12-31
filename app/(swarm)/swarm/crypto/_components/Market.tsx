@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { COIN_RANGES, foldBars, LETTER_MOOD, MOODS, SIGNS, signTone, type CoinsView } from "@/lib/hub/coins";
 import type { Geo } from "@/lib/hub/chartTools";
-import { usdPrice } from "@/lib/hub/format";
+import { usdPrice, utcDate } from "@/lib/hub/format";
 import { DAY, withLive } from "@/lib/hub/subnetCandles";
 import { amountText } from "@/lib/hub/subnetView";
 import CandleView from "../../subnets/_components/CandleView";
@@ -12,7 +12,6 @@ import { useCoinPrice } from "./bits";
 
 const RANGES = COIN_RANGES.filter((r) => r.key === "30d" || r.key === "90d" || r.key === "1y").map((r) => (r.key === "30d" ? { ...r, step: DAY, each: "1 day", every: 7 } : r));
 type Range = (typeof RANGES)[number]["key"];
-const long = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
 const STATE = { 1: "On", 0.5: "Half on", 0: "Off" } as const;
 
 /** Risk on, mixed or risk off, and the six signs behind it, a part of the bar each (Dec 30, 2026: one line, so the coins start on the first screen). */
@@ -20,7 +19,7 @@ export default function Market({ view }: { view: CoinsView }) {
   const mood = MOODS[view.mood];
   return (
     <section className="wh-card cy-mood" data-tone={mood.tone} aria-label="The market now">
-      <h2>{mood.word}<small>{view.since ? `Since ${long(view.since)}` : "For over a year"}</small></h2>
+      <h2>{mood.word}<small>{view.since ? `Since ${utcDate(view.since)}` : "For over a year"}</small></h2>
       <ul className="cy-signs">
         {SIGNS.map((s, i) => {
           const x = view.signs[i];

@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { signedPct } from "@/lib/hub/format";
+import { etClock, etDay, newYork, signedPct, utcDay } from "@/lib/hub/format";
 import { DAY, HOUR, MINUTE, type SubCandle } from "@/lib/hub/subnetCandles";
 import { spots, type Geo } from "@/lib/hub/chartTools";
 import { dateMarks } from "@/lib/hub/pastChart";
@@ -13,14 +13,15 @@ import { useRoam, type Roam, type Spot } from "./useRoam";
 import { useRoom } from "./useRoom";
 
 const ET = "America/New_York";
-const day = (t: number, zone: string) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: zone });
-const hour = (t: number, minute?: "2-digit") => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute, timeZone: ET });
+const day = (t: number, zone: string) => (zone === ET ? etDay(t) : utcDay(t));
+/** "3 PM", with its minutes "3:04 PM", never broken over two lines. */
+const hour = (t: number, minutes = false) => etClock(t).replace(minutes ? " ET" : /:\d\d| ET/g, "").replace(" ", "\u00a0");
 
 /** When a candle ran, in words: "Dec 21" for a day, "Dec 21, 3 PM to 7 PM ET" for hours, "Dec 21, 3:04 PM ET" for a minute, "Dec 14 to Dec 20, 2026" for more. */
 function when(t: number, step: number): string {
   if (step > DAY) return `${day(t, "UTC")} to ${day(t + step - DAY, "UTC")}, ${new Date(t + step - DAY).getUTCFullYear()}`;
   if (step >= DAY) return day(t, "UTC");
-  if (step === MINUTE) return `${day(t, ET)}, ${hour(t, "2-digit")} ET`;
+  if (step === MINUTE) return `${day(t, ET)}, ${hour(t, true)} ET`;
   if (step < HOUR) return minutes(t, t + step);
   const end = t + step;
   const over = day(t, ET) === day(end, ET) ? "" : `${day(end, ET)}, `;
@@ -28,14 +29,14 @@ function when(t: number, step: number): string {
 }
 
 /** "Dec 21, 3:30 PM to 4:00 PM ET". */
-const minutes = (t0: number, t1: number) => `${day(t0, ET)}, ${hour(t0, "2-digit")} to ${day(t0, ET) === day(t1, ET) ? "" : `${day(t1, ET)}, `}${hour(t1, "2-digit")} ET`;
+const minutes = (t0: number, t1: number) => `${day(t0, ET)}, ${hour(t0, true)} to ${day(t0, ET) === day(t1, ET) ? "" : `${day(t1, ET)}, `}${hour(t1, true)} ET`;
 
 /** What a window over the candles shows: "Aug 3 to Aug 10, 2026", and of less than a day its hours. */
 function stretch(t0: number, t1: number, step: number): string {
   if (step < HOUR && t1 - t0 < DAY) return minutes(t0, t1);
   const zone = step >= DAY ? "UTC" : ET;
   const [a, b] = [day(t0, zone), day(t1 - 1, zone)];
-  const [y0, y1] = [t0, t1 - 1].map((t) => new Date(t).toLocaleDateString("en-US", { year: "numeric", timeZone: zone }));
+  const [y0, y1] = [t0, t1 - 1].map((t) => (zone === ET ? newYork(t) : new Date(t)).getUTCFullYear());
   return a === b && y0 === y1 ? `${b}, ${y1}` : `${a}${y0 === y1 ? "" : `, ${y0}`} to ${b}, ${y1}`;
 }
 

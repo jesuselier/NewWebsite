@@ -129,6 +129,9 @@ test("no address is ever sent for the notes, nor a part of one: a day is all tha
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
   assert.doesNotMatch(route, /searchParams|public|s-maxage/);
   assert.ok(read("lib/hub/sources-deeds.ts").startsWith('import "server-only";'));
+  // an answer says how far back there are any: a first visit asked for 75 days that weren't noted yet (Dec 31, 2026)
+  assert.match(route, /const since = notedSince\(\);\s*const head = since === null \? HEAD : \{ \.\.\.HEAD, "X-Since": String\(since\) \};/);
+  assert.match(src, /const got = day > today - NEAR \? ask\(day\) : dayNotes\(today, newest\)\.then\(\(\) => \(since < Infinity && day < since \? null : ask\(day\)\)\);/);
 });
 
 test("the notes are taken from the blocks the trades are read from, and those before them only with time to spare", () => {

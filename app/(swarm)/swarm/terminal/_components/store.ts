@@ -93,10 +93,14 @@ const never = () => () => {};
 export const useReady = (): boolean => useSyncExternalStore(never, () => true, () => false);
 
 const NARROW = "(max-width: 1023px)";
-function onWidth(l: () => void): () => void {
-  const m = matchMedia(NARROW);
+const PHONE = "(max-width: 679px)";
+const onWidth = (query: string) => (l: () => void): (() => void) => {
+  const m = matchMedia(query);
   m.addEventListener("change", l);
   return () => m.removeEventListener("change", l);
-}
+};
+const [onNarrow, onPhone] = [onWidth(NARROW), onWidth(PHONE)];
 /** One tile under the other: a phone, or a narrow window. */
-export const useNarrow = (): boolean => useSyncExternalStore(onWidth, () => matchMedia(NARROW).matches, () => false);
+export const useNarrow = (): boolean => useSyncExternalStore(onNarrow, () => matchMedia(NARROW).matches, () => false);
+/** So narrow that a table shows a name and one number, whatever is beside it. */
+export const usePhone = (): boolean => useSyncExternalStore(onPhone, () => matchMedia(PHONE).matches, () => false);

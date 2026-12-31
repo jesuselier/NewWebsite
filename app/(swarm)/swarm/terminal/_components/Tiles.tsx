@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import type { IndKey } from "@/lib/hub/chartTools";
-import { usdPrice } from "@/lib/hub/format";
+import { num, usdPrice } from "@/lib/hub/format";
 import { frameOf, FRAMES } from "@/lib/hub/frames";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { amountText, priceText } from "@/lib/hub/subnetView";
@@ -227,7 +227,7 @@ function Strip({ row, desk }: { row: TermRow; desk: Desk }) {
   const now = live(row);
   const said = (key: (typeof STRIP)[number]) => {
     if (key === "liquid") return amountText(unit === "usd" ? row.pool * usd! : row.pool, unit).replace(" TAO", "");
-    if (key === "own" || key === "top10") return row.own === null ? <i className="tm-none">Not known</i> : key === "own" ? row.own[0].toLocaleString("en-US") : `${Math.round(row.own[1] * 100)}%`;
+    if (key === "own" || key === "top10") return row.own === null ? <i className="tm-none">Not known</i> : key === "own" ? num(row.own[0]) : `${Math.round(row.own[1] * 100)}%`;
     return <Cell r={row} col={key} now={now} view={desk.view} />;
   };
   return (

@@ -20,8 +20,11 @@ export default function Window({ open, label, at, wide, onClose, onBack, childre
     }
     if (!open && el.open) el.close();
   }, [open]);
+  // one that opens is at its top already. Asked of a closed one, it made every page lay itself out once more as it opened
+  const last = useRef(at);
   useEffect(() => {
-    box.current?.scrollTo(0, 0);
+    if (last.current !== at && box.current?.open) box.current.scrollTo(0, 0);
+    last.current = at;
   }, [at]);
   // from where the pull began, and since when
   const from = useRef<{ y: number; t: number } | null>(null);

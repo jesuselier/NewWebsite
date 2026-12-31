@@ -1,10 +1,9 @@
 "use client";
 
+import { utcDay } from "@/lib/hub/format";
 import { rangeOf } from "@/lib/hub/marketDay";
 import { DAY, type SubCandle } from "@/lib/hub/subnetCandles";
 import Term from "./Term";
-
-const day = (t: number) => new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
 /** Where the price stands between its lowest and highest of 90 days, or since it opened. `p`: a price in the chosen unit. */
 export function RangeBar({ candles, now, p }: { candles: readonly SubCandle[] | null; now: number | null; p: (v: number) => string }) {
@@ -14,7 +13,7 @@ export function RangeBar({ candles, now, p }: { candles: readonly SubCandle[] | 
   const whole = last - first > 85 * DAY;
   return (
     <div className="dy-c">
-      <p><Term label={whole ? "90-day range" : `Range since ${day(first)}`}>{whole ? "The lowest and highest price of the past 90 days, and where it is now." : "The lowest and highest price since trading opened, and where it is now."}</Term><b>{r.under < 0.005 ? "At its high" : `${Math.round(r.under * 100)}% under its high`}</b></p>
+      <p><Term label={whole ? "90-day range" : `Range since ${utcDay(first)}`}>{whole ? "The lowest and highest price of the past 90 days, and where it is now." : "The lowest and highest price since trading opened, and where it is now."}</Term><b>{r.under < 0.005 ? "At its high" : `${Math.round(r.under * 100)}% under its high`}</b></p>
       <div className="dy-r" aria-hidden="true"><i style={{ left: `${(r.at * 100).toFixed(1)}%` }} /></div>
       <p><span>Low <b>{p(r.low)}</b></span><span>High <b>{p(r.high)}</b></span></p>
     </div>

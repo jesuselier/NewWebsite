@@ -1,5 +1,6 @@
 "use client";
 
+import { num } from "@/lib/hub/format";
 import { memo, useState } from "react";
 import { since } from "@/lib/hub/activity";
 import { SIZES, tapeFlow, type SizeKey } from "@/lib/hub/tape";
@@ -28,7 +29,7 @@ function Tape({ view, rows = 12, onNet }: { view: Pick<WhaleView, "at" | "taoUsd
   return (
     <div className="wh-tape">
       <div className="wh-bar">
-        <p className="wh-live" data-on={tape.on || undefined}>{tape.on && tape.block ? <>Block {tape.block.toLocaleString("en-US")}</> : "Connecting to Bittensor"}</p>
+        <p className="wh-live" data-on={tape.on || undefined}>{tape.on && tape.block ? <>Block {num(tape.block)}</> : "Connecting to Bittensor"}</p>
         <Choice label="Smallest trade shown" value={size} options={SIZES} onPick={setSize} />
       </div>
       {all > 0 ? (
