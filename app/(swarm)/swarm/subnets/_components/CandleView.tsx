@@ -8,7 +8,7 @@ import { dateMarks } from "@/lib/hub/pastChart";
 import { axisTicks, monthYear } from "@/lib/hub/subnetView";
 import Frames from "./Frames";
 import Pick from "./Pick";
-import { markAt, MarkStack, TradeKey, type Tip } from "./TradeMark";
+import { FACE_PX, MARK_PX, markAt, MarkStack, TradeKey, type Tip } from "./TradeMark";
 import { useRoam, type Roam, type Spot } from "./useRoam";
 import { useRoom } from "./useRoom";
 
@@ -66,9 +66,10 @@ type Props<K extends string> = {
   tools?: { over: (g: Geo) => ReactNode; under: (g: Geo, sel: number | null) => ReactNode; panes: number; bar: ReactNode; key: (sel: number | null) => ReactNode };
   /** The part of a longer chart in sight, for one that is dragged and zoomed (the Terminal's, useRoam.ts): `candles` are the ones in it. */
   roam?: Roam;
-  /** The member's own trades (the Portfolio's, lib/hub/walletBook.ts): when, and whether it was an entry; and the card about
-   * those at a mark, by their places in `marks`, that stands at `x` of a hundred. */
-  marks?: readonly { t: number; buy: boolean }[];
+  /** The member's own trades (the Portfolio's, lib/hub/walletBook.ts): when, and whether it was an entry; or, with a `face`,
+   * when somebody spoke of this subnet (`voice`: each has a face of their own). And the card about those at a mark, by their
+   * places in `marks`, that stands at `x` of a hundred. */
+  marks?: readonly { t: number; buy: boolean; face?: ReactNode; voice?: string }[];
   card?: (on: readonly number[], x: number, low: boolean) => ReactNode;
   /** The Terminal's: the time frame is one button (Frames.tsx), and the read-out says O, H, L, C. */
   frames?: boolean;
@@ -131,11 +132,14 @@ const Candles = memo(function Candles({ c, m }: { c: readonly SubCandle[]; m: Pl
 });
 
 /** `i`: its candle, `k`: its trade. */
-type At = { id: string; buy: boolean; x: number; y: number; i: number; k: number };
+type At = { id: string; buy: boolean; face?: ReactNode; voice: string; x: number; y: number; i: number; k: number };
 const NO_MARKS: readonly At[] = [];
-/** Where the member got in and out: an entry under its candle, a sell over it. */
-const Marks = memo(function Marks({ all, on }: { all: readonly { at: At }[]; on: string | null }) {
-  return all.map(({ at: k }) => <MarkStack key={k.id} x={k.x} y={k.y} {...{ [k.buy ? "bought" : "sold"]: { ids: [k.id] } }} on={on} />);
+/** Where the member got in and out: an entry under its candle, a sell over it, and over that who spoke of it. Each stands for all of its kind at one spot, and has the first one's name. */
+const Marks = memo(function Marks({ all, on }: { all: readonly { at: At; on: At[][] }[]; on: string | null }) {
+  return all.map(({ at: k, on: groups }) => {
+    const [firsts, ids] = [groups.map((g) => g[0]), (buy: boolean) => ({ ids: groups.flatMap(([m]) => (!m.face && m.buy === buy ? [m.id] : [])) })];
+    return <MarkStack key={k.id} x={k.x} y={k.y} sold={ids(false)} bought={ids(true)} said={firsts.flatMap(({ id, face }) => (face ? [{ id, face }] : []))} on={on} />;
+  });
 });
 
 /** The price at the height of the mouse, across the chart and beside it. On its own: a mouse moves many times a second, and nothing else changes with it. */
@@ -196,13 +200,15 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   // what lies over the candles does not change while one is pointed at
   const over = useMemo(() => (geo && tools ? tools.over(geo) : null), [geo, tools]);
 
-  const all = useMemo((): readonly At[] => (marks?.length ? marks.flatMap(({ t, buy }, k) => {
+  const all = useMemo((): readonly At[] => (marks?.length ? marks.flatMap(({ t, buy, face, voice = "" }, k) => {
     const i = c.findLastIndex((x) => x[0] <= t);
-    return i >= 0 && t < c[i][0] + spec.step ? [{ id: `${t}${buy}`, buy, i, k, x: m.x(m.slot(c[i][0])), y: m.y(c[i][buy ? 3 : 2]) }] : [];
+    return i >= 0 && t < c[i][0] + spec.step ? [{ id: `${t}${buy}${voice}`, buy, face, voice, i, k, x: m.x(m.slot(c[i][0])), y: m.y(c[i][buy ? 3 : 2]) }] : [];
   }) : NO_MARKS), [marks, c, m, spec.step]);
-  const { least } = useRoom(plot, all.length > 0);
-  const placed = useMemo(() => [true, false].flatMap((buy) => spots(all.filter((m) => m.buy === buy), least, () => "")), [all, least]);
-  const on = sel && tip !== null ? placed.find((s) => s.at.id === tip.id) : undefined;
+  const { least } = useRoom(plot, all.length > 0, all.some((x) => x.face) ? FACE_PX : MARK_PX);
+  const placed = useMemo(() => [true, false].flatMap((buy) => spots(all.filter((m) => m.buy === buy), least, (m) => m.voice)), [all, least]);
+  /** What one circle stands for, the first of them the one it is named after. */
+  const group = (id: string | undefined) => placed.flatMap((s) => s.on).find((g) => g[0].id === id);
+  const on = sel && tip !== null ? group(tip.id) : undefined;
 
   const find = (e: Spot) => {
     const box = plot.current?.getBoundingClientRect();
@@ -215,10 +221,15 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
     // on a trade's circle it is that trade's candle, however narrow that one is
     const near = placed.length ? markAt(plot.current!, e) : null;
     setTip(near);
-    setAt(placed.find((s) => s.at.id === near?.id)?.at.i ?? best);
+    setAt(group(near?.id)?.[0].i ?? best);
+  };
+  /** A tap with a candle read out puts it away; on another circle it goes on to that one. */
+  const again = (e: Spot) => {
+    const near = at !== null && placed.length ? markAt(plot.current!, e) : null;
+    return at !== null && (near === null || near.id === tip?.id);
   };
   // while a member draws, a tap is the drawing's
-  const hand = useRoam(plot, roam, { find: tools?.bar ? clear : find, clear, on: at !== null });
+  const hand = useRoam(plot, roam, { find: tools?.bar ? clear : find, clear, on: again });
   const key = (e: KeyboardEvent) => {
     const d = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
     if (e.key === "Escape") clear();
@@ -229,7 +240,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
     if (roam && !roam.live && at === c.length - 1 && d > 0) return roam.move(-1);
     const next = at === null ? c.length - 1 : Math.min(c.length - 1, Math.max(0, at + d));
     setAt(next);
-    const near = placed.find((s) => s.at.i === next)?.at;
+    const near = placed.flatMap((s) => s.on).find((g) => g[0].i === next)?.[0];
     setTip(near ? { id: near.id, low: near.y < 50 } : null);
   };
 
@@ -299,7 +310,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
               <Level plot={plot} price={m.price} y={{ hi: 0, lo: bars ? OVER_BARS : 100 }} p={p} />
               {over}
               {placed.length ? <Marks all={placed} on={tip?.id ?? null} /> : null}
-              {on && card ? card(on.on[0].map((x) => x.k), on.at.x, tip!.low) : null}
+              {on && card ? card(on.map((x) => x.k), on[0].x, tip!.low) : null}
               {roam && !roam.live ? (
                 <button type="button" className="cc-back" aria-label="Back to now" onPointerDown={(e) => e.stopPropagation()} onClick={roam.back}>
                   Now<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 3.5 7.5 8 3 12.5M8 3.5 12.5 8 8 12.5" /></svg>

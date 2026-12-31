@@ -29,6 +29,9 @@ export const FRAMES: readonly Frame[] = [
 export const FIRST_FRAME: FrameKey = "4h";
 export const frameOf = (key: FrameKey): Frame => FRAMES.find((f) => f.key === key)!;
 
+/** The frame in which a moment that long ago is in sight: the one that is up when it goes back that far, or the shortest that does. */
+export const frameFor = (up: FrameKey, age: number): FrameKey => (frameOf(up).span * 0.96 >= age ? up : (FRAMES.find((f) => f.step >= 30 * MINUTE && f.span * 0.96 >= age)?.key ?? up));
+
 /** The ranges a browser may have kept from before, each as the frame nearest to what it showed. */
 const WAS: Readonly<Record<string, FrameKey>> = { "1d": "1h", "7d": "4h", "30d": "1D", "90d": "1D", "1y": "1W", all: "1W" };
 /** What a kept layout says, as a frame; undefined: nothing we know. */

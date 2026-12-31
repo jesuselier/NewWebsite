@@ -9717,3 +9717,14 @@ Measured with a processor four times slower than a fast phone's.
 - The core stands 97 units under the top (it was 122), so two whole rows fit over it and two under it, and `hiveTable` puts a
   mark only on a tile whose mark is whole and in full light. tests/hub-hive.test.mjs holds it.
 - The nine link pictures are drawn again from the new art, with `?v=3` on their address so X fetches them.
+
+## Signals open the chart (Dec 31, 2026)
+
+- Jesus, of three ideas: "Signals that open the chart makes sense". Under a signal stand the subnets it names, up to three
+  until it is opened; a tap opens that chart, in a time frame that reaches back to the post (`frames.ts` `frameFor`).
+- Over the candle of that moment stands the face of whoever posted it, on any subnet's chart and on TAO's. Pointed at, it
+  says who, when and two lines of their words; never what it made or lost since.
+- What a post names is read from its words alone (`lib/hub/named.ts`): "SN64", "subnet 64", "$CHUTES", "Chutes". Names that
+  are everyday words (Apex, Zeus, Fuse) count only where they can be nothing else, and Swarm, Liquidity or Layer 1 only by
+  their number: a wrong face on a chart is worse than a missing button. A new subnet with an everyday name goes on that list.
+- A phone: a tap on another circle goes on to that one. It used to put the first card away and take a second tap.

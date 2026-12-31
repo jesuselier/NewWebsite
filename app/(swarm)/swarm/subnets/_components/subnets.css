@@ -315,6 +315,9 @@
 .td-at { position: absolute; top: clamp(0px, var(--y) + 1px - var(--above) * 24px, 100% - var(--all) * 24px); left: var(--x); display: flex; flex-direction: column; gap: 2px; align-items: center; width: max-content; translate: -50% 0; pointer-events: none; }
 .td-at small { display: grid; place-items: center; height: 22px; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 .td-at circle { stroke: var(--card); stroke-width: 2; paint-order: stroke; }
+/* who spoke of this subnet, over the candle of that moment */
+.td-face { display: grid; flex: none; place-items: center; overflow: hidden; width: 28px; height: 28px; border-radius: 50%; background: var(--on); box-shadow: 0 0 0 2px var(--card); } .td-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.td-face[data-on] { scale: 1.2; box-shadow: 0 0 0 2px var(--swarm-text); }
 /* what was bought or sold at the circle pointed at: over the half of the chart it is not in, and never past the chart's edges */
 .td-tip { position: absolute; z-index: 3; top: 0; left: clamp(var(--in, 0px), calc(var(--x) - 168px), calc(100% - 336px)); width: min(336px, 100% - var(--in, 0px)); padding: 4px 16px; border-radius: 12px; background: var(--card-2); pointer-events: none; font-variant-numeric: tabular-nums; }
 .td-tip[data-low] { top: auto; bottom: 0; }
@@ -326,6 +329,8 @@
 .td-tip strong { grid-area: 1 / 3; font: 600 15px/1.3 var(--swarm-font-body); text-align: right; } .td-tip u { grid-area: 2 / 3; font: 600 13px/1.3 var(--swarm-font-body); text-align: right; text-decoration: none; } .td-tip :is(strong, u) b { font: inherit; }
 /* one coin's own chart: the amount and the price are the big line */
 .td-tip[data-one] i { font: 600 15px/1.3 var(--swarm-font-body); } .td-tip[data-one] time { grid-area: 1 / 3; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
+/* what a trader wrote at that moment: two lines of it */
+.td-tip[data-said] i { grid-area: 2 / 2 / 3 / 4; display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font: 400 15px/1.3 var(--swarm-font-body); white-space: pre-line; overflow-wrap: anywhere; } .td-tip[data-said] img { align-self: start; border-radius: 50%; }
 .td-key { display: flex; gap: 16px; margin: 8px 0 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .td-key span { display: flex; align-items: center; gap: 8px; }
 .cc-y { position: relative; container-type: size; grid-area: y; font: 400 15px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .cc-y > * { position: absolute; left: 10px; translate: 0 -50%; white-space: nowrap; }
