@@ -107,6 +107,20 @@ test("the names of the blocks asked for next came along with the answer before",
   assert.equal(W.nextActs(k, 949_600).length, 9);
 });
 
+test("a book that was kept rounds what is held, and TAO that lies free may come out a speck more than all there is: that is none staked, not a crash", () => {
+  // live from Dec 31, 5:55 AM ET until this was found the same day: "This page couldn't load", for whoever came back to such a wallet
+  const T = (b) => b * 12_000;
+  const k = {
+    looks: [[5_000, 1, 118.883452125], [5_001, 2, 139.883320805]],
+    fulls: [{ b: 1, t: T(1), x: 1, f: 118.883452125, h: [[0, 118.883452], [53, 1_000]] }, { b: 9_000, t: T(9_000), x: 2, f: 139.883320805, h: [[0, 139.883321], [53, 500]] }],
+    acts: [{ b: 5_001, t: T(5_001), m: [[53, -500, 20.99986884]] }],
+  };
+  const all = W.pointsOf(k);
+  assert.deepEqual(all.map((r) => r.b), [1, 5_000, 5_001, 9_000]);
+  for (const r of all) for (const [, x] of r.h) assert.ok(x >= 0 && Number.isFinite(x));
+  assert.equal(typeof W.wholeStory(k, () => 0.05), "boolean");
+});
+
 test("rewards on tokens that were all sold are not said of the ones bought after: two readings a week apart are enough", () => {
   const day = 7_200;
   const T = (b) => b * 12_000;

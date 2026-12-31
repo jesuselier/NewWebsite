@@ -632,7 +632,7 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
       area += x * (c.b - b);
       known.push({ area, grew: (end.get(n) ?? 0) - (begin.get(n) ?? 0) - (sums.get(n) ?? 0) - (came.get(n) ?? 0) });
       return [n, areas.map((y) => {
-        const i = known.findLastIndex((q) => q.area <= y);
+        const i = Math.max(0, known.findLastIndex((q) => q.area <= y));
         const [p, q] = [known[i], known[Math.min(i + 1, known.length - 1)]];
         return q.area > p.area ? p.grew + ((q.grew - p.grew) * (y - p.area)) / (q.area - p.area) : p.grew;
       })];
@@ -686,7 +686,8 @@ export type Flow = { b: number; t: number; n: number; tokens: number };
 export type Story = { deeds: Deed[]; flows: Flow[]; /** Everything all of them did since then is known, ms; of some of them it can be more. */ since: number; sinceBlock: number };
 
 /** The TAO staked on Root, and what it grew by from one block to the next apart from what was staked or taken back: rewards that were claimed. */
-const rootOf = (r: Full): number => taoOf(r.h) - r.f;
+/** What of its TAO is staked. Never less than none: what is held is kept to nine digits and what lies free to the last one, so the difference can fall a speck below. */
+const rootOf = (r: Full): number => Math.max(0, taoOf(r.h) - r.f);
 const rootBy = (a: Full, c: Full, act: Act): number => rootOf(c) - rootOf(a) - act.m.reduce((s, l) => s + (l[0] === 0 ? l[1] : 0), 0);
 
 /** Next to a trade, a change this small is a reward that came in the same block. */
