@@ -6,7 +6,7 @@ import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook, getTaoHours } from "./sources-candles";
 import { getCode } from "./sources-code";
-import { getPosts, getWriters } from "./sources-posts";
+import { getPosts, getWriters, getXNames } from "./sources-posts";
 import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
@@ -36,7 +36,7 @@ import { newest, type TrendPage, type TrendRow } from "./trendPage";
 import type { NetNews } from "./news";
 import { daysCode, repoOf, type CodeSeen } from "./codeFeed";
 import { flagsOf, linkRow, whaleSums } from "./glance";
-import { BITTENSOR_X, xHandle, xUrl } from "./subnetX";
+import { BITTENSOR_X, xAccount, xUrl } from "./subnetX";
 import { writersOf } from "./social";
 import { daysQuiet } from "./xPosts";
 import type { SubnetIdentity } from "./bittensorIdentity";
@@ -51,6 +51,8 @@ type Read = {
   rows: SubnetRow[];
   book: Awaited<ReturnType<typeof getCandleBook>>;
   ids: Record<string, { logo?: string; web?: string; gh?: string; about?: string }>;
+  /** X accounts that have another name by now (sources-posts.ts). */
+  names: Record<string, string>;
   asOf: number;
 };
 
@@ -58,16 +60,17 @@ const bySize = (rows: readonly SubnetRow[]): SubnetRow[] =>
   rows.filter((r) => r.netuid > 0).sort((a, b) => Number(b.started) - Number(a.started) || (b.marketCapTao ?? -1) - (a.marketCapTao ?? -1) || a.netuid - b.netuid);
 
 const read = cache(async (): Promise<Read | null> => {
-  const [snap, book, ids] = await Promise.all([getBittensor(), getCandleBook(), getSubnetIdentities()]);
+  const [snap, book, ids, names] = await Promise.all([getBittensor(), getCandleBook(), getSubnetIdentities(), getXNames()]);
   if (!snap.ok) return null;
   const rows = bySize(snap.data.subnets);
-  return { rows, book, ids: ids.ok ? ids.data : {}, asOf: snap.asOf };
+  return { rows, book, ids: ids.ok ? ids.data : {}, names, asOf: snap.asOf };
 });
 
 type Link = { label: string; href: string };
 /** Where a subnet's own resources are: what its owner wrote on the chain and its X account, ours where a story names a better one. */
-function linksOf(r: SubnetRow, id: SubnetIdentity | undefined): Link[] {
-  const x = xUrl(r.netuid, r.registeredAt);
+function linksOf(r: SubnetRow, { ids, names }: Pick<Read, "ids" | "names">): Link[] {
+  const id: SubnetIdentity | undefined = ids[r.netuid];
+  const x = xUrl(r.netuid, r.registeredAt, names);
   const chain = [["Website", id?.web], ["Code", id?.gh], ["X", x], ["Discord", id?.dc]].flatMap(([label, href]): Link[] => (label && href ? [{ label, href }] : []));
   const story = storyOf(r.netuid, r.registeredAt);
   return story ? storyLinks(story, chain) : chain;
@@ -77,18 +80,18 @@ const repoIn = (links: readonly Link[]): string | null => repoOf(links.find((l) 
 /** Every subnet's code project, for the tick that reads them. */
 export async function getRepos(): Promise<string[]> {
   const got = await read();
-  return got ? got.rows.flatMap((r) => repoIn(linksOf(r, got.ids[r.netuid])) ?? []) : [];
+  return got ? got.rows.flatMap((r) => repoIn(linksOf(r, got)) ?? []) : [];
 }
 
 /** Every subnet's X account, for the tick that asks when each last posted, and Bittensor's own as subnet 0's. */
-export async function getAccounts(): Promise<[n: number, handle: string, name: string][]> {
+export async function getAccounts(): Promise<[n: number, handle: string, id: string, name: string][]> {
   const got = await read();
   if (!got) return [];
-  const teams = got.rows.flatMap((r): [number, string, string][] => {
-    const handle = xHandle(r.netuid, r.registeredAt);
-    return handle ? [[r.netuid, handle, nameOf(r)]] : [];
+  const teams = got.rows.flatMap((r): [number, string, string, string][] => {
+    const x = xAccount(r.netuid, r.registeredAt);
+    return x ? [[r.netuid, ...x, nameOf(r)]] : [];
   });
-  return [...BITTENSOR_X.map((handle): [number, string, string] => [0, handle, "Bittensor"]), ...teams];
+  return [...BITTENSOR_X.map((x): [number, string, string, string] => [0, ...x, "Bittensor"]), ...teams];
 }
 /** The same as this server read them last, for who asks every few seconds: once in ten minutes, and never none after some. */
 let accounts: { at: number; all: ReturnType<typeof getAccounts> } | null = null;
@@ -149,7 +152,7 @@ const scoring = cache(async (): Promise<{ rows: readonly SubnetRow[]; of: (r: Su
     const first = points[0];
     const from = opensOf(points, got.book.at)["90d"] ?? (first && got.book.at - first[0] >= YOUNG_DAYS * DAY ? first[1] : null);
     const change = from && r.priceTao && got.book.taoUsd !== null ? (r.priceTao * got.book.taoUsd) / from - 1 : null;
-    return scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xHandle(r.netuid, r.registeredAt)?.toLowerCase() ?? ""], got.asOf), people: writersOf(writers[r.netuid], got.asOf, first?.[0] ?? null), code: daysCode(code[repoIn(linksOf(r, got.ids[r.netuid])) ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
+    return scoreOf({ row: r, raw: raw.get(r.netuid) ?? null, money: earns.get(r.netuid) ?? null, change, flow7d: inflows.get(slot) ?? null, quiet: daysQuiet(posts[xAccount(r.netuid, r.registeredAt)?.[0].toLowerCase() ?? ""], got.asOf), people: writersOf(writers[r.netuid], got.asOf, first?.[0] ?? null), code: daysCode(code[repoIn(linksOf(r, got)) ?? ""], got.asOf), line, taoUsd: got.book.taoUsd });
   };
   return { rows: got.rows, of, through: money.through };
 });
@@ -179,7 +182,7 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
       const points = book.points(r.netuid);
       const own = storyOf(r.netuid, r.registeredAt)?.line ?? null;
       const opened = book.opened(r.netuid);
-      const links = linksOf(r, ids[r.netuid]);
+      const links = linksOf(r, got);
       const seen = code[repoIn(links) ?? ""];
       return {
         n: r.netuid,
@@ -208,7 +211,7 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
 export async function getSubnetTable(term: TermView, whales: WhaleView | null): Promise<NetTableView | null> {
   const [got, scores, code] = await Promise.all([read(), getScores(), getCode()]);
   if (!got) return null;
-  const { rows, book, ids } = got;
+  const { rows, book } = got;
   const sums = whales && whaleSums(whales.moves["7d"], (n) => whales.price[n] ?? 0);
   const size = rows.reduce((a, r) => a + (r.started ? (r.marketCapTao ?? 0) : 0), 0);
   const by = new Map(rows.map((r) => [r.netuid, r]));
@@ -224,7 +227,7 @@ export async function getSubnetTable(term: TermView, whales: WhaleView | null): 
       if (!r) return [];
       const s = scores.by.get(x.n);
       const points = book.points(x.n);
-      const seen = code[repoIn(linksOf(r, ids[x.n])) ?? ""];
+      const seen = code[repoIn(linksOf(r, got)) ?? ""];
       return [{
         n: x.n,
         wk: [weekShape(inUsd(points, book.rate), book.at), weekShape(points, book.at)],
@@ -319,7 +322,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const { rows, book, ids, i, r, flows, holders } = got;
   const name = nameOf(r);
   const id = ids[netuid];
-  const links = linksOf(r, id);
+  const links = linksOf(r, got);
   const points = book.points(netuid);
   const since = book.since(netuid, r.registeredAt);
   const opened = book.opened(netuid);
@@ -498,7 +501,7 @@ export const getTerminal = cache(async (): Promise<TermView | null> => {
           pool: Math.round(r.poolTao),
           deep: r.alphaInTao && r.feeRate != null ? [Math.round(r.alphaInTao), r.feeRate] : null,
           own: ownOf(own.get(r.netuid)),
-          links: linkRow(linksOf(r, ids[r.netuid])),
+          links: linkRow(linksOf(r, got)),
         },
       ];
     }),

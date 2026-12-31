@@ -25,10 +25,11 @@ test("a post's number holds its time", () => {
 });
 
 test("X's answer: the newest post of each account that has one, and nothing made up for the rest", () => {
-  const book = readPosts({ data: [{ id: "1", username: "Lium_io", most_recent_tweet_id: idAt(NOW - 13 * DAY) }, { id: "2", username: "never_posted" }, { id: "3", username: "newer", most_recent_post_id: idAt(NOW - DAY) }], errors: [{ value: "gone", title: "Not Found Error" }] }, NOW);
-  assert.deepEqual(book, { lium_io: [S(NOW - 13 * DAY), S(NOW)], newer: [S(NOW - DAY), S(NOW)] });
-  assert.deepEqual(readPosts({ errors: [{ value: "gone" }] }, NOW), {});
-  for (const bad of [null, {}, { title: "Unauthorized" }, "x"]) assert.throws(() => readPosts(bad, NOW), /not a list/);
+  const keyOf = new Map([["1", "lium_io"], ["2", "never_posted"], ["3", "older"], ["5", "gone"]]);
+  const book = readPosts({ data: [{ id: "1", username: "Lium_io", most_recent_tweet_id: idAt(NOW - 13 * DAY) }, { id: "2", username: "never_posted" }, { id: "3", username: "Newer", most_recent_post_id: idAt(NOW - DAY) }, { id: "4", username: "gone", most_recent_tweet_id: idAt(NOW) }], errors: [{ value: "5", title: "Not Found Error" }] }, NOW, keyOf);
+  assert.deepEqual(book, { lium_io: [S(NOW - 13 * DAY), S(NOW)], older: [S(NOW - DAY), S(NOW)] }, "one that renamed its account is the same one; somebody who took its old name is not");
+  assert.deepEqual(readPosts({ errors: [{ value: "gone" }] }, NOW, keyOf), {});
+  for (const bad of [null, {}, { title: "Unauthorized" }, "x"]) assert.throws(() => readPosts(bad, NOW, keyOf), /not a list/);
 });
 
 test("green for two weeks, orange to a month, then red; the words and the points say the same", () => {
@@ -112,38 +113,42 @@ test("the tick asks X once, keeps what it knew, and a second call or a failure c
     asked.push(String(url));
     assert.equal(init.headers.Authorization, "Bearer k");
     assert.equal(init.redirect, "error");
-    const names = new URL(url).searchParams.get("usernames").split(",");
-    return answer === 200 ? Response.json({ data: names.map((username) => ({ id: `1${username.slice(5)}`, name: `The ${username}`, username, profile_image_url: "https://pbs.twimg.com/profile_images/12/a-B_c_normal.jpg", most_recent_tweet_id: idAt(Date.now() - 40 * DAY) })) }) : Response.json({ title: "no" }, { status: answer });
+    const ids = new URL(url).searchParams.get("ids").split(",");
+    return answer === 200 ? Response.json({ data: ids.map((id) => ({ id, name: `The ${id}`, username: id === "108" ? "New_Name" : `team_${id.slice(1)}`, profile_image_url: "https://pbs.twimg.com/profile_images/12/a-B_c_normal.jpg", most_recent_tweet_id: idAt(Date.now() - 40 * DAY) })) }) : Response.json({ title: "no" }, { status: answer });
   };
   const warn = console.warn;
   console.warn = () => {};
   try {
     const { postTick } = await import("../lib/hub/sources-posts.ts");
     const { takeReady } = await import("../lib/hub/ready.ts");
-    const names = Array.from({ length: 116 }, (_, i) => `Team_${i}`);
+    const names = Array.from({ length: 116 }, (_, i) => [`Team_${i}`, `1${i}`]);
     assert.equal(await postTick(names, Date.now() + 9_000), 116);
     assert.equal(asked.length, 2, "a hundred accounts a request");
-    assert.ok(asked.every((u) => new URL(u).searchParams.get("usernames").split(",").length <= 100 && u.endsWith("user.fields=most_recent_tweet_id,profile_image_url")));
+    assert.ok(asked.every((u) => new URL(u).searchParams.get("ids").split(",").length <= 100 && u.endsWith("user.fields=most_recent_tweet_id,profile_image_url")));
     const [ready] = await takeReady(["posts"]);
     assert.equal(Object.keys(JSON.parse(ready.body)).length, 116);
     // the same answer says how each account shows itself, for the news
     const faces = JSON.parse((await takeReady(["faces"]))[0].body);
-    assert.deepEqual([Object.keys(faces).length, faces.team_7.slice(0, 4)], [116, ["17", "The team_7", "team_7", "12/a-B_c_normal.jpg"]]);
+    assert.deepEqual([Object.keys(faces).length, faces.team_7.slice(0, 4)], [116, ["17", "The 17", "team_7", "12/a-B_c_normal.jpg"]]);
+    assert.equal(faces.team_8[2], "team_8");
     assert.equal(await postTick(names, Date.now() + 9_000), 0, "nothing is due");
     // one that was just added is asked about at once, and alone
-    assert.equal(await postTick([...names, "another"], Date.now() + 9_000), 1);
+    assert.equal(await postTick([...names, ["another", "9001"]], Date.now() + 9_000), 1);
     assert.equal(asked.length, 3);
-    assert.equal(new URL(asked[2]).searchParams.get("usernames"), "another");
+    assert.equal(new URL(asked[2]).searchParams.get("ids"), "9001");
+    // and so is one whose number was put right, though the list is as long as before
+    assert.equal(await postTick([...names, ["mended", "9002"]], Date.now() + 9_000), 1);
+    assert.equal(new URL(asked[3]).searchParams.get("ids"), "9002");
     // another one, and X refuses: what was known stays
     answer = 402;
-    assert.equal(await postTick([...names, "another", "last"], Date.now() + 9_000), 0);
-    assert.equal(await postTick([...names, "another", "last"], Date.now() + 9_000), 0);
-    assert.equal(asked.length, 4, "refused once, not asked again until the next turn");
+    assert.equal(await postTick([...names, ["another", "9001"], ["last", "9003"]], Date.now() + 9_000), 0);
+    assert.equal(await postTick([...names, ["another", "9001"], ["last", "9003"]], Date.now() + 9_000), 0);
+    assert.equal(asked.length, 5, "refused once, not asked again until the next turn");
     assert.equal(Object.keys(JSON.parse((await takeReady(["posts"]))[0].body)).length, 117);
     delete process.env.X_API_TOKEN;
     kept.clear();
     assert.equal(await postTick(names, Date.now() + 9_000), 0, "without a key nobody is asked");
-    assert.equal(asked.length, 4);
+    assert.equal(asked.length, 5);
   } finally {
     console.warn = warn;
   }

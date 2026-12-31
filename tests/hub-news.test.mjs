@@ -17,17 +17,24 @@ const idAt = (ms) => String(BigInt(ms - 1_288_834_974_657) << 22n);
 const post = (by, ago, more = {}) => ({ id: idAt(NOW - ago), by, at: NOW - ago, text: "words", ok: S(NOW), ...more });
 
 test("X is asked for the teams' own posts only: no replies, no reposts, in as few questions as its length allows", () => {
-  assert.equal(N.queryOf(["a", "b"]), "(from:a OR from:b) -is:reply -is:retweet");
-  const names = Array.from({ length: 116 }, (_, i) => `team_number_${i}`);
-  const asks = N.asksOf([...names, "team_number_3"], {}, NOW);
+  assert.equal(N.queryOf(["7", "8"]), "(from:7 OR from:8) -is:reply -is:retweet");
+  const names = Array.from({ length: 135 }, (_, i) => `team_${i}`);
+  // by their numbers on X, the longest there are: a team that renames its account is still found (Dec 31, 2026: Leadpoet was not)
+  const idOf = new Map([...names, "new"].map((n, i) => [n, String(2_000_000_000_000_000_000n + BigInt(i))]));
+  const asks = N.asksOf([...names, "team_3"], {}, NOW, idOf);
   assert.deepEqual(asks.flatMap((a) => a.handles).sort(), [...names].sort(), "each account once");
-  assert.ok(asks.every((a) => N.queryOf(a.handles).length <= 512 && a.from === S(NOW - 6 * DAY)));
+  assert.ok(asks.every((a) => N.queryOf(a.handles.map((h) => idOf.get(h))).length <= 512 && a.from === S(NOW - 6 * DAY)));
   assert.ok(asks.length <= 8, `${asks.length} questions`);
   // one that was read up to another time is asked about on its own; the rest is not paid for again
   const was = Object.fromEntries(names.map((n, i) => [n, S(NOW) - (i ? 200 : 9_000)]));
-  const next = N.asksOf([...names, "new"], was, NOW);
+  const next = N.asksOf([...names, "new"], was, NOW, idOf);
   assert.deepEqual([...new Set(next.map((a) => S(NOW) - a.from))].sort((a, b) => a - b), [320, 9_120, 6 * 86_400]);
-  assert.deepEqual(next.filter((a) => S(NOW) - a.from === 9_120).map((a) => a.handles), [["team_number_0"]]);
+  assert.deepEqual(next.filter((a) => S(NOW) - a.from === 9_120).map((a) => a.handles), [["team_0"]]);
+  // and once an hour the whole UTC day, for a post X's search came to know late: X charges for each one once in that day
+  const again = N.asksOf(names, was, NOW, idOf, true);
+  assert.deepEqual([...new Set(again.map((a) => a.from))], [S(Date.UTC(2026, 11, 29))]);
+  const midnight = Date.UTC(2026, 11, 29);
+  assert.equal(N.asksOf(["team_1"], { team_1: S(midnight) - 30 }, midnight + 60_000, idOf, true)[0].from, S(midnight) - 150, "and never less than what is new");
 });
 
 test("an answer is read as X means it: the whole of a long post, what its links say, whose it is; anything else is not shown", () => {
@@ -45,8 +52,9 @@ test("an answer is read as X means it: the whole of a long post, what its links 
   assert.deepEqual([got.old, got.count, got.next], [["5"], 5, "n2"]);
   assert.deepEqual(N.readNews({ meta: { result_count: 0 } }, new Map(), NOW), { posts: [], old: [], count: 0, next: null });
   for (const bad of [null, {}, { title: "Unauthorized" }, "x"]) assert.throws(() => N.readNews(bad, new Map(), NOW), /not a page/);
-  const faces = N.readFaces({ data: [{ id: "7", username: "Chutes_AI", name: "Chutes &amp; co", profile_image_url: "https://pbs.twimg.com/profile_images/19/aB-9_normal.jpg" }, { id: "8", username: "odd", name: " ", profile_image_url: "https://evil.test/profile_images/../x.svg" }, { username: "no_id" }] }, NOW);
-  assert.deepEqual(faces, { chutes_ai: ["7", "Chutes & co", "Chutes_AI", "19/aB-9_normal.jpg", S(NOW)], odd: ["8", "odd", "odd", "", S(NOW)] });
+  const faces = N.readFaces({ data: [{ id: "7", username: "Chutes_AI", name: "Chutes &amp; co", profile_image_url: "https://pbs.twimg.com/profile_images/19/aB-9_normal.jpg" }, { id: "8", username: "odd", name: " ", profile_image_url: "https://evil.test/profile_images/../x.svg" }, { username: "no_id" }, { id: "9", username: "a_stranger", name: "x" }] }, NOW, new Map([["7", "chutes_ai"], ["8", "older"]]));
+  assert.deepEqual(faces, { chutes_ai: ["7", "Chutes & co", "Chutes_AI", "19/aB-9_normal.jpg", S(NOW)], older: ["8", "odd", "odd", "", S(NOW)] });
+  assert.deepEqual(N.renamedIn(faces), { older: "odd" }, "the ones with another name by now, and nobody else");
   assert.equal(N.faceUrl("19/aB-9_normal.jpg"), "https://pbs.twimg.com/profile_images/19/aB-9_bigger.jpg");
 });
 
@@ -135,7 +143,7 @@ test("X is asked every NEWS_MS at most, only for what is new, and never past the
     const { newsTick, newsLooks, newsDue, getNews, newsOn, MONTH_MOST } = await import("../lib/hub/sources-news.ts");
     const { putReady, takeReady } = await import("../lib/hub/ready.ts");
     const book = async () => JSON.parse((await takeReady(["news"]))[0].body);
-    const teams = [[64, "Chutes_ai"], [51, "lium_io"], [4, "nobody"]];
+    const teams = [[64, "Chutes_ai", "1", "Chutes"], [51, "lium_io", "2", "Lium"], [4, "nobody", "3", "Nobody"]];
     const go = (all = teams) => newsTick(all, Date.now() + 9_000);
     assert.deepEqual([newsOn(), newsDue()], [true, true]);
     assert.equal(await go(), 0, "whose a post is is not known yet");
@@ -146,7 +154,8 @@ test("X is asked every NEWS_MS at most, only for what is new, and never past the
     turn();
     assert.equal(await go(), 1);
     assert.equal(asked.length, 1);
-    assert.equal(asked[0].get("query"), "(from:chutes_ai OR from:lium_io) -is:reply -is:retweet", "an account X does not know is left out");
+    assert.equal(asked[0].get("query"), "(from:1 OR from:2) -is:reply -is:retweet", "an account X does not know is left out");
+    assert.equal(Date.parse(asked[0].get("start_time")) <= Math.floor(began / DAY) * DAY, true, "all of the day");
     assert.deepEqual([asked[0].has("expansions"), asked[0].get("tweet.fields"), /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(asked[0].get("start_time"))], [false, "author_id,entities,note_tweet", true], "expansions cost extra");
     assert.equal(await go(), 0, "the turn is taken");
     assert.equal(asked.length, 1);
@@ -175,7 +184,7 @@ test("X is asked every NEWS_MS at most, only for what is new, and never past the
     assert.match(said.at(-1), /X answered 402/);
     assert.equal(told.at(-2), "EXPIRE smart:local:news:turn 900");
     // one bad name: the others are still read
-    answer = (q) => (q.get("query").includes("lium_io") ? 400 : { data: [{ id: idAt(began - 30_000), author_id: "1", text: "Two" }, { id: idAt(began - 31_000), author_id: "77", text: "not ours" }], meta: { result_count: 2 } });
+    answer = (q) => (q.get("query").includes("from:2") ? 400 : { data: [{ id: idAt(began - 30_000), author_id: "1", text: "Two" }, { id: idAt(began - 31_000), author_id: "77", text: "not ours" }], meta: { result_count: 2 } });
     turn();
     assert.equal(await go(), 1);
     assert.equal(hash.get(month), "3", "one that is not ours to show was paid for too");
@@ -188,16 +197,23 @@ test("X is asked every NEWS_MS at most, only for what is new, and never past the
     // a post X no longer has
     answer = none;
     const aged = await book();
-    await elsewhere(putReady, { ...aged, posts: aged.posts.map((p, i) => (i === 2 ? { ...p, ok: p.ok - 50_000 } : p)) });
-    looks = (u) => (u.endsWith(aged.posts[2].id) ? 404 : 200);
+    await elsewhere(putReady, { ...aged, posts: aged.posts.map((p, i) => (i !== 1 ? { ...p, ok: p.ok - 50_000 } : p)) });
+    looks = (u) => (u.endsWith(aged.posts[1].id) ? 200 : 404);
+    // X itself is asked before one is taken down: the first one is only not found because its team has a new name
+    answer = () => ({ data: [{ id: aged.posts[0].id, author_id: "2" }], includes: { users: [{ id: "2", username: "Lium_Labs", name: "Lium Labs" }] }, errors: [{ resource_id: aged.posts[2].id }] });
+    const byNumber = asked.length;
     assert.equal(await newsLooks(), 1);
+    assert.deepEqual([asked.length - byNumber, asked.at(-1).get("ids").split(",").sort(), asked.at(-1).get("expansions")], [1, [aged.posts[0].id, aged.posts[2].id].sort(), "author_id"]);
+    assert.deepEqual((await getNews()).who.lium_io.slice(0, 2), ["Lium Labs", "Lium_Labs"]);
+    assert.equal(JSON.parse((await takeReady(["faces"]))[0].body).lium_io[2], "Lium_Labs");
+    answer = none;
     assert.deepEqual((await book()).posts.map((p) => p.text), ["Three", "Two"]);
     assert.equal(looked.length, 3);
     assert.equal(await newsLooks(), 0, "a few, now and then");
     assert.equal(looked.length, 3);
     // a team that left takes its posts with it
     turn();
-    await go([[51, "lium_io"]]);
+    await go([[51, "lium_io", "2", "Lium"]]);
     assert.deepEqual((await book()).posts.map((p) => p.text), ["Three"]);
     // the month's limit
     hash.set(month, String(MONTH_MOST));
@@ -207,8 +223,8 @@ test("X is asked every NEWS_MS at most, only for what is new, and never past the
     assert.equal(asked.length, n);
     assert.match(said.at(-1), /used up/);
     assert.ok(MONTH_MOST * 0.005 <= 25);
-    // X takes 450 questions a quarter of an hour: every account's, asked this often, are half of them
-    assert.ok((900_000 / N.NEWS_MS) * 5 <= 225);
+    // X takes 450 questions a quarter of an hour: every account's (eight, the first test), asked this often, are little more than half of them
+    assert.ok((900_000 / N.NEWS_MS) * 8 <= 250);
     delete process.env.X_API_TOKEN;
     turn();
     assert.deepEqual([newsOn(), newsDue()], [false, false]);

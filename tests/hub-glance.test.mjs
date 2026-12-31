@@ -22,12 +22,15 @@ test("links stand in one order, each in its own place, and a gap where there is 
 
 test("a subnet's X account goes when the number changes hands", () => {
   const src = read("lib/hub/subnetX.ts");
-  const rows = [...src.matchAll(/^ {2}(\d+): \[(\d+), "([A-Za-z0-9_]{1,15})"\],$/gm)];
+  const rows = [...src.matchAll(/^ {2}(\d+): \[(\d+), "([A-Za-z0-9_]{1,15})", "(\d{5,20})"\],$/gm)];
   assert.ok(rows.length >= 110, String(rows.length));
-  assert.equal(new Set(rows.map((r) => r[1])).size, rows.length);
+  for (const i of [1, 3, 4]) assert.equal(new Set(rows.map((r) => r[i].toLowerCase())).size, rows.length, "each subnet, name and number once");
+  assert.equal(rows.length, [...src.slice(0, src.indexOf("BITTENSOR_X")).matchAll(/^ {2}\d+: /gm)].length, "none without X's own number for it");
   for (const [, n, reg, handle] of rows) {
     assert.equal(xUrl(Number(n), Number(reg)), `https://x.com/${handle}`);
     assert.equal(xUrl(Number(n), Number(reg) + 1), null);
+    // a team that renamed its account: the link goes to the name it has now
+    assert.equal(xUrl(Number(n), Number(reg), { [handle.toLowerCase()]: "newname" }), "https://x.com/newname");
     // the same project as its story, and the same account where the story names one
     const s = STORIES[n];
     if (s) assert.equal(s.reg, Number(reg), `SN${n}`);
