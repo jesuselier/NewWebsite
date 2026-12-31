@@ -275,6 +275,49 @@ export function sinceAfter(since: Since, end: number): Since {
   return { t: since.t.slice(i), p: cut(since.p, (s) => s.slice(3 * i)), v: cut(since.v, (s) => (since.t.length > i ? packVol(null) + s.slice(2 * i + 2) : "")) };
 }
 
+/** A reading that was known fills a hole when none stands nearer: ten minutes apart over the last day, an hour before it. */
+const HOLE = 6 * MINUTE;
+const OLD_HOLE = 35 * MINUTE;
+/**
+ * `since` with the readings `was` knew and it lacks (Dec 31, 2026; Jesus: "1h time frame looks incomplete on vanta"). A
+ * server that starts knows no hours and gets them back a few a minute, and what it had gathered by then took the place of
+ * the whole row: every subnet's hours were two candles, for the ten minutes after each deploy. What was traded in the
+ * hole goes to the readings in it, so the next one's rise is only what is left of it.
+ */
+export function withKnown(since: Since, was: Since, now: number): Since {
+  const rows = since.t.map((t, k) => ({ t, k, old: false }));
+  let j = 0;
+  let last = -Infinity;
+  for (const [k, t] of was.t.entries()) {
+    while (j < since.t.length && since.t[j] <= t) j++;
+    const room = t > now - DAY ? HOLE : OLD_HOLE;
+    if (t - Math.max(last, since.t[j - 1] ?? -Infinity) < room || (since.t[j] ?? Infinity) - t < room) continue;
+    rows.push({ t, k, old: true });
+    last = t;
+  }
+  if (rows.length === since.t.length) return since;
+  rows.sort((a, b) => a.t - b.t);
+  const out: Since = { t: rows.map((r) => r.t), p: {}, v: {} };
+  for (const n of new Set([...Object.keys(since.p), ...Object.keys(was.p)])) {
+    let given = 0;
+    out.p[n] = rows.map(({ k, old }) => ((old ? was : since).p[n] ?? "").slice(3 * k, 3 * k + 3).padEnd(3)).join("");
+    out.v[n] = rows
+      .map(({ k, old }) => {
+        const rise = unpackVol((old ? was : since).v[n] ?? "", k);
+        if (rise === null) return packVol(null);
+        if (old) {
+          given += rise;
+          return packVol(rise);
+        }
+        const left = Math.max(0, rise - given);
+        given = 0;
+        return packVol(left);
+      })
+      .join("");
+  }
+  return out;
+}
+
 /** `since` with a few whole readings of every price put in where they belong; one at a time it has, or before `from`, is left out, and so is one from a day back with the hours' own beside it: that one moves with every page. */
 export function withReadings(since: Since, extra: readonly { ts: number; prices: readonly (readonly [netuid: number, tao: number])[] | null }[], from: number): Since {
   return extra.reduce((s, { ts, prices }) => {

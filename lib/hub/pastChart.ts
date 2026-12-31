@@ -130,17 +130,26 @@ export const unpackNear = (near: Near): { t: number; p: number; usd: number }[] 
   return p === null || usd === null ? [] : [{ t, p, usd }];
 });
 
-/** Where a row of candles stops being whole, going back: from there on the chart has no such short candles. */
+/**
+ * Where a row of candles stops being whole, going back: from there on the chart has no such short candles. A hole with a
+ * whole row before it is only a hole: the newest two hours alone are no chart (Dec 31, 2026).
+ */
 export function solid(c: readonly SubCandle[], step: number): readonly SubCandle[] {
   const LOOK = 12;
+  // an hour or two the chain or the node said nothing is a gap in it; most of them missing is its end
+  const whole = (i: number, j: number) => (c[i][0] - c[j][0]) / step <= (i - j) * 1.5 + 1;
   for (let i = c.length - 1; i > 0; i--) {
     const j = Math.max(0, i - LOOK);
-    // an hour or two the chain or the node said nothing is a gap in it; most of them missing is its end
-    if ((c[i][0] - c[j][0]) / step <= (i - j) * 1.5 + 1) continue;
+    if (whole(i, j)) continue;
     // from where the whole stretch begins
     let k = i;
     while (k > j && c[k][0] - c[k - 1][0] < step * 1.5) k--;
-    return c.slice(k);
+    if (c.length - k >= LEAST) return c.slice(k);
+    // a few candles after the hole: what is before it counts, from the newest candle there that ends a whole stretch
+    let b = k - 1;
+    while (b >= LOOK && k - b <= LOOK && !whole(b, b - LOOK)) b--;
+    if (b < LOOK || k - b > LOOK) return c.slice(k);
+    i = b;
   }
   return c;
 }

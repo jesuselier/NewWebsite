@@ -70,6 +70,17 @@ test("short candles end where the readings are too far apart for them, a missed 
   assert.equal(P.solid(holes, HOUR).length, 57);
 });
 
+test("a hole just behind the newest hours hides nothing before it (Vanta's 1h was two candles after a deploy)", () => {
+  const c = (h) => [T0 + h * HOUR, 1, 1, 1, 1, null];
+  const row = [...Array.from({ length: 100 }, (_, i) => c(i)), c(113), c(116), c(117)];
+  assert.equal(P.solid(row, HOUR).length, 103);
+  // the older end still counts: readings six hours apart are no candles of an hour, hole or not
+  const sparse = [...Array.from({ length: 30 }, (_, i) => c(i * 6)), ...Array.from({ length: 40 }, (_, i) => c(200 + i)), c(260), c(261)];
+  assert.equal(P.solid(sparse, HOUR)[0][0], T0 + 200 * HOUR);
+  // and with nothing whole behind the hole the newest ones stay all there is
+  assert.equal(P.solid([...Array.from({ length: 30 }, (_, i) => c(i * 6)), c(200), c(201)], HOUR).length, 2);
+});
+
 test("the files' candles stand before the server's and where it missed one, never in place of it", () => {
   const c = (h, p) => [T0 + h * HOUR, p, p, p, p, null];
   assert.deepEqual(P.withPast([c(0, 1), c(1, 1), c(2, 1), c(3, 1)], [c(1, 2), c(3, 2), c(4, 2)]), [c(0, 1), c(1, 2), c(2, 1), c(3, 2), c(4, 2)]);
