@@ -74,11 +74,27 @@ export default function Signals({ data, failed, rows, named, view, tao, onNet }:
   );
 }
 
-/** What a trader wrote at the picture on a chart that is pointed at (CandleView.tsx), the newest first. `x`: where it stands, 0 to 100; `low`: the card goes under it. */
+/** A card taller than its chart grows up over the rest of the tile; past that too, each post in it gets the lines there is room for. */
+const fit = (card: HTMLElement | null) => {
+  const plot = card?.parentElement;
+  if (!card || !plot || card.offsetHeight <= plot.clientHeight) return;
+  card.dataset.low = "true";
+  const room = plot.getBoundingClientRect().bottom - (plot.closest(".tm-body") ?? plot).getBoundingClientRect().top;
+  if (card.offsetHeight <= room) return;
+  const posts = [...card.querySelectorAll("i")];
+  const words = posts.reduce((sum, el) => sum + el.offsetHeight, 0);
+  const line = parseFloat(getComputedStyle(posts[0]).lineHeight);
+  card.style.setProperty("--most", `${Math.max(2, Math.floor((room - card.offsetHeight + words) / line / posts.length))}`);
+};
+/** More than this is easier to read in wider lines. */
+const LONG = 160;
+
+/** What a trader wrote at the picture on a chart that is pointed at (CandleView.tsx), the newest first, and all of it (Jesus, Dec 31, 2026: "signal text gets cut off a bit when you scroll over bubble"). `x`: where it stands, 0 to 100; `low`: the card goes under it. */
 export function SaidCard({ on, x, low }: { on: readonly Signal[]; x: number; low: boolean }) {
+  const said = [...on].sort((a, b) => b.at - a.at).slice(0, 2);
   return (
-    <div className="td-tip" data-low={low || undefined} data-one data-said style={{ "--x": `${x}%` } as CSSProperties} aria-hidden="true">
-      {[...on].sort((a, b) => b.at - a.at).slice(0, 2).map((s) => <p key={s.id}><TraderFace who={s.who!} /><b>{s.by}</b><i>{s.text}</i><time>{etTime(s.at)}</time></p>)}
+    <div key={said.map((s) => s.id).join()} ref={fit} className="td-tip" data-low={low || undefined} data-one data-said data-long={said.some((s) => s.text.length > LONG) || undefined} style={{ "--x": `${x}%` } as CSSProperties} aria-hidden="true">
+      {said.map((s) => <p key={s.id}><TraderFace who={s.who!} /><b>{s.by}</b><i>{s.text}</i><time>{etTime(s.at)}</time></p>)}
     </div>
   );
 }

@@ -116,6 +116,10 @@ test("a signal opens the chart of what it names, at the moment it was posted, an
   const card = tile.slice(tile.indexOf("export function SaidCard"));
   assert.match(card, /<b>\{s\.by\}<\/b><i>\{s\.text\}<\/i><time>\{etTime\(s\.at\)\}<\/time>/);
   assert.ok(!/Pct|gain|signed/.test(card));
+  // and all of it: "signal text gets cut off a bit when you scroll over bubble"; lines are counted only where a card would be taller than its chart
+  assert.match(card, /ref=\{fit\}/);
+  assert.match(tile, /card\.offsetHeight <= plot\.clientHeight\) return;/);
+  assert.match(at("subnets/_components/subnets.css"), /\.td-tip\[data-said\] i \{[^}]*-webkit-line-clamp: var\(--most, none\); line-clamp: var\(--most, none\);/);
   // each trader has a face of their own over a candle, over the member's own S; the chart knows no signals
   assert.match(view, /spots\(all\.filter\(\(m\) => m\.buy === buy\), least, \(m\) => m\.voice\)/);
   assert.ok(!/signals|jesus|shizzy/i.test((view + mark).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")));
