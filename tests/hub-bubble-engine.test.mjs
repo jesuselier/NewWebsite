@@ -744,7 +744,7 @@ test("logos: every bubble loads its image; a 1 px answer or an error shows the m
   const draws = log.filter((l) => l.op === "drawImage");
   assert.ok(draws.some((l) => l.a[0] === img("/l/1?v=1") && l.smooth === "high"), "drawn with the best resampling");
   assert.ok(!draws.some((l) => l.a[0] === img("/l/2?v=1") || l.a[0] === img("/l/3?v=1")), "a 1 px or failed image is never drawn");
-  assert.ok(log.some((l) => l.op === "stroke" && l.strokeStyle === "rgba(238, 235, 228, 0.55)" && l.lineWidth === 1), "the 1 px light ring");
+  assert.ok(!log.some((l) => l.op === "stroke" && l.strokeStyle === "rgba(238, 235, 228, 0.55)"), "no pale ring round a logo (Jesus, Dec 31, 2026)");
   // the monogram's letter on the bubbles big enough for it (r 44 and up), else their text (SN4's was drawn before)
   for (const [key, letter] of [["SN2", "B"], ["SN3", "C"]]) {
     if (at(key).logo) assert.ok(log.some((l) => l.op === "fillText" && l.a[0] === letter), `${key}: ${letter}`);

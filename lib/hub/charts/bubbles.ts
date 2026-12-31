@@ -9,6 +9,7 @@
 import { GAP, SMALL, changeTexts, fitLabel, heatStep, labelWidth, type HeatSteps, type HeatTile } from "./heatmap.ts";
 import { direction, signedPct } from "../format.ts";
 import { CG_LOGOS, COIN_LOGO_DIR, COIN_LOGOS } from "../coinLogos.ts";
+import { MORE_LOGO_DIR, MORE_LOGOS } from "../moreLogos.ts";
 import type { BubbleTier } from "./bubbleView.ts";
 import { H_STEP } from "./frameTiming.ts";
 
@@ -994,15 +995,16 @@ export function bubbleAnswer(
  * (lib/hub/coinLogos.ts: Hyperliquid's own app icon, a static WebP of ours), else none; the monogram is the name's
  * first letter or digit, the one after the k of a k perp (kPEPE: P), as the subnets' is. A CoinGecko coin (its key
  * "cg:" and the id, Dec 17, 2026) takes the file the manifest names for its id (a perp's when it is the same asset,
- * else one baked from CoinGecko's image), else none, and the first letter of its label (its symbol). The field draws a
+ * else one baked from CoinGecko's image), else the Tier List's own file of it (moreLogos.ts, Dec 31, 2026), else none, and the first letter of its label (its symbol). The field draws a
  * mark only with a file (BubbleField: `coin.src`), so a perp or coin without one shows its name or symbol and its change
  * as text, no image: a coin that enters the top 100 before the script has made its file never shows a broken image.
  */
 export function coinMark(coin: string, label = ""): { src: string | null; letter: string } {
   if (coin.startsWith("cg:")) {
-    const file = CG_LOGOS.get(coin.slice(3));
+    const id = coin.slice(3);
+    const file = CG_LOGOS.get(id);
     const ch = /[\p{L}\p{N}]/u.exec(label);
-    return { src: file ? `${COIN_LOGO_DIR}/${file}.webp` : null, letter: ch ? ch[0].toUpperCase() : "" };
+    return { src: file ? `${COIN_LOGO_DIR}/${file}.webp` : MORE_LOGOS.has(id) ? `${MORE_LOGO_DIR}/${id}.webp` : null, letter: ch ? ch[0].toUpperCase() : "" };
   }
   const base = /^k[A-Z0-9]/.test(coin) ? coin.slice(1) : coin;
   const ch = /[\p{L}\p{N}]/u.exec(base);

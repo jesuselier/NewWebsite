@@ -172,7 +172,11 @@ html:not([data-js]) .gh { min-height: 0; padding-bottom: 150px; }
 .gs-lg { position: relative; display: flex; flex: none; width: 28px; height: 28px; }
 .gs-lg :is(.scr-logo, .scr-mono, .scr-lw) { flex: none; width: 28px; height: 28px; border-radius: 8px; }
 .gs-lg .scr-lw { position: relative; }
-.gs-lg .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; background: #EEEBE4; box-shadow: 0 0 0 1px rgb(238 235 228 / .55); object-fit: cover; }
+.gs-lg .scr-logo { position: absolute; inset: 0; opacity: 0; transition: opacity .2s ease; object-fit: cover; }
+/* what is see-through in a logo stands on a light ground that ends 1 px inside its edge, and its letter goes once it is there: either shines through round a dark logo as a ring (Jesus, Dec 31, 2026) */
+.gs-lg .scr-lw::before { content: ""; position: absolute; inset: 1px; border-radius: inherit; background: #EEEBE4; opacity: 0; transition: opacity .2s ease; }
+.gs-lg .scr-lw:has(.on)::before, html:not([data-js]) .gs-lg .scr-lw::before { opacity: 1; }
+.gs-lg .scr-lw:has(.on) .scr-mono, html:not([data-js]) .gs-lg .scr-lw .scr-mono { visibility: hidden; transition: visibility 0s .2s; }
 .gs-lg .scr-logo.on { opacity: 1; }
 html:not([data-js]) .gs-lg .scr-logo { opacity: 1; }
 /* a subnet without a logo: its letter on grey, so the blue in the list is the gamma's alone */

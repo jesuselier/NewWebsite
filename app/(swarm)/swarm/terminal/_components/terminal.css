@@ -421,7 +421,7 @@
 
 /* ---------- what is posted on Discord ---------- */
 .ts-mark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--on); color: var(--ink); }
-.ts-him { display: block; flex: none; width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 1px var(--fill); object-fit: cover; }
+.ts-him { display: block; flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
 .ts li[data-hot] { margin: 0 -12px; padding: 4px 12px 12px; border-top-color: transparent; border-radius: 12px; background: color-mix(in srgb, var(--up) 20%, transparent); }
 .ts li[data-hot] .tn-by i { color: var(--up); } .ts li[data-hot] + li { border-top-color: transparent; }
 .ts-dot { display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; background: var(--up); vertical-align: middle; }

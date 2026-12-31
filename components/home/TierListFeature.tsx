@@ -10,7 +10,7 @@ const tiers = [
 ];
 
 // The builder is on joinswarm.ai since Dec 24, 2026.
-export default function TierListFeature({ coins }: { coins: PreviewCoin[] }) {
+export default function TierListFeature({ coins }: { coins: readonly PreviewCoin[] }) {
   return (
     <section
       className={styles.section}

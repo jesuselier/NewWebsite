@@ -8,8 +8,8 @@ import { logoSrc, monogram, monogramSlot } from "@/lib/hub/bittensorScreener";
  * fetches the logo in the subnet's on-chain identity, else its website's icon, with the SSRF guards and answers a
  * 96 x 96 WebP, cached a day; `logo` is the URL's version, so a new logo on chain is a new image URL), so
  * the browser never calls the subnet's own host. The subnet's monogram disc is always drawn; a logo sits over it on a
- * light backing with a light ring and fades in once it has loaded, so a slow logo shows the monogram, never an empty
- * circle, and a dark logo stays visible on the dark row. Without a logo on chain, or when the route answers its 1 px
+ * light backing and fades in once it has loaded, so a slow logo shows the monogram, never an empty
+ * circle. Without a logo on chain, or when the route answers its 1 px
  * "no logo" image (or fails), the monogram stays alone. Its alt is the subnet's name (Dec 20, 2026: Bing counts alt="" as missing); the wrapper is aria-hidden, so screen readers still read the name once, from the row. Lazy, so
  * the rows behind "Show all" fetch nothing until they show.
  */

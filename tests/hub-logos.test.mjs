@@ -406,10 +406,11 @@ const FILES_DIR = new URL("public/swarm/coins/", root);
 test("coin logos: the manifest names exactly the files, each a 96 x 96 WebP of at most 12 KB, under one version", async () => {
   assert.match(COIN_LOGO_DIR, /^\/swarm\/coins\/v\d+$/);
   // the coins' version folders (v<N>, the only ones scripts/refresh-coin-logos.mjs writes or removes): only the current
-  // one ships. Beside them, the BTCC ad bubble's logo folder (lib/hub/charts/bubbleAd.ts, Dec 17, 2026), and nothing else
+  // one ships. Beside them, the BTCC ad bubble's logo folder (lib/hub/charts/bubbleAd.ts, Dec 17, 2026), the Tier List's
+  // logos (scripts/refresh-tier-logos.mjs, Dec 31, 2026; tests/coin-logos.test.mjs), and nothing else
   const entries = readdirSync(FILES_DIR);
   assert.deepEqual(entries.filter((d) => /^v\d+$/.test(d)), [COIN_LOGO_DIR.split("/").pop()], "only the current version's folder ships");
-  assert.deepEqual(entries.filter((d) => !/^v\d+$/.test(d)), [AD_LOGO_DIR.split("/").pop()]);
+  assert.deepEqual(entries.filter((d) => !/^v\d+$/.test(d)).sort(), [AD_LOGO_DIR.split("/").pop(), "tl-v1"]);
   const dir = new URL(`public${COIN_LOGO_DIR}/`, root);
   const files = readdirSync(dir).sort();
   // the perps' files and, since Dec 17, 2026, CoinGecko's coins of their own (cg-<id>); a coin that is a perp's asset
@@ -469,8 +470,7 @@ test("coin logos: the script reads only Hyperliquid's API and app and CoinGecko'
       .filter((f) => /\.(?:ts|tsx|mjs|js|css)$/.test(f) && statSync(new URL(f, root)).isFile());
   for (const f of [...scan("app/"), ...scan("lib/"), "next.config.ts"]) {
     assert.ok(!read(f).includes("app.hyperliquid.xyz"), f);
-    // (lib/coin-logos.ts is martinezaccess.com's, outside the hub, and stays as it is)
-    if (f !== "lib/coin-logos.ts") assert.ok(!/coin-images\.coingecko|assets\.coingecko/.test(read(f)), f);
+    assert.ok(!/coin-images\.coingecko|assets\.coingecko/.test(read(f)), f);
   }
   // the manifest is data the script wrote, and only the Bubbles chunk reads it
   assert.match(read("lib/hub/coinLogos.ts"), /^\/\/ Written by scripts\/refresh-coin-logos\.mjs/);

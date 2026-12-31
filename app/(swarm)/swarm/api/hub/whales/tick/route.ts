@@ -33,7 +33,7 @@ export async function GET(): Promise<Response> {
     // the teams' code and posts last: none of the rest waits for GitHub or X
     const code = getRepos().then((repos) => codeTick(repos, until)).catch(() => 0);
     const teams = getAccounts();
-    const posts = teams.then((all) => postTick(all.map(([, handle]) => handle), until)).catch(() => 0);
+    const posts = teams.then((all) => postTick(all.map(([, handle, id]) => [handle, id]), until)).catch(() => 0);
     // the news knows whose a post is from the reading before it
     const news = posts.then(async () => newsTick(await teams, until)).catch(() => 0);
     // the subnets' trades since the last time (lib/hub/sources-trades.ts), once this is answered

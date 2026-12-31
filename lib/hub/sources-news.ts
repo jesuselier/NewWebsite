@@ -1,5 +1,5 @@
 import "server-only";
-import { asksOf, checksOf, goneOf, keepNews, netNews, newsView, queryOf, readLikes, readNews, NEWS_MS, NO_NEWS, type Ask, type Faces, type NetNews, type NewsBook, type NewsPost, type NewsView, type Talk } from "./news";
+import { AGAIN_MS, asksOf, checksOf, goneOf, keepNews, netNews, newsView, queryOf, readLikes, readNews, readThere, NEWS_MS, NO_NEWS, type Ask, type Faces, type NetNews, type NewsBook, type NewsPost, type NewsView, type Talk } from "./news";
 import { putReady, takeReady } from "./ready";
 import { dayTick, feedGone, feedTick } from "./sources-feed";
 import { NEWS_STATE as STATE, teamPosts } from "./sources-talk";
@@ -32,6 +32,7 @@ const NO_S = 15 * 60;
 // STATE has `made`: when the kept news was last written; `talk`: how often the teams' Discord was; by month, how many posts were paid for
 const LOOKS_TURN = "news:looks";
 const LOOKS_S = 590;
+const AGAIN_TURN = "news:again";
 /** The question moves on at least this often, and what is in memory is read again: the accounts can have changed. */
 const OLD_MS = 10 * 60_000;
 const KEEP_S = 45 * 86_400;
@@ -50,19 +51,19 @@ class Refused extends Error {
 }
 type Got = { posts: NewsPost[]; /** Posts it charged for that are not ours to show. */ other: number; old: string[]; /** Up to when each account's posts are known now. */ read: Record<string, number> };
 
-/** One question, all its pages. One bad account name makes X refuse all of them, so a refused question is asked again in halves. */
-async function askX(ask: Ask, handleOf: ReadonlyMap<string, string>): Promise<Got> {
+/** One question, all its pages. One bad account makes X refuse all of them, so a refused question is asked again in halves. */
+async function askX(ask: Ask, idOf: ReadonlyMap<string, string>, handleOf: ReadonlyMap<string, string>): Promise<Got> {
   const at = Math.floor(Date.now() / 1000);
   const out: Got = { posts: [], other: 0, old: [], read: Object.fromEntries(ask.handles.map((h) => [h, at])) };
   let next: string | null = null;
   for (let page = 0; page < PAGES; page++) {
-    const q = new URLSearchParams({ query: queryOf(ask.handles), start_time: new Date(ask.from * 1000).toISOString().replace(/\.\d+/, ""), max_results: "100", "tweet.fields": "author_id,entities,note_tweet", ...(next ? { next_token: next } : {}) });
+    const q = new URLSearchParams({ query: queryOf(ask.handles.map((h) => idOf.get(h)!)), start_time: new Date(ask.from * 1000).toISOString().replace(/\.\d+/, ""), max_results: "100", "tweet.fields": "author_id,entities,note_tweet", ...(next ? { next_token: next } : {}) });
     const res = await fetch(`${SEARCH}?${q}`, { headers: { Authorization: `Bearer ${key()}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(EACH_MS) });
     if (res.status === 400 && page === 0) {
       if (ask.handles.length === 1) return out;
       const half = Math.ceil(ask.handles.length / 2);
       const parts = [];
-      for (const handles of [ask.handles.slice(0, half), ask.handles.slice(half)]) parts.push(await askX({ ...ask, handles }, handleOf));
+      for (const handles of [ask.handles.slice(0, half), ask.handles.slice(half)]) parts.push(await askX({ ...ask, handles }, idOf, handleOf));
       return { posts: parts.flatMap((p) => p.posts), other: parts.reduce((n, p) => n + p.other, 0), old: parts.flatMap((p) => p.old), read: Object.assign({}, ...parts.map((p) => p.read)) };
     }
     if (!res.ok) {
@@ -96,10 +97,20 @@ async function likesOf(posts: NewsPost[]): Promise<Map<string, number>> {
   return likes;
 }
 
-/** Whether X still has a post: 200, 404, or 0 when it did not say. */
-async function lookFor(p: NewsPost): Promise<{ id: string; status: number }> {
+/** The posts X's page did not find, asked about by their numbers: that page wants the account's name, and a team can have
+ * changed it. Which are there after all, and what their accounts are called now. One X no longer has costs nothing. */
+async function askThere(ids: readonly string[], faces: Faces): Promise<{ there: Set<string>; faces: Faces }> {
+  const res = await fetch(`${POSTS}?${new URLSearchParams({ ids: ids.join(","), expansions: "author_id", "user.fields": "profile_image_url" })}`, { headers: { Authorization: `Bearer ${key()}`, Accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(EACH_MS) });
+  if (!res.ok) throw new Refused(res.status);
+  const got = readThere(await res.json(), Date.now(), new Map(Object.entries(faces).map(([h, f]) => [f[0], h])));
+  if (got.there.size) await storeRun([["HINCRBY", STATE, month(), got.there.size]]);
+  return got;
+}
+
+/** Whether X's page still has a post: 200, 404, or 0 when it did not say. */
+async function lookFor(p: NewsPost, handle: string): Promise<{ id: string; status: number }> {
   try {
-    const url = `${LOOK}?${new URLSearchParams({ url: `https://x.com/${p.by}/status/${p.id}`, omit_script: "1", dnt: "1" })}`;
+    const url = `${LOOK}?${new URLSearchParams({ url: `https://x.com/${handle}/status/${p.id}`, omit_script: "1", dnt: "1" })}`;
     const res = await fetch(url, { signal: AbortSignal.timeout(4_000) });
     await res.body?.cancel();
     return { id: p.id, status: res.status };
@@ -115,6 +126,8 @@ let kept: Kept | null = null;
 let sure = 0;
 let tried = 0;
 let looked = 0;
+/** When the whole day was asked for last, as far as this server knows. */
+let again = 0;
 const NOTHING: NewsView = { at: 0, posts: [], who: {} };
 
 const keep = (made: string, book: NewsBook, faces: Faces | null): Kept => (kept = { made, got: Date.now(), book, faces, view: faces ? newsView(book, faces) : NOTHING });
@@ -137,8 +150,8 @@ const month = (): string => new Date().toISOString().slice(0, 7);
 /** Whether X can be asked again, as far as this server knows. */
 export const newsDue = (): boolean => newsOn() && Date.now() - tried >= TURN_MS;
 
-/** Asks X what is new, and tells Discord; how many posts came (0: none, or not this time). `teams`: each subnet, its account and its name. Never throws. */
-export async function newsTick(teams: readonly (readonly [n: number, handle: string, name?: string])[], until: number): Promise<number> {
+/** Asks X what is new, and tells Discord; how many posts came (0: none, or not this time). `teams`: each subnet, its account (the name we file it under and its number) and its name. Never throws. */
+export async function newsTick(teams: readonly (readonly [n: number, handle: string, id: string, name?: string])[], until: number): Promise<number> {
   if (!newsOn() || !teams.length) return 0;
   tried = Date.now();
   let fresh = 0;
@@ -151,7 +164,8 @@ export async function newsTick(teams: readonly (readonly [n: number, handle: str
     const nets: NewsBook["nets"] = {};
     for (const [n, handle] of teams) (nets[handle.toLowerCase()] ??= []).push(n);
     const handles = Object.keys(nets).filter((h) => faces[h]);
-    const handleOf = new Map(handles.map((h) => [faces[h][0], h]));
+    const idOf = new Map(teams.map(([, handle, id]) => [handle.toLowerCase(), id]));
+    const handleOf = new Map(handles.map((h) => [idOf.get(h)!, h]));
     const had = new Set(book.posts.map((p) => p.id));
     const read: NewsBook["read"] = Object.fromEntries(handles.flatMap((h) => (book.read[h] ? [[h, book.read[h]]] : [])));
     const more: NewsPost[] = [];
@@ -160,9 +174,11 @@ export async function newsTick(teams: readonly (readonly [n: number, handle: str
     let other = 0;
     let left = MONTH_MOST - Number(spent ?? 0);
     if (left <= 0) console.warn("[hub] news: this month's posts are used up");
-    const asks = asksOf(handles, read, Date.now());
+    const whole = Date.now() - again >= AGAIN_MS && (await storeRun([["SET", AGAIN_TURN, 1, "NX", "PX", AGAIN_MS - 10_000]]))[0] === "OK";
+    if (Date.now() - again >= AGAIN_MS) again = Date.now();
+    const asks = asksOf(handles, read, Date.now(), idOf, whole);
     for (let i = 0; i < asks.length && left > 0 && Date.now() < until; i += AT_ONCE) {
-      const all = await Promise.allSettled(asks.slice(i, i + AT_ONCE).map((a) => askX(a, handleOf)));
+      const all = await Promise.allSettled(asks.slice(i, i + AT_ONCE).map((a) => askX(a, idOf, handleOf)));
       for (const r of all) {
         if (r.status === "rejected") {
           console.warn(`[hub] news: ${(r.reason as Error)?.message}`);
@@ -170,7 +186,8 @@ export async function newsTick(teams: readonly (readonly [n: number, handle: str
         }
         answered = true;
         more.push(...r.value.posts);
-        other += r.value.other;
+        // what isn't ours to show was counted when it first came: the day's second look is free
+        if (!whole) other += r.value.other;
         for (const id of r.value.old) gone.add(id);
         Object.assign(read, r.value.read);
       }
@@ -192,7 +209,7 @@ export async function newsTick(teams: readonly (readonly [n: number, handle: str
     // nothing new: this server alone remembers up to when it asked
     else if (kept) kept = { ...kept, book: { ...kept.book, read } };
     if (kept?.faces) {
-      const names = new Map(teams.map(([n, , name]) => [n, name ?? `Subnet ${n}`]));
+      const names = new Map(teams.map(([n, , , name]) => [n, name ?? `Subnet ${n}`]));
       await feedGone([...gone].filter((id) => had.has(id)));
       await feedTick(kept.book, kept.faces, names);
       if (left > 0) await dayTick(kept.book, kept.faces, names, likesOf);
@@ -213,9 +230,16 @@ export async function newsLooks(): Promise<number> {
     if (mine !== "OK" || !was?.faces) return 0;
     const due = checksOf(was.book.posts, Date.now(), LOOKS);
     if (!due.length) return 0;
-    const { gone, there } = goneOf(await Promise.all(due.map(lookFor)));
+    const known = was.faces;
+    const { gone, there } = goneOf(await Promise.all(due.map((p) => lookFor(p, known[p.by]?.[2] ?? p.by))));
+    const asked = gone.size ? await askThere([...gone], known).catch(() => null) : null;
+    // X did not say: they stay, and are looked for again
+    if (!asked) gone.clear();
+    for (const id of asked?.there ?? []) if (gone.delete(id)) there.add(id);
     // what came meanwhile stays
-    const { book, faces } = kept?.faces ? { book: kept.book, faces: kept.faces } : { book: was.book, faces: was.faces };
+    const book = (kept ?? was).book;
+    const faces = { ...(kept?.faces ?? known), ...asked?.faces };
+    if (asked?.there.size) await putReady([{ name: "faces", at: Date.now(), body: JSON.stringify(faces) }], KEEP_S);
     const now = Math.floor(Date.now() / 1000);
     await write({ ...book, posts: book.posts.filter((p) => !gone.has(p.id)).map((p) => (there.has(p.id) ? { ...p, ok: now } : p)) }, faces);
     await feedGone([...gone]);

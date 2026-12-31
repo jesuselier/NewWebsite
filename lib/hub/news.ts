@@ -23,11 +23,11 @@ export const SHOW_MOST = 200;
 /** A longer post ends with "…" here, and is whole on X. */
 const TEXT_MOST = 2_000;
 
-/** A post: its number on X, whose, when (ms), its words, and what the short links in them say. `ok`: when X was last known to still have it, in seconds. */
+/** A post: its number on X, whose (the name we file the account under: subnetX.ts), when (ms), its words, and what the short links in them say. `ok`: when X was last known to still have it, in seconds. */
 export type NewsPost = { id: string; by: string; at: number; text: string; links?: Record<string, string>; ok: number };
 /** An account as X shows it: its own number, name, name as it writes it, picture (the end of its address, "" for none), and when that was read, in seconds. */
 export type Face = [id: string, name: string, handle: string, pic: string, read: number];
-/** By account, in small letters. */
+/** By account, in small letters, as we file it: the name in its face is the one it has now. */
 export type Faces = Record<string, Face>;
 /** `read`: up to when each account's posts are known, in seconds. `nets`: whose accounts they are. */
 export type NewsBook = { at: number; posts: NewsPost[]; read: Record<string, number>; nets: Record<string, number[]> };
@@ -36,21 +36,29 @@ export const NO_NEWS: NewsBook = { at: 0, posts: [], read: {}, nets: {} };
 // ---------- the question
 
 export type Ask = { handles: string[]; /** From when, in seconds. */ from: number };
-export const queryOf = (handles: readonly string[]): string => `(${handles.map((h) => `from:${h}`).join(" OR ")}) -is:reply -is:retweet`;
+/** Accounts by X's own number: one that got another name is still found (Jesus, Dec 31, 2026: "make sure x accounts are correctly reporting"). */
+export const queryOf = (ids: readonly string[]): string => `(${ids.map((id) => `from:${id}`).join(" OR ")}) -is:reply -is:retweet`;
 
-/** The fewest questions that cover every account; one that was read up to another time has a question of its own, so nobody's posts are paid for twice. */
-export function asksOf(handles: readonly string[], read: Readonly<Record<string, number>>, now: number): Ask[] {
+/** Once an hour the whole day is asked for again: a post that X's search came to know late is found then. X charges for a post once a UTC day, so that costs nothing. */
+export const AGAIN_MS = 3600_000;
+const dayStart = (now: number): number => Math.floor(now / DAY) * (DAY / 1000);
+
+/** The fewest questions that cover every account; one that was read up to another time has a question of its own, so nobody's
+ * posts are paid for twice. `idOf`: each account's number; `again`: the day once more. */
+export function asksOf(handles: readonly string[], read: Readonly<Record<string, number>>, now: number, idOf: ReadonlyMap<string, string>, again = false): Ask[] {
   const first = Math.floor((now - FIRST_MS) / 1000);
   const by = new Map<number, string[]>();
   for (const h of [...new Set(handles)].sort()) {
-    const from = Math.max(first, (read[h] ?? 0) - OVERLAP_S);
+    const next = (read[h] ?? 0) - OVERLAP_S;
+    const from = Math.max(first, again ? Math.min(next, dayStart(now)) : next);
     by.set(from, [...(by.get(from) ?? []), h]);
   }
   const out: Ask[] = [];
+  const ask = (part: readonly string[]): string => queryOf(part.map((h) => idOf.get(h) ?? h));
   for (const [from, all] of by) {
     let part: string[] = [];
     for (const h of all) {
-      if (part.length && queryOf([...part, h]).length > ASK_MOST) {
+      if (part.length && ask([...part, h]).length > ASK_MOST) {
         out.push({ handles: part, from });
         part = [];
       }
@@ -100,16 +108,20 @@ export function readNews(json: unknown, handleOf: ReadonlyMap<string, string>, n
 }
 
 /** Accounts as X shows them, from the same answer that names each one's newest post (xPosts.ts readPosts). */
-export function readFaces(json: unknown, now: number): Faces {
+export function readFaces(json: unknown, now: number, keyOf: ReadonlyMap<string, string>): Faces {
   const { data } = (json ?? {}) as { data?: unknown };
   const out: Faces = {};
   for (const u of (Array.isArray(data) ? data : []) as Record<string, unknown>[]) {
-    if (typeof u?.username !== "string" || typeof u.id !== "string" || !/^\w{1,15}$/.test(u.username)) continue;
+    const key = keyOf.get(String(u?.id));
+    if (!key || typeof u.username !== "string" || typeof u.id !== "string" || !/^\w{1,15}$/.test(u.username)) continue;
     const pic = typeof u.profile_image_url === "string" ? (/\/profile_images\/(\d{1,25}\/[\w-]{1,60}\.(?:jpe?g|png|webp|gif))$/i.exec(u.profile_image_url)?.[1] ?? "") : "";
-    out[u.username.toLowerCase()] = [u.id, typeof u.name === "string" && u.name.trim() ? plain(u.name).trim().slice(0, 60) : u.username, u.username, pic, Math.floor(now / 1000)];
+    out[key] = [u.id, typeof u.name === "string" && u.name.trim() ? plain(u.name).trim().slice(0, 60) : u.username, u.username, pic, Math.floor(now / 1000)];
   }
   return out;
 }
+
+/** The accounts that have another name by now than the one they are filed under. */
+export const renamedIn = (faces: Faces): Record<string, string> => Object.fromEntries(Object.entries(faces).flatMap(([key, f]) => (f[2].toLowerCase() === key ? [] : [[key, f[2]]])));
 
 // ---------- what is kept
 
@@ -132,6 +144,13 @@ export function checksOf(posts: readonly NewsPost[], now: number, most: number):
   const by = [...posts].sort((a, b) => a.ok - b.ok);
   const due = by.filter((p) => now - p.ok * 1000 >= DAY / 2).slice(0, most);
   return due.length ? [...due, ...by.slice(due.length).slice(-2)] : [];
+}
+
+/** X's answer about posts by their numbers: the ones it has, however their account is called by now, and their accounts. Throws when it is not such an answer. */
+export function readThere(json: unknown, now: number, keyOf: ReadonlyMap<string, string>): { there: Set<string>; faces: Faces } {
+  const { data, errors, includes } = (json ?? {}) as { data?: unknown; errors?: unknown; includes?: { users?: unknown } };
+  if (!Array.isArray(data) && !Array.isArray(errors)) throw new Error("news: not a list of posts");
+  return { there: new Set((Array.isArray(data) ? data : []).map((p: { id?: unknown }) => String(p?.id))), faces: readFaces({ data: includes?.users }, now, keyOf) };
 }
 
 /** The answers to those looks, sorted out. When not one post is found, that says something about the question, not about the posts. */

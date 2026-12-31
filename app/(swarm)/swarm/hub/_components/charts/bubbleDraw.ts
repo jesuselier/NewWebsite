@@ -908,22 +908,27 @@ export function createBubbleEngine(o: {
       const ly = cx + lines.y.logo;
       if (s.imgState === "on" && s.art) {
         // the image is 96 px with its backing baked in (transparent on the light disc, or flattened on the dark one);
-        // drawn at the sprite's device pixels with the best resampling, clipped to the disc, then the hub's 1 px ring
+        // drawn at the sprite's device pixels with the best resampling, clipped to the disc. The light ground ends 1 px
+        // inside it: one as large shines through round a dark logo as a pale ring (Jesus, Dec 31, 2026)
         g.save();
         g.beginPath();
-        g.arc(cx, ly + L / 2, L / 2, 0, TWO_PI);
+        g.arc(cx, ly + L / 2, L / 2 - 1, 0, TWO_PI);
         g.fillStyle = "#EEEBE4";
         g.fill();
+        g.beginPath();
+        g.arc(cx, ly + L / 2, L / 2, 0, TWO_PI);
         g.clip();
         g.imageSmoothingEnabled = true;
         g.imageSmoothingQuality = "high";
         g.drawImage(s.art, lx, ly, L, L);
         g.restore();
-        g.beginPath();
-        g.arc(cx, ly + L / 2, L / 2 + 0.5, 0, TWO_PI);
-        g.lineWidth = 1;
-        g.strokeStyle = colors.forced ? colors.label : "rgba(238, 235, 228, 0.55)";
-        g.stroke();
+        if (colors.forced) {
+          g.beginPath();
+          g.arc(cx, ly + L / 2, L / 2 + 0.5, 0, TWO_PI);
+          g.lineWidth = 1;
+          g.strokeStyle = colors.label;
+          g.stroke();
+        }
       } else {
         // no image yet, or none at all: the monogram on a faint disc, never an empty one
         g.beginPath();

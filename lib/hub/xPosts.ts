@@ -24,14 +24,16 @@ export function postTime(id: unknown, now: number): number | null {
   return at <= now + DAY / 24 ? at : null;
 }
 
-/** X's answer for a list of accounts: the newest post of each that has one. Throws when it is not such an answer. */
-export function readPosts(json: unknown, now: number): PostBook {
+/** X's answer for a list of accounts: the newest post of each that has one, by the name we file it under (`keyOf`: from X's
+ * number for it, which stays when its name changes). Throws when it is not such an answer. */
+export function readPosts(json: unknown, now: number, keyOf: ReadonlyMap<string, string>): PostBook {
   const { data, errors } = (json ?? {}) as { data?: unknown; errors?: unknown };
   if (!Array.isArray(data) && !Array.isArray(errors)) throw new Error("posts: not a list of accounts");
   const out: PostBook = {};
-  for (const u of (Array.isArray(data) ? data : []) as { username?: unknown; most_recent_tweet_id?: unknown; most_recent_post_id?: unknown }[]) {
+  for (const u of (Array.isArray(data) ? data : []) as { id?: unknown; most_recent_tweet_id?: unknown; most_recent_post_id?: unknown }[]) {
     const at = postTime(u?.most_recent_tweet_id ?? u?.most_recent_post_id, now);
-    if (typeof u?.username === "string" && at !== null) out[u.username.toLowerCase()] = [Math.floor(at / 1000), Math.floor(now / 1000)];
+    const key = keyOf.get(String(u?.id));
+    if (key && at !== null) out[key] = [Math.floor(at / 1000), Math.floor(now / 1000)];
   }
   return out;
 }

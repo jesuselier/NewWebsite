@@ -1,127 +1,80 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import {
-  PREVIEW_COINS,
-  getPreviewCoins,
-  mergeMarketLogos,
-  safeLogoUrl,
-} from "../lib/coin-logos.ts";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import vm from "node:vm";
+import sharp from "sharp";
+import { PREVIEW_COINS } from "../lib/coin-logos.ts";
+import { CG_LOGOS } from "../lib/hub/coinLogos.ts";
+import { MORE_LOGO_DIR, MORE_LOGOS } from "../lib/hub/moreLogos.ts";
+import { coinMark } from "../lib/hub/charts/bubbles.ts";
 
-const logo = (path) => `https://coin-images.coingecko.com/coins/images/${path}`;
+// Jesus, Dec 31, 2026: "All coins should have logos". Every coin the Tier List shows or finds has one in our own files.
+const pub = (f) => new URL(`../public${f}`, import.meta.url);
+const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const engine = read("public/swarm/tier-list/engine.js");
+const index = JSON.parse(read("public/swarm/tier-list/coins-index.json"));
+const FOLDER = "/swarm/coins/tl-v1/";
+const block = /const STATIC_CATEGORY_COINS = \{([\s\S]*?)\n\};/.exec(engine)?.[1] ?? "";
+const listed = [...block.matchAll(/\{ symbol: '([^']+)', name: '([^']+)', id: '([^']+)', image: '([^']+)' \}/g)].map(([, symbol, name, id, image]) => ({ id, symbol, name, image }));
 
-test("accepts only HTTPS images from CoinGecko's image hosts", () => {
-  assert.equal(safeLogoUrl(logo("1/large/bitcoin.png?1696501400")), logo("1/large/bitcoin.png?1696501400"));
-  assert.equal(
-    safeLogoUrl("https://assets.coingecko.com/coins/images/279/large/ethereum.png"),
-    "https://assets.coingecko.com/coins/images/279/large/ethereum.png",
-  );
-  for (const bad of [
-    "http://coin-images.coingecko.com/coins/images/1/large/bitcoin.png",
-    "https://coin-images.coingecko.com.evil.example/coins/images/1/large/bitcoin.png",
-    "https://evilcoingecko.com/coins/images/1/large/bitcoin.png",
-    "https://www.coingecko.com/coins/images/1/large/bitcoin.png",
-    "https://coin-images.coingecko.com/markets/images/1/large/bitcoin.png",
-    "https://user:pass@coin-images.coingecko.com/coins/images/1/large/bitcoin.png",
-    "https://coin-images.coingecko.com:8443/coins/images/1/large/bitcoin.png",
-    "javascript:alert(1)",
-    "not a url",
-    "",
-    null,
-    42,
-  ]) {
-    assert.equal(safeLogoUrl(bad), null, String(bad));
+test("every coin on the page's lists has a logo of ours", () => {
+  assert.ok(listed.length > 50);
+  assert.equal(listed.length, block.split("\n").filter((line) => line.includes("symbol:")).length, "every entry has the expected shape");
+  for (const c of listed) {
+    assert.match(c.symbol, /^[A-Z0-9]{1,10}$/);
+    assert.equal(c.image, `${FOLDER}${c.id}.webp`);
+    assert.ok(existsSync(pub(c.image)), c.image);
+  }
+  assert.ok(engine.includes(`const OWN_LOGOS = '${FOLDER}';`));
+});
+
+test("every coin the search knows has one too, and no file is there for nothing", () => {
+  assert.ok(index.length > 1_400);
+  for (const [symbol, , id, mark] of index) {
+    assert.equal(mark, "s", symbol);
+    assert.match(id, /^[a-z0-9][a-z0-9._-]*$/);
+    assert.ok(existsSync(pub(`${FOLDER}${id}.webp`)), `${symbol} ${id}`);
+  }
+  assert.equal(new Set(index.map((c) => c[0])).size, index.length, "one coin a ticker: a list holds a coin by its ticker");
+  const known = new Set([...index.map((c) => c[2]), ...listed.map((c) => c.id), ...MORE_LOGOS]);
+  assert.deepEqual(readdirSync(pub(FOLDER)).filter((f) => !known.has(f.replace(/\.webp$/, ""))), []);
+});
+
+test("a large coin the crypto Bubbles have no file for takes the Tier List's", () => {
+  assert.equal(`${MORE_LOGO_DIR}/`, FOLDER);
+  assert.ok(MORE_LOGOS.size > 50);
+  for (const id of MORE_LOGOS) {
+    assert.ok(!CG_LOGOS.has(id), id);
+    assert.ok(existsSync(pub(`${FOLDER}${id}.webp`)), id);
+    assert.equal(coinMark(`cg:${id}`, "X").src, `${FOLDER}${id}.webp`);
+  }
+  assert.equal(coinMark("cg:no-such-coin", "NSC").src, null);
+});
+
+test("a logo fills its square to the corners: no see-through edge that shows as a ring", async () => {
+  for (const { image } of listed) {
+    const { width, height, format, hasAlpha } = await sharp(readFileSync(pub(image))).metadata();
+    assert.deepEqual([width, height, format, hasAlpha], [160, 160, "webp", false], image);
   }
 });
 
-test("takes fresh logos by CoinGecko id without changing the coins or their order", () => {
-  const rows = [
-    { id: "dogecoin", image: logo("5/large/dogecoin.png?2") },
-    { id: "bitcoin", image: logo("1/large/bitcoin.png?2") },
-    { id: "bitcoin", image: logo("1/large/duplicate.png") },
-    { id: "ethereum", image: "https://tracker.example/eth.png" },
-    { id: "not-in-the-preview", image: logo("9/large/other.png") },
-    null,
-    "junk",
-  ];
-  const merged = mergeMarketLogos(PREVIEW_COINS, rows);
-  assert.deepEqual(
-    merged.map((coin) => coin.id),
-    PREVIEW_COINS.map((coin) => coin.id),
-  );
-  assert.equal(merged[0].image, logo("1/large/bitcoin.png?2"));
-  assert.equal(merged.at(-1).image, logo("5/large/dogecoin.png?2"));
-  // Unsafe or missing logos keep the fallback
-  assert.equal(merged[1].image, PREVIEW_COINS[1].image);
-  assert.equal(merged[2].image, PREVIEW_COINS[2].image);
+test("the engine takes our files and CoinGecko's pictures, and nothing else", () => {
+  const part = (from, to) => engine.slice(engine.indexOf(from), engine.indexOf(to));
+  const box = {};
+  vm.runInNewContext(`${part("const OWN_LOGOS", "// Validate tier names")}\n${part("const LOGO_HOSTS", "// Find a coin in the static")}\nthis.ok = sanitizeLogoUrl; this.small = compressLogoUrl; this.big = expandLogoRef;`, Object.assign(box, { URL }));
+  const own = `${FOLDER}bitcoin.webp`;
+  assert.equal(box.ok(own), own);
+  assert.equal(box.big(box.small(own)), own, "a shared link keeps it");
+  const theirs = "https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png";
+  assert.equal(box.ok(theirs), theirs);
+  assert.equal(box.big("i1/large/bitcoin.png"), theirs, "links shared before still open");
+  for (const bad of [`${FOLDER}../../x.webp`, `${FOLDER}a/b.webp`, `${FOLDER}x.svg`, "/swarm/coins/v1/BTC.webp", "//evil.example/swarm/coins/tl-v1/a.webp", "http://coin-images.coingecko.com/a.png", "https://evilcoingecko.com/a.png", "https://coin-images.coingecko.com.evil.example/a.png", "javascript:alert(1)", "", null, 42]) assert.equal(box.ok(bad), "", String(bad));
 });
 
-test("falls back to the bundled logos for error responses", () => {
-  for (const response of [{ status: { error_code: 429 } }, null, "Too Many Requests", []]) {
-    assert.deepEqual(mergeMarketLogos(PREVIEW_COINS, response), [...PREVIEW_COINS]);
+test("the home page's preview: the tool's first six, from our files", () => {
+  assert.deepEqual(PREVIEW_COINS.map(({ id, symbol, name }) => ({ id, symbol, name })), listed.slice(0, 6).map(({ id, symbol, name }) => ({ id, symbol, name })));
+  for (const c of PREVIEW_COINS) {
+    assert.equal(c.image, `/brand/coins/${c.id}.webp`);
+    assert.deepEqual(readFileSync(pub(c.image)), readFileSync(pub(`${FOLDER}${c.id}.webp`)));
   }
-});
-
-test("bundled fallbacks are valid and match the tool's Top 20 list", () => {
-  const ids = new Set();
-  for (const coin of PREVIEW_COINS) {
-    assert.ok(safeLogoUrl(coin.image), coin.id);
-    assert.match(coin.symbol, /^[A-Z0-9]{2,10}$/);
-    assert.ok(!ids.has(coin.id), `duplicate ${coin.id}`);
-    ids.add(coin.id);
-  }
-  const script = readFileSync(new URL("../public/swarm/tier-list/engine.js", import.meta.url), "utf8");
-  const block = /'top-marketcap': \[([\s\S]*?)\n\s*\]/.exec(script)?.[1] ?? "";
-  const top = [...block.matchAll(/symbol: '([^']+)', name: '([^']+)', id: '([^']+)', image: '([^']+)'/g)].map(
-    ([, symbol, name, id, image]) => ({ id, symbol, name, image }),
-  );
-  assert.deepEqual(PREVIEW_COINS, top.slice(0, PREVIEW_COINS.length));
-});
-
-test("every curated coin in the tool uses a current CoinGecko logo", () => {
-  const script = readFileSync(new URL("../public/swarm/tier-list/engine.js", import.meta.url), "utf8");
-  const block = /const STATIC_CATEGORY_COINS = \{([\s\S]*?)\n\};/.exec(script)?.[1] ?? "";
-  const entries = [...block.matchAll(/\{ symbol: '([^']+)', name: '[^']+', id: '([^']+)', image: '([^']+)'(?:, tone: '(dark|light)')? \}/g)];
-  const lines = block.split("\n").filter((line) => line.includes("symbol:"));
-  assert.ok(entries.length > 50);
-  assert.equal(entries.length, lines.length, "every entry has the expected shape");
-  for (const [, symbol, , image] of entries) {
-    assert.match(symbol, /^[A-Z0-9]{1,10}$/);
-    assert.equal(safeLogoUrl(image), image, symbol);
-    assert.ok(image.startsWith("https://coin-images.coingecko.com/coins/images/"), symbol);
-  }
-});
-
-test("fetches CoinGecko once per call and survives failures", async (t) => {
-  const realFetch = globalThis.fetch;
-  t.after(() => {
-    globalThis.fetch = realFetch;
-  });
-
-  const calls = [];
-  globalThis.fetch = async (url, init) => {
-    calls.push([url, init]);
-    return new Response(JSON.stringify([{ id: "solana", image: logo("4128/large/solana.png?3") }]), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    });
-  };
-  const coins = await getPreviewCoins();
-  assert.equal(calls.length, 1);
-  const url = new URL(calls[0][0]);
-  assert.equal(url.origin + url.pathname, "https://api.coingecko.com/api/v3/coins/markets");
-  assert.equal(url.searchParams.get("ids"), PREVIEW_COINS.map((coin) => coin.id).join(","));
-  assert.equal(calls[0][1].next.revalidate, 86400);
-  assert.equal(coins.find((coin) => coin.id === "solana").image, logo("4128/large/solana.png?3"));
-
-  globalThis.fetch = async () => new Response("rate limited", { status: 429 });
-  assert.deepEqual(await getPreviewCoins(), [...PREVIEW_COINS]);
-
-  globalThis.fetch = async () => {
-    throw new TypeError("network down");
-  };
-  assert.deepEqual(await getPreviewCoins(), [...PREVIEW_COINS]);
-
-  globalThis.fetch = async () => new Response("<html>oops</html>", { status: 200 });
-  assert.deepEqual(await getPreviewCoins(), [...PREVIEW_COINS]);
 });

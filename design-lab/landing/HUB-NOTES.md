@@ -9728,3 +9728,26 @@ Measured with a processor four times slower than a fast phone's.
   are everyday words (Apex, Zeus, Fuse) count only where they can be nothing else, and Swarm, Liquidity or Layer 1 only by
   their number: a wrong face on a chart is worse than a missing button. A new subnet with an everyday name goes on that list.
 - A phone: a tap on another circle goes on to that one. It used to put the first card away and take a second tap.
+
+## Crypto: filter the coins, and no pale ring round a logo (Dec 31, 2026)
+
+- **Filters** (Jesus: "I should be able to filter coins on crypto section"). One row of chips over the list, the Subnets page's: how a coin stands now (Holds, Momentum up, Up today) and what it is for (AI, Layer 1 and 2, DeFi, Memes, Payments). One of each can be on at once, a second tap takes it off, and every chip says how many there are with what else is picked; one that would leave nothing is dimmed. The order (Largest, Momentum, Trade or Hold) stays as it was picked. What was picked is there again on the way back (`useBack`). On a phone the row stays under the bar. The rules are pure: `STANDS`, `KINDS`, `coinsIn` in `lib/hub/coins.ts`. Kinds are by hand, beside CoinMarketCap's own categories: a new coin needs one (test).
+- **Rings** (Jesus, about a face on the chart: "there seems to be a white outline that looks bad"). Every logo stood on a light disc as large as itself, for the ones that are partly see-through. A round edge is half covered, so the disc shone through there as a pale ring round every dark logo; the hub's logos had a drawn ring as well. The light disc now ends 1 px inside the edge (`::before`, inset 1px) and the drawn rings are gone: `.sn-logo`, `.op-logo`, `.cy-logo`, `.td-face`, `.ts-him`, the hub's `.scr-lw` and `.hm-lg`, the bubbles. Never give a round picture a background of its own in another color than what it lies on.
+
+## News: X accounts are followed by their number (Dec 31, 2026)
+
+- Jesus: a Leadpoet post did not come up in the news. The team had renamed its account (`LeadpoetAI` is now `leadpoetlabs`), and X was asked by the old name, which finds nothing and says nothing.
+- `lib/hub/subnetX.ts` now holds X's own number for each account beside the name. Every question goes by number (`from:<number>`), so a new name never silences a team again. The name in the table is only the key its posts are filed under; what the page shows and links to is the name X gives today.
+- All 118 accounts were checked with X on Dec 31: 117 answered under their name, only Leadpoet's did not. Every number still belongs to the project in the table (same registration block). Two were added: SN13 `Data_SN13` and SN108 `ChipForge` (bio links to the project's site).
+- Once an hour the news asks for the whole UTC day again, for a post that X's search was late with. X charges for a post once a UTC day, so this costs nothing more.
+- A post X's embed page no longer knows is asked about by its number before it is taken down: a renamed team's older posts stay.
+- Left out: SN89 `InfiniteQuant_` (looks right, but neither its bio nor a page we can open links it to the project), SN33 `ReadyAI_` (sold the subnet in December), SN52's parent company, and founders' own accounts.
+
+## Tier List: every coin has its logo, from our own files (Dec 31, 2026)
+
+- Jesus: "All coins should have logos". The logos came from CoinGecko's picture host one by one; 83 of the 1,443 coins the search knows had no picture at all, and any other could stay a letter when that host was slow or shut.
+- `node --experimental-strip-types scripts/refresh-tier-logos.mjs <work folder>` fetches CoinGecko's own picture for every coin and draws it at 160 px into `public/swarm/coins/tl-v1/<CoinGecko id>.webp`: full squares the page cuts round, a see-through mark on a plain light or dark ground with air round it, so nothing is cut off and no pale ring shows. Two coins CoinGecko has dropped (GRX, XTUSD) left the search, and those of today's 1,000 largest it lacked joined it: 1,599 now, largest first.
+- The folder is served with a year's cache: changed pictures need a new `VERSION` in the script and `OWN_LOGOS` in engine.js.
+- Lists saved or shared before still open; the page swaps in our logo for every coin it knows. A coin found by a live search that we don't have still uses CoinGecko's picture.
+- `public/brand/coins/` holds the same six logos for martinezaccess.com's old home page, which sends `/swarm/coins/*` away. tests/coin-logos.test.mjs holds that no coin is without a file.
+- The crypto Bubbles showed one of their 100 coins (MAGMA) as text: a large coin they have no file for now takes the Tier List's (`lib/hub/moreLogos.ts`, written by the same script).
