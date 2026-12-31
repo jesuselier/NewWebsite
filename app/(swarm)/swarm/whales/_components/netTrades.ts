@@ -57,5 +57,5 @@ export function useNetTrades(n: number, codes: TapeCodes) {
     };
   }, [n, apart]);
   // the newest block's time, so the ages move on with the chain when nobody trades
-  return { ...joined, on: tape.on, now: Math.max(tape.at ?? 0, tape.trades[0]?.ts ?? 0, book?.at ?? 0), wait: !answered || !got.over || got.apart !== apart };
+  return { ...joined, /** Its past day is here, or nobody could read it. */ read: answered || book !== null, on: tape.on, now: Math.max(tape.at ?? 0, tape.trades[0]?.ts ?? 0, book?.at ?? 0), wait: !answered || !got.over || got.apart !== apart };
 }

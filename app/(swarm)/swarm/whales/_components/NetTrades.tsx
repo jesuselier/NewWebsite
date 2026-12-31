@@ -16,7 +16,7 @@ const long = (ms: number): string => (ms < 5_400_000 ? `${Math.max(1, Math.round
 
 /** The trades of the subnet that is loaded (Jesus, Dec 29, 2026: "a recent trades tab for the subnet that's loaded"), the newest on top; a tap opens the wallet. */
 function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick<WhaleView, "at" | "taoUsd" | "price" | "who" | "codes">; n: number; min?: SizeKey; rows: number; onWallet: (w: string) => void }) {
-  const { trades, since: from, now, wait } = useNetTrades(n, view.codes);
+  const { trades, since: from, now, wait, read } = useNetTrades(n, view.codes);
   const still = useStillNow();
   const { usd, amount } = usePrices(view);
   const name = useNames(view);
@@ -29,7 +29,10 @@ function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick
   const most = Math.max(...shown.map((t) => t.tao));
   return (
     <div className="wh-tape wh-own">
-      {all > 0 ? (
+      {!read && trades.length ? (
+        // the live ones alone are minutes, not its day
+        <div className="wh-flow" data-wait=""><p>Reading its trades</p><div /></div>
+      ) : all > 0 ? (
         <div className="wh-flow">
           <p><span>Bought <b className="up">{amount(bought)}</b></span><i>{still ? "Last trades" : `Past ${long(now - start)}`}</i><span>Sold <b className="dn">{amount(sold)}</b></span></p>
           <div aria-hidden="true"><i style={{ width: `${(bought / all) * 100}%` }} /></div>

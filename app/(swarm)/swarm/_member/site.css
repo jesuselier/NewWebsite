@@ -23,12 +23,13 @@ html[data-in] .ftr-join { display: none; }
   .ftr-us { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
   .ftr-logo, .ftr .ftr-soc { margin-top: 0; }
 }
-/* a finger needs 44; two lists side by side on a phone */
-@media (max-width: 1023px), (pointer: coarse) { .ftr nav a { min-height: 44px; font-size: 17px; } }
+/* a finger needs 44; the three lists stay side by side on a phone, or the foot is a screen of its own */
+@media (max-width: 1023px), (pointer: coarse) { .ftr nav a { min-height: 44px; } }
 @media (max-width: 767px) {
-  .ftr { margin-top: 48px; padding: 32px 0 24px; }
-  .ftr-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ftr { margin-top: 48px; padding: 24px 0; }
+  .ftr-top { gap: 24px 12px; }
 }
+@media (max-width: 359px) { .ftr-top { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---------- the panels ---------- */
 .kit {

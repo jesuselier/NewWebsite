@@ -14,6 +14,7 @@
 .nd .pn { margin-left: 12px; text-align: left; }
 .nd .pn-big { font: 800 28px/1.2 var(--swarm-font-display); }
 .nd .pn-sub { justify-content: flex-start; gap: 0 12px; margin-top: 2px; font-size: 15px; line-height: 1.3; }
+.nd .pn-sub i { font-style: normal; }
 .nd-go { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .nd-go .btn-out { text-decoration: none; }
 /* the one way on that is lit: its chart on the Terminal, with every tool */
@@ -136,6 +137,7 @@
 .nd-next { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
 .nd-next a { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 56px; padding: 8px 16px; border-radius: 16px; background: var(--card); color: var(--swarm-text); text-decoration: none; }
 @media (hover: hover) { .nd-next a:hover { background: var(--card-2); } }
+.nd-next a:only-child { grid-column: 1 / -1; }
 .nd-next b { overflow: hidden; font: 600 15px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
 .nd-next a > i { flex: none; margin-left: auto; font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
 
@@ -145,6 +147,7 @@
   .nd-chart .cc-box { grid-template-rows: clamp(320px, 46vh, 480px) 34px; }
   .nd-g { grid-template-rows: auto minmax(0, 1fr); }
   .nd-chart { grid-row: 1 / 3; }
+  .nd-chart:not(:has(~ .nd-stats, ~ .nd-rooms .nd-stats)) { grid-column: 1 / -1; }
   .nd-stats:not(:has(~ .sf-so)) { grid-row: 1 / 3; }
   /* the posts stand beside the score, as high as it is, and scroll in there */
   .sf:not(:has(+ .nn)) { grid-column: 1 / -1; }
@@ -179,7 +182,7 @@
   .nd-chart .cc-top > .sn-pick[aria-label="Prices in"] { display: none; }
   .nd-in[data-at="score"] > .sf-so { margin-bottom: 12px; } .nd-in > .sf > h2 { display: none; } .nd-in > .sf > .sf-list { margin: 0; } .sf-list li:first-child { border-top: 0; }
   /* the switch stays in sight under the bar */
-  .nd-in { min-height: 60vh; padding-top: 4px; }
+  .nd-in { padding-top: 4px; } .dk-tabs + .nd-in { min-height: 60vh; }
   .nd-in > :not([data-room]) { display: none; }
   .nd-in[data-at="stats"] > :not([data-room="stats"]), .nd-in[data-at="score"] > :not([data-room="score"]), .nd-in[data-at="news"] > :not([data-room="news"]), .nd-in[data-at="wallets"] > :not([data-room="wallets"]), .nd-in[data-at="about"] > :not([data-room="about"]) { display: none; }
   .nd-about { display: grid; gap: 12px; }
@@ -192,4 +195,36 @@
   .sw-row { grid-template: "n l v" auto ". b b" auto / 16px minmax(0, 1fr) auto; gap: 8px; min-height: 0; padding: 12px 8px; }
   .nd-next { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 }
+/* the name needs the room */
+@media (max-width: 429px) { .nd .pn-sub i { display: none; } }
 @media (max-width: 399px) { .nd-go .lk a { width: 36px; } }
+
+/* the page anyone may read (SubnetOne.tsx): the same desk, his video under the numbers, then the offer and what it is */
+.nf .nd-top { grid-template-columns: auto auto minmax(0, auto) auto minmax(0, 1fr); }
+.nf .mo { margin: 0; border-radius: 16px; }
+.nf .mo h2 { font: 800 20px/1.2 var(--swarm-font-display); }
+.nf .mo-rows li { min-height: 48px; }
+.nf-fold { padding: 0 16px; }
+.nf-fold summary { display: flex; align-items: center; justify-content: space-between; min-height: 56px; font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); cursor: pointer; list-style: none; -webkit-tap-highlight-color: transparent; }
+.nf-fold summary::-webkit-details-marker { display: none; }
+.nf-fold summary::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 4px; border-right: 2px solid var(--swarm-text-muted); border-bottom: 2px solid var(--swarm-text-muted); transform: rotate(45deg); transition: transform .16s ease; }
+.nf-fold[open] summary::after { transform: rotate(-135deg); }
+.nf-fold[open] { padding-bottom: 16px; } .nf-fold dl { margin-top: 0; }
+@media (min-width: 1024px) {
+  .nf-fold { display: none; }
+  .nf .nd-stats { grid-area: 1 / 2; } .nf .sv { grid-area: 2 / 2; }
+  .nf .nd-stats:not(:has(~ .sv)) { grid-row: 1 / 3; }
+  .nf :is(.mo, .nf-wide) { grid-column: 1 / -1; }
+  /* as high as what stands beside it */
+  .nf .nd-chart, .nf .nd-chart .cc { display: flex; flex-direction: column; } .nf .nd-chart .cc { flex: 1; }
+  .nf .nd-chart .cc-box { flex: 1; grid-template-rows: minmax(clamp(320px, 46vh, 480px), 1fr) 34px; }
+}
+@media (max-width: 1023px) {
+  .nf .nd-top { grid-template-columns: auto auto minmax(0, 1fr) auto; padding-top: 8px; }
+  .nf .nd-back { display: grid; }
+  .nf .nd-id p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nf .nd-chart .cc-top > .sn-pick[aria-label="Prices in"] { display: inline-flex; }
+  .nf .nd-g { display: grid; gap: 12px; }
+  .nf-wide:has(+ .nf-fold) { display: none; }
+}
+@media (max-width: 359px) { .nf .nd-top { gap: 0 8px; } .nf .nd-id p { font-size: 13px; } }

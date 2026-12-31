@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
 import { signedPct } from "@/lib/hub/format";
 import { DAY, HOUR, MINUTE, type SubCandle } from "@/lib/hub/subnetCandles";
 import { spots, type Geo } from "@/lib/hub/chartTools";
@@ -191,8 +191,6 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
   const now = !roam || roam.live ? last : undefined;
   const words = roam?.shown ? stretch(...roam.shown, spec.step) : null;
 
-  // the scale leaves out a price the one now would stand on: on the Terminal the same room is more of the height
-  const near = tools ? (tools.panes ? 10 : 7) : 5;
   const geo = useMemo((): Geo | null => (c.length ? { n: m.n, step: spec.step, x: m.at, y: m.y, time: m.time, price: m.price } : null), [c, m, spec.step]);
   // what lies over the candles does not change while one is pointed at
   const over = useMemo(() => (geo && tools ? tools.over(geo) : null), [geo, tools]);
@@ -308,7 +306,7 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
               ) : null}
             </div>
             <div className="cc-y" aria-hidden="true">
-              {ticks.map((t) => (now && Math.abs(y(t) - y(now[4])) < near ? null : <span key={t} style={{ top: `${y(t)}%` }}>{p(t)}</span>))}
+              {ticks.map((t) => <span key={t} style={{ top: `${y(t)}%`, "--far": now ? Math.abs(y(t) - y(now[4])).toFixed(2) : 99 } as CSSProperties}>{p(t)}</span>)}
               {now ? <b className={dir(now[4] - now[1])} style={{ top: `${y(now[4])}%` }}>{p(now[4])}</b> : null}
               {bars ? <i style={{ top: `${100 - BARS / 2}%` }}>Volume</i> : null}
             </div>

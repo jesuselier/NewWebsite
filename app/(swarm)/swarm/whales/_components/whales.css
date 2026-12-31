@@ -107,6 +107,7 @@
 .wh-flow p > * { white-space: nowrap; } .wh-flow p > i { font-style: normal; }
 .wh-flow b { font-weight: 600; }
 .wh-flow div { display: flex; height: 8px; margin-top: 8px; overflow: hidden; border-radius: 4px; background: var(--dn); }
+.wh-flow[data-wait] div { background: var(--ctl); }
 .wh-flow div i { background: var(--up); box-shadow: 2px 0 0 var(--card); transition: width .4s ease; }
 .wh-trades li { border-top: 1px solid var(--line); }
 .wh-trades button { grid-template-columns: 40px 56px minmax(0, 1fr) auto; gap: 0 8px; min-height: 48px; margin: 0 -8px; width: calc(100% + 16px); }

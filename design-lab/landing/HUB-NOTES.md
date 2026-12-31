@@ -9585,3 +9585,20 @@ putting that information up".
   second or more, and up to eight at a block of an old runtime.
 - The same wallet, one after the other: all 50 of its trades after 7.3 s instead of 19.3, everything after 14.5 instead of
   20.5, the same trades at the same prices. The node's limits: 370 requests a minute, 1,000 questions and then 40 a second.
+
+## Dec 31, 2026: the free pages and the Terminal, the same pass
+
+Jesus: "I'd like to increase scope for overnight work".
+
+- **A subnet's page for everyone** (`SubnetOne.tsx`) stands on the members' layout (`.nd` with `.nf`, one.css): name and price on
+  one line, the numbers and his video beside the chart on a laptop, what members get after them, "What is it?" folded on a
+  phone. 3,206 to 2,094 px on a laptop, 3,950 to 2,987 on a phone. The fold on how to read candles is gone.
+- **A subnet that doesn't trade yet** has no box for numbers, on either page: its chart's place takes the whole width.
+- **The foot of a free page**: its three lists side by side on phones, 350 px less.
+- **What the bar draws is styled in a file every page loads** (`tabbar.css`): the phone's currency button was styled in
+  desk.css alone, which visitors' pages don't load.
+- **Under 375 px the bar fits**: the menu button stood 8 px over the edge.
+- **Pages are as tall as the room between the bars**, not 57 px taller: short ones no longer slide for nothing.
+- **The Terminal**: on a phone the chart's screen fits exactly; on a small laptop the Buy button stays under its two boxes; the
+  chart's scale leaves out a price within 20 px of the one now, however tall the chart is (`--far` and `1cqh`); a subnet's
+  trades say "Reading its trades" until its day is here, where a few live minutes were added up as if they were all.

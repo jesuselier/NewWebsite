@@ -20,7 +20,7 @@ const isRoom = (x: unknown): x is Room => ROOMS.some((r) => r.key === x);
     behind a switch that stays in sight, and the next subnet opens on the same one. `rooms`: those this subnet has. */
 export default function NetRooms({ rooms, children }: { rooms: readonly Room[]; children: ReactNode }) {
   const [kept, setKept] = useBack<Room>("net-room", "stats", isRoom);
-  const at = rooms.includes(kept) ? kept : "stats";
+  const at = rooms.includes(kept) ? kept : (rooms[0] ?? "stats");
   const { bar, zone, go } = useRooms(rooms, at, (next) => setKept(() => next), useNarrow());
   return (
     <div className="nd-rooms">

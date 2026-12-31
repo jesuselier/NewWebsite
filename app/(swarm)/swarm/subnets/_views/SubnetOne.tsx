@@ -1,3 +1,4 @@
+import { linkRow } from "@/lib/hub/glance";
 import type { HubLinks } from "@/lib/hub/links";
 import type { SubnetPageView } from "@/lib/hub/sources-subnet-pages";
 import { sameNameAsUs } from "@/lib/hub/subnetPages";
@@ -9,6 +10,7 @@ import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
 import "../../gamma/_components/gamma.css";
 import CandleChart from "../_components/CandleChart";
+import LinkIcons, { LinkSprite } from "../_components/LinkIcons";
 import Logo from "../_components/Logo";
 import PriceNow from "../_components/PriceNow";
 import SubnetDay from "../_components/SubnetDay";
@@ -16,68 +18,76 @@ import SubnetLife from "../_components/SubnetLife";
 import SubnetTiles from "../_components/SubnetTiles";
 import SubnetVideos from "../_components/SubnetVideos";
 import "../_components/subnets.css";
+import "../_components/one.css";
+import "../../_member/desk.css";
 import SiteFoot from "../../_member/SiteFoot";
 
 /**
- * One subnet's page for anyone. It says what members see there and holds none of it; a member's is SubnetDesk.tsx.
+ * One subnet's page for anyone, laid out like a member's (SubnetDesk.tsx, Dec 31, 2026): the name, the price and the
+ * links in one line, the chart with its numbers beside it. It says what members see there and holds none of it.
  */
 export default function SubnetOne({ view, links, renderedAt }: { view: SubnetPageView; links: HubLinks; renderedAt: number }) {
   const { story } = view;
-  const linkRow = view.links.length ? (
-    <ul className="sp-links" aria-label={`${view.name} links`}>
-      {view.links.map((l) => (
-        <li key={l.label}>
-          <a className="btn-out" href={l.href} target="_blank" rel="noopener nofollow">{l.label}</a>
-        </li>
-      ))}
-    </ul>
+  const told = story ? (
+    <dl>
+      <div><dt>What it does</dt><dd>{story.what}</dd></div>
+      {story.who ? <div><dt>Who uses it</dt><dd>{story.who}</dd></div> : null}
+      {story.earn ? <div><dt>Who gets paid</dt><dd>{story.earn}</dd></div> : null}
+      {story.money ? <div><dt>How it makes money</dt><dd>{story.money}</dd></div> : null}
+      {story.team ? <div><dt>Who runs it</dt><dd>{story.team}</dd></div> : null}
+    </dl>
   ) : null;
+  const code = view.code ? <p>Code last changed {monthDay(view.code[0] * 1000)}</p> : null;
   return (
-    <div className="gam sn">
+    <div className="gam sn dk nd nf">
       <GammaBarTop links={links} live here="subnets" />
-      <main className="sp" data-dir={view.up ? "up" : "dn"}>
+      <main data-dir={view.up ? "up" : "dn"}>
         <div className="sn-in">
-          <div className="sp-nav">
-            <a className="sp-back" href={links.subnets}>All subnets</a>
-          </div>
-          <header className="sp-top">
-            <Logo netuid={view.n} name={view.name} logo={view.logo} size={72} eager />
-            <div className="sp-id">
+          <LinkSprite />
+          <header className="nd-top">
+            <a className="nd-back" href={links.subnets} aria-label="All subnets" />
+            <Logo netuid={view.n} name={view.name} logo={view.logo} size={48} eager />
+            <div className="nd-id">
               <h1>{view.name}</h1>
               <p>Bittensor subnet {view.n}</p>
-              {sameNameAsUs(view.name) ? <p>Not the Swarm trading group. Another project with the same name.</p> : null}
             </div>
             <PriceNow netuid={view.n} server={view.server} opens={view.opens} />
-            {story ? <p className="sp-line">{story.line}</p> : view.about ? <p className="sp-line theirs">&ldquo;{view.about}&rdquo; <i>In the team&rsquo;s own words</i></p> : null}
+            {view.links.length ? <div className="nd-go"><LinkIcons links={linkRow(view.links)} name={view.name} /></div> : null}
+            {story ? <p className="nd-line">{story.line}</p> : view.about ? <p className="nd-line">&ldquo;{view.about}&rdquo;</p> : null}
+            {sameNameAsUs(view.name) ? <p className="nd-line">Not the Swarm trading group. Another project with the same name.</p> : null}
           </header>
-          <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
-          <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={null} />
-          <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
-          <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />
-          {story || linkRow ? (
-            <section className="sy" aria-label={`More about ${view.name}`}>
-              {linkRow}
-              {view.code ? <p className="sp-code">Code last changed {monthDay(view.code[0] * 1000)}</p> : null}
-              {story ? (
-                <details className="hr">
-                  <summary><h2>What is {view.name}?</h2></summary>
-                  <dl className="sf-why">
-                    <div><dt>What it does</dt><dd>{story.what}</dd></div>
-                    {story.who ? <div><dt>Who uses it</dt><dd>{story.who}</dd></div> : null}
-                    {story.earn ? <div><dt>Who gets paid</dt><dd>{story.earn}</dd></div> : null}
-                    {story.money ? <div><dt>How it makes money</dt><dd>{story.money}</dd></div> : null}
-                    {story.team ? <div><dt>Who runs it</dt><dd>{story.team}</dd></div> : null}
-                  </dl>
-                </details>
-              ) : null}
-            </section>
-          ) : null}
-          {story?.videos ? <SubnetVideos name={view.name} videos={story.videos} /> : null}
-          <nav className="sp-next" aria-label="Next subnets by size">
+          <div className="nd-g">
+            <div className="nd-chart">
+              <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
+            </div>
+            {view.tiles.length ? (
+              <section className="nd-stats" aria-label="Numbers">
+                <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
+                <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={null} />
+              </section>
+            ) : null}
+            <MembersOnly show="subnet" name={view.name} links={links} back={`${links.subnets}/${view.slug}`} renderedAt={renderedAt} />
+            {told || code ? (
+              <section className="nd-card nf-wide" aria-labelledby="nf-about">
+                <h2 id="nf-about">About {view.name}</h2>
+                {told}
+                {code}
+              </section>
+            ) : null}
+            {told ? (
+              <details className="nd-card nf-fold">
+                <summary>What is {view.name}?</summary>
+                {told}
+                {code}
+              </details>
+            ) : null}
+            {story?.videos ? <SubnetVideos name={view.name} videos={story.videos} /> : null}
+          </div>
+          <nav className="nd-next" aria-label="Next subnets by size">
             {view.near.map((x) => (
               <a key={x.n} href={`${links.subnets}/${x.slug}`}>
                 <Logo netuid={x.n} name={x.name} logo={x.logo} size={32} />
-                <span><i>{x.place}</i><b>{x.name}</b></span>
+                <b>{x.name}</b><i>{x.place}</i>
               </a>
             ))}
           </nav>

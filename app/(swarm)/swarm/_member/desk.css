@@ -31,11 +31,8 @@
   .dk :is(.sn-pick button, .btn-out, .gl-chips button) { padding: 0 12px; font-size: 13px; }
 }
 
-/* ---------- the currency, in a phone's bar ---------- */
-.ga-unit { display: none; }
+/* on a phone the currency is in the page's bar (UnitNow.tsx, tabbar.css) */
 @media (max-width: 1023px) {
-  html[data-in] .gam:not(.mp) .ga-unit { display: grid; place-items: center; width: 52px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: #26262A; color: #F5F5F7; font: 600 13px/1 var(--swarm-font-body); cursor: pointer; -webkit-tap-highlight-color: transparent; }
-  .ga-unit:active { opacity: .6; } .ga-unit:focus-visible { outline: 2px solid #F5F5F7; outline-offset: 2px; }
   .dk .tm-title > .sn-pick[aria-label="Currency"], .dk .wh-picks > .sn-pick[aria-label="Currency"], .dk .vs-top > .sn-pick { display: none; }
 }
 

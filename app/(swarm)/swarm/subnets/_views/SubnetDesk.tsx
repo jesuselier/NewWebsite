@@ -43,7 +43,8 @@ export default function SubnetDesk({ view, links, soon }: { view: MemberSubnetVi
   const tiles = miners ? [...view.tiles, { label: miners.label, text: miners.value.join(""), watch: miners.tone === "risk", note: miners.note.join("").replace(/\.$/, "") }] : view.tiles;
   const scored = view.facts.length > 0 || view.score !== null;
   const told = story !== null || view.code !== null;
-  const rooms: Room[] = ["stats"];
+  // one that doesn't trade yet has no numbers
+  const rooms: Room[] = tiles.length ? ["stats"] : [];
   if (scored) rooms.push("score");
   if (view.news && pageNews(view.news).length) rooms.push("news");
   if (view.wallets.length || view.late) rooms.push("wallets");
@@ -72,13 +73,15 @@ export default function SubnetDesk({ view, links, soon }: { view: MemberSubnetVi
           </header>
           <div className="nd-g">
             <div className="nd-chart">
-              <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} plain />
+              <CandleChart netuid={view.n} name={view.name} usd={view.chart.usd} tao={view.chart.tao} opens={view.opens} server={view.server} since={view.sinceDay} openDay={view.openDay} />
             </div>
             <NetRooms rooms={rooms}>
-              <section className="nd-stats" data-room="stats" aria-label="Numbers">
-                <SubnetTiles tiles={tiles} taoUsd={view.server.taoUsd} />
-                <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={view.side} />
-              </section>
+              {tiles.length ? (
+                <section className="nd-stats" data-room="stats" aria-label="Numbers">
+                  <SubnetTiles tiles={tiles} taoUsd={view.server.taoUsd} />
+                  <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={view.side} />
+                </section>
+              ) : null}
               {scored ? <SubnetFacts netuid={view.n} score={view.score} scores={`${links.subnets}/scores`} facts={view.facts} server={view.server} /> : null}
               <LatestNews n={view.n} first={view.news} />
               <Wallets rows={view.wallets} top={view.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={view.unlock} late={view.late} taoUsd={view.server.taoUsd} />

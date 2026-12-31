@@ -487,7 +487,7 @@
   .wh .tm-head h2:not(:where(dialog h2)) { font-size: 15px; }
   .tm-name { min-height: 36px; } .tm-name:focus-visible { outline-offset: -2px; }
   .bd-way { gap: 0; } .bd-way button { height: 32px; padding: 0 8px; font-size: 13px; } .bd { margin: 0 -4px; } .bd-row { min-height: 44px; padding: 4px; }
-  .tm-strip { margin-bottom: 8px; } .tm-strip > div { padding: 2px 8px 2px 0; }
+  .tm-strip { margin-bottom: 8px; } .tm-strip > div { padding: 2px 4px 2px 0; }
   .tm-name .sn-logo, .tm-name .wh-tao { width: 24px !important; height: 24px !important; }
   .tm-big { flex: none; width: 32px; height: 32px; border-radius: 8px; }
   .tm-choose select { height: 36px; } .tm-choose[data-name] select { font-size: 15px; }
@@ -586,6 +586,8 @@
     .tm-body .pf-first .tm-ask input { height: 44px; margin-top: 4px; } .tm-body .pf-first .pf-go { margin: 0; padding: 0 16px; } .tm-body .pf-first .tm-ask p { grid-column: 1 / -1; margin-top: 8px; font: 400 13px/1.3 var(--swarm-font-body); text-align: left; }
   }
   @container tile (max-width: 219px) { .tsw-go i { display: none; } }
+  /* a small laptop: the button stays under the two boxes, not on them */
+  @container tile (max-height: 167px) { .tsw { gap: 4px; } .tsw-box { padding: 0 12px; } .tsw .tsw-go { padding: 4px 12px; font-size: 13px; } }
   @container tile (max-height: 219px) {
     .tsw ul, .tsw-box i { display: none; } .tm-body .pf-first label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tm-body .pf-first .tm-ask input { margin-top: 0; }
   }
@@ -607,7 +609,7 @@
   .tm-body .cc-read:not([data-on]) .cc-when { grid-column: span 2; flex-direction: column; justify-content: flex-start; }
   .tm-body .cc-read[data-on] > div { flex-direction: row; gap: 4px; } .tm-body .cc-read[data-on] .cc-when { grid-column: 1 / 4; justify-content: flex-start; gap: 8px; width: auto; } .tm-body .cc-read[data-on] .cc-vo { grid-area: 1 / 4; } .tm-body .cc-read[data-on] .cc-vo dt { display: none; }
   .tm-frame > .tm-tile { height: 560px; }
-  .tm-in { padding-bottom: 24px; } .tm-tools .tm-i { display: none; }
+  .tm-in { padding-bottom: 12px; } .tm-tools .tm-i { display: none; }
   .tm-trend { height: auto; } .tm-plot { height: 224px; }
   /* the room a chart takes, kept while its prices are read, so what is under it stays where it is */
   .tm-soon { min-height: 582px; }

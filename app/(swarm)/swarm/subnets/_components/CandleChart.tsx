@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { CANDLE_RANGES, DEFAULT_RANGE, withLive, type RangeKey } from "@/lib/hub/subnetCandles";
 import { amountText, priceText, type ChartSet, type Opens, type Unit } from "@/lib/hub/subnetView";
 import CandleView from "./CandleView";
-import HowRead from "./HowRead";
 import Pick from "./Pick";
 import { setUnit, useUnit } from "./unit";
 import { useNow } from "./useNow";
@@ -21,7 +20,7 @@ const EVERY: Record<RangeKey, number> = { "1d": 6, "7d": 12, "30d": 14, "90d": 2
  * One subnet's candlesticks (Jesus, Dec 26, 2026: "use actual candlesticks"): four ranges, dollars or TAO, what was
  * traded under them, and the open candle moving with the live price. Drawn by CandleView.tsx.
  */
-export default function CandleChart({ netuid, name, usd, tao, opens, server, since, openDay, plain }: { netuid: number; name: string; usd: ChartSet; tao: ChartSet; opens: { usd: Opens; tao: Opens }; server: { tao: number | null; taoUsd: number | null; at: number }; since: string; openDay: string | null | undefined; /** For a member: no lesson under it. */ plain?: boolean }) {
+export default function CandleChart({ netuid, name, usd, tao, opens, server, since, openDay }: { netuid: number; name: string; usd: ChartSet; tao: ChartSet; opens: { usd: Opens; tao: Opens }; server: { tao: number | null; taoUsd: number | null; at: number }; since: string; openDay: string | null | undefined }) {
   const hasUsd = CANDLE_RANGES.some((r) => usd[r.key]);
   const unit: Unit = useUnit(hasUsd);
   const set = unit === "usd" ? usd : tao;
@@ -71,7 +70,6 @@ export default function CandleChart({ netuid, name, usd, tao, opens, server, sin
       aside={hasUsd ? <Pick label="Prices in" value={unit} options={UNITS} onPick={setUnit} /> : null}
     >
       {openDay ? <p className="cc-young">Trading in {name} opened on {openDay}, so there is no longer chart yet.</p> : null}
-      {plain ? null : <HowRead />}
     </CandleView>
   );
 }

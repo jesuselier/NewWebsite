@@ -39,9 +39,9 @@
   font: 600 15px/1 var(--swarm-font-body); white-space: nowrap; cursor: pointer; transition: background-color .16s ease, color .16s ease;
 }
 /* the hub's outline button, in the same gray as the choices */
-:is(.sn-in, .vs-go, .sp-nav, .gl, .nb) .btn-out { border-color: transparent; border-radius: 999px; background: var(--ctl); }
-:is(.vs-go, .sp-nav) .btn-out { font-size: 15px; }
-:is(.sn-in, .vs-go, .sp-nav, .gl, .nb) .btn-out:hover { background: rgb(118 118 128 / .4); }
+:is(.sn-in, .vs-go, .gl, .nb) .btn-out { border-color: transparent; border-radius: 999px; background: var(--ctl); }
+.vs-go .btn-out { font-size: 15px; }
+:is(.sn-in, .vs-go, .gl, .nb) .btn-out:hover { background: rgb(118 118 128 / .4); }
 .sn-pick button:hover { color: var(--swarm-text); }
 .pk-s { display: none; }
 @media (max-width: 424px) { .pk-l { display: none; } .pk-s { display: inline; } }
@@ -262,20 +262,11 @@
 .sp-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; }
 .sp-back::before { content: ""; width: 14px; height: 14px; background: currentColor; -webkit-mask: var(--ga-back) center / contain no-repeat; mask: var(--ga-back) center / contain no-repeat; }
 .sp-back:hover { color: var(--swarm-text); }
-.sp-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0 24px; margin-top: 12px; }
-.sp-id h1 { margin: 0; font: 800 var(--h1)/1.05 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); overflow-wrap: anywhere; }
-.sp-id p { margin: 8px 0 0; font: 400 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.sp-line { grid-column: 1 / -1; max-width: 46ch; margin: 24px 0 0; font: 400 20px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
-.sp-line.theirs { color: var(--swarm-text-muted); }
-.sp-line i { display: block; margin-top: 4px; font: 400 15px/1.4 var(--swarm-font-body); font-style: normal; }
 .pn { text-align: right; font-variant-numeric: tabular-nums; }
 .pn-big { margin: 0; font: 800 var(--h1)/1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); white-space: nowrap; }
 .pn-sub { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 16px; margin: 12px 0 0; font: 400 17px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .pn-sub b { font-weight: 600; }
 @media (max-width: 767px) {
-  .sp-top { grid-template-columns: auto minmax(0, 1fr); gap: 0 16px; margin-top: 4px; }
-  .sp-top > .sn-logo { width: 56px !important; height: 56px !important; }
-  .sp-line { margin-top: 16px; }
   .pn { grid-row: 3; grid-column: 1 / -1; margin-top: 24px; text-align: left; }
   .pn-sub { justify-content: flex-start; margin-top: 8px; }
 }
@@ -336,8 +327,10 @@
 /* one coin's own chart: the amount and the price are the big line */
 .td-tip[data-one] i { font: 600 15px/1.3 var(--swarm-font-body); } .td-tip[data-one] time { grid-area: 1 / 3; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: right; }
 .td-key { display: flex; gap: 16px; margin: 8px 0 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .td-key span { display: flex; align-items: center; gap: 8px; }
-.cc-y { position: relative; grid-area: y; font: 400 15px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
+.cc-y { position: relative; container-type: size; grid-area: y; font: 400 15px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .cc-y > * { position: absolute; left: 10px; translate: 0 -50%; white-space: nowrap; }
+/* the scale leaves out a price the one now would stand on: under 20 px apart, however tall the chart is (--far, in % of it) */
+.cc-y span { max-width: clamp(0px, calc((var(--far) * 1cqh - 20px) * 99), 99px); overflow-x: clip; }
 .cc-y b { left: 4px; padding: 4px 8px; border-radius: 8px; font-weight: 600; color: var(--ink); }
 .cc-y i { font-style: normal; } .cc-y b.up { background: var(--up); color: var(--ink); } .cc-y b.dn { background: var(--dn); color: var(--ink); }
 .cc-x { position: relative; grid-area: x; font: 400 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
@@ -346,18 +339,14 @@
 .cc-empty p { margin: 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .cc-empty p:first-child { font-weight: 600; color: var(--swarm-text); }
 .cc-young { margin: 16px 0 4px; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
+/* a fold: a line one opens for the longer story */
 .hr { margin-top: 12px; border-top: 1px solid var(--line); }
 .hr summary { display: flex; align-items: center; gap: 12px; min-height: 52px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; list-style: none; }
 .hr summary::-webkit-details-marker { display: none; }
 .hr summary::before { content: ""; width: 7px; height: 7px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .16s ease; }
 .hr[open] summary::before { transform: rotate(45deg); }
 .hr summary:hover { color: var(--swarm-text); }
-.hr-in { display: flex; flex-wrap: wrap; gap: 24px 48px; padding: 4px 0 24px; }
-.hr-art { flex: none; width: 300px; height: 150px; }
-.hr-art line { stroke-width: 2.5; } .hr-art .up { fill: var(--up); stroke: var(--up); } .hr-art .dn { fill: var(--dn); stroke: var(--dn); }
-.hr-t { fill: var(--swarm-text); font: 400 15px/1 var(--swarm-font-body); }
-.hr-w { flex: 1 1 320px; max-width: 62ch; }
-.hr-w p { margin: 0 0 12px; font: 400 17px/1.55 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.hr summary h2 { margin: 0; font: inherit; letter-spacing: 0; color: inherit; }
 @media (max-width: 767px) {
   .cc { margin-top: 24px; }
   .cc-top { gap: 8px; }
@@ -394,7 +383,6 @@
 .sf-why { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 48px; margin: 0; padding: 8px 0 24px; }
 .sf-why dt { font: 600 17px/1.35 var(--swarm-font-body); color: var(--swarm-text); }
 .sf-why dd { margin: 4px 0 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.hr summary h2 { margin: 0; font: inherit; letter-spacing: 0; color: inherit; }
 @media (max-width: 767px) { .sf-why { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
 
 /* the answer that is ahead (Mark.tsx) */
@@ -408,24 +396,10 @@
 .st dt { font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .st dd small { display: block; margin-top: 8px; font: 400 15px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text-muted); }
 .st dd { margin: 8px 0 0; font: 800 28px/1.1 var(--swarm-font-display); letter-spacing: -.02em; color: var(--swarm-text); font-variant-numeric: tabular-nums; }
-.sy { margin-top: 24px; }
-.sy .hr { margin-top: 16px; border-top: 0; }
-.sp-links { display: flex; flex-wrap: wrap; gap: 12px; margin: 0; padding: 0; list-style: none; }
-.sp-code { margin: 8px 0 0; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.sp-links a { height: 48px; padding: 0 24px; font-size: 17px; text-decoration: none; }
-.sp-next { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 48px; }
-.sp-next a { display: flex; align-items: center; gap: 16px; min-height: 76px; padding: 16px; border-radius: 16px; background: var(--card); color: var(--swarm-text); text-decoration: none; }
-.sp-next a:hover { background: var(--card-2); }
-.sp-next span { min-width: 0; }
-.sp-next i { display: block; font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
-.sp-next b { font: 600 17px/1.3 var(--swarm-font-body); overflow-wrap: anywhere; }
-.sp-next .sn-logo i { display: inline; font: 600 1em/1 var(--swarm-font-body); color: #fff; }
 @media (max-width: 767px) {
   .st { grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 16px; }
   .st > div { padding: 16px; }
   .st > div:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .sp-links { gap: 8px; } .sp-links li { flex: 1 1 auto; }
-  .sp-links a { width: 100%; min-width: 44px; padding: 0 8px; }
 }
 /* ---------- his videos about it (SubnetVideos.tsx): the long one and the Short at one height, side by side */
 .sv { margin-top: var(--sec); }
