@@ -1,6 +1,7 @@
 import "server-only";
 import { within } from "./cached";
 import { BT_ARCHIVE, createRpc, type Rpc } from "./sources";
+import { TIME_EVERY } from "./deeds";
 import { clerk, type Clerk, type Notes } from "./sources-deeds";
 import { codesNow, readOld } from "./sources-tape";
 import { mergeShifts, shiftsOf, type Shift } from "./rotation";
@@ -14,7 +15,7 @@ import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, askTill, cover, mergeBig, mergeBook,
 //
 // The chain's archive node answers 50 blocks in 3 to 4 s (2 MB, measured): two such reads at a time, one server at once.
 // From the same answers it is noted which wallets did something in which block (sources-deeds.ts, Dec 31, 2026), and once
-// the day is whole the rest of that month is read for those notes alone.
+// the day is whole the rest of the past ninety days is read for those notes alone.
 
 /** The fourth: the third had no moves from one subnet to another in it (Dec 31, 2026), so the day is read once more. The lists before go by themselves after three days. */
 const BOOK = "trades-4";
@@ -32,7 +33,7 @@ const BEHIND = 20;
 /** Blocks in some 18 minutes. */
 const LATE = 90;
 const PART = 100;
-/** The month's notes are read so many blocks at once, which is written down once: that takes some twenty seconds, or this long at most. */
+/** The older notes are read so many blocks at once, which is written down once: that takes some twenty seconds, or this long at most. */
 const OLD = 400;
 const OLD_MS = 45_000;
 /** For long the node gives some 18 old blocks a second: a part no sooner than this after the last. */
@@ -57,9 +58,9 @@ const whole = (s: State): boolean => s.read[0][1] - s.read[0][0] >= DAY_BLOCKS -
 type Codes = Awaited<ReturnType<typeof codesNow>>;
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, Math.max(0, ms)));
 /** Every block of a part, with its trades; each one's events are shown to `also` on the way. `rests`: the moments, ms, before what the node would not give is asked for again. */
-async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["see"], until: number, rests: readonly number[], times: boolean) {
+async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["see"], until: number, rests: readonly number[], timed: (block: number) => boolean) {
   const blocks = Array.from({ length: to - from + 1 }, (_, i) => to - i);
-  const ask = (ns: readonly number[]) => [ns.slice(0, 50), ns.slice(50)].map((part) => (part.length ? readOld(rpc, part, codes, also, times).then((bs) => bs.map((b) => [b.block, b] as const)) : []));
+  const ask = (ns: readonly number[]) => [ns.slice(0, 50), ns.slice(50)].map((part) => (part.length ? readOld(rpc, part, codes, also, timed).then((bs) => bs.map((b) => [b.block, b] as const)) : []));
   const got = await askTill(ask, blocks, rests, async (ms) => {
     if (Date.now() + ms > until - 6_000) return false;
     await pause(ms);
@@ -73,7 +74,7 @@ async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["
 }
 
 async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: Codes, notes: Notes | null, until: number, rests: readonly number[]): Promise<State> {
-  const got = await blocksOf(rpc, [from, to], codes, (events, block) => notes?.see(events, block), until, rests, true);
+  const got = await blocksOf(rpc, [from, to], codes, (events, block, ts) => notes?.see(events, block, ts), until, rests, () => true);
   const by = new Map<number, Slim[]>();
   const big: Big[] = [];
   const shifts = [...got.values()].flatMap((b) => shiftsOf(b.trades));
@@ -127,7 +128,7 @@ async function grow(until: number, parts = Infinity, went: { parts: number; old:
         for (let to = older[1]; to >= older[0]; to = least - 1) {
           const next = Date.now() + PACE_MS;
           const from = Math.max(older[0], to - PART + 1);
-          const why = await blocksOf(rpc, [from, to], codes, mine.see, until, RESTS_MS, false).then(() => null, (e: unknown) => e as Error);
+          const why = await blocksOf(rpc, [from, to], codes, mine.see, until, RESTS_MS, (b) => b % TIME_EVERY === 0).then(() => null, (e: unknown) => e as Error);
           if (why) {
             went.why = why.message;
             break;
@@ -196,7 +197,7 @@ export async function growBook(until: number): Promise<void> {
   if (went.parts || went.old || went.why) await storeRun([["HSET", BOOK, WENT, `${went.parts} ${went.old} ${went.why}`.trim().slice(0, 120)]]).catch(() => null);
 }
 
-/** How many blocks of the past day's trades are there, and how the clock's last round went: parts of the day, rounds of the month's notes, and what stopped it. */
+/** How many blocks of the past day's trades are there, and how the clock's last round went: parts of the day, rounds of the older notes, and what stopped it. */
 export async function growState(): Promise<[number, string] | null> {
   if (!storeOpen) return null;
   const [[state, went]] = (await storeRun([["HMGET", BOOK, "state", WENT]])) as [[unknown, unknown]];

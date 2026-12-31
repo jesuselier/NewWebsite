@@ -19,97 +19,119 @@ const paid = (w, i = 1) => [...at(i), 6, 0, ...raw(w), ...u(1e6, 8), ...u(0, 8),
 const sent = (a, b, tao, i = 1) => [...at(i), 5, 2, ...raw(a), ...raw(b), ...u(tao * 1e9, 8), ...TOPICS];
 const block = (...events) => new Uint8Array([events.length * 4, ...events.flat()]);
 
-test("a block's events name every wallet that did something: who traded, and of the others those that hold something", () => {
+const plain = (m) => [...m].map(([k, d]) => [k, Number(d.f.toFixed(6)), d.x, d.m]);
+
+test("a block's events say of every wallet what it traded, how often it paid, and what its TAO did", () => {
   const everyone = () => true;
-  assert.deepEqual([...D.deedsIn(block(added(0x51)), codes, everyone)], [[key(0x51), true]]);
-  assert.deepEqual([...D.deedsIn(block(paid(0x52)), codes, everyone)], [[key(0x52), false]]);
-  assert.deepEqual([...D.deedsIn(block(sent(0x53, 0x54, 2)), codes, everyone)], [[key(0x53), false], [key(0x54), false]]);
-  // who trades pays for it in the same block: one deed, and it is the trade
-  assert.deepEqual([...D.deedsIn(block(added(0x51, 3), paid(0x51, 3)), codes, everyone)], [[key(0x51), true]]);
+  assert.deepEqual(plain(D.deedsIn(block(added(0x51)), codes, everyone)), [[key(0x51), 0, 0, [[64, 100, 5]]]]);
+  assert.deepEqual(plain(D.deedsIn(block(paid(0x52)), codes, everyone)), [[key(0x52), -0.001, 1, []]]);
+  assert.deepEqual(plain(D.deedsIn(block(sent(0x53, 0x54, 2)), codes, everyone)), [[key(0x53), -2, 0, []], [key(0x54), 2, 0, []]]);
+  // a purchase as the chain writes it: TAO to the pool, the stake, the fee
+  assert.deepEqual(plain(D.deedsIn(block(sent(0x51, 0xaa, 5, 3), added(0x51, 3), paid(0x51, 3)), codes, (k) => k !== key(0xaa))), [[key(0x51), -5.001, 1, [[64, 100, 5]]]]);
   // dust is no deed, nor are the thousands of wallets that hold nothing; a trade counts whoever made it
   assert.equal(D.deedsIn(block(sent(0x53, 0x54, 0.0005)), codes, everyone).size, 0);
-  assert.deepEqual([...D.deedsIn(block(added(0x51), sent(0x53, 0x54, 2)), codes, (k) => k === key(0x54))], [[key(0x51), true], [key(0x54), false]]);
+  assert.deepEqual(plain(D.deedsIn(block(added(0x51), sent(0x53, 0x54, 2)), codes, (k) => k === key(0x54))).map((x) => x[0]), [key(0x51), key(0x54)]);
   // whale watch as it was made before Dec 31, 2026 has no numbers for the last two: the trades are found all the same
-  assert.deepEqual([...D.deedsIn(block(added(0x51), paid(0x52)), { pallet: 7, added: 2, removed: 3 }, everyone)], [[key(0x51), true]]);
+  assert.deepEqual(plain(D.deedsIn(block(added(0x51), paid(0x52)), { pallet: 7, added: 2, removed: 3 }, everyone)), [[key(0x51), 0, 0, [[64, 100, 5]]]]);
 });
 
-test("a day's notes are packed and read back the same; a machine's are left out, and half a file says so", () => {
-  const all = new Map([[0xf0000001, new Map([[7_199, true], [0, false]])], [5, new Map([[1_200, true]])]]);
-  const packed = D.packDeeds(all);
-  assert.equal(packed.length, 6 + 4 + 6 + 2);
-  assert.deepEqual([...D.unpackDeeds(packed)].sort((a, b) => a[0] - b[0]).map(([k, m]) => [k, [...m]]), [[5, [[1_200, true]]], [0xf0000001, [[0, false], [7_199, true]]]]);
-  // one wallet out of it, with its blocks' own numbers
-  const mine = D.unpackDeeds(packed, 1_366 * D.DEED_DAY, new Set([5]));
-  assert.deepEqual([...mine].map(([k, m]) => [k, [...m]]), [[5, [[1_366 * 7_200 + 1_200, true]]]]);
-  assert.throws(() => D.unpackDeeds(packed.slice(0, -1)));
-  const machine = new Map([[9, new Map(Array.from({ length: 61 }, (_, i) => [i, true]))]]);
-  assert.equal(D.packDeeds(machine).length, 0);
-  assert.ok(D.packDeeds(machine, Infinity).length > 0);
-  // the parts of a day follow each other, and one block is one deed however often it was read
-  const day = D.unpackDeeds(D.packDeeds(new Map([[5, new Map([[3, false]])]])), 1_200, undefined, D.unpackDeeds(D.packDeeds(new Map([[5, new Map([[3, false]])]]))));
-  assert.deepEqual([...day.get(5)], [[3, false], [1_203, false]]);
-  D.addDeeds(day, 5, 3, true);
-  D.addDeeds(day, 5, 3, false);
-  assert.equal(day.get(5).get(3), true);
+const part = (deeds, times = []) => Object.assign(D.newPart(), { deeds: new Map(deeds), times: Array.from({ length: 12 }, (_, i) => times[i] ?? 0) });
+test("notes are packed and read back the same, a trade in twelve bytes; a machine's are left out, and half a file says so", () => {
+  const buy = { f: -5.0002, x: 1, m: [[64, 100, 5]] };
+  const all = part([[0xf0000001, new Map([[1_199, buy], [0, { f: 12.5, x: 0, m: [] }]])], [5, new Map([[200, { f: -3, x: 2, m: [[0, 3, 0], [4, 1, 0], [8, 2, 0.5], [9, -2, 0.25]] }]])]], [1_798_700_000]);
+  const packed = D.packPart(all);
+  const back = D.unpackPart(packed);
+  assert.deepEqual(back.times, all.times);
+  assert.deepEqual([...back.deeds].map(([k, m]) => [k, [...m]]), [[5, [[200, { f: -3, x: 2, m: [[0, 3, 0], [4, 1, 0], [8, 2, 0.5], [9, -2, 0.25]] }]]], [0xf0000001, [[0, { f: 12.5, x: 0, m: [] }], [1_199, { ...buy, f: -5 }]]]]);
+  assert.equal(D.packPart(part([[7, new Map([[1, buy], [2, buy]])]])).length - D.packPart(part([[7, new Map([[1, buy]])]])).length, 12);
+  // one wallet out of it
+  assert.deepEqual([...D.unpackPart(packed, 5).deeds.keys()], [5]);
+  assert.throws(() => D.unpackPart(packed.slice(0, -1)));
+  const many = (n) => new Map(Array.from({ length: n }, (_, i) => [i, buy]));
+  assert.equal(D.unpackPart(D.packPart(part([[9, many(61)], [10, many(60)]]))).deeds.get(9), null);
+  assert.equal(D.unpackPart(D.packPart(part([[9, many(61)], [10, many(60)]]))).deeds.get(10).size, 60);
+  // one that was a machine when the first half was read stays one
+  const half = D.unpackPart(D.packPart(part([[9, many(61)]])));
+  D.addDeed(half, 9, 700, buy);
+  assert.equal(half.deeds.get(9), null);
   assert.equal(D.DEED_DAY % D.DEED_PART, 0);
-  assert.ok(D.DEED_DAY <= 0x8000, "a place and its mark fit in two bytes");
 });
 
-test("a whale's deeds: the newest first, each once, and none older than the month", () => {
-  const got = D.mergeActs([[100, [[4, 1, 2]]], [90, []]], [[110, []], [100, [[4, 1, 2]]], [20, []]], 50);
-  assert.deepEqual(got.map((x) => x[0]), [110, 100, 90]);
-  assert.equal(D.mergeActs([], Array.from({ length: 900 }, (_, i) => [i, []]), 0).length, D.WHALE_ACTS);
-  assert.equal(D.WHALE_ACTS, W.MOST_DEEDS, "no more than are looked for");
-  assert.deepEqual([D.lotOf("a1b2"), D.LOTS.length], ["a", 16]);
+test("four hours of notes never outgrow what is planned for them: when everybody trades, the busiest are left to the chain", () => {
+  const deed = { f: -5, x: 1, m: [[64, 100, 5]] };
+  const often = (n) => new Map(Array.from({ length: n }, (_, j) => [j, deed]));
+  const busy = part(Array.from({ length: 6_000 }, (_, i) => [i, often(i % 40 === 0 ? 20 + (i % 30) : 1)]));
+  const b = D.packPart(busy);
+  assert.ok(D.packPart(busy, Infinity).length > 150_000 && b.length <= 150_000 && b.length > 140_000);
+  const back = D.unpackPart(b).deeds;
+  assert.equal(back.get(1).size, 1);
+  const left = [...back].filter(([, m]) => m === null).map(([k]) => busy.deeds.get(k).size);
+  const told = [...back].filter(([, m]) => m).map(([k]) => busy.deeds.get(k).size);
+  assert.ok(left.length > 0 && Math.min(...left) >= Math.max(...told), "the busiest");
+  // ninety days of them, as the store keeps them
+  assert.ok((D.DEED_DAYS * D.DAY_PARTS * 150_000 * 4) / 3 < 110e6);
 });
 
-test("with notes a deed is asked for by its two sides, not closed in on; without them, or where they say nothing, as before", () => {
-  const line = [[1_000, 5, 1], [9_000, 7, 1]];
-  const hints = new Map([[2_000, true], [8_000, false], [12_000, true]]);
-  assert.deepEqual(W.hintLooks(line, 1_000, hints), [8_000, 7_999, 2_000, 1_999], "not beyond what is known of the wallet's present");
-  assert.deepEqual(W.hintLooks(line, 5_000, hints), [8_000, 7_999]);
-  assert.deepEqual(W.hintLooks(line, 1_000, new Map()), []);
-  // one trip later both are known to their block, and nothing is left to ask
-  const known = [[1_000, 5, 1], [1_999, 5, 1], [2_000, 6, 1], [7_999, 6, 1], [8_000, 7, 1], [9_000, 7, 1]];
-  assert.deepEqual([W.hintLooks(known, 1_000, hints), W.nextLooks(known, 1_000)], [[], []]);
-  // a deed the notes don't have is looked for in what is left
-  const more = W.nextLooks([...known.slice(0, 3), [7_999, 7, 1], [8_000, 8, 1], [9_000, 8, 1]], 1_000);
-  assert.ok(more.length > 0 && more.every((b) => b > 2_000 && b < 7_999));
-  // a trade's events are read before its sides are known, those of another deed after
-  const book = { looks: line, fulls: [], acts: [] };
-  assert.deepEqual(W.nextActs(book, 1_000, hints), [2_000]);
-  assert.deepEqual(W.nextActs(book, 1_000), []);
-  assert.deepEqual(W.nextActs({ ...book, acts: [{ b: 2_000, m: [] }] }, 1_000, hints), []);
-  // a stretch somebody may still say something of is left alone
-  assert.deepEqual(W.nextLooks(line, 1_000, true, new Set(), () => true), []);
-  assert.ok(W.nextLooks(line, 1_000).length > 0);
+test("a day is handed out whole or in pieces, and says which blocks it knows of", () => {
+  const buy = { f: -5, x: 1, m: [[64, 100, 5]] };
+  const p1 = D.packPart(part([[5, new Map([[250, buy]])]], [1_000, 2_200, 3_400, 4_600]));
+  const p2 = D.packPart(part([[5, new Map([[1, buy]])], [6, new Map(Array.from({ length: 61 }, (_, i) => [i, buy]))]]));
+  const day = D.packDay([[7_200, 9_599]], [[6, p1], [7, p2]]);
+  const own = D.ownOf(day, 5);
+  assert.deepEqual([...own.deeds.keys()], [7_450, 8_401]);
+  assert.equal(own.deeds.get(7_450).t, (3_400 + 50 * 12) * 1_000, "between the two times around it");
+  assert.equal(own.deeds.get(8_401).t, 0, "nobody knows");
+  assert.deepEqual(own.told, [[7_200, 9_599]]);
+  // a machine's four hours are not told
+  assert.deepEqual(D.ownOf(day, 6).told, [[7_200, 8_399]]);
+  assert.deepEqual(D.ownOf(day, 77), { deeds: new Map(), told: [[7_200, 9_599]] });
+  assert.deepEqual(D.joinOwn([own, D.ownOf(D.packDay([[9_600, 14_399]], []), 5), D.NO_NOTES]).told, [[7_200, 14_399]]);
+});
+
+test("where the notes lead from one known block to the next, both sides of each deed are known without asking", () => {
+  const buy = { f: -5, x: 1, m: [[64, 100, 5]] };
+  const got = { f: 0, x: 0, m: [[8, 7, 0]] };
+  const notes = new Map([[2_000, buy], [5_000, got], [8_000, { f: 2, x: 0, m: [] }]]);
+  const line = [[1_000, 5, 10], [9_000, 6, 6.9998]];
+  const told = W.toldLooks(line, 1_000, notes);
+  assert.deepEqual(told.map(([b, x, f]) => [b, x, Number(f.toFixed(3))]), [[1_999, 5, 10], [2_000, 6, 5], [4_999, 6, 5], [5_000, 6, 5], [7_999, 6, 5], [8_000, 6, 7]]);
+  // nothing is left to ask
+  const k = W.withRead({ looks: line, fulls: [], acts: [] }, told, [], [...notes].map(([b, d]) => ({ b, m: d.m })));
+  assert.deepEqual([W.nextLooks(W.lineOf(k), 1_000), W.nextActs(k, 1_000), W.openDays(W.lineOf(k), 1_000, 7_200)], [[], [], []]);
+  // one more signature, or half a TAO, that the notes don't have: the stretch is looked into as ever
+  assert.deepEqual(W.toldLooks([[1_000, 5, 10], [9_000, 7, 7]], 1_000, notes), []);
+  assert.deepEqual(W.toldLooks([[1_000, 5, 10], [9_000, 6, 7.5]], 1_000, notes), []);
+  assert.ok(W.nextLooks([[1_000, 5, 10], [9_000, 7, 7]], 1_000).length > 0);
+  // and once a block on the way is known, the half that is whole is done
+  assert.deepEqual(W.toldLooks([[1_000, 5, 10], [6_000, 6, 5], [9_000, 7, 7]], 1_000, notes).map((l) => l[0]), [1_999, 2_000, 4_999, 5_000]);
+  // more than three in one block are counted by what is missing, if it is one block's
+  assert.deepEqual(W.toldLooks([[1, 5, 10], [100, 12, 10]], 0, new Map([[50, { f: 0, x: 3, m: [] }]])), [[49, 5, 10], [50, 12, 10]]);
+  assert.deepEqual(W.toldLooks([[1, 5, 10], [100, 13, 10]], 0, new Map([[50, { f: 0, x: 3, m: [] }], [60, { f: 0, x: 3, m: [] }]])), []);
+  // two in a row share the block between them
+  assert.deepEqual(W.toldLooks([[1, 5, 10], [100, 7, 10]], 0, new Map([[50, { f: 0, x: 1, m: [] }], [51, { f: 0, x: 1, m: [] }]])), [[49, 5, 10], [50, 6, 10], [51, 7, 10]]);
   // the days whose notes are of use: those with something in them that is not known to its block
   assert.deepEqual(W.openDays(line, 1_000, 7_200), [1, 0]);
-  assert.deepEqual(W.openDays(known, 1_000, 7_200), []);
   assert.deepEqual(W.openDays([[1_000, 5, 1], [30_000, 5, 1], [30_100, 6, 1]], 1_000, 7_200), [4]);
+  // a stretch somebody may still say something of is left alone
+  assert.deepEqual(W.nextLooks(line, 1_000, true, new Set(), () => true), []);
+  // a range starts at its own block, at every day since the notes begin, and before those as ever
+  assert.deepEqual(W.gridOf([[30_000, 5, 1]], 5_000, 10_000, 7_200), [5_000, 8_192, 14_400, 21_600, 28_800]);
+  assert.deepEqual(W.gridOf([[30_000, 5, 1]], 15_000, 10_000, 7_200), [15_000, 21_600, 28_800]);
 });
 
-test("no address is ever sent for the notes: a day, or a sixteenth of the whales, is all that is asked", () => {
+test("no address is ever sent for the notes, nor a part of one: a day is all that is asked", () => {
   const src = read("app/(swarm)/swarm/_member/deedNotes.ts");
-  assert.deepEqual([...src.matchAll(/fetch\(`([^`]+)`/g)].map((m) => m[1]), ["/swarm/api/hub/deeds/${day}", "/swarm/api/hub/deeds/whales/${lot}"]);
+  assert.deepEqual([...src.matchAll(/fetch\(`([^`]+)`/g)].map((m) => m[1]), ["/swarm/api/hub/deeds/${day}"]);
   assert.match(src, /if \(!Number\.isInteger\(day\)\) return Promise\.resolve\(null\);/);
-  assert.match(src, /if \(!LOTS\.includes\(lot\)\) return \{\};/);
   const past = read("app/(swarm)/swarm/portfolio/_components/past.ts");
-  // the first letter of a wallet's bytes is asked only of those our server listed itself
-  assert.equal((past.match(/lotNotes\(/g) ?? []).length, 1);
-  assert.equal((past.match(/readLot\(w[,)]/g) ?? []).length, 2);
-  for (const l of past.split("\n").filter((x) => /readLot\(w[,)]/.test(x))) assert.match(l, /want\.ours/);
-  assert.match(read("app/(swarm)/swarm/portfolio/_components/useBags.ts"), /theirs && view\.ours\)/, "never of the member's own");
-  assert.match(read("app/(swarm)/swarm/whales/_components/useWhale.ts"), /const ours = listed !== undefined \|\| full\.who\[w\] !== undefined;/);
-  for (const f of ["deeds/[day]", "deeds/whales/[lot]"]) {
-    const route = read(`app/(swarm)/swarm/api/hub/${f}/route.ts`);
-    assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
-    assert.doesNotMatch(route, /searchParams|public|s-maxage/);
-  }
+  assert.deepEqual([...past.matchAll(/dayNotes\(([^)]*)\)/g)].map((m) => m[1]), ["d, newest", "Math.floor(b / DEED_DAY"]);
+  const route = read("app/(swarm)/swarm/api/hub/deeds/[day]/route.ts");
+  assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
+  assert.doesNotMatch(route, /searchParams|public|s-maxage/);
   assert.ok(read("lib/hub/sources-deeds.ts").startsWith('import "server-only";'));
 });
 
-test("the notes are taken from the blocks the trades are read from, and the month before them only with time to spare", () => {
+test("the notes are taken from the blocks the trades are read from, and those before them only with time to spare", () => {
   const src = read("lib/hub/sources-trades.ts");
   assert.match(src, /state = await readPart\(rpc, hole, state, codes, notes\?\.notes\(\) \?\? null, until, parts === Infinity \? RESTS_MS : ONCE\);/);
   assert.match(src, /parts === Infinity && until - Date\.now\(\) > OLD_MS \? notes\?\.hole\(head, OLD\) : null/);

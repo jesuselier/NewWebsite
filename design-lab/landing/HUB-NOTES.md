@@ -9654,3 +9654,13 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
   close to the newest candle no longer hides the older ones (`solid` in lib/hub/pastChart.ts).
 - **The whole chart on one phone screen** (Jesus: "the terminal chart isn't fully displayed on one screen I have to scroll a bit"). Its
   height now follows from the screen's (`--plot` in terminal.css); on the smallest phones the twelve numbers go under it.
+
+## Wallets read from notes (Dec 31, 2026)
+
+"How do we get it to read wallets even faster? It's still quite slow tbh" / "Overall I really want portfolio or the whale wallets to be much more responsive". The slow part was looking for a wallet's trades: some 180 questions to the archive node, which answers a few a second. Our clock reads every block for whale watch anyway, so it now keeps what each wallet did in it (`lib/hub/deeds.ts`, `sources-deeds.ts`): a trade in twelve bytes, by the day, for ninety days, the busiest bots left out. A browser asks for the day, the same file for everybody, and finds its own wallet in it: no address, and no part of one, goes to our server (`_member/deedNotes.ts`).
+
+- A page asks for the wallet as it is now, the account at the start of each day, and the notes. Where the notes lead from one to the next (`toldLooks` in `walletBook.ts`: how often it signed and its TAO must add up), nothing is looked for; where they don't, the search is as it was. The notes' TAO is right to a fee, so they are never mixed into what the chain said (`put` in `past.ts`).
+- What is a few hours old, and every block's name, comes from the light node (0.15 s against 1 to 2 for the archive).
+- Rewards on tokens that were all sold are no longer said of the ones bought after (`pointsOf`).
+- Size: some 34 KB for four hours, 0.2 MB a day, 0.27 as the store keeps it, 25 MB for ninety days. Four hours can never pass 150 KB: when more is going on than that, the busiest wallets are left to the chain.
+- `data/deeds/` holds the days that were read beforehand, so that the clock need not (`scripts/build-deeds-seed.mjs read`, then `pack`). They can go once they are ninety days old.

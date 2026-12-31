@@ -7,6 +7,7 @@ import { useBack } from "../../_member/back";
 import Peek from "../../_member/Peek";
 import Title from "../../_member/Title";
 import { useSwipe } from "../../_member/useSwipe";
+import { useWarmPast } from "../../portfolio/_components/past";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useNarrow } from "../../terminal/_components/store";
@@ -61,6 +62,7 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
  * The live trades are beside Trending (Dec 28, 2026: "Live trades should be by the trending tab").
  */
 export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows: readonly NetRow[]; base: string }) {
+  useWarmPast();
   const [show, setShow] = useBack<Show>("whales-show", "worth", isShow);
   const [find, setFind] = useState("");
   const [span, setSpan] = useBack<SpanKey>("whales-span", "1d", isSpan);

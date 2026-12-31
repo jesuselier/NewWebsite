@@ -154,7 +154,9 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
     // the teams' pictures on X (Dec 29, 2026), those and nothing else of that host
     remotePatterns: [...["i", "i1", "i2", "i3", "i4"].map((h) => ({ protocol: "https", hostname: `${h}.ytimg.com` })), { protocol: "https", hostname: "pbs.twimg.com", pathname: "/profile_images/**", search: "" }],
   });
-  assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "redirects", "rewrites"]);
+  assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "outputFileTracingIncludes", "redirects", "rewrites"]);
+  // the days of notes that came with the site go with the one route that reads them
+  assert.deepEqual(config.outputFileTracingIncludes, { "/swarm/api/hub/deeds/*": ["./data/deeds/*"] });
 });
 
 test("headers: the perps' logo files and the charts' older prices a year in every cache, never on martinezaccess.com", async () => {

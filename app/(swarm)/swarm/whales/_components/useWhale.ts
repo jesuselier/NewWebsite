@@ -33,14 +33,12 @@ export function useWhale({ page, rows, w, whole }: { page: PortView; rows: reado
   const x: Whale | undefined = looked ?? listed;
   const view = names ? { ...full, who: { ...names, ...full.who } } : full;
   const list = rows.length ? rows : (data?.rows ?? rows);
-  const ours = listed !== undefined || full.who[w] !== undefined;
   /** The same for the Portfolio's own engine. */
   const bags = useMemo((): BagView => ({
     at: full.at,
     taoUsd: full.taoUsd,
-    ours,
     rows: list.map((r) => ({ n: r.n, px: r.px, score: r.score, verdict: r.verdict, name: full.nets[r.n]?.name ?? `Subnet ${r.n}`, logo: full.nets[r.n]?.logo ?? null, tag: full.nets[r.n]?.tag })),
-  }), [full.at, full.taoUsd, full.nets, list, ours]);
+  }), [full.at, full.taoUsd, full.nets, list]);
   return {
     x, view, bags,
     codes: priced && list.length ? (full.codes ?? null) : null,
