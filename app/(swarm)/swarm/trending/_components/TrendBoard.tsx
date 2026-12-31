@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { THIN } from "@/lib/hub/holdScore";
 import { lowVolume } from "@/lib/hub/marketDay";
 import type { TrendDeskPage, TrendRow } from "@/lib/hub/trendPage";
 import { useBack } from "../../_member/back";
@@ -25,14 +26,14 @@ const SIDES = [
 ] as const;
 type Side = (typeof SIDES)[number]["key"];
 const isYesNo = (x: unknown): x is boolean => typeof x === "boolean";
-const traded = (r: TrendRow, { usd }: { usd: number | null }): boolean => lowVolume(r.vol, usd) !== true;
+const traded = (r: TrendRow, { usd }: { usd: number | null }): boolean => lowVolume(r.vol, usd) !== true && r.why !== THIN;
 
 /** Trending, the live trades and the newest subnets, side by side; one at a time on a phone, where the trades are followed
     only while they are the one shown. A tap opens the subnet on the Terminal's chart (Jesus, Dec 29, 2026: "I click on a
     trending subnet it should take me to it on the trader tab"), or the quick look when the member has no chart there. */
 export default function TrendBoard({ page, base, terminal }: { page: TrendDeskPage; base: string; terminal: string }) {
   const [side, setSide] = useState<Side>("hot");
-  // hardly anybody trades it, so a few dollars move it: out of the list until asked for
+  // hardly anybody trades it, or its pool is tiny (the row says Thin market), so a few dollars move it: out until asked for
   const [thin, setThin] = useBack("trending-thin", false, isYesNo);
   const [look, setLook] = useState<Look | null>(null);
   const unit = useUnit(page.taoUsd !== null);

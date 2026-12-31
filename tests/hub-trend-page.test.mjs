@@ -100,7 +100,7 @@ test("on a phone the currency stays on the screen beside what to show (Dec 30, 2
 test("thin markets are out of Big moves until a member asks for them (Dec 30, 2026)", () => {
   const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");
   assert.match(board, /useBack\("trending-thin", false, isYesNo\)/, "their choice is kept in this tab");
-  assert.match(board, /lowVolume\(r\.vol, usd\) !== true;/, "the page's own rule for low volume; one whose volume is not known stays");
+  assert.match(board, /lowVolume\(r\.vol, usd\) !== true && r\.why !== THIN;/, "the page's own rule for low volume, and none that says Thin market; one whose volume is not known stays");
   assert.match(board, /<button type="button" role="switch" aria-checked=\{thin\}/);
   assert.match(board, /keep=\{thin \? undefined : traded\}/);
 });
