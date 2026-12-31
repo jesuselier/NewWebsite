@@ -184,3 +184,23 @@ test("a kept answer: this version's, under half an hour old, or none", async () 
   assert.equal(D.readKept(text.replace(/^\d+/, "3"), 2_000), null);
   assert.equal(D.readKept(null, 0), null);
 });
+
+test("a members' page waits in its own shape: its real tabs and rows, one line for a screen reader, nothing to press", async () => {
+  const W = "app/(swarm)/swarm/";
+  const wait = read(`${W}_member/Waiting.tsx`);
+  assert.match(wait, /<div className="wt" data-hush=\{hush \|\| undefined\} inert>\{children\}<\/div>/);
+  assert.match(wait, /role="status" className=\{failed \? "wt-say" : "sr-only"\}/);
+  assert.doesNotMatch(wait, /use client|useEffect|useState/);
+  for (const [f, own] of [["trending/_components/TrendDesk.tsx", "options={SIDES}"], ["whales/_components/WhalesDesk.tsx", "options={SHOWS}"], ["subnets/_components/NetDesk.tsx", "options={VIEWS}"], ["crypto/_components/CoinDesk.tsx", "options={SORTS}"], ["portfolio/_components/Portfolio.tsx", "options={BAG_RANGES}"]]) {
+    const s = read(`${W}${f}`);
+    assert.match(s, /<Waiting failed=\{failed\}/, f);
+    assert.ok(s.slice(s.indexOf("function Waits(")).includes(own), f);
+  }
+  const { firstScript } = await import("../lib/hub/deskAsk.ts");
+  const run = (kept, page = "terminal") => { const el = { dataset: {} }; new Function("window", "fetch", "localStorage", "document", firstScript(page))({}, async () => 0, { getItem: (k) => kept[k] ?? null }, { documentElement: el }); return "bags" in el.dataset; };
+  assert.equal(run({}), false);
+  assert.equal(run({ "swarm-bags": "[]", "swarm-bags-own": "[]" }), false);
+  assert.equal(run({ "swarm-bags": '["5x"]' }), true);
+  assert.equal(run({ "swarm-bags-own": '[{"n":1}]' }), true);
+  assert.equal(run({ "swarm-bags": '["5x"]' }, "whales"), false);
+});

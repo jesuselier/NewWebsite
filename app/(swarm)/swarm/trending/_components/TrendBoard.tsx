@@ -21,7 +21,7 @@ const UNITS = [
   { key: "usd", label: "USD" },
   { key: "tao", label: "TAO" },
 ] as const;
-const SIDES = [
+export const SIDES = [
   { key: "hot", label: "Trending" },
   { key: "tape", label: "Live trades", short: "Trades" },
   { key: "new", label: "New subnets", short: "New" },
