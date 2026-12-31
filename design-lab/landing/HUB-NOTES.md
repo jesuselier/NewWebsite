@@ -9633,5 +9633,7 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
   and left the name none.
 - **On the live server the notes stood still at first**: the archive node refused some of the questions there, and one refusal
   threw a whole round away. Now only the blocks it refused are asked for again, after 5, 10, 20 and 30 seconds
-  (`askTill`, tradeBook.ts), and what was read of a round is written down. The clock's answer (`whales/tick`) says how many days
+  (`askTill`, tradeBook.ts), and what was read of a round is written down. Old blocks are asked for with `state_getStorage`
+  (`readOld`, sources-tape.ts): the archive's budget for the past charges a `state_queryStorageAt` several times as much for the
+  same value (190 blocks at once and 8 a second, against a thousand and 18). The clock's answer (`whales/tick`) says how many days
   are `noted`, how many blocks of the past day the `trades` hold, and how the last round went.
