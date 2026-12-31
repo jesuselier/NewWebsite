@@ -82,6 +82,13 @@ export async function clerk(codes: TapeCodes): Promise<Clerk> {
   };
 }
 
+/** How many days of the month are noted by now, for the clock's answer; null: no store. */
+export async function daysNoted(): Promise<number | null> {
+  if (!storeOpen) return null;
+  const [text] = await storeRun([["HGET", NOTES, "read"]]);
+  return Math.round((10 * (parse<Range[]>(text) ?? []).reduce((sum, [from, to]) => sum + to - from + 1, 0)) / DEED_DAY) / 10;
+}
+
 const days = new Map<number, { at: number; whole: boolean; body: Uint8Array }>();
 /** A day's notes, for everybody the same; null: nothing of it was read. */
 export async function dayDeeds(day: number): Promise<{ body: Uint8Array; whole: boolean } | null> {
