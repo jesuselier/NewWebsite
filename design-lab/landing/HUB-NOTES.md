@@ -9698,3 +9698,33 @@ Measured with a processor four times slower than a fast phone's.
 - Of a wallet's past only the days it did something on are fetched. Going back from a week to 30 and 90 days, every day in between was asked for, 200 KB each. Now one look at the end of each day (or week, past 24 days: `daysIn` in walletBook.ts) says on which days anything happened. The looks are at a day's last block, so that one day's change is one day's notes.
 - The example on the first visit reads its week and nothing before it (`shallow` in past.ts): 394 questions to the archive and not 1,282, which left little for the visitor's own wallet.
 - The Terminal's list of subnets under a name opens with the 16 rows its window shows and draws the rest right after (`FIRST` in NetMenu.tsx): 240 to 104 ms from tap to picture on a processor four times slower.
+
+## Subnet shorts never "Unavailable" while there is an older reading (Dec 31, 2026)
+
+- Jesus, on his phone: "Subnet shorts on mobile shows unavailable". Not the phone: 139 shorts were open on 72 subnets, and
+  reading them took 7 to 10 seconds. A page waits 8 (`capped.ts`), so a copy that said "Unavailable" could be kept and
+  handed to everybody until the next one.
+- A panel that runs out of time now shows the last reading there is, whichever server made it (`cached.ts` `keptOnly`,
+  `sources-subnets.ts` `lastShorts`, `lastSubnetRecent`, `lastIdentities`), not only one this server made itself.
+- Over 50 shorts only the 25 on show are asked for in detail: one request fewer, about 6 seconds in place of 7.4.
+- A tap on a wallet in that panel waits for a new reading when the kept one is over 45 minutes old: the node no longer has
+  the old block, and the tap ended in an error.
+
+## No subnet cut off in the honeycomb (Dec 31, 2026)
+
+- Jesus: "some subnets on preview are being cut off at the bottom". The honeycomb's lowest row stood where the art goes out
+  to black before the words: on joinswarm.ai, on the sign-in pages, and in the picture under every link.
+- The core stands 97 units under the top (it was 122), so two whole rows fit over it and two under it, and `hiveTable` puts a
+  mark only on a tile whose mark is whole and in full light. tests/hub-hive.test.mjs holds it.
+- The nine link pictures are drawn again from the new art, with `?v=3` on their address so X fetches them.
+
+## Signals open the chart (Dec 31, 2026)
+
+- Jesus, of three ideas: "Signals that open the chart makes sense". Under a signal stand the subnets it names, up to three
+  until it is opened; a tap opens that chart, in a time frame that reaches back to the post (`frames.ts` `frameFor`).
+- Over the candle of that moment stands the face of whoever posted it, on any subnet's chart and on TAO's. Pointed at, it
+  says who, when and two lines of their words; never what it made or lost since.
+- What a post names is read from its words alone (`lib/hub/named.ts`): "SN64", "subnet 64", "$CHUTES", "Chutes". Names that
+  are everyday words (Apex, Zeus, Fuse) count only where they can be nothing else, and Swarm, Liquidity or Layer 1 only by
+  their number: a wrong face on a chart is worse than a missing button. A new subnet with an everyday name goes on that list.
+- A phone: a tap on another circle goes on to that one. It used to put the first card away and take a second tap.

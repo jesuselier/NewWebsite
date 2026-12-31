@@ -104,3 +104,20 @@ test("Shizzy's channel: his name and picture whatever Discord calls him, a bot's
   assert.match(server, /Promise\.allSettled\(SIGNAL_LINKS\.map\(async \(link, ch\) =>/, "one channel's failure is its own");
   assert.match(read("app/(swarm)/swarm/terminal/_components/Signals.tsx"), /href=\{s\.url\}/);
 });
+
+test("a signal opens the chart of what it names, at the moment it was posted, and the trader's face stands there (Jesus, Dec 31, 2026)", () => {
+  const at = (f) => read(`app/(swarm)/swarm/${f}`);
+  const [tile, terminal, tiles, view, mark] = ["terminal/_components/Signals.tsx", "terminal/_components/Terminal.tsx", "terminal/_components/Tiles.tsx", "subnets/_components/CandleView.tsx", "subnets/_components/TradeMark.tsx"].map(at);
+  assert.match(tile, /onGo=\{\(\) => onNet\(row\?\.n \?\? 0, s\.at\)\}/);
+  assert.match(terminal, /const next = lookAt\(layout, n\);\n\s*change\(at === undefined \|\| !chart \? next : setTile\(next, chart\.id, \{ range: frameFor\(chart\.range \?\? FIRST_FRAME, Date\.now\(\) - at\) \}\)\);/);
+  // a bot's post has no face, and only what names this subnet stands on its chart
+  assert.match(tiles, /signals\.filter\(\(s\) => s\.who !== undefined && desk\.named\.get\(s\.id\)\?\.includes\(n\)\)/);
+  // who, when and their own words: nothing on what it made or lost since
+  const card = tile.slice(tile.indexOf("export function SaidCard"));
+  assert.match(card, /<b>\{s\.by\}<\/b><i>\{s\.text\}<\/i><time>\{etTime\(s\.at\)\}<\/time>/);
+  assert.ok(!/Pct|gain|signed/.test(card));
+  // each trader has a face of their own over a candle, over the member's own S; the chart knows no signals
+  assert.match(view, /spots\(all\.filter\(\(m\) => m\.buy === buy\), least, \(m\) => m\.voice\)/);
+  assert.ok(!/signals|jesus|shizzy/i.test((view + mark).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")));
+  assert.match(mark, /className="td-face" data-mark=\{s\.id\}/);
+});

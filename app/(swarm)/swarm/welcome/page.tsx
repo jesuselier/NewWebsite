@@ -19,7 +19,7 @@ export const revalidate = false;
 
 const TITLE = "Claim Your Access | Swarm";
 const DESCRIPTION = "Connect your Discord to Whop and get your Swarm role, in three steps.";
-const OG_IMAGE = { url: "/brand/swarm/social/swarm-front-share-1200x630.png?v=2", width: 1200, height: 630, type: "image/png", alt: "Swarm, the ultimate Bittensor trading terminal" };
+const OG_IMAGE = { url: "/brand/swarm/social/swarm-front-share-1200x630.png?v=3", width: 1200, height: 630, type: "image/png", alt: "Swarm, the ultimate Bittensor trading terminal" };
 
 export const metadata: Metadata = {
   title: TITLE,

@@ -39,8 +39,8 @@ import Icon from "./Icon";
 import NetMenu from "./NetMenu";
 import News from "./News";
 import { useChart, useNows } from "./live";
-import Signals from "./Signals";
-import type { Signals as SignalsState } from "./signals";
+import Signals, { SaidCard, TraderFace } from "./Signals";
+import type { Named, Signals as SignalsState } from "./signals";
 import Swap, { SwapHead } from "./Swap";
 import { useTravel } from "./useTravel";
 import WatchWallets from "./WatchWallets";
@@ -55,6 +55,7 @@ export type Desk = {
   news: { data: NewsView | null; failed: boolean };
   /** And of what is posted on Discord. */
   signals: SignalsState;
+  named: Named;
   base: string;
   narrow: boolean;
   /** The tile that has the whole window: a watchlist shows every number there. */
@@ -63,7 +64,7 @@ export type Desk = {
   set: (id: string, next: Partial<TileState>) => void;
   /** A subnet was tapped: the charts go to it, or its window opens where there is none. The same function for as long as
    * the page is open, like the four below: a tile whose own numbers stand still is not drawn again (Terminal.tsx). */
-  focus: (n: number) => void;
+  focus: (n: number, at?: number) => void;
   /** A tile's own name was used to go to a subnet (0: TAO): every tile that follows goes along, and a pinned one goes alone. */
   pick: (id: string, n: number) => void;
   look: (l: Look) => void;
@@ -194,7 +195,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "chart") return <ChartTile t={t} desk={desk} />;
   if (t.kind === "board") return <Board t={t} desk={desk} />;
   if (t.kind === "swap") return <Swap key={t.tab === "sell" ? `sell${desk.on}` : "buy"} row={rowOf(desk, desk.on)} sell={t.tab === "sell"} desk={desk} />;
-  if (t.kind === "signals") return <>{narrow ? <AlertsBell className="al-row" words="Get signals on your phone" name={(n) => nameOf(desk, n)} /> : null}<Signals {...desk.signals} rows={narrow ? 15 : 40} /></>;
+  if (t.kind === "signals") return <>{narrow ? <AlertsBell className="al-row" words="Get signals on your phone" name={(n) => nameOf(desk, n)} /> : null}<Signals {...desk.signals} rows={narrow ? 15 : 40} named={desk.named} view={view} tao={desk.charts.length > 0} onNet={desk.focus} /></>;
   if (t.kind === "list") return <ListTile t={t} desk={desk} />;
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
   if (t.kind === "holders") return !t.n ? <p className="tm-note">Tap a subnet to see who owns it.</p> : rowOf(desk, t.n) ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">{NOT_THERE}</p>;
@@ -261,6 +262,9 @@ function ChartTile({ t, desk }: Props) {
   const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);
   const { trades, b } = useMarks(n, about, { now: n === 0 ? 1 : now, usd, unit });
   const { aside, tools } = useChartTools({ n, unit, candles: trip.candles, row: trip.row, from: trip.from, lead: trip.lead ?? NO_LEAD, inds: t.ind ?? NO_INDS, onInds: (ind) => desk.set(t.id, { ind }), p, more: <LevelBell key={n} n={n} name={titleOf(t, desk)} now={n === 0 ? usd : now === null || usd === null ? null : now * usd} /> });
+  // who spoke of it, over the candle of that moment
+  const said = useMemo(() => desk.signals.data?.signals.filter((s) => s.who !== undefined && desk.named.get(s.id)?.includes(n)) ?? [], [desk.signals.data, desk.named, n]);
+  const marks = useMemo(() => [...trades, ...said.map((s) => ({ t: s.at, buy: false, voice: `who${s.who}`, face: <TraderFace who={s.who!} /> }))], [trades, said]);
   if (n > 0 && !row) return <p className="tm-note">{NOT_THERE}</p>;
   if (data === "wait") return <p className="tm-note tm-soon">Reading the prices</p>;
   if (data === "failed") return <p className="tm-note">The prices didn&rsquo;t load. They are asked for again in a minute.</p>;
@@ -284,8 +288,8 @@ function ChartTile({ t, desk }: Props) {
       roam={trip.roam}
       frames
       traded={trip.traded}
-      marks={trades}
-      card={(on, x, low) => <MarkCard one on={on.map((i) => trades[i])} x={x} low={low} b={b} />}
+      marks={marks}
+      card={(on, x, low) => (on[0] < trades.length ? <MarkCard one on={on.map((i) => trades[i])} x={x} low={low} b={b} /> : <SaidCard on={on.map((i) => said[i - trades.length])} x={x} low={low} />)}
     >
       {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The prices didn\u2019t load. Trying again." : trip.busy ? "Reading the prices" : `Too new for ${frameOf(trip.key).label} candles.`}</p>}
     </CandleView>

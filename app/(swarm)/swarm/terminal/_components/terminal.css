@@ -427,6 +427,7 @@
 .ts-dot { display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; background: var(--up); vertical-align: middle; }
 @media (prefers-reduced-motion: no-preference) { .tm-tile:has(.ts li[data-just]) { animation: ts-lit 1.2s ease 3; } }
 @keyframes ts-lit { from, to { box-shadow: 0 0 0 0 transparent; } 40% { box-shadow: 0 0 0 2px var(--up); } }
+.ts-nets { display: flex; flex-wrap: wrap; min-width: 0; }
 .ts-pics { display: grid; gap: 4px; margin-top: 8px; } .ts-pics[data-many] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .ts-pics a { display: block; overflow: hidden; border-radius: 12px; } .ts-pics img { display: block; width: 100%; height: auto; max-height: 320px; object-fit: cover; }
 

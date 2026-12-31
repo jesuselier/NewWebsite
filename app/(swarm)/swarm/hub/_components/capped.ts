@@ -3,9 +3,9 @@ import { after } from "next/server";
 /**
  * The page awaits its own sources first, so a loader a panel adds gets at most WAIT_MS more: on a warm cache it
  * answers at once (a stale entry is served while it refreshes). A read that runs longer (a cold one, or a stale entry
- * the regeneration refreshes in the foreground) gives way, for this render, to the server instance's last good answer
- * (screenerData.ts: lib/hub/sources.ts lastGood; its part reads n/a only without one) and keeps going after it
- * (after()), so the instance's last good answer is current for the next regeneration. Since Dec 15, 2026 (the page and
+ * the regeneration refreshes in the foreground) gives way, for this render, to the last good answer there is, this
+ * server's or the entry all servers share (lib/hub/sources-subnets.ts lastShorts and the two beside it; its part reads
+ * n/a only without either), and keeps going after it (after()), so the last good answer is current for the next one. Since Dec 15, 2026 (the page and
  * its entries at 600 s) the entry it stores is past its window by the next regeneration, which reads it again in the
  * foreground. Used by the Subnet screener and Subnet heatmap (screenerData.ts).
  */

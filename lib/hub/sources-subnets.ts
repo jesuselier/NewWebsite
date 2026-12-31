@@ -1,5 +1,5 @@
 import "server-only";
-import { cached } from "./cached";
+import { cached, keptOnly } from "./cached";
 import { cache } from "react";
 import { buildIdentities, type Identities } from "./bittensorIdentity";
 import { readIdentitiesRaw, readRecentRaw } from "./bittensorReader";
@@ -8,7 +8,7 @@ import { putReady, takeReady } from "./ready";
 import { BT_ARCHIVE, BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, lastGood, limitedPost, settle, sized } from "./sources";
 import { buildShorts, readShortsRaw, type BtShorts } from "./shorts";
 import type { SubnetFlows } from "./subnetFlows";
-import type { SourceResult } from "./types";
+import type { SourceOk, SourceResult } from "./types";
 
 // The subnet screener's loaders (BUILD-SPEC 7.9, hub v3), read on the server only; visitors never call a node:
 //
@@ -144,6 +144,18 @@ const shortsCached = cached(
 
 /** Every open short on the chain (Subnet shorts), once per page render; its time is the read block's. */
 export const getShorts = cache((): Promise<SourceResult<BtShorts>> => settle("bittensor", "Bittensor chain", () => shortsCached(), "bt-shorts"));
+
+// ---------- What a page shows once it stops waiting for one of the reads above (hub/_components/capped.ts): the newer of this
+// server's last good answer and the entry all servers share, whatever its age; null: neither is there. The entry is what
+// keeps a panel up on a server that just woke up: without it Subnet shorts read Unavailable there (Dec 31, 2026: 139 shorts
+// took 7 to 10 s to read, and the page gives a read 8).
+async function lastOf<T>(memo: string, source: string, read: () => Promise<{ data: T; asOf: number }>): Promise<SourceOk<T> | null> {
+  const [kept, own] = [await keptOnly(read), lastGood<T>(memo)];
+  return kept && kept.asOf > (own?.asOf ?? 0) ? { ok: true, data: kept.data, asOf: kept.asOf, source } : own;
+}
+export const lastShorts = () => lastOf("bt-shorts", "Bittensor chain", () => shortsCached());
+export const lastSubnetRecent = () => lastOf("bt-recent", "Bittensor archive node", () => recentCached());
+export const lastIdentities = () => lastOf("bt-identity", "Bittensor chain", () => identityCached());
 
 /** Starts the shorts read at the top of the page render (ShortsPanel awaits the same read). */
 export function preloadShorts(): void {

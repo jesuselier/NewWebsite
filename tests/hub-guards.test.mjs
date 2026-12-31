@@ -214,6 +214,8 @@ const PURE = [
   "monthOpen", "macro", "dca",
   // the quick look card's place (Dec 30, 2026)
   "peek",
+  // the subnets a signal names (Dec 31, 2026)
+  "named",
   // trending subnets (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
   // the members' one table of subnets, and where TAO goes when it leaves a subnet for another (Dec 31, 2026)

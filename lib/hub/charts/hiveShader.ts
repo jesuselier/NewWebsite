@@ -7,8 +7,8 @@
 // tile's flat side 17.32 from its middle, the core at 0, 0. The art's box is HIVE_BOX of them high.
 
 /** Where the art stands: its top edge and its bottom one, from the core. The words start under the bottom edge. */
-export const HIVE_TOP = -122;
-export const HIVE_BOTTOM = 90;
+export const HIVE_TOP = -97;
+export const HIVE_BOTTOM = 115;
 export const HIVE_BOX = HIVE_BOTTOM - HIVE_TOP;
 /** The subnets whose marks are in the picture (public/brand/swarm/hive.webp, ten to a row), in its order after TAO's own at 0. */
 export const HIVE_NETUIDS: readonly number[] = [64, 51, 4, 120, 8, 44, 53, 9, 3, 28, 75, 56, 93, 5, 11, 34, 24, 39, 107, 48, 19, 114, 2, 6, 10, 14, 15, 17, 18, 20, 21, 22, 23, 30, 32, 33, 35, 36, 38, 40, 41, 42, 47, 49, 50, 52, 58, 60, 61, 62, 63, 69, 70, 71, 77, 78, 80, 81, 82, 83, 85, 86, 88, 94, 95, 97, 100, 101, 102, 103, 105, 106, 112, 113, 116, 118, 124, 125, 126, 127, 130, 131, 132, 134, 135, 137, 140];
@@ -17,20 +17,28 @@ export const HIVE_IMAGE = "/brand/swarm/hive.webp";
 /** Buffer pixels per CSS px at the governor's four levels, never more than the screen has. */
 export const HIVE_SCALE = [1, 1.25, 1.6, 2] as const;
 export const HIVE_STILL_T = 4.6;
+/** So far over its bottom edge the art goes out to black (HIVE_FS). */
+const FADE = 34;
+/** Half of a mark's own height and width. */
+const MARK = 12.6;
 const ROW = 33.775;
 const COL = 39;
 /** The comb's corners are this far from a cell's middle: the sparks' roads run between them. */
 const CORNER = COL / Math.sqrt(3);
 export const HIVE_TAIL = 9;
 
-/** Which mark each tile carries, nearest to the core first: a 32 by 32 table, a tile's column and row plus 16, 0 for none. */
+/**
+ * Which mark each tile carries, nearest to the core first: a 32 by 32 table, a tile's column and row plus 16, 0 for none.
+ * Only a tile whose mark is whole and in full light has one (Jesus, Dec 31, 2026: "some subnets on preview are being cut
+ * off at the bottom"): two rows over the core and two under it, and none across the sides.
+ */
 export function hiveTable(halfWidth: number): Uint8Array<ArrayBuffer> {
   const cells: { d: number; a: number; at: number }[] = [];
   for (let r = -16; r < 16; r++) {
     for (let q = -16; q < 16; q++) {
       const x = COL * (q + r / 2);
       const y = ROW * r;
-      if ((!q && !r) || Math.abs(x) > halfWidth + 16 || y < HIVE_TOP - 16 || y > HIVE_BOTTOM + 2) continue;
+      if ((!q && !r) || Math.abs(x) + MARK > halfWidth || y - MARK < HIVE_TOP || y + MARK > HIVE_BOTTOM - FADE) continue;
       cells.push({ d: Math.hypot(x, y * 1.05), a: Math.atan2(y, x), at: (r + 16) * 32 + q + 16 });
     }
   }
@@ -177,7 +185,7 @@ void main(){
   v+=(1.-core*(1.-seam))*(.7*exp(-dc/3.5)+.13*exp(-dc/24.));
   // out to black: under the bar, before the words, to the sides
   float y=p.y;
-  float a=smoothstep(uBot,uBot-34.,y)*mix(.55,1.,smoothstep(uTop,uTop+30.,y))*(1.-smoothstep(.55,1.,abs(p.x)/(uRes.x*.5/uU))*.85);
+  float a=smoothstep(uBot,uBot-${FADE}.,y)*mix(.55,1.,smoothstep(uTop,uTop+30.,y))*(1.-smoothstep(.55,1.,abs(p.x)/(uRes.x*.5/uU))*.85);
   a*=1.-smoothstep(230.,430.,r)*.6;
   v=1.-exp(-v*1.55);v=pow(v,.92);
   vec3 col=v*vec3(.985,.992,1.);

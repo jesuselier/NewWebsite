@@ -262,7 +262,7 @@ function grown(extra, { closed, empty } = {}) {
   });
 }
 
-test("2c reader: no POST over the nodes' 50 calls; more shorts, the VIEW_MAX largest viewed, a second key page, none", async () => {
+test("2c reader: no POST over the nodes' 50 calls; more shorts, the table's viewed, a second key page, none", async () => {
   // both public nodes refuse 51 calls or more: the reader never sends more than MAX_CALLS, the archive's limit too
   assert.ok(MAX_CALLS <= 50);
   assert.equal(MAX_CALLS, ARCHIVE_BATCH_MAX);
@@ -290,15 +290,16 @@ test("2c reader: no POST over the nodes' 50 calls; more shorts, the VIEW_MAX lar
   const full = fullestCap(d30);
   assert.equal(full.used, Math.max(...d30.subnets.map((s) => s.countedTao / s.capTao)));
 
-  // 70 shorts, above VIEW_MAX: POST C asks no view (1 + 9 calls), POST D the VIEW_MAX largest by value in 2 POSTs
+  // 70 shorts, above VIEW_MAX: POST C asks no view (1 + 9 calls), POST D the ones the table shows, the largest by value, in one
   const n70 = grown(60);
   const raw70 = await readShortsRaw(rpcOf(n70), at507);
   assert.equal(raw70.positions.length, 70);
   assert.ok(n70.log.every((p) => p.length <= MAX_CALLS), `POST sizes ${n70.log.map((p) => p.length)}`);
-  assert.deepEqual(n70.log.map((p) => p.length), [2, 3, 10, 50, 50]);
+  assert.deepEqual(n70.log.map((p) => p.length), [2, 3, 10, 50]);
   assert.ok(n70.log.slice(3).flat().every((m) => /_(position|quote_close_short)$/.test(m)));
   const viewed = raw70.views.map((v, i) => (v ? i : -1)).filter((i) => i >= 0);
-  assert.equal(viewed.length, VIEW_MAX);
+  assert.ok(raw70.positions.length > VIEW_MAX);
+  assert.equal(viewed.length, SHORTS_ROWS);
   const val = (i) => valueRao(raw70.positions[i].p.q, raw70.markets[raw70.positions[i].netuid].spotBits);
   const least = viewed.reduce((m, i) => (val(i) < m ? val(i) : m), val(viewed[0]));
   raw70.views.forEach((v, i) => v || assert.ok(val(i) <= least, "an unviewed short is no larger than a viewed one"));
@@ -314,9 +315,9 @@ test("2c reader: no POST over the nodes' 50 calls; more shorts, the VIEW_MAX lar
   const raw1005 = await readShortsRaw(rpcOf(n1005), at507);
   assert.equal(raw1005.positions.length, 1005);
   assert.ok(n1005.log.every((p) => p.length <= MAX_CALLS));
-  assert.deepEqual(n1005.log.map((p) => p.length), [2, 3, 1, 10, 50, 50]);
+  assert.deepEqual(n1005.log.map((p) => p.length), [2, 3, 1, 10, 50]);
   assert.deepEqual(n1005.log[2], ["state_getKeysPaged"]);
-  assert.equal(raw1005.views.filter(Boolean).length, VIEW_MAX);
+  assert.equal(raw1005.views.filter(Boolean).length, SHORTS_ROWS);
 
   // no shorts: 2 POSTs, no market or view asked, three tiles
   const none = grown(0, { empty: true });
@@ -709,10 +710,21 @@ test("11 after Stake flow, before Supply and halving and Staking (Jesus's order,
   assert.match(panel, /title="Subnet shorts"/);
   assert.match(panel, /source="bittensor"/);
   assert.match(panel, /className="bt-shorts"/);
-  // a slow or failed read shows this instance's last good one, as Stake flow
+  // a slow or failed read shows the last good one there is, as Stake flow
   // (with the screener's items alongside since Dec 17, 2026: the same cached computation as the Subnet heatmap's)
-  assert.match(panel, /const \[read, scr\] = await Promise\.all\(\[\n    capped\(getShorts\(\), WAIT_MS\)\.then\(\(r\) => r \?\? lastGood<BtShorts>\("bt-shorts"\)\),\n    rows \? screenerData\(rows, histAsOf\) : Promise\.resolve\(null\),\n  \]\);/);
+  assert.match(panel, /const \[read, scr\] = await Promise\.all\(\[\n    capped\(getShorts\(\), WAIT_MS\)\.then\(\(r\) => r \?\? lastShorts\(\)\),\n    rows \? screenerData\(rows, histAsOf\) : Promise\.resolve\(null\),\n  \]\);/);
   assert.match(panel, /const ok = read && read\.ok \? read : null;/);
+  // Jesus, Dec 31, 2026: "Subnet shorts on mobile shows unavailable". 139 shorts took longer to read than the page waits,
+  // and a server that just woke up had no answer of its own: every panel that stops waiting takes the entry all servers share
+  const src = read("lib/hub/sources-subnets.ts");
+  for (const [f, last] of [["ShortsPanel.tsx", "lastShorts"], ["StakeFlowPanel.tsx", "lastSubnetRecent"], ["SupplyPanel.tsx", "lastSubnetRecent"], ["screenerData.ts", "lastSubnetRecent"], ["screenerData.ts", "lastIdentities"]]) {
+    const text = read(`app/(swarm)/swarm/hub/_components/${f}`);
+    assert.match(text, new RegExp(`WAIT_MS\\)\\.then\\(\\(r\\) => r \\?\\? ${last}\\(\\)\\)`), `${f}: ${last}`);
+    assert.ok(!/lastGood/.test(text), `${f}: this server's own answer alone`);
+    assert.match(src, new RegExp(`^export const ${last} = \\(\\) => lastOf\\("bt-`, "m"));
+  }
+  assert.match(src, /await keptOnly\(read\), lastGood<T>\(memo\)/);
+  assert.match(read("lib/hub/cached.ts"), /if \(rush\.getStore\(\)\?\.kept\) return last\(\.\.\.args\);/);
   assert.match(read(FILES.table), /<div className="scr-wrap sh-wrap" role="region" aria-label="Subnet shorts, scrolls sideways" tabIndex=\{0\}>/);
   assert.ok(!/"use client"/.test(read(FILES.panel)) && !/"use client"/.test(read(FILES.table)), "server components");
 });

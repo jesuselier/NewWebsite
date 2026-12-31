@@ -3,9 +3,8 @@ import { SUBNET_COLUMNS, shortsLimits, shortsRows, shortsSubnetRows, shortsTiles
 import { mapSides, shortsMapItems } from "@/lib/hub/charts/shortsMap";
 import { num } from "@/lib/hub/format";
 import type { ScreenerRow } from "@/lib/hub/screener";
-import { SHORTERS_TOP, topShorters, type BtShorts } from "@/lib/hub/shorts";
-import { lastGood } from "@/lib/hub/sources";
-import { getShorts } from "@/lib/hub/sources-subnets";
+import { SHORTERS_TOP, topShorters } from "@/lib/hub/shorts";
+import { getShorts, lastShorts } from "@/lib/hub/sources-subnets";
 import { longsOf } from "@/lib/hub/subnetFlows";
 import type { BittensorData } from "@/lib/hub/types";
 import { WAIT_MS, capped } from "./capped";
@@ -87,7 +86,7 @@ function Limits({ l }: { l: ShortsLimits }) {
  * read at the public node's head. Up to five tiles (lib/hub/charts/shorts.ts shortsTiles), the table of open shorts
  * (charts/ShortsTable.tsx), the Subnet limits footnote under it, whose limits are the read's own parameters, and the per
  * subnet table view. Names are the chain snapshot's (`d`), joined here. The read gets at most
- * WAIT_MS more than the page's own sources (capped.ts), else this instance's last good answer, as Stake flow. The
+ * WAIT_MS more than the page's own sources (capped.ts), else the last good answer there is, as Stake flow. The
  * server's numbers only: nothing here moves live, so the age note follows the read's block time. No read, no
  * footnote: the Unavailable cover alone.
  * The shorts heatmap (Dec 17, 2026, Jesus: "instead of just shorting and longing u can have a heatmap instead of the
@@ -111,7 +110,7 @@ export default async function ShortsPanel({
   renderedAt: number;
 }) {
   const [read, scr] = await Promise.all([
-    capped(getShorts(), WAIT_MS).then((r) => r ?? lastGood<BtShorts>("bt-shorts")),
+    capped(getShorts(), WAIT_MS).then((r) => r ?? lastShorts()),
     rows ? screenerData(rows, histAsOf) : Promise.resolve(null),
   ]);
   const ok = read && read.ok ? read : null;

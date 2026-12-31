@@ -19,6 +19,14 @@ test("every mark stands on one tile at most, the nearest tiles first, none on th
     // the six tiles round the core carry the first six
     const six = [[1, 0], [0, 1], [-1, 1], [-1, 0], [0, -1], [1, -1]].map(([q, r]) => t[(r + 16) * 32 + q + 16]);
     assert.deepEqual(six.sort((a, b) => a - b), [1, 2, 3, 4, 5, 6]);
+    // no mark is cut: not by the words under the art, where it goes out to black, nor by its top or its sides
+    const [, dark] = HIVE_FS.match(/smoothstep\(uBot,uBot-(\d+)\.,y\)/);
+    t.forEach((slot, at) => {
+      if (!slot) return;
+      const r = Math.floor(at / 32) - 16;
+      const [x, y] = [39 * ((at % 32) - 16 + r / 2), 33.775 * r];
+      assert.ok(y + 12.6 <= HIVE_BOTTOM - Number(dark) && y - 12.6 >= HIVE_TOP && Math.abs(x) + 12.6 <= half, `half ${half}: a mark at ${x}, ${y} is cut`);
+    });
   }
 });
 

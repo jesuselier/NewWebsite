@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as F from "../lib/hub/fineCandles.ts";
-import { FIRST_FRAME, frameKept, frameOf, FRAMES } from "../lib/hub/frames.ts";
+import { FIRST_FRAME, frameFor, frameKept, frameOf, FRAMES } from "../lib/hub/frames.ts";
 import * as P from "../lib/hub/pastChart.ts";
 import { DAY, foldCandles, HOUR, MINUTE, startOf, WEEK, withLive } from "../lib/hub/subnetCandles.ts";
 import { joinBars, withBars } from "../lib/hub/taoPrice.ts";
@@ -38,6 +38,10 @@ test("a range a browser kept from before is the nearest frame, never a chart tha
   assert.ok(!("range" in kept("2h")));
   // kept once more, it stays what it was
   assert.equal(parseLayout(JSON.parse(JSON.stringify({ v: 1, tiles: [kept("90d")] }))).tiles[0].range, "1D");
+});
+
+test("a moment to look at: the frame that is up when it goes back that far, else the shortest that does, and never minutes", () => {
+  for (const [up, age, want] of [["4h", 2 * HOUR, "4h"], ["4h", 6 * DAY, "4h"], ["4h", 7 * DAY, "1D"], ["1m", 30 * MINUTE, "1m"], ["1m", 3 * HOUR, "30m"], ["30m", 30 * HOUR, "1h"], ["1h", 5 * DAY, "4h"], ["1D", HOUR, "1D"], ["1m", 29 * DAY, "1D"], ["1W", 29 * DAY, "1W"]]) assert.equal(frameFor(up, age), want, `${up} ${age / HOUR} h`);
 });
 
 test("a candle begins on the clock, and a week on its Monday", () => {

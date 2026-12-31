@@ -34,7 +34,7 @@ type Hand = { at: Map<number, { x: number; y: number }>; mode: "none" | "press" 
  * A mouse: drag moves it, the wheel zooms, pointing reads a candle. A finger: drag moves it and it glides on, two fingers
  * zoom, a tap or a held finger reads a candle; up and down still scrolls the page. Hands CandleView its pointer events.
  */
-export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | undefined, { find, clear, on }: { find: (e: Spot) => void; clear: () => void; /** A candle is being read. */ on: boolean }) {
+export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | undefined, { find, clear, on }: { find: (e: Spot) => void; clear: () => void; /** What is under this tap is being read already: the tap puts it away. */ on: (e: Spot) => boolean }) {
   const hand = useRef<Hand | null>(null);
   const [grab, setGrab] = useState(false);
   const has = roam !== undefined;
@@ -142,7 +142,7 @@ export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | und
     // one of two fingers left: the other one goes on moving it
     h.mode = mode === "pinch" && h.at.size === 1 ? "pan" : "none";
     if (mode === "press" && e.pointerType !== "mouse" && e.type === "pointerup") {
-      if (on) clear();
+      if (on(e)) clear();
       else find(e);
     }
     if (mode !== "pan") return;

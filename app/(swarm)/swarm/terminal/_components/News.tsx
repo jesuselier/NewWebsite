@@ -35,6 +35,11 @@ function Face({ pic, row }: { pic: string; row: TermRow | null }) {
   return <Image className="tn-face" src={faceUrl(pic)} alt="" width={24} height={24} onError={() => setBroken(true)} />;
 }
 
+/** The way from a post to its subnet's chart, or to TAO's: its name and its day. */
+export const NetGo = ({ row, by, onGo }: { row: TermRow | null; /** Its change over the day; left out where it is not known. */ by?: number | null; onGo: () => void }) => (
+  <button type="button" className="tn-net" data-peek={row?.n} onPointerDown={() => row && warmNet(row.n)} onClick={onGo}>{row ? <Logo netuid={row.n} name={row.name} logo={row.logo} size={20} /> : <TaoMark size={20} />}<b>{row?.name ?? "TAO"}</b>{by === undefined ? null : <Pct by={by} none={row ? noChange(row, "d1") : ""} />}</button>
+);
+
 /** One post as X wants it shown: who, when, its words as they are, and the way to it on X. Under it its subnet and that one's day. */
 const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: Post; who: NewsView["who"][string]; row: TermRow | null; /** The subnet's change over the day. */ by: number | null; age: string; fresh: boolean; one: boolean; onNet: (n: number) => void }) {
   const [open, setOpen] = useState(false);
@@ -55,7 +60,7 @@ const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: 
       <p ref={text} className="tn-text" data-shut={!open || undefined}>{partsOf(words, p.links).map((x, i) => (typeof x === "string" ? x : <a key={i} href={x[1]} target="_blank" rel="noopener noreferrer">{x[0]}</a>))}</p>
       {(row && !one) || cut || open ? (
         <div className="tn-do">
-          {row && !one ? <button type="button" className="tn-net" data-peek={row.n} onPointerDown={() => warmNet(row.n)} onClick={() => onNet(row.n)}><Logo netuid={row.n} name={row.name} logo={row.logo} size={20} /><b>{row.name}</b><Pct by={by} none={noChange(row, "d1")} /></button> : <span />}
+          {row && !one ? <NetGo row={row} by={by} onGo={() => onNet(row.n)} /> : <span />}
           {cut || open ? <More open={open} onTap={() => setOpen(!open)} /> : null}
         </div>
       ) : null}
