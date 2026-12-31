@@ -248,7 +248,9 @@ test("a tab opens where it was left, for ten minutes", async () => {
 test("a sideways swipe goes to the next tab, and leaves alone what moves sideways itself", () => {
   const src = read(`${W}_member/useSwipe.ts`);
   // the phone's own swipe back, charts, wide rows and fields
-  assert.match(src, /e\.clientX < EDGE \|\| e\.clientX > innerWidth - EDGE \|\| taken\(e\.target, el\)/);
+  assert.match(src, /e\.clientX < EDGE \|\| e\.clientX > innerWidth - EDGE\) return;/);
+  // and under a tab that is short, while it is read, the empty page turns it too
+  assert.match(src, /el\.contains\(spot\) \? taken\(spot, el\) : !spot\.contains\(el\) \|\| e\.clientY < el\.getBoundingClientRect\(\)\.bottom/);
   assert.match(src, /css\.touchAction !== "auto" && css\.touchAction !== "manipulation"/);
   assert.match(src, /e\.pointerType !== "touch"/);
   assert.match(src, /prefers-reduced-motion: reduce/);

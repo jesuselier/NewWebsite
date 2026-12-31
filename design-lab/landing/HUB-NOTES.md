@@ -9627,3 +9627,7 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
   Forward landed at the wrong place; the menu at the side went under the edge of a short window; the card that answers a tap
   stands exactly where the page will; the coins of the Crypto page have two lines up to 879 px; a page's own CSS wins over
   desk.css by one class more, for which file loads first depends on the page somebody came from.
+- **A swipe under a short tab** (`useSwipe.ts`): while a subnet's trades were still being read their tile was a line high, and a
+  finger on the empty page under it turned nothing. The empty page belongs to the open tab now.
+- **Compare's two cards** are lines of their own, not columns: the sentence about a subnet set the width of the price's column
+  and left the name none.
