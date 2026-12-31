@@ -5,6 +5,7 @@ import { etClock, etDay } from "@/lib/hub/format";
 import { spots } from "@/lib/hub/chartTools";
 import { markAt, MarkStack, TradeKey, type Tip } from "../../subnets/_components/TradeMark";
 import { useRoom } from "../../subnets/_components/useRoom";
+import Blocks from "./Blocks";
 import MarkCard, { markWords } from "./MarkCard";
 import type { Bagful, Trade } from "./useBags";
 
@@ -78,6 +79,7 @@ export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful,
   return (
     <div className="pf-chart" data-way={up ? "up" : "dn"}>
       <div ref={plot} className="pf-plot" role="slider" tabIndex={0} aria-label="Profit and loss over time" aria-valuemin={0} aria-valuemax={grid.length - 1} aria-valuenow={i} aria-valuetext={on ? `${words}. ${markWords(on.trades, b)}` : words} onPointerDown={move} onPointerMove={move} onPointerUp={(e) => e.pointerType !== "mouse" && onAt(null)} onPointerCancel={clear} onPointerLeave={(e) => (e.pointerType === "mouse" ? clear() : onAt(null))} onBlur={clear} onKeyDown={key}>
+        <Blocks up={up} line={(p) => 1 - y(made[grid.reduce((best, g, i) => (Math.abs(g - from - p * (to - from)) < Math.abs(grid[best] - from - p * (to - from)) ? i : best), 0)]) / H} />
         <svg viewBox={`0 0 1000 ${H}`} preserveAspectRatio="none" aria-hidden="true">
           <path className="pf-base" d={`M0 ${y(0).toFixed(1)}H1000`} />
           <path className="pf-area" d={`${line}L1000 ${H}L0 ${H}Z`} />

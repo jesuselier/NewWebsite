@@ -128,12 +128,62 @@ test("where the notes lead from one known block to the next, both sides of each 
   assert.deepEqual(W.gridOf([[30_000, 5, 1]], 15_000, 10_000, 7_200), [15_000, 21_599, 28_799]);
 });
 
+test("a list says on which of 32 days a wallet did something, and which of them were read to their end", () => {
+  const day = (keys) => D.packDay([[7_200, 14_399]], [[6, D.packPart(part(keys.map((k) => [k, new Map([[1, { f: -5, x: 1, m: [[64, 100, 5]] }]])])))]]);
+  const [a, b] = [0x51112233, 0xfe000001];
+  assert.deepEqual(D.listOfDay(day([a, b])).sort((x, y) => x - y), [0x511122, 0xfe0000]);
+  const list = D.packList([null, D.listOfDay(day([a, b])), D.listOfDay(day([b])), ...Array(28).fill([]), D.listOfDay(day([b]))]);
+  assert.equal(list.length, 4 + 2 * 7);
+  const whole = Array.from({ length: 31 }, (_, i) => i + 1);
+  assert.deepEqual(D.listedIn(list, a), { did: [1], whole });
+  assert.deepEqual(D.listedIn(list, b), { did: [1, 2, 31], whole });
+  assert.deepEqual(D.listedIn(list, 0x00000000), { did: [], whole });
+  assert.throws(() => D.listedIn(list.slice(0, -1), a));
+  // thousands of them, each found
+  const many = Array.from({ length: 5_000 }, (_, i) => (i * 857_993 + 11) >>> 0);
+  const all = D.packList([many.map((k) => k >>> 8)]);
+  assert.ok(many.every((k) => D.listedIn(all, k).did.length === 1));
+});
+
+test("with the lists nothing is asked for but the days a wallet did something on, and the end of each day only where the notes don't lead over", () => {
+  const per = 7_200;
+  const days = (from, n) => new Set(Array.from({ length: n }, (_, i) => from + i));
+  const know = { whole: days(100, 30), did: new Set([105, 112, 129]), asked: new Set(), deeds: new Map(), recent: 7, pending: false, listing: false };
+  const [from, newest] = [100 * per + 64, 130 * per + 500];
+  const line = [[newest, 9, 1]];
+  const plan = (l, more = {}) => W.daysToRead(l, from, 100, 130, per, { ...know, ...more });
+  assert.ok(W.longIn(line, from, 100 * per, per));
+  // while the lists are on their way: the start of the range
+  assert.deepEqual(plan(line, { listing: true }), { notes: [], looks: [from] });
+  // and with them: today, which nobody has read to its end, and the days it is in
+  assert.deepEqual(plan(line), { notes: [130, 129, 112, 105], looks: [from] });
+  // no lists: the past days, and the end of each day before them, as ever
+  const none = plan(line, { whole: new Set(), did: new Set() });
+  assert.deepEqual(none.notes, [130, 129, 128, 127, 126, 125, 124]);
+  assert.deepEqual([none.looks[0], none.looks.at(-1), none.looks.length], [from, 124 * per - 1, 25]);
+  // the start is known and nothing happened since: nothing to ask
+  assert.deepEqual(plan([[from, 9, 1], ...line]), { notes: [], looks: [] });
+  // something did: once all notes are in and it is still not known when, every day is looked at
+  const began = [[from, 5, 1], ...line];
+  assert.deepEqual(plan(began, { asked: new Set([129]) }), { notes: [130, 112, 105], looks: [] });
+  assert.deepEqual(plan(began, { asked: new Set([130, 129, 112, 105]), pending: true }), { notes: [], looks: [] });
+  assert.equal(plan(began, { asked: new Set([130, 129, 112, 105]) }).looks.length, 4, "of a month, each week first");
+  // only where it is not known: what came before the last visit is
+  assert.deepEqual(plan([[from, 9, 1], [128 * per, 9, 1], [newest, 10, 1]]).notes, [130, 129]);
+  // one that did more than is ever shown is not read to its beginning
+  assert.deepEqual(plan(line, { deeds: new Map(Array.from({ length: W.MOST_DEEDS }, (_, i) => [i, {}])) }).notes, []);
+  // a day no list knows, with a change on it that is no longer than a day: its notes as ever
+  assert.deepEqual(plan([[from, 5, 1], [110 * per - 1, 5, 1], [111 * per - 1, 6, 1], [newest, 6, 1]], { whole: new Set(), did: new Set() }).notes, [110]);
+});
+
 test("no address is ever sent for the notes, nor a part of one: a day is all that is asked", () => {
   const src = read("app/(swarm)/swarm/_member/deedNotes.ts");
   assert.deepEqual([...src.matchAll(/fetch\(`([^`]+)`/g)].map((m) => m[1]), ["/swarm/api/hub/deeds/${day}"]);
   assert.match(src, /if \(!Number\.isInteger\(day\)\) return Promise\.resolve\(null\);/);
   const past = read("app/(swarm)/swarm/portfolio/_components/past.ts");
-  assert.deepEqual([...past.matchAll(/dayNotes\(([^)]*)\)/g)].map((m) => m[1]), ["d, newest", "Math.floor(b / DEED_DAY"]);
+  assert.deepEqual([...past.matchAll(/day(?:Notes|List)\(([^)]*)\)/g)].map((m) => m[1]), ["d, newest", "n", "today, b", "n"]);
+  assert.match(src, /if \(!Number\.isInteger\(n\)\) return Promise\.resolve\(null\);/);
+  assert.match(src, /const got = ask\(`w\$\{n\}`\);/);
   const route = read("app/(swarm)/swarm/api/hub/deeds/[day]/route.ts");
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
   assert.doesNotMatch(route, /searchParams|public|s-maxage/);
@@ -142,7 +192,7 @@ test("no address is ever sent for the notes, nor a part of one: a day is all tha
   assert.match(route, /const since = notedSince\(\);\s*const head = since === null \? HEAD : \{ \.\.\.HEAD, "X-Since": String\(since\) \};/);
   // the first visit's example needs its week and nothing before it: it used up the visitor's own allowance at the archive
   assert.match(past, /for \(const days of !deep \? \[want\.days\] : want\.shallow \? \[\] : \[want\.days, /);
-  assert.match(past, /const marks = began \? daysIn\(line, from, noted, DEED_DAY\) : \[\.\.\.gridOf\(line, from, noted, DEED_DAY\),/);
+  assert.match(past, /const some = daysToRead\(line, from, first, today, DEED_DAY, about\);\s*const marks = \[\.\.\.some\.looks, /);
   assert.match(src, /const got = day > today - NEAR \? ask\(day\) : dayNotes\(today, newest\)\.then\(\(\) => \(since < Infinity && day < since \? null : ask\(day\)\)\);/);
 });
 

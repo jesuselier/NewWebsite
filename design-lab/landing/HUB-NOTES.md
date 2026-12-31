@@ -9768,3 +9768,21 @@ Measured with a processor four times slower than a fast phone's.
 - Left out as they link nobody: exchanges, the bridge, and wallets with 4,000 deeds or more that are no team's and no validator's (a service many people use).
 - `/swarm/api/hub/whales/links` is for members and gives the whole list, once a visit, so the address somebody opens never reaches us.
 - Not found: xTAO and TAO Synergies hold their TAO with a custodian and have not published an address. The funds that put a name on the chain themselves (Yuma, tao5, Crucible Labs, General Tensor and others) had it already.
+
+## Wallets open at once, and a crash fixed (Dec 31, 2026)
+
+- Jesus: "What other data can we get to make this website even faster". Measured first: the free pages answer in 0.1 to 0.5 s, so the wait is where a wallet's past is read from the chain. A member's own wallet took 6.4 s on a first visit, the big whales 11 to 35 s and hundreds of questions.
+- **Who did something on which day** (`packList`, deeds.ts; `/swarm/api/hub/deeds/w<n>`, 32 days in each, about 100 KB). The page asks this first, then only for the notes of the days the wallet is in, and asks the chain nothing about the days between. A first visit now takes about 2 s.
+- **The big wallets' past comes with the site** (`data/books/whales.bin.gz`; `lib/hub/whaleBooks.ts`, `_member/whaleBooks.ts`, `/swarm/api/hub/whales/books`). It is what the page's own reading of them ends up with, kept once for everybody. A whale in it opens in about half a second; only what it holds now and what it did since are asked for. A wallet that isn't in it is read as before, and a member's own never comes from it.
+- Both files are the same for every member and are for members only: which wallet somebody opens is looked up in their own browser and never reaches us.
+- Made by `scripts/build-whale-books.mjs` (`read`, then `pack`). `pack` leaves readings out only where the page would ask for nothing more and say the same without them, and reads every book back out of the file to check. A book stays right as it ages, but what came after it is read from the 90 days of notes: **make the file again before the end of March 2027.**
+- The file goes out packed and the browser opens it: Next takes a `Content-Encoding` header off every route's answer.
+- What a book could not explain is not looked for again on every visit: the page reads on from where the book ends (`settled`, past.ts). One busy whale asked 706 questions each time and was not done after 25 seconds; it takes under one now, with none. `pack` takes only wallets that were read to the end and names the ones it leaves out.
+- **The crash.** Since this morning a wallet with about 1 TAO or more lying loose and a trade between two kept readings could take Portfolio or Whale Watch down on a second visit. Held amounts are kept to nine digits and loose TAO to the last one, so what was staked came out a speck below zero and `pointsOf` looked for a point before the first. Both ends are held now (walletBook.ts), and tests/hub-trades.test.mjs has the case.
+
+## The chart puts itself together out of blocks (Dec 31, 2026)
+
+- Jesus: "have it assemble block by block in a cool animation so it doesn't look plain / If that doesn't bloat any more time". It takes the place of the empty box with a thin bar on Portfolio, the Terminal's Portfolio tile, Whale Watch and the first visit's example (`portfolio/_components/Blocks.tsx`).
+- While the wallet is read, grey blocks fall and pile up, about as high everywhere: it says how far the reading is, and never looks like a chart before there is one. When the line is known, line and numbers stand at once and the same blocks run into the line's shape behind them, turn green or red, and melt into it: about a second.
+- Nothing waits for it. On a phone slowed four times the line stood after 0.65 s without it and 0.68 s with it (eight openings each, in turn).
+- A wallet that needs no reading shows at once. Who asked their phone for less motion keeps the bar.

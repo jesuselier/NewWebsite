@@ -231,3 +231,50 @@ export function ownOf(day: Uint8Array, key: number): Own {
 }
 /** The notes of several days as one. */
 export const joinOwn = (all: readonly Own[]): Own => ({ deeds: new Map(all.flatMap((x) => [...x.deeds])), told: cover([], all.flatMap((x) => x.told)) });
+
+// Which wallets did anything on which day (Dec 31, 2026; Jesus: "What other data can we get to make this website even
+// faster"). A day's notes are 200 KB, and a first look at a wallet asked for a week of them, and at the chain what the
+// account was at the end of every day before that, to know which ones to ask for. The same days as a list of who did
+// something are 4 KB each: it is asked for first, and then nothing but the days the wallet is in.
+/** So many days are told in one list. */
+export const LIST_DAYS = 32;
+/** Three bytes of each wallet. Two in seven hundred share theirs with another one of the same day: a day's notes for nothing. */
+const listKey = (key: number): number => key >>> 8;
+/** `days`: who did something on each of them (three bytes a wallet, as listOfDay gives them); null: the day was not read to its end. */
+export function packList(days: readonly (Iterable<number> | null)[]): Uint8Array {
+  const bits = new Map<number, number>();
+  let whole = 0;
+  days.slice(0, LIST_DAYS).forEach((d, i) => {
+    if (!d) return;
+    whole |= 1 << i;
+    for (const k of d) bits.set(k, (bits.get(k) ?? 0) | (1 << i));
+  });
+  const all = [...bits].sort((a, b) => a[0] - b[0]);
+  const v = new DataView(new ArrayBuffer(4 + all.length * 7));
+  v.setUint32(0, whole >>> 0);
+  all.forEach(([k, b], i) => {
+    v.setUint8(4 + i * 3, k >>> 16);
+    v.setUint16(5 + i * 3, k & 0xffff);
+    v.setUint32(4 + all.length * 3 + i * 4, b >>> 0);
+  });
+  return new Uint8Array(v.buffer);
+}
+/** Who did something on a day, out of its notes. */
+export const listOfDay = (day: Uint8Array): number[] => [...new Set(partsOf(day).parts.flatMap(([, b]) => [...unpackPart(b).deeds.keys()].map(listKey)))];
+/** What a list says of one wallet: the days (0 to 31) it did something on, and those the list knows of at all. */
+export function listedIn(b: Uint8Array, key: number): { did: number[]; whole: number[] } {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const n = (b.length - 4) / 7;
+  if (!Number.isInteger(n) || n < 0) throw new Error("deeds: not a list");
+  const daysOf = (bits: number) => Array.from({ length: LIST_DAYS }, (_, i) => i).filter((i) => (bits >>> i) & 1);
+  const want = listKey(key);
+  let [from, to] = [0, n - 1];
+  while (from <= to) {
+    const i = (from + to) >> 1;
+    const k = v.getUint8(4 + i * 3) * 65_536 + v.getUint16(5 + i * 3);
+    if (k === want) return { did: daysOf(v.getUint32(4 + n * 3 + i * 4)), whole: daysOf(v.getUint32(0)) };
+    if (k < want) from = i + 1;
+    else to = i - 1;
+  }
+  return { did: [], whole: daysOf(v.getUint32(0)) };
+}

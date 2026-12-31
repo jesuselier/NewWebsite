@@ -180,3 +180,19 @@ test("the card at a circle on the chart: one coin's buys or its sells, at the pr
   assert.deepEqual(said([sell(4, 1, 10, 10, null), sell(4, 3, 10, 20, 2)]), [4, 3, 2, 1.5, null, null]);
   assert.deepEqual(said([{ ...buy(4, 1, 10, 10, 1), worth: null }]), [4, 1, 1, null, 1, 0.1]);
 });
+
+test("a wallet being read puts its chart together out of blocks, and nothing waits for them", () => {
+  const blocks = read(`${DIR}_components/Blocks.tsx`);
+  const css = read(`${DIR}_components/worth.css`);
+  // the line and its numbers are there first: the blocks lie behind them, and no finger or mouse meets them
+  assert.match(read(`${DIR}_components/WorthChart.tsx`), /<Blocks up=\{up\} line=\{[^\n]+\n\s*<svg /);
+  assert.match(css, /\.pf-blocks \{[^}]*pointer-events: none/);
+  assert.match(read(`${DIR}_components/WorthNow.tsx`), /<div className="pf-read"><Blocks part=\{past\.busy \?\? 0\} \/>/);
+  assert.match(read(`${DIR}_components/Portfolio.tsx`), /<div className="pf-read"><Blocks \/>/, "from the page's first moment");
+  // a wallet that needed no reading shows at once, and who wants no motion has the bar
+  assert.ok(blocks.includes("if (shaping) return null;"));
+  assert.ok(blocks.includes('matchMedia("(prefers-reduced-motion: reduce)")'));
+  assert.match(css, /prefers-reduced-motion: reduce\) \{ \.pf-blocks \{ display: none; \}[^\n]*\.pf-read i \{ display: block; \}/);
+  // it says how far the reading is, and never looks like numbers before there are any
+  assert.ok(!/fetch\(|localStorage|setTimeout|setInterval/.test(blocks));
+});

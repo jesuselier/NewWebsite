@@ -1,7 +1,7 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { DAY_PARTS, DEED_DAY, DEED_DAYS, DEED_PART, TIME_EVERY, addDeed, deedKey, deedsIn, newPart, packDay, packPart, partsOf, unpackPart, type Part } from "./deeds";
+import { DAY_PARTS, DEED_DAY, DEED_DAYS, DEED_PART, LIST_DAYS, TIME_EVERY, addDeed, deedKey, deedsIn, listOfDay, newPart, packDay, packList, packPart, partsOf, unpackPart, type Part } from "./deeds";
 import seed from "@/data/deeds/index.json";
 import { cached } from "./cached";
 import { whalesNow } from "./sources-tape";
@@ -120,6 +120,9 @@ const days = new Map<number, { at: number; whole: boolean; body: Uint8Array }>()
 let known: { at: number; read: readonly Range[] } = { at: 0, read: [] };
 /** The first day anything is noted of, as far as this server has looked; null: it hasn't. */
 export const notedSince = (): number | null => (known.read.length ? Math.floor(Math.min(...known.read.map(([from]) => from)) / DEED_DAY) : null);
+const learn = async (): Promise<void> => {
+  if (storeOpen && Date.now() - known.at > FRESH_MS) known = { at: Date.now(), read: readOf((await storeRun([["HGET", NOTES, "read"]]))[0]) };
+};
 /** A day's notes, for everybody the same; null: nothing of it was read. */
 export async function dayDeeds(day: number): Promise<{ body: Uint8Array; whole: boolean } | null> {
   const held = days.get(day);
@@ -134,11 +137,38 @@ export async function dayDeeds(day: number): Promise<{ body: Uint8Array; whole: 
   const old = last >= SEED.from && first <= SEED.to ? await fromSeed(day) : null;
   if (old && seeded(first, last)) return keep({ body: old, whole: true });
   if (!storeOpen) return null;
-  if (Date.now() - known.at > FRESH_MS) known = { at: Date.now(), read: readOf((await storeRun([["HGET", NOTES, "read"]]))[0]) };
+  await learn();
   if (!old && known.read.some(([from, to]) => from <= first && to >= last)) {
     const text = await storedDay(day).catch(() => null);
     if (text) return keep({ body: bytesOf(text)!, whole: true });
   }
   const got = await fromStore(day, old);
   return got && keep(got);
+}
+
+/** Who did something on a whole day (three bytes a wallet, some 10 KB): worked out once. */
+const dayList = cached(async (day: number): Promise<string> => {
+  const body = seeded(day * DEED_DAY, (day + 1) * DEED_DAY - 1) ? await fromSeed(day) : await fromStore(day, null).then((got) => (got?.whole ? got.body : null));
+  if (!body) throw new Error(`deeds: day ${day} is not whole`);
+  return Buffer.from(new Uint32Array(listOfDay(body)).buffer).toString("base64");
+}, ["hub-deeds-list", NOTES], { revalidate: false });
+
+const lists = new Map<number, { whole: string; body: Uint8Array }>();
+/** Who did something on which of the 32 days from `n` * 32 on (deeds.ts), for everybody the same. `whole`: every one of them was read, so it never changes. Null: none was. */
+export async function daysList(n: number): Promise<{ body: Uint8Array; whole: boolean } | null> {
+  await learn();
+  const ids = Array.from({ length: LIST_DAYS }, (_, i) => n * LIST_DAYS + i);
+  const has = ids.map((d) => cover(known.read, [[SEED.from, SEED.to]]).some(([from, to]) => from <= d * DEED_DAY && to >= (d + 1) * DEED_DAY - 1));
+  if (!has.includes(true)) return null;
+  const held = lists.get(n);
+  const whole = !has.includes(false);
+  if (held?.whole === has.join()) return { body: held.body, whole };
+  const days = await Promise.all(ids.map((d, i) => (has[i] ? dayList(d).then((text) => {
+    const raw = Buffer.from(text, "base64");
+    return new Uint32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length));
+  }, () => null) : null)));
+  const body = packList(days);
+  // one that could not be had this time is asked for again
+  if (days.every((d, i) => !has[i] || d)) lists.set(n, { whole: has.join(), body });
+  return { body, whole: whole && !days.includes(null) };
 }

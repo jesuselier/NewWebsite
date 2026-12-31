@@ -196,6 +196,34 @@ export function daysIn(line: readonly Look[], from: number, noted: number, per: 
     return (days.length <= FEW_DAYS ? days : endsOf(a, b, per * 7)).filter((x) => x > a);
   });
 }
+/** Whether there is a stretch longer than a day, since the notes began, in which something happened or may have: which days it was on is worth a list. */
+export const longIn = (line: readonly Look[], from: number, noted: number, per: number): boolean =>
+  line[0][0] <= from ? daysIn(line, from, noted, per).length > 0 : line[line.length - 1][0] - Math.max(from, noted) > per;
+/** What is known of the days (deeds.ts packList): those that are told whole, those the wallet did something on, those whose notes were asked for, and how many deeds the notes had so far. */
+type Days = { whole: ReadonlySet<number>; did: ReadonlySet<number>; asked: ReadonlySet<number>; deeds: ReadonlyMap<number, unknown>; /** Of days no list knows, so many of the newest are asked for all the same. */ recent: number; /** Some of them, or a list, are on their way. */ pending: boolean; listing: boolean };
+/**
+ * The days (of `per` blocks, from `first` to `today`) whose notes are of use, the newest first, and the blocks the account
+ * has to be looked at all the same: where the range begins, and at the ends of days nobody noted. The end of every day is
+ * looked at only once all notes are in and don't lead from one known block to the next (toldLooks).
+ */
+export function daysToRead(line: readonly Look[], from: number, first: number, today: number, per: number, { whole, did, asked, deeds, recent, pending, listing }: Days): { notes: number[]; looks: number[] } {
+  const began = line[0][0] <= from;
+  const looks = began ? daysIn(line, from, first * per, per) : gridOf(line, from, first * per, per);
+  const dayOf = (b: number) => Math.floor(b / per);
+  if (listing) return { notes: [], looks: began ? [] : looks.filter((b) => b <= from) };
+  const near = (d: number) => !whole.has(d) && d > today - recent;
+  const open = line.flatMap(([b], i): [number, number][] => {
+    if (!i) return b > from ? [[from, b]] : [];
+    const a = line[i - 1][0];
+    return b > from && b - a > 1 && changed(line[i - 1], line[i]) ? [[Math.max(from, a), b]] : [];
+  });
+  const days = [...openDays(line, from, per), ...[...did, ...Array.from({ length: recent }, (_, i) => today - i).filter(near)].filter((d) => open.some(([a, b]) => d >= dayOf(a + 1) && d <= dayOf(b)))];
+  // one that trades all day long is not read to its beginning
+  const notes = deeds.size >= MOST_DEEDS ? [] : [...new Set(days)].filter((d) => d >= first && (did.has(d) || !whole.has(d)) && !asked.has(d)).sort((a, b) => b - a);
+  const told = (d: number) => whole.has(d) || near(d);
+  const hoped = !began || notes.length > 0 || pending;
+  return { notes, looks: looks.filter((b) => b <= from || !hoped || !told(dayOf(b)) || !told(dayOf(b) + 1)) };
+}
 /** The places a long stretch is looked at first. */
 export function wide(a: number, b: number): number[] {
   let step = GRID;
@@ -632,7 +660,7 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
       area += x * (c.b - b);
       known.push({ area, grew: (end.get(n) ?? 0) - (begin.get(n) ?? 0) - (sums.get(n) ?? 0) - (came.get(n) ?? 0) });
       return [n, areas.map((y) => {
-        const i = known.findLastIndex((q) => q.area <= y);
+        const i = Math.max(0, known.findLastIndex((q) => q.area <= y));
         const [p, q] = [known[i], known[Math.min(i + 1, known.length - 1)]];
         return q.area > p.area ? p.grew + ((q.grew - p.grew) * (y - p.area)) / (q.area - p.area) : p.grew;
       })];
@@ -686,7 +714,8 @@ export type Flow = { b: number; t: number; n: number; tokens: number };
 export type Story = { deeds: Deed[]; flows: Flow[]; /** Everything all of them did since then is known, ms; of some of them it can be more. */ since: number; sinceBlock: number };
 
 /** The TAO staked on Root, and what it grew by from one block to the next apart from what was staked or taken back: rewards that were claimed. */
-const rootOf = (r: Full): number => taoOf(r.h) - r.f;
+/** What of its TAO is staked. Never less than none: what is held is kept to nine digits and what lies free to the last one, so the difference can fall a speck below. */
+const rootOf = (r: Full): number => Math.max(0, taoOf(r.h) - r.f);
 const rootBy = (a: Full, c: Full, act: Act): number => rootOf(c) - rootOf(a) - act.m.reduce((s, l) => s + (l[0] === 0 ? l[1] : 0), 0);
 
 /** Next to a trade, a change this small is a reward that came in the same block. */
