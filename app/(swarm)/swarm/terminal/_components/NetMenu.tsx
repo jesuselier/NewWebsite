@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { findNames } from "@/lib/hub/subnetNames";
 import { changeOf, noChange, type TermView } from "@/lib/hub/terminal";
 import { warmNet } from "../../whales/_components/SubnetCard";
@@ -11,6 +11,8 @@ import { useNows, warmChart } from "./live";
 /** From here the list hangs under the name; a phone has it over the top of the screen, clear of its keyboard. */
 const DESK = 1024;
 const WIDE = 320;
+/** As many as its window shows are there with the tap, the rest right after it: all of them at once kept a phone waiting for a quarter of a second. */
+const FIRST = 16;
 
 type Props = { view: TermView; /** The subnet it is on; 0: TAO. */ n: number; title: string; /** TAO is one of the choices. */ zero: boolean; onPick: (n: number) => void; /** What stands beside the name. */ children?: ReactNode };
 
@@ -31,6 +33,8 @@ export default function NetMenu({ view, n, title, zero, onPick, children }: Prop
   const [lit, setLit] = useState(-1);
   const row = view.rows.find((r) => r.n === n) ?? null;
   const found = useMemo(() => (open ? [...(zero && (!text.trim() || "tao".startsWith(text.trim().toLowerCase())) ? [0] : []), ...findNames(view.rows, text).map((r) => r.n)] : []), [open, zero, text, view.rows]);
+
+  const most = useDeferredValue(open ? Infinity : FIRST);
 
   const place = () => {
     const [el, at] = [box.current, button.current?.getBoundingClientRect()];
@@ -111,7 +115,7 @@ export default function NetMenu({ view, n, title, zero, onPick, children }: Prop
       <div ref={box} id={id} className="nm" popover="auto" onPointerDown={(e) => e.stopPropagation()} onToggle={(e) => e.newState === "closed" && setOpen(false)}>
         <input ref={field} type="text" inputMode="search" enterKeyHint="go" value={text} placeholder="Name or number" aria-label="Go to a subnet, by name or number" role="combobox" aria-expanded={open} aria-controls={`${id}l`} aria-autocomplete="list" aria-activedescendant={lit >= 0 ? `${id}${lit}` : undefined} autoComplete="off" autoCorrect="off" autoCapitalize="none" spellCheck={false}
           onChange={(e) => { setText(e.target.value); setLit(e.target.value.trim() ? 0 : -1); if (box.current) box.current.scrollTop = 0; }} onKeyDown={key} />
-        <Choices id={id} view={view} ns={found} on={n} lit={lit} onPick={take} />
+        <Choices id={id} view={view} ns={found.slice(0, most)} on={n} lit={lit} onPick={take} />
       </div>
     </>
   );

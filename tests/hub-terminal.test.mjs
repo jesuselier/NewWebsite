@@ -417,6 +417,9 @@ test("a tile's name is a list to type the next subnet in (Jesus, Dec 29, 2026: \
   assert.match(menu, /popover="auto"/);
   assert.match(menu, /showPopover\(\);\n\s*\/\/[^\n]*\n\s*field\.current\?\.focus\(\{ preventScroll: true \}\);/);
   assert.match(menu, /role="combobox"/);
+  // what its window shows is drawn with the tap, the rest of the 140 right after it
+  assert.match(menu, /const most = useDeferredValue\(open \? Infinity : FIRST\);/);
+  assert.match(menu, /ns=\{found\.slice\(0, most\)\}/);
   assert.match(menu, /role="listbox"/);
   for (const key of ["ArrowDown", "ArrowUp", "Enter", "Escape"]) assert.ok(menu.includes(`"${key}"`), key);
   // under 16 px an iPhone zooms the page in on a field
