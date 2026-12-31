@@ -97,8 +97,8 @@ test("no address is ever sent for the notes: a day, or a sixteenth of the whales
   const past = read("app/(swarm)/swarm/portfolio/_components/past.ts");
   // the first letter of a wallet's bytes is asked only of those our server listed itself
   assert.equal((past.match(/lotNotes\(/g) ?? []).length, 1);
-  assert.equal((past.match(/readLot\(w\)/g) ?? []).length, 2);
-  for (const l of past.split("\n").filter((x) => /readLot\(w\)/.test(x))) assert.match(l, /want\.ours/);
+  assert.equal((past.match(/readLot\(w[,)]/g) ?? []).length, 2);
+  for (const l of past.split("\n").filter((x) => /readLot\(w[,)]/.test(x))) assert.match(l, /want\.ours/);
   assert.match(read("app/(swarm)/swarm/portfolio/_components/useBags.ts"), /theirs && view\.ours\)/, "never of the member's own");
   assert.match(read("app/(swarm)/swarm/whales/_components/useWhale.ts"), /const ours = listed !== undefined \|\| full\.who\[w\] !== undefined;/);
   for (const f of ["deeds/[day]", "deeds/whales/[lot]"]) {

@@ -145,7 +145,7 @@ test("the addresses and amounts stay in the browser: none of the page's files ca
   }
   const past = read(`${DIR}_components/past.ts`);
   // the public node is asked gently: few blocks at a time, a rest when it says no, and only while the page is looked at
-  assert.match(past, /const LANES = 8;\nconst BURST = 150;\nconst EACH_SECOND = 3\.3;/, "under its 370 requests a minute");
+  assert.match(past, /const LANES = 14;\nconst BURST = 250;\nconst EACH_SECOND = 2;/, "under its 370 requests a minute");
   assert.match(past, /const REST_MS = \[1_000, 3_000, 8_000, 15_000\] as const;/);
   // one page of the member's reads at a time, and the others show what it finds
   assert.match(past, /navigator\.locks\.request\("swarm-bags", run\)/);

@@ -9576,3 +9576,12 @@ putting that information up".
   than 60 blocks in four hours are left out: machines.
 - **After going live the notes fill from the newest day back**, with what is left of each turn of the clock. The archive node
   gives some 40 answers a second for long and says no after that, so a part of 100 blocks takes 3.5 s or more.
+- **The search itself is quicker as well** (`nextLooks`, `nextHeld`, `past.ts`): while the newest reading is on its way the
+  names of all the places it will look at are asked for; a stretch with few changes left is cut in sixteen, one with many in
+  eight; fourteen questions at once, and those with many parts in several requests, for the node reads one request from top
+  to bottom. Trades come first and the few full readings after them.
+- **What came without a trade is found by the chain's own count of a wallet's shares** (`shareKeys`, SubtensorModule.AlphaV2,
+  Alpha before mid 2026): rewards leave it as it is, a transfer changes it. One small question where a full reading takes a
+  second or more, and up to eight at a block of an old runtime.
+- The same wallet, one after the other: all 50 of its trades after 7.3 s instead of 19.3, everything after 14.5 instead of
+  20.5, the same trades at the same prices. The node's limits: 370 requests a minute, 1,000 questions and then 40 a second.

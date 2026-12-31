@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import * as W from "../lib/hub/walletBook.ts";
 import { heldAt, worthOver, addUp } from "../lib/hub/bags.ts";
 import { spots } from "../lib/hub/chartTools.ts";
-import { owedAsk, owedTao } from "../lib/hub/myWallet.ts";
+import { owedAsk, owedTao, shareKeys, sharesOf } from "../lib/hub/myWallet.ts";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const near = (a, b, by = 1e-9) => assert.ok(Math.abs(a - b) <= by, `${a} is not ${b}`);
@@ -27,25 +27,33 @@ function chain(acts, start = { x: 0, f: 0, h: {} }, rewards = 0) {
     return s;
   };
   let looks = 0;
+  let prints = 0;
   let fulls = 0;
   let events = 0;
   return {
     look: (b) => (looks++, ((s) => [b, s.x, s.f])(at(b))),
     full: (b) => (fulls++, ((s) => ({ b, t: b * 12_000, x: s.x, f: s.f, h: [...(s.f ? [[0, s.f]] : []), ...Object.entries(s.h).map(([n, x]) => [Number(n), x])] }))(at(b))),
     act: (b) => (events++, { b, m: acts.filter((a) => a.b === b).flatMap((a) => a.m ?? Object.entries(a.h ?? {}).map(([n, by]) => [Number(n), by, Math.abs(a.tao ?? 0) > 0.01 ? Math.abs(a.tao) : 0])) }),
+    // what the chain counts of a token: a trade or a transfer changes it, rewards don't
+    print: (b, n) => (prints++, String(acts.filter((a) => a.b <= b).reduce((s, a) => s + (a.h?.[n] ? a.b + a.h[n] : 0), 0))),
     count: () => ({ looks, fulls, events }),
+    prints: () => prints,
   };
 }
 /** Asks as the browser does (past.ts), one round after the other; `each` sees the book after every one. */
-function find(c, from, each = () => {}, k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)])) {
+function find(c, from, each = () => {}, k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]), known = null) {
   let rounds = 0;
+  const had = new Map();
+  const prints = known && ((n) => had.get(n) ?? new Map());
   for (; ; rounds++) {
     assert.ok(rounds < 400, "it comes to an end");
     const acts = W.nextActs(k, from).slice(0, 3);
-    const fulls = W.nextFulls(k, from, px, true).slice(0, 7);
+    const held = W.nextHeld(k, from, px, known !== "far", prints ?? undefined);
+    const fulls = held.fulls.slice(0, 7);
     const looks = W.nextLooks(W.lineOf(k), from, rounds % 2 === 0);
-    if (!acts.length && !fulls.length && !looks.length) return { k, rounds };
-    assert.ok(looks.length <= 12 && looks.every((b) => b >= from && b <= k.fulls.at(-1).b));
+    for (const [b, ns] of held.prints) for (const n of ns) had.set(n, new Map(had.get(n)).set(b, c.print(b, n)));
+    if (!acts.length && !fulls.length && !looks.length && !held.prints.size) return { k, rounds };
+    assert.ok(looks.length <= 110 && looks.every((b) => b >= from && b <= k.fulls.at(-1).b));
     k = W.withRead(k, looks.map(c.look), fulls.map(c.full), acts.map(c.act));
     each(k);
   }
@@ -71,7 +79,7 @@ test("every trade is found to its block, with the price that was really paid, in
   // a wallet nothing happened to takes only the first look at the way there
   const quiet = chain([], { x: 9, f: 5, h: { 64: 100 } });
   find(quiet, 949_600);
-  assert.deepEqual(quiet.count(), { looks: 8, fulls: 8, events: 0 });
+  assert.deepEqual(quiet.count(), { looks: 14, fulls: 2, events: 0 });
 });
 
 test("the newest trade shows first, and each one as soon as it is found", () => {
@@ -91,7 +99,7 @@ test("the names of the blocks asked for next came along with the answer before",
   const c = chain(Array.from({ length: 9 }, (_, i) => ({ b: 951_111 + i * 5_003, tao: -1, h: { 64: 10 } })), { x: 1, f: 50, h: {} });
   let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);
   const names = new Set([HEAD, ...W.gridOf(W.lineOf(k), 949_600)]);
-  for (let i = 0, next; (next = W.nextLooks(W.lineOf(k), 949_600, i % 2 === 0)).length; i++) {
+  for (let i = 0, next; (next = W.nextLooks(W.lineOf(k), 949_600, i % 2 === 0, undefined, undefined, (b) => names.has(b))).length; i++) {
     for (const b of next) assert.ok(names.has(b), `${b}`);
     for (const b of W.aheadOf(W.lineOf(k), next)) names.add(b);
     k = W.withRead(k, next.map(c.look));
@@ -165,6 +173,35 @@ test("tokens sent in and sold soon after: they were there before the sale, at wh
     near(l.closed[0].tao, 56 - 10 - 384 * 0.12, 0.3);
     near(l.lots.get(51).tao, 30, 0.1);
   }
+});
+
+test("tokens somebody sent are found to their block by the chain's own count of them, with few readings of all that is held", () => {
+  // a coin it holds that earns, one that is sent more of between two purchases, and a new one that came by itself
+  const c = () => chain([{ b: 700_000, tao: -20, h: { 64: 1000 } }, { b: 803_217, x: 0, h: { 51: 300 } }, { b: 850_000, tao: -5, h: { 51: 50 } }, { b: 911_111, x: 0, h: { 7: 90 } }], { x: 3, f: 50, h: {} }, 2e-7);
+  const [plain, counted] = [c(), c()];
+  const came = (k) => W.storyOf([k], px).flows.filter((f) => f.n).map((f) => [f.b, f.n, Math.round(f.tokens)]);
+  const got = find(counted, 600_000, undefined, undefined, "counts");
+  assert.deepEqual(came(got.k), [[911_111, 7, 90], [803_217, 51, 300]]);
+  const before = came(find(plain, 600_000).k);
+  assert.deepEqual(before.map((f) => f.slice(1)), [[7, 90], [51, 300]], "without them the same, to the day");
+  assert.ok(Math.abs(before[0][0] - 911_111) < 7_200 && Math.abs(before[1][0] - 803_217) < 7_200);
+  assert.ok(counted.count().fulls <= 8 && counted.count().fulls < plain.count().fulls / 2, `${counted.count().fulls} of ${plain.count().fulls}`);
+  assert.ok(counted.prints() < 400, `${counted.prints()}`);
+  // where the count did not change there is nothing to look for: it was rewards
+  const rich = chain([{ b: 650_000, tao: -20, h: { 64: 1000 } }], { x: 3, f: 50, h: {} }, 4e-6);
+  assert.deepEqual(came(find(rich, 600_000, undefined, undefined, "counts").k).filter((f) => f[1] !== 64), []);
+  assert.ok(rich.count().fulls <= 3 && rich.prints() < 20, `${rich.count().fulls} ${rich.prints()}`);
+});
+
+test("a wallet's shares: where the chain counts them, and how many they are", () => {
+  const raw = new Uint8Array(32).fill(7);
+  const [now, old] = shareKeys(raw, "05".repeat(32), 258);
+  assert.ok(now.startsWith("0x658faa385070e074c85bf6b568cf0555421d8174603a6a6036511a7619b402f0") && old.startsWith("0x658faa385070e074c85bf6b568cf05557261f9a8fde18018cccf70368697902f"));
+  assert.ok(now.endsWith(`${"07".repeat(32)}0201`) && now.includes("05".repeat(32)) && now.length === 2 + 64 + 2 * (32 + 64) + 4);
+  // the older one has 64 bits behind the point; the newer a whole number and by how many tens it is to be multiplied
+  near(sharesOf([null, "0x5051cca73447f2f38330fcdaf7120000"]), 20855740223619, 1e5);
+  near(sharesOf(["0xdf24017b5ede064f0b00000000000000f9ffffffffffffff", null]), 20860866780000, 1e5);
+  assert.equal(sharesOf([null, null]), 0);
 });
 
 test("a payout every day is not hunted day by day", () => {
@@ -267,7 +304,7 @@ test("staking rewards are no trade, and one that trades all day is not read to i
   assert.equal(all.deeds.length, W.MOST_DEEDS);
   assert.equal(all.deeds[0].b, 999_940, "the newest are there");
   assert.ok(all.sinceBlock > 970_000, "and it says since when");
-  assert.ok(busy.count().looks < 3_000, `${busy.count().looks}`);
+  assert.ok(busy.count().looks < 4_500, `${busy.count().looks}`);
   assert.equal(W.wholeStory(got, px), true, "going further back finds nothing more");
 });
 
