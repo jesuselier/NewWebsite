@@ -272,6 +272,8 @@
 /* the Portfolio's trades in a tile: its phone rows, whatever the screen */
 .pf-tile .td-key { display: none; }
 .tm-body .pf-first { margin: 0; padding: 0; background: none; } .tm-body .pf-first h2 { margin: 0 0 8px; font: 600 15px/1.3 var(--swarm-font-body); letter-spacing: 0; } .tm-body .pf-first .pf-go { height: 44px; padding: 0 8px; font-size: 15px; } .tm-body .pf-first .pf-hand { margin-top: 8px; }
+/* one look for every number in a tile */
+.tm-body :is(.wh-trades, .wh-list, .tt, .pf-rows) strong { font: 600 15px/1.3 var(--swarm-font-body); letter-spacing: 0; }
 .pf-tile .pf-deals .pf-cols, .pf-tile .pf-deals :is(.pf-px, .pf-when) { display: none; } .pf-tile .pf-deals ul { margin-top: 8px; }
 .pf-tile .pf-deals li > :is(button, div) { grid-template-columns: 28px minmax(0, 1fr) auto; min-height: 48px; font-size: 15px; } .pf-tile .pf-deals .sn-logo { width: 28px; height: 28px; }
 .pf-tile .pf-deals .pf-name u { display: inline; } .pf-tile .pf-deals :is(.pf-name i, .pf-gain) { font-size: 13px; } .pf-tile .pf-deals strong { grid-area: 1 / 3; align-self: end; font-size: 15px; }
@@ -373,7 +375,8 @@
 .bd-way { display: flex; flex: 1 1 auto; gap: 4px; min-width: 0; margin-left: -8px; }
 .bd-way button { display: grid; place-items: center; min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; }
 .bd-way button:last-child { margin-left: auto; } .bd-way button[aria-pressed="true"] { color: var(--swarm-text); } .bd-way button[aria-pressed="true"] .tm-i path { fill: currentColor; }
-.bd { margin: 0; padding: 0; list-style: none; }
+/* its rows reach a little further out than its name, so the logos and the numbers stand in line with it */
+.bd { margin: 0 -8px; padding: 0; list-style: none; }
 .bd-row { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; gap: 0 8px; width: 100%; min-height: 56px; padding: 4px 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; cursor: pointer; }
 .bd-row[aria-current] { background: var(--card-2); } @media (hover: hover) { .bd-row:hover { background: var(--card-2); } }
 .bd-row > span { min-width: 0; } .bd-row > span:last-child { text-align: right; }
@@ -387,6 +390,8 @@
 .tm-strip > div { min-width: 0; padding: 4px 8px 4px 0; }
 .tm-strip dt { overflow: hidden; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; }
 .tm-strip dd { overflow: hidden; margin: 0; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; text-overflow: ellipsis; white-space: nowrap; }
+.tm-body .cc-read:not([data-on]) .cc-when dt { font-weight: 400; color: var(--swarm-text-muted); }
+.tm-strip .so-chip { height: 20px; min-width: 0; padding: 0; background: none; font: inherit; color: var(--v); vertical-align: top; }
 .tm-head .lk { flex: none; } .tm-head .lk svg { width: 20px; height: 20px; }
 
 /* ---------- buying and selling: what goes in, what comes out, and the button that is not there yet ---------- */
@@ -403,7 +408,7 @@
 .tsw li button { width: 100%; min-height: 44px; padding: 4px; border: 0; border-radius: 8px; background: var(--card-2); font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); cursor: pointer; } .tsw li button[aria-pressed="true"] { background: var(--ctl); color: var(--swarm-text); }
 @media (hover: hover) { .tsw li button:hover, .tsw-way button:hover { color: var(--swarm-text); } }
 .tsw-facts { margin: 0; font: 400 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; } .tsw-facts div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; } .tsw-facts dt { overflow: hidden; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; } .tsw-facts dd { flex: none; margin: 0; color: var(--swarm-text); }
-.tsw .tsw-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 20%, transparent); font: 600 15px/1.3 var(--swarm-font-body); cursor: default; } .tsw .tsw-go.up { color: var(--up); } .tsw .tsw-go.dn { color: var(--dn); } .tsw-go b { overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; } .tsw-go span { flex: none; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
+.tsw .tsw-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 20%, transparent); font: 600 15px/1.3 var(--swarm-font-body); cursor: default; } .tsw .tsw-go.up { color: var(--up); } .tsw .tsw-go.dn { color: var(--dn); } .tsw-go i { font-style: normal; } .tsw-go b { overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; } .tsw-go span { flex: none; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 
 /* ---------- which subnets TAO leaves and which it goes to ---------- */
 .fl-top { margin: 0 4px 4px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .fl { margin: 0; padding: 0; list-style: none; }
@@ -416,7 +421,7 @@
 
 /* ---------- what is posted on Discord ---------- */
 .ts-mark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--on); color: var(--ink); }
-.ts-him { display: block; flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
+.ts-him { display: block; flex: none; width: 32px; height: 32px; border-radius: 50%; box-shadow: 0 0 0 1px var(--fill); object-fit: cover; }
 .ts li[data-hot] { margin: 0 -12px; padding: 4px 12px 12px; border-top-color: transparent; border-radius: 12px; background: color-mix(in srgb, var(--up) 20%, transparent); }
 .ts li[data-hot] .tn-by i { color: var(--up); } .ts li[data-hot] + li { border-top-color: transparent; }
 .ts-dot { display: inline-block; width: 8px; height: 8px; margin-left: 4px; border-radius: 50%; background: var(--up); vertical-align: middle; }
@@ -481,7 +486,7 @@
   .tm-head { min-height: 44px; padding: 0 4px 0 12px; }
   .wh .tm-head h2:not(:where(dialog h2)) { font-size: 15px; }
   .tm-name { min-height: 36px; } .tm-name:focus-visible { outline-offset: -2px; }
-  .bd-way { gap: 0; } .bd-way button { height: 32px; padding: 0 8px; font-size: 13px; } .bd-row { min-height: 44px; padding: 4px; }
+  .bd-way { gap: 0; } .bd-way button { height: 32px; padding: 0 8px; font-size: 13px; } .bd { margin: 0 -4px; } .bd-row { min-height: 44px; padding: 4px; }
   .tm-strip { margin-bottom: 8px; } .tm-strip > div { padding: 2px 8px 2px 0; }
   .tm-name .sn-logo, .tm-name .wh-tao { width: 24px !important; height: 24px !important; }
   .tm-big { flex: none; width: 32px; height: 32px; border-radius: 8px; }
@@ -575,7 +580,15 @@
   @container tile (max-width: 239px) { .tm-body .tt-v i { display: none; } }
   .tsw-way button { min-height: 36px; } .tsw li button { min-height: 28px; }
   @container tile (max-height: 299px) { .tsw-facts { display: none; } }
-  @container tile (max-height: 199px) { .tsw ul { display: none; } }
+  /* a low tile: the address and its button side by side, so nothing of it is under the edge */
+  @container tile (max-height: 299px) {
+    .tm-body .pf-first h2 { display: none; } .tm-body .pf-first .tm-ask { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; align-items: end; max-width: none; }
+    .tm-body .pf-first .tm-ask input { height: 44px; margin-top: 4px; } .tm-body .pf-first .pf-go { margin: 0; padding: 0 16px; } .tm-body .pf-first .tm-ask p { grid-column: 1 / -1; margin-top: 8px; font: 400 13px/1.3 var(--swarm-font-body); text-align: left; }
+  }
+  @container tile (max-width: 219px) { .tsw-go i { display: none; } }
+  @container tile (max-height: 219px) {
+    .tsw ul, .tsw-box i { display: none; } .tm-body .pf-first label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tm-body .pf-first .tm-ask input { margin-top: 0; }
+  }
 }
 
 /* ---------- a phone or a tablet: one tile at a time, its tab over it, as tall as what it holds ---------- */
@@ -587,7 +600,12 @@
   .tm-body { overflow: visible; }
   .tm-body > .cc { margin-top: 0; }
   /* its candles' length goes with the range over them */
-  .tm-body .cc-read:not([data-on]) { grid-template-columns: repeat(2, auto); } .tm-body .cc-read:not([data-on]) .cc-tr { display: none; }
+  .tm-body .cc-read:not([data-on]) .cc-tr { display: none; }
+  /* two lines, always: how it went, its highest and its lowest; under a finger the candle's day, and what it opened and closed at */
+  .tm-body .cc-read { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; min-height: 44px; margin-top: 12px; } .tm-body .cc-read > div { gap: 0; padding-right: 4px; }
+  .tm-body .cc-read :is(dt, dd) { font-size: 13px; line-height: 20px; } .tm-body .cc-read:not([data-on]) dd { font-size: 15px; }
+  .tm-body .cc-read:not([data-on]) .cc-when { grid-column: span 2; flex-direction: column; justify-content: flex-start; }
+  .tm-body .cc-read[data-on] > div { flex-direction: row; gap: 4px; } .tm-body .cc-read[data-on] .cc-when { grid-column: 1 / 4; justify-content: flex-start; gap: 8px; width: auto; } .tm-body .cc-read[data-on] .cc-vo { grid-area: 1 / 4; } .tm-body .cc-read[data-on] .cc-vo dt { display: none; }
   .tm-frame > .tm-tile { height: 560px; }
   .tm-in { padding-bottom: 24px; } .tm-tools .tm-i { display: none; }
   .tm-trend { height: auto; } .tm-plot { height: 224px; }
@@ -597,11 +615,12 @@
 @media (max-width: 767px) {
   /* the price stands under the name, so the links have their room beside both */
   .tm-head:has(.lk) { min-height: 64px; padding-right: 0; } .wh .tm-head:has(.lk) h2 { flex-direction: column; align-items: flex-start; gap: 0; } .tm-head:has(.lk) .tm-name { max-width: 100%; min-height: 44px; } .tm-head:has(.lk) .tm-name .sn-logo { width: 24px !important; height: 24px !important; } .tm-head:has(.lk) .tm-px { margin: -12px 0 0; padding-left: 32px; pointer-events: none; }
-  .tm-strip { grid-template-columns: none; grid-template-rows: repeat(2, auto); grid-auto-columns: 88px; grid-auto-flow: column; margin: 0 -16px 12px; padding: 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; } .tm-strip::-webkit-scrollbar { display: none; }
+  /* all twelve at a glance, none of them behind the edge (Dec 31, 2026) */
+  .tm-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 8px; } .tm-strip > div { padding: 4px 4px 4px 0; }
   .tm-empty { padding: 16px; border-radius: 16px; }
   .tm-kinds { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   /* as tall as the phone leaves it over the tabs at the bottom */
-  .tmv { --plot: clamp(288px, calc(100svh - var(--tabbar, 57px) - 515px), 480px); }
+  .tmv { --plot: clamp(288px, calc(100svh - var(--tabbar, 57px) - 499px), 480px); }
   .tm-soon { min-height: calc(156px + var(--plot)); }
   .tm-body .cc-box { grid-template: "plot y" var(--plot) "x ." 32px / minmax(0, 1fr) 62px; }
 }
@@ -612,4 +631,4 @@
 }
 /* a small phone: the price's change stays whole beside the links, and the bar keeps its menu */
 @media (max-width: 399px) { .tm-head .lk { grid-template-columns: repeat(4, 36px); } .tm-head:has(.lk) .tm-px { gap: 4px; } .tm-head:has(.lk) .tm-px > * { font-size: 13px; } }
-@media (max-width: 339px) { .tmv .ga-logo { display: none; } }
+@media (max-width: 339px) { .tmv .ga-logo { display: none; } .tm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tm-head .lk { grid-template-columns: repeat(2, 36px); } .tm-head .lk > :nth-child(n + 3) { display: none; } }

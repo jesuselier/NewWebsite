@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { accountKey, bytesOf, freeTao, stakesOf, walletAsks } from "../lib/hub/myWallet.ts";
-import { activity, orders, since } from "../lib/hub/activity.ts";
+import { activity, inRuns, orders, since } from "../lib/hub/activity.ts";
 import { hubLinks, terminalBeside } from "../lib/hub/links.ts";
 import * as T from "../lib/hub/terminal.ts";
 
@@ -171,7 +171,7 @@ test("the start (Jesus, Dec 30, 2026, with FOMO's screen): the subnets, the char
 test("buying and selling: what a trade would get, from the subnet's own pool, and a button that says it is not there yet", () => {
   const swap = read("app/(swarm)/swarm/terminal/_components/Swap.tsx");
   // Jesus, Dec 30, 2026: "buy/sell you can have a coming soon teaser"; "how much in alpha ur receiving, etc."
-  assert.match(swap, /<p className=\{`tsw-go [^>]*><b>\{sell \? "Sell" : "Buy"\} \{row\.name\}<\/b><span>Coming soon<\/span><\/p>/);
+  assert.match(swap, /<p className=\{`tsw-go [^>]*><b>\{sell \? "Sell" : "Buy"\}<i> \{row\.name\}<\/i><\/b><span>Coming soon<\/span><\/p>/);
   assert.ok(!/<(?:form|a)\b|fetch\(|localStorage/.test(swap), "it works out, and trades nothing");
   assert.match(swap, /quote\(pool, sell, pay\)/);
 });
@@ -186,6 +186,20 @@ test("the activity feed: one list, the newest on top; an order split into many i
   assert.deepEqual([all[5].buy, all[5].tao, all[5].at], [false, 600, 600_000 - DAY]);
   assert.equal(all[2].w, "bb");
   assert.deepEqual([3_000, 40_000, 65_000, 3 * 3_600_000, 47 * 3_600_000, 3 * DAY].map(since), ["Now", "36s", "1m", "3h", "47h", "3d"]);
+});
+
+test("the news: a wallet that trades one subnet back and forth is one line", () => {
+  const MIN = 60_000;
+  const o = (key, min, w, n, buy, tao) => ({ is: "trade", key, at: 600 * MIN - min * MIN, n, buy, tao, w });
+  // the newest first: "aa" sells and buys 47 within the hour of each other, "bb" buys twice, "aa" also buys 64
+  const all = [o("f", 1, "aa", 47, false, 5), o("e", 20, "bb", 47, true, 3), o("d", 55, "aa", 47, true, 4), o("c", 60, "aa", 64, true, 2), o("b", 70, "bb", 47, true, 1), o("a", 110, "aa", 47, false, 6), o("z", 300, "aa", 47, true, 8)];
+  assert.deepEqual(inRuns(all).map((x) => [x.key, x.w, x.n, x.tao, x.times ?? 1, x.both ?? false]), [["a", "aa", 47, 15, 3, true], ["b", "bb", 47, 4, 2, false], ["c", "aa", 64, 2, 1, false], ["z", "aa", 47, 8, 1, false]]);
+  // it stands where its newest order was, and the orders themselves are left as they were
+  assert.equal(inRuns(all)[0].at, all[0].at);
+  assert.deepEqual([all[0].tao, all[0].times], [5, undefined]);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/News.tsx"), /inRuns\(orders\(all\)\.filter\(/);
+  // both ways is neither green nor red
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Feed.tsx"), /a\.both \? undefined : a\.buy \? "up" : "dn"/);
 });
 
 test("what the browser kept: broken text starts afresh, a broken layout is the start", () => {

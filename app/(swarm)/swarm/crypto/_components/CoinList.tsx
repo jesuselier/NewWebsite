@@ -1,9 +1,10 @@
 "use client";
 
-import { memo, useMemo, useState } from "react";
+import { memo, useMemo } from "react";
 import { HOLD_WORDS, sortCoins, type CoinRow, type CoinSort, type CoinsView } from "@/lib/hub/coins";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { compactUsd, usdPrice } from "@/lib/hub/format";
+import { isYesNo, useBack } from "../../_member/back";
 import Pick from "../../subnets/_components/Pick";
 import { ScoreChip } from "../../subnets/_components/Score";
 import Shape from "../../subnets/_components/Shape";
@@ -15,18 +16,19 @@ const SORTS: readonly { key: CoinSort; label: string; short?: string }[] = [
   { key: "score", label: "Trade or Hold", short: "Hold" },
 ];
 const FIRST = 20;
+const isSort = (x: unknown): x is CoinSort => SORTS.some((s) => s.key === x);
 
 /** Every main coin, a line each: its price and changes, a month of candles, its momentum and its score. A tap opens it. */
 export default function CoinList({ view, onOpen }: { view: CoinsView; onOpen: (s: string) => void }) {
-  const [by, setBy] = useState<CoinSort>("size");
-  const [all, setAll] = useState(false);
+  const [by, setBy] = useBack<CoinSort>("crypto-sort", "size", isSort);
+  const [all, setAll] = useBack("crypto-all", false, isYesNo);
   const price = useCoinPrice(view.at);
   const rows = useMemo(() => sortCoins(view.rows, by), [view.rows, by]);
   return (
     <section className="wh-card cy-coins" aria-labelledby="cy-coins">
       <div className="cy-head">
         <h2 id="cy-coins">Coins</h2>
-        <Pick label="Which first" value={by} options={SORTS} onPick={setBy} />
+        <Pick label="Which first" value={by} options={SORTS} onPick={(next) => setBy(() => next)} />
       </div>
       <div className="cy-cols" aria-hidden="true">
         <span>Coin</span><span>Price</span><span>24 hours</span><span>7 days</span><span>30 days</span><span>Past month</span><span>Momentum</span><span>Market cap</span><span>Trade or Hold</span>
@@ -34,7 +36,7 @@ export default function CoinList({ view, onOpen }: { view: CoinsView; onOpen: (s
       <ul>
         {(all ? rows : rows.slice(0, FIRST)).map((r) => <li key={r.s}><Row r={r} px={price(r)} onOpen={onOpen} /></li>)}
       </ul>
-      {all || rows.length <= FIRST ? null : <button type="button" className="btn-out cy-all" onClick={() => setAll(true)}>Show all {rows.length}</button>}
+      {all || rows.length <= FIRST ? null : <button type="button" className="btn-out cy-all" onClick={() => setAll(() => true)}>Show all {rows.length}</button>}
     </section>
   );
 }

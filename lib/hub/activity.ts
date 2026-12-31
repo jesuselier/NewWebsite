@@ -6,7 +6,7 @@ import type { NewNet } from "./trendPage.ts";
 import type { Move } from "./whales.ts";
 
 export type Act =
-  | { is: "trade"; key: string; at: number; n: number; buy: boolean; tao: number; /** The wallet's 32 bytes, hex. */ w: string }
+  | { is: "trade"; key: string; at: number; n: number; buy: boolean; tao: number; /** The wallet's 32 bytes, hex. */ w: string; /** How many orders are in it, when more than one, and whether they went both ways (inRuns). */ times?: number; both?: true }
   | { is: "move"; key: string; at: number; n: number; ch: number }
   /** What a wallet added or sold over the past day, however many trades it took: `w` is its address, `at` when that day began. */
   | { is: "whale"; key: string; at: number; n: number; buy: boolean; tao: number; w: string }
@@ -35,6 +35,32 @@ export function orders(trades: readonly Trade[]): Extract<Act, { is: "trade" }>[
     } else {
       const o: Order = { is: "trade", key: t.id, at: t.ts, n: t.n, buy: t.buy, tao: t.tao, w: t.w };
       open.set(k, { o, first: t.ts });
+      out.push(o);
+    }
+  }
+  return out;
+}
+
+/** One wallet's orders of one subnet are one run while no more than this lies between them. */
+const RUN_MS = 3_600_000;
+/** For the news: a wallet that buys and sells the same subnet back and forth is one line, not ten of them (Dec 31, 2026). `all`: the newest first. */
+export function inRuns(all: readonly Extract<Act, { is: "trade" }>[]): Extract<Act, { is: "trade" }>[] {
+  const out: Extract<Act, { is: "trade" }>[] = [];
+  const open = new Map<string, { o: Extract<Act, { is: "trade" }>; first: number }>();
+  for (const x of all) {
+    const k = `${x.w}:${x.n}`;
+    const was = open.get(k);
+    if (was && was.first - x.at <= RUN_MS) {
+      const { o } = was;
+      o.tao += x.tao;
+      o.times = (o.times ?? 1) + 1;
+      if (x.buy !== o.buy) o.both = true;
+      // named by its oldest order, as an order is by its oldest trade
+      o.key = x.key;
+      was.first = x.at;
+    } else {
+      const o = { ...x };
+      open.set(k, { o, first: x.at });
       out.push(o);
     }
   }

@@ -41,7 +41,8 @@
 
 :root { color-scheme: dark; }
 html, body { background: #0B0B0D; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+/* on both, or the body's is the window's: then what slides out at the right (useSwipe.ts) still makes a phone zoom out */
+html { overflow-x: clip; -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
 *, *::before, *::after { box-sizing: border-box; }
 body {
   margin: 0; min-width: 320px; overflow-x: clip;

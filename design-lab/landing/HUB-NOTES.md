@@ -9518,3 +9518,24 @@ mobile". Every page was measured at phone sizes: what a finger can hit, what ans
 - Larger to hit: the logo's mark, the subnet's name on the Terminal, the words that explain themselves on Crypto.
 - The Terminal's chart takes the height a phone leaves over its tabs. The sort menu on Subnets no longer makes an iPhone
   zoom in (its letters were under 16 px). A trending row opens its chart without a new page.
+
+## Dec 31, 2026: swipe between tabs, tabs that remember, a tidier Terminal
+
+Jesus: "Just optimizations overall and design tweaks to make it look better".
+
+- **A finger that goes sideways goes to the next tab** (`_member/useSwipe.ts`): the Terminal's tiles, and the switches on
+  Subnets, Trending and Whale Watch. What is on the screen follows the finger. It leaves alone whatever moves sideways itself:
+  that says so in its own `touch-action` (every chart), or is wider than its box. Within 24 px of the screen's sides a swipe
+  is the phone's own.
+- `overflow-x: clip` is on `html` as well as `body` now. On `body` alone it counts as the window's, and what slides out at
+  the right made a phone zoom out and lose its place.
+- **A tab opens where it was left**, for ten minutes (`_member/place.ts`), and so does each tile of the Terminal. A subnet
+  tapped on another page still opens the chart at the top. The lists keep what was chosen in them (`useBack`), or the place
+  would mean nothing.
+- **Subnets on a phone:** the filters stay under the bar while the list goes by.
+- **The Terminal:** all twelve numbers over the phone's chart are on the screen (six were behind the edge). The chart's range,
+  highest and lowest are one row. Each trade has its size behind it, by the root of its amount, so small ones are seen too.
+  A list's logos stand in line with its title. One look for every number in a tile.
+- **News:** a wallet that buys and sells one subnet back and forth is one line, "Traded 4 times by", with the total
+  (`inRuns` in `lib/hub/activity.ts`). It filled the list before.
+- Small windows (1280x720): nothing in the Portfolio, Buy/Sell and Trades tiles is cut off or laid over something else.

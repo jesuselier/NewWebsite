@@ -3,8 +3,10 @@
 import { useRef, useState } from "react";
 import type { NetRow } from "@/lib/hub/terminal";
 import { SPANS, flowOf, totalOf, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import { useBack } from "../../_member/back";
 import Peek from "../../_member/Peek";
 import Title from "../../_member/Title";
+import { useSwipe } from "../../_member/useSwipe";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useNarrow } from "../../terminal/_components/store";
@@ -24,6 +26,9 @@ const SHOWS = [
   { key: "mine", label: "Starred" },
 ] as const;
 type Show = (typeof SHOWS)[number]["key"];
+const ORDER = SHOWS.map((s) => s.key);
+const isShow = (x: unknown): x is Show => ORDER.includes(x as Show);
+const isSpan = (x: unknown): x is SpanKey => SPANS.some((s) => s.key === x);
 const UNITS = [
   { key: "usd", label: "USD" },
   { key: "tao", label: "TAO" },
@@ -56,9 +61,9 @@ function Totals({ view, span }: { view: WhaleView; span: SpanKey }) {
  * The live trades are beside Trending (Dec 28, 2026: "Live trades should be by the trending tab").
  */
 export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows: readonly NetRow[]; base: string }) {
-  const [show, setShow] = useState<Show>("worth");
+  const [show, setShow] = useBack<Show>("whales-show", "worth", isShow);
   const [find, setFind] = useState("");
-  const [span, setSpan] = useState<SpanKey>("1d");
+  const [span, setSpan] = useBack<SpanKey>("whales-span", "1d", isSpan);
   const [look, setLook] = useState<Look | null>(null);
   const narrow = useNarrow();
   const [picked, setPicked] = useState(() => biggest(view));
@@ -75,22 +80,25 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
   const onWallet = (w: string) => onLook({ w });
   const onNet = (n: number) => onLook({ n });
   const q = find.trim();
+  const turn = (next: Show) => { setFind(""); setShow(() => next); };
+  const zone = useSwipe<HTMLDivElement>(ORDER, show, (next) => { turn(next as Show); scrollTo({ top: 0, behavior: "instant" }); }, narrow);
   return (
     <>
       <Title name="Whale Watch">
         <Totals view={view} span={span} />
         <div className="wh-picks">
-          <Pick label="How far back" value={span} options={SHORT} onPick={setSpan} />
+          <Pick label="How far back" value={span} options={SHORT} onPick={(next) => setSpan(() => next)} />
           {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
         </div>
       </Title>
       <div className="wh-two">
         <section className="wh-card wh-left" aria-label="Wallets">
-          <Pick wide label="Which wallets" value={show} options={SHOWS} onPick={(next) => { setFind(""); setShow(next); }} />
+          <Pick wide label="Which wallets" value={show} options={SHOWS} onPick={turn} />
           <label className="sg-find">
             <span className="sr-only">Find a wallet by name or address</span>
             <input type="search" value={find} onChange={(e) => setFind(e.target.value)} placeholder="Name or address" autoComplete="off" spellCheck={false} />
           </label>
+          <div ref={zone}>
           {!q && show === "moves" ? (
             <>
               <h2>Moves over $100,000</h2>
@@ -104,6 +112,7 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
           ) : (
             <WhaleList view={view} span={span} by={show === "added" || show === "sold" ? show : "worth"} find={q} on={on} onWhale={onWallet} />
           )}
+          </div>
         </section>
         {on ? <section ref={pane} className="wh-card wh-pane" aria-label="The wallet"><WhalePort key={on} w={on} page={view} rows={rows} onNet={(n) => onLook({ w: on, n })} /></section> : null}
       </div>

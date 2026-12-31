@@ -13,7 +13,9 @@ import { ageOf } from "@/lib/hub/trendPage";
 import { pointWords, postTone, postWords } from "@/lib/hub/xPosts";
 import { useBack } from "../../_member/back";
 import Title from "../../_member/Title";
+import { useSwipe } from "../../_member/useSwipe";
 import { useLiveChain } from "../../hub/_components/liveData";
+import { useNarrow } from "../../terminal/_components/store";
 import { Change, NetStar, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
@@ -29,6 +31,7 @@ import Term from "./Term";
 import { setUnit } from "./unit";
 import { useSay } from "./say";
 
+const ORDER = VIEWS.map((v) => v.key);
 const START = { prices: startAt("prices"), score: startAt("score") } as const;
 const NONE: readonly number[] = [];
 const UNITS = [{ key: "usd", label: "USD" }, { key: "tao", label: "TAO" }] as const;
@@ -225,6 +228,11 @@ export default function NetTable({ page, base, first }: { page: NetTableView; ba
   const list = by ? inOrder(some, by, sortsOf(cols), live, page) : some;
   const tops = alone ? leaders(list, say) : null;
   const [rows, end] = useMoreRows(list.length);
+  const show = (next: ViewKey) => put((was) => ({ ...was, view: next, sort: was.filter === "all" ? { key: OPENS[next], flip: false } : null }));
+  const narrow = useNarrow();
+  // on a phone the filters stay on the screen: another list starts at its top
+  const toTop = () => { if (narrow) scrollTo({ top: 0, behavior: "instant" }); };
+  const zone = useSwipe<HTMLUListElement>(ORDER, view, (next) => { show(next as ViewKey); toTop(); }, narrow && !picking && !alone);
   const day = nets.map((x) => changeOf(x.r, "d1", live(x.r), page));
   const [up, down] = [day.filter((d) => d !== null && d > 0).length, day.filter((d) => d !== null && d < 0).length];
   const spec = FILTERS.find((f) => f.key === on)!;
@@ -247,14 +255,14 @@ export default function NetTable({ page, base, first }: { page: NetTableView; ba
     <section className="nb" data-view={view} data-picking={picking || undefined} data-alone={tops ? "" : undefined} style={{ "--n": cols.length - 1 } as CSSProperties} aria-label="All subnets">
       <LinkSprite />
       <Title name="Subnets">
-        <Pick wide label="What to show" value={view} options={VIEWS} onPick={(next) => put((was) => ({ ...was, view: next, sort: was.filter === "all" ? { key: OPENS[next], flip: false } : null }))} />
+        <Pick wide label="What to show" value={view} options={VIEWS} onPick={show} />
         <span className="nb-ud" title="Past day"><b className="up">{up} up</b><span className="dy-s" aria-hidden="true"><i style={{ width: `${((up / Math.max(1, up + down)) * 100).toFixed(1)}%` }} /></span><b className="dn">{down} down</b></span>
         {page.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
       </Title>
       <div className="nb-tools">
         <div className="gl-chips" role="group" aria-label="Show">
           {FILTERS.filter((f) => lists.has(f.key)).map((f) => (
-            <button key={f.key} type="button" aria-pressed={f.key === on} onClick={() => { setOnly(false); put((was) => ({ ...was, filter: f.key, sort: f.key === "all" ? { key: OPENS[was.view], flip: false } : null })); }}>{f.label} <i>{lists.get(f.key)!.length}</i></button>
+            <button key={f.key} type="button" aria-pressed={f.key === on} onClick={() => { setOnly(false); put((was) => ({ ...was, filter: f.key, sort: f.key === "all" ? { key: OPENS[was.view], flip: false } : null })); toTop(); }}>{f.label} <i>{lists.get(f.key)!.length}</i></button>
           ))}
         </div>
         <div className="nb-sort">
@@ -276,7 +284,7 @@ export default function NetTable({ page, base, first }: { page: NetTableView; ba
         })}
         <span className="sr-only">Compare</span>
       </div>
-      <ul className="nb-list">
+      <ul ref={zone} className="nb-list">
         {list.slice(0, rows).map((x) => (
           <Row key={x.r.n} x={x} cols={cols} view={view} by={by?.key ?? ""} href={`${base}/${x.r.slug}`} filter={on} tops={tops} on={picks.includes(x.r.n)} picking={picking} open={view === "score" && open === x.r.n} onOpen={toggle} onLook={onLook} onPick={pick} data={page} px={x.r.px === null ? null : price(x.r.n)} usd={usd} unit={unit} at={at} />
         ))}

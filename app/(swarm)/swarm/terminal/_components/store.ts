@@ -2,12 +2,15 @@
 
 import { useSyncExternalStore } from "react";
 import { FRESH, START, isOne, lookAt, parseSaved, settled, type Layout, type Saved } from "@/lib/hub/terminal";
+import { dropBack } from "../../_member/back";
 import { addWallets } from "../../portfolio/_components/store";
 import { addSubnets } from "../../whales/_components/follow";
 
 // A member's own layout, in their own browser only (Dec 28, 2026; lib/hub/terminal.ts checks what was kept). A second tab of
 // the terminal follows the first.
 const KEY = "swarm-terminal";
+/** The tile a phone has open (back.ts): the Terminal opens on it again. */
+export const OPEN_TILE = "terminal-tile";
 let saved: Saved | null = null;
 const listeners = new Set<() => void>();
 const tell = () => {
@@ -55,6 +58,8 @@ export function openOn(n: number): boolean {
   const l = read().layout ?? START;
   if (!follows(l)) return false;
   keepLayout(settled(l, lookAt(l, n)));
+  // on a phone that is the chart, whichever tile was open last
+  dropBack(OPEN_TILE);
   return true;
 }
 /** Subnets and wallets once typed into a tile of the first Terminal become stars, and part of the member's portfolio: there is one of each, the same everywhere. */

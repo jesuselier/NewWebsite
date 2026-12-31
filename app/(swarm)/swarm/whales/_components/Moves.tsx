@@ -2,6 +2,7 @@
 
 import { memo, useState } from "react";
 import { ACT_WORDS, MOVE_USD, calledAs, moveRows, soldWords, type SpanKey, type WhaleView } from "@/lib/hub/whales";
+import { isYesNo, useBack } from "../../_member/back";
 import { useLabels } from "../../_member/labels";
 import Logo from "../../subnets/_components/Logo";
 import Pick from "../../subnets/_components/Pick";
@@ -25,7 +26,7 @@ type Show = (typeof SHOW)[number]["key"];
 function Moves({ view, span, rows = 10, only, whole, on, onWallet, onNet }: { view: WhaleView; span: SpanKey; rows?: number; only?: number | null; whole?: boolean; /** The wallet shown beside the list. */ on?: string | null; onWallet: (w: string) => void; onNet: (n: number) => void }) {
   const { price, usd, amount } = usePrices(view);
   const [show, setShow] = useState<Show>("all");
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useBack(whole ? "moves-all" : "moves-tile-all", false, isYesNo);
   const mine = useFollowed();
   const labels = useLabels();
   const list = view.moves[span];
@@ -60,7 +61,7 @@ function Moves({ view, span, rows = 10, only, whole, on, onWallet, onNet }: { vi
       ) : (
         <p className="wh-none">{show === "mine" && !mine.length ? "Tap the star next to a wallet to track it here." : "No move of $100,000 or more here."}</p>
       )}
-      {hits.length > shown.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(true)}>Show all {hits.length}</button> : null}
+      {hits.length > shown.length ? <button type="button" className="btn-out sg-all" onClick={() => setOpen(() => true)}>Show all {hits.length}</button> : null}
     </div>
   );
 }
