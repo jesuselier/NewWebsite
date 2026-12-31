@@ -1,0 +1,26 @@
+/* The first visit's honeycomb (Hive.tsx, Dec 31, 2026): 127 cells on a wide screen, the middle 61 on a phone. A cell is
+   --w wide, a part of the comb's own width, and stands at --x and --y from the middle. Only transform and opacity move. */
+.hv { --hv-on: 13; position: relative; width: 100%; max-width: 640px; aspect-ratio: 13 / 11.55; margin: 0 auto; container-type: inline-size; }
+.hv > div { --w: calc(100cqw / var(--hv-on)); position: absolute; inset: 0; transition: scale .9s cubic-bezier(.3, 1, .4, 1); }
+.hv svg { position: absolute; top: 50%; left: 50%; width: calc(var(--w) * 13); height: auto; transform: translate(-50%, -50%); fill: var(--card); }
+.hv ul { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
+.hv li { position: absolute; top: 50%; left: 50%; width: var(--w); height: calc(var(--w) * 1.1547); margin: calc(var(--w) * -.57735) 0 0 calc(var(--w) * -.5); transform: translate(calc(var(--x) * var(--w)), calc(var(--y) * var(--w))); transition: transform .9s cubic-bezier(.3, 1.2, .4, 1), opacity .5s ease; }
+.hv li::before, .hv button { position: absolute; inset: 0; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.hv li::before { content: ""; background: var(--on); opacity: 0; transition: opacity .5s ease; }
+.hv button { display: grid; place-items: center; width: 100%; height: 100%; padding: 0; border: 0; background: var(--card); cursor: pointer; scale: .94; transition: scale .2s ease; animation: hv-in 1s cubic-bezier(.2, .8, .3, 1) both; animation-delay: calc(var(--i) * 9ms); }
+.hv s { position: absolute; inset: 0; } .hv s[data-way="up"] { background: var(--up); } .hv s[data-way="dn"] { background: var(--dn); }
+.hv button:active { scale: .86; }
+.hv button:focus-visible { outline: 0; background: var(--on); }
+@media (hover: hover) and (pointer: fine) { .hv li:hover { z-index: 1; } .hv li:hover button { scale: 1.12; } }
+/* a wallet is being read: a ripple from the middle out */
+.hv[data-seek] li { animation: hv-seek 1.2s ease-in-out infinite; animation-delay: calc(var(--i) * 12ms); }
+.hv[data-held="7"] > div { scale: 1.9; } .hv[data-held="19"] > div { scale: 1.4; }
+.hv svg { transition: opacity .5s ease; } .hv[data-held] svg { opacity: 0; } .hv[data-held] li:not([data-mine]) { opacity: .16; }
+/* closer: only the rings that still fit */
+.hv[data-held="7"] li:not([data-ring="2"]), .hv[data-held="19"] li:not([data-ring]) { opacity: 0; } .hv li[data-mine] { z-index: 1; } .hv li[data-mine]::before { opacity: 1; }
+@keyframes hv-in { from { opacity: 0; transform: translate(calc(var(--fx) * var(--w)), calc(var(--fy) * var(--w))) scale(.3); } 40% { opacity: 1; } }
+@keyframes hv-seek { 50% { opacity: .3; } }
+@media (max-width: 767px) { .hv { --hv-on: 9; aspect-ratio: 9 / 8.09; } .hv :is(.hv-rim, li[data-rim]) { display: none; } .hv[data-held="7"] > div { scale: 1.7; } .hv[data-held="19"] > div { scale: 1.25; } }
+@media (prefers-reduced-motion: reduce) { .hv li, .hv button, .hv li::before { transition: none; animation: none; } .hv[data-seek] li { animation: none; opacity: .5; } }
+/* from the honeycomb to the page: what it came to goes on to where the page says it (Welcome.tsx) */
+html[data-arrive] :is(.hi-got, .pfv .pf-worth .pf-total) { width: fit-content; view-transition-name: pf-total; }

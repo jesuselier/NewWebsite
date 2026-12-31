@@ -9664,3 +9664,9 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
 - Rewards on tokens that were all sold are no longer said of the ones bought after (`pointsOf`).
 - Size: some 34 KB for four hours, 0.2 MB a day, 0.27 as the store keeps it, 25 MB for ninety days. Four hours can never pass 150 KB: when more is going on than that, the busiest wallets are left to the chain.
 - `data/deeds/` holds the days that were read beforehand, so that the clock need not (`scripts/build-deeds-seed.mjs read`, then `pack`). They can go once they are ninety days old.
+
+## The first visit is a honeycomb (Dec 31, 2026)
+Jesus: "I really want the design after they enter swarm for the first time to be seamless / I think the design is a bit lame for onboarding once they login it just asks for wallet". The Portfolio without a wallet (portfolio/_components/Welcome.tsx) opens on every subnet as a tile of Swarm's honeycomb (Hive.tsx, hive.css): the biggest in the middle, 127 tiles on a wide screen and 61 on a phone, green or red by the day, a beat when a price moves, a tap for the quick look. Under it the one field, then what is happening now, then the example.
+- A wallet that is pasted ripples through the honeycomb while it is read; then its subnets move to the middle and light up, what they are worth stands under them, and that number moves on into the Portfolio's head (a view transition; browsers without it change at once). Its past is read meanwhile. It takes about 2.7 s, 1.9 of them to look at it; a node that doesn't answer is waited for 6 s at most, and the page then says so itself.
+- The honeycomb is one element from the first look to the last: made anew, its tiles would fly in a second time. Closer up, only the rings that fit are drawn. Only transform, scale and opacity move, and nothing does for who asked for less motion.
+- The address stays in the browser, as before.

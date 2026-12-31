@@ -59,7 +59,7 @@ export default function Portfolio({ base }: { base: string }) {
   if (!ready) return <><Title name="Portfolio" /><Waiting failed={false} tall={[512, 512]} /></>;
   return (
     <>
-      {!any ? <><Title name="Portfolio" /><Welcome data={data} base={base} onHand={() => setOpen("hand")} onLook={(w) => setLook({ w })} /></> : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <><Title name="Portfolio" /><Waiting failed={failed} tall={[512, 512]} /></>}
+      {!any ? <Welcome data={data} base={base} onHand={() => setOpen("hand")} onLook={setLook} /> : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <><Title name="Portfolio" /><Waiting failed={failed} tall={[512, 512]} /></>}
       <Window open={open !== null} label="What you hold" at="mine" onClose={() => setOpen(null)}>
         <Wallets rows={data?.view.rows ?? null} by={open === "hand"} />
       </Window>
