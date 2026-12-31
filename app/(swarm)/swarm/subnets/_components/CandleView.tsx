@@ -259,8 +259,8 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
                   <dt>{words ?? spec.words.replace("the last", "Last").replace("since", "Since")}</dt>
                   <dd className={dir(change ?? 0)}>{signedPct(change)}</dd>
                 </div>
-                <div><dt>Highest</dt><dd>{p(hi)}</dd></div>
-                <div><dt>Lowest</dt><dd>{p(lo)}</dd></div>
+                <div><dt>{frames ? "High" : "Highest"}</dt><dd>{p(hi)}</dd></div>
+                <div><dt>{frames ? "Low" : "Lowest"}</dt><dd>{p(lo)}</dd></div>
                 <div className="cc-tr"><dt>Each candle</dt><dd>{spec.each}</dd></div>
               </>
             )}

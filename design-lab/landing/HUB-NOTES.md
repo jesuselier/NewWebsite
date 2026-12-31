@@ -9645,3 +9645,12 @@ made up for it (random wallets, a miner's, an owner's, one that sends TAO every 
   (`MONTHLY_OPEN` in lib/hub/joinWhop.ts and scripts/build-swarm-site.mjs, turned together; a test holds them to it).
 - The prices on our pages still change to $99 at the end of the sale, and the checkout on /join still sells Swarm Monthly from
   then on: its plan takes buyers. Only that page's "Pay on Whop" link, the way out when the checkout can't load, stays too.
+
+## Two chart fixes on the Terminal (Dec 31, 2026)
+
+- **The 1h chart kept two candles** (Jesus: "1h time frame looks incomplete on vanta on mobile / Bug?"). A bug, on every subnet for some
+  minutes after each release: a server that starts with an empty memory gathers prices with a hole in them, and wrote that over the
+  complete copy in the store. What is gathered is now merged with what was kept (`withKnown` in lib/hub/subnetCandles.ts), and a hole
+  close to the newest candle no longer hides the older ones (`solid` in lib/hub/pastChart.ts).
+- **The whole chart on one phone screen** (Jesus: "the terminal chart isn't fully displayed on one screen I have to scroll a bit"). Its
+  height now follows from the screen's (`--plot` in terminal.css); on the smallest phones the twelve numbers go under it.

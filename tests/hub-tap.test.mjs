@@ -5,7 +5,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { register } from "node:module";
-import { packPrice, packVol, sinceAfter, unpackPrice, unpackVol } from "../lib/hub/subnetCandles.ts";
+import { packPrice, packVol, sinceAfter, unpackPrice, unpackVol, withKnown } from "../lib/hub/subnetCandles.ts";
 
 register("./hub-node-hooks.mjs", import.meta.url);
 const { afterwards, cached, gaveOld, hurried, inHurry, patiently, within } = await import("../lib/hub/cached.ts");
@@ -121,6 +121,30 @@ test("kept candles fit a newer seed: what it holds is cut off, and the first ris
   assert.equal(unpackVol(cut.v[64], 0), null);
   assert.equal(Math.round(unpackVol(cut.v[64], 1)), 7);
   assert.deepEqual(sinceAfter(since, 30), { t: [], p: { 64: "" }, v: { 64: "" } });
+});
+
+test("a server that just started never puts less in the kept candles than was there", () => {
+  const [H, M] = [3_600_000, 60_000];
+  const now = 100 * H;
+  const make = (rows) => ({ t: rows.map((r) => r[0]), p: { 8: rows.map((r) => packPrice(r[1])).join("") }, v: { 8: rows.map((r) => packVol(r[2] ?? null)).join("") } });
+  // what was known: every hour, and every ten minutes of the last day between them
+  const was = make([...Array.from({ length: 60 }, (_, i) => [(39 + i) * H, 2, 10]), [98 * H + 10 * M, 3], [98 * H + 20 * M, 3]].sort((a, b) => a[0] - b[0]));
+  // what it has read itself so far: an old hour, and two new ones; the counter rose by 590 in the 59 hours between, 10 of it since
+  const fresh = make([[39 * H, 2, 10], [98 * H, 2, 590], [99 * H, 4, 7]]);
+  const got = withKnown(fresh, was, now);
+  assert.deepEqual(got.t, was.t.concat(99 * H));
+  assert.equal(got.p[8].length, 3 * got.t.length);
+  assert.equal(got.v[8].length, 2 * got.t.length);
+  // all that was traded is still counted once
+  const sum = (x) => x.t.reduce((a, _, i) => a + (unpackVol(x.v[8], i) ?? 0), 0);
+  assert.ok(Math.abs(sum(got) / sum(fresh) - 1) < 0.02, `${sum(got)} for ${sum(fresh)}`);
+  // nothing missing: nothing changes, and yesterday's ten minutes do not pile up behind the hours
+  assert.equal(withKnown(got, was, now), got);
+  const hours = make(Array.from({ length: 60 }, (_, i) => [(39 + i) * H, 2, 10]));
+  assert.equal(withKnown(hours, make([[50 * H + 10 * M, 9], [50 * H + 30 * M, 9]]), now), hours);
+  // a subnet the new readings do not know yet keeps its own
+  assert.equal(Math.round(unpackPrice(withKnown({ t: [99 * H], p: {}, v: {} }, was, now).p[8], 0)), 2);
+  assert.match(read("lib/hub/sources-candles.ts"), /const since = was \? withKnown\(read, was, Date\.now\(\)\) : read;\n {6}stash = \{ slot, since \};/);
 });
 
 test("a subnet nobody has opened: the page does not wait for the chain, says so, and asks again soon", () => {

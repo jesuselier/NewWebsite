@@ -618,13 +618,28 @@
   /* the price stands under the name, so the links have their room beside both */
   .tm-head:has(.lk) { min-height: 64px; padding-right: 0; } .wh .tm-head:has(.lk) h2 { flex-direction: column; align-items: flex-start; gap: 0; } .tm-head:has(.lk) .tm-name { max-width: 100%; min-height: 44px; } .tm-head:has(.lk) .tm-name .sn-logo { width: 24px !important; height: 24px !important; } .tm-head:has(.lk) .tm-px { margin: -12px 0 0; padding-left: 32px; pointer-events: none; }
   /* all twelve at a glance, none of them behind the edge (Dec 31, 2026) */
-  .tm-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 8px; } .tm-strip > div { padding: 4px 4px 4px 0; }
+  .tm-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 8px; } .tm-strip > div { padding: 2px 4px 2px 0; }
   .tm-empty { padding: 16px; border-radius: 16px; }
   .tm-kinds { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  /* as tall as the phone leaves it over the tabs at the bottom */
-  .tmv { --plot: clamp(288px, calc(100svh - var(--tabbar, 57px) - 499px), 480px); }
-  .tm-soon { min-height: calc(156px + var(--plot)); }
-  .tm-body .cc-box { grid-template: "plot y" var(--plot) "x ." 32px / minmax(0, 1fr) 62px; }
+  /* the whole chart is on the screen, its dates too (Jesus, Dec 31, 2026: "the terminal chart isn't fully displayed on one
+     screen I have to scroll a bit"): as tall as the phone leaves it over the tabs at the bottom, whatever browser it is in */
+  .tmv { --plot: clamp(200px, calc(100svh - var(--tabbar, 57px) - 436px), 480px); }
+  .tm-grid { margin-top: 8px; }
+  .tm-body:has(> .tm-strip) { display: flex; flex-direction: column; padding-bottom: 8px; }
+  .tm-soon { min-height: calc(108px + var(--plot)); }
+  .tm-body .ti-key { flex-wrap: nowrap; overflow: auto hidden; scrollbar-width: none; } .tm-body .ti-key + .cc-box { --key: 24px; }
+  .tm-body .cc-box { grid-template: "plot y" calc(var(--plot) - var(--key, 0px)) "x ." 24px / minmax(0, 1fr) 62px; margin-top: 8px; }
+  .tm-body .cc-box[data-panes="1"] { grid-template: "plot y" calc(var(--plot) - var(--key, 0px) - 64px) ". ." 64px "x ." 24px / minmax(0, 1fr) 62px; }
+  .tm-body .cc-box[data-panes="2"] { grid-template: "plot y" max(160px, calc(var(--plot) - var(--key, 0px) - 128px)) ". ." 64px ". ." 64px "x ." 24px / minmax(0, 1fr) 62px; }
+  /* what it did, in one line; under a finger a second one, over the room above the candles, so nothing moves */
+  .tm-body .cc-read:not([data-on]) { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 8px; height: 24px; min-height: 0; margin-top: 8px; overflow: hidden; white-space: nowrap; }
+  .tm-body .cc-read:not([data-on]) > div, .tm-body .cc-read:not([data-on]) .cc-when { flex-direction: row; gap: 4px; width: auto; padding: 0; } .tm-body .cc-read:not([data-on]) dd { font-size: 13px; }
+  .tm-body .cc-read[data-on] { position: relative; z-index: 1; height: 32px; min-height: 0; margin: 8px 0 -8px; overflow: hidden; background: var(--card); pointer-events: none; } .tm-body .cc-read[data-on] :is(dt, dd) { line-height: 16px; }
+}
+/* a phone too short for the twelve numbers and a chart: the chart comes first, and they are right under it */
+@media (max-width: 767px) and (max-device-height: 900px) {
+  .tmv { --plot: clamp(200px, calc(100svh - var(--tabbar, 57px) - 305px), 480px); }
+  .tm-body > .tm-strip { order: 1; margin: 12px 0 0; }
 }
 
 @media (max-width: 767px) {

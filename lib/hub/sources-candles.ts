@@ -9,7 +9,7 @@ import { BT_RPC, BT_RPC_FALLBACK, archiveTurn, builderFor, createRpc, getBittens
 import { getSubnetRecent } from "./sources-subnets";
 import { getTrendReadings } from "./sources-trend";
 import seedJson from "./subnetCandleSeed.json";
-import { DAY, packPrice, packVol, seedPoints, sinceAfter, unpackPrice, unpackVol, withReadings, type CandleSeed, type Point, type Since, type TaoRate } from "./subnetCandles";
+import { DAY, packPrice, packVol, seedPoints, sinceAfter, unpackPrice, unpackVol, withKnown, withReadings, type CandleSeed, type Point, type Since, type TaoRate } from "./subnetCandles";
 
 // The subnet pages' readings (Dec 26, 2026, lib/hub/subnetCandles.ts): the committed seed, then every hour since it, then
 // Trending's readings of the last day (about every 10 minutes, already in the Data Cache), then the snapshot's price now.
@@ -173,6 +173,12 @@ const sinceCached = cached(
 
 /** The last ones gathered, for whoever cannot wait for these ten minutes' (Dec 30, 2026). */
 const LAST = "since";
+/** What was known the last time, by this server or, when it has just started, by any (null: nothing). */
+async function known(): Promise<Since | null> {
+  if (stash) return stash.since;
+  const [kept] = await takeReady([LAST]);
+  return kept ? sinceAfter(JSON.parse(kept.body) as Since, seed.t.at(-1) ?? 0) : null;
+}
 async function lastSince(slot: number): Promise<Since | null> {
   // this server's own, unless it slept since
   if (stash && slot - stash.slot <= SLOTS) return stash.since;
@@ -182,10 +188,11 @@ async function lastSince(slot: number): Promise<Since | null> {
   return kept ? sinceAfter(JSON.parse(kept.body) as Since, seed.t.at(-1) ?? 0) : stash!.since;
 }
 
-/** These ten minutes' readings from the nodes, once at a time, and kept for the other pages and servers. */
+/** These ten minutes' readings from the nodes, once at a time, and kept for the other pages and servers: never with less in them than the last ones had. */
 const gatherNow = (head: number, slot: number): Promise<Since> =>
-  (gathering ??= gather(head)
-    .then(async (since) => {
+  (gathering ??= Promise.all([gather(head), known().catch(quiet)])
+    .then(async ([read, was]) => {
+      const since = was ? withKnown(read, was, Date.now()) : read;
       stash = { slot, since };
       await Promise.all([sinceCached(seed.head, slot).catch(quiet), since.t.length ? putReady([{ name: LAST, at: Date.now(), body: JSON.stringify(since) }]) : null]);
       return since;
@@ -197,10 +204,10 @@ const gatherNow = (head: number, slot: number): Promise<Since> =>
 async function readSince(head: number): Promise<Since> {
   const slot = Math.floor(Date.now() / SLOT_MS);
   if (stash?.slot === slot) return stash.since;
-  const known = await sinceCached(seed.head, slot).catch(quiet);
-  if (known) {
-    stash = { slot, since: known };
-    return known;
+  const made = await sinceCached(seed.head, slot).catch(quiet);
+  if (made) {
+    stash = { slot, since: made };
+    return made;
   }
   const last = hurried() ? await lastSince(slot) : null;
   if (!last) return gatherNow(head, slot);
