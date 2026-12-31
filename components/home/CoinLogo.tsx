@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useState } from "react";
 
-// A coin logo loaded straight from CoinGecko (as the tier-list tool does).
+// A coin logo, from our own files.
 // If it fails, it removes itself so the monogram behind it shows instead of
 // a broken image. next/image re-fires errors that happen before hydration.
 export default function CoinLogo({ src }: { src: string }) {
@@ -16,7 +16,6 @@ export default function CoinLogo({ src }: { src: string }) {
       width={34}
       height={34}
       unoptimized
-      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
     />
   );

@@ -9742,3 +9742,12 @@ Measured with a processor four times slower than a fast phone's.
 - Once an hour the news asks for the whole UTC day again, for a post that X's search was late with. X charges for a post once a UTC day, so this costs nothing more.
 - A post X's embed page no longer knows is asked about by its number before it is taken down: a renamed team's older posts stay.
 - Left out: SN89 `InfiniteQuant_` (looks right, but neither its bio nor a page we can open links it to the project), SN33 `ReadyAI_` (sold the subnet in December), SN52's parent company, and founders' own accounts.
+
+## Tier List: every coin has its logo, from our own files (Dec 31, 2026)
+
+- Jesus: "All coins should have logos". The logos came from CoinGecko's picture host one by one; 83 of the 1,443 coins the search knows had no picture at all, and any other could stay a letter when that host was slow or shut.
+- `node --experimental-strip-types scripts/refresh-tier-logos.mjs <work folder>` fetches CoinGecko's own picture for every coin and draws it at 160 px into `public/swarm/coins/tl-v1/<CoinGecko id>.webp`: full squares the page cuts round, a see-through mark on a plain light or dark ground with air round it, so nothing is cut off and no pale ring shows. Two coins CoinGecko has dropped (GRX, XTUSD) left the search, and those of today's 1,000 largest it lacked joined it: 1,599 now, largest first.
+- The folder is served with a year's cache: changed pictures need a new `VERSION` in the script and `OWN_LOGOS` in engine.js.
+- Lists saved or shared before still open; the page swaps in our logo for every coin it knows. A coin found by a live search that we don't have still uses CoinGecko's picture.
+- `public/brand/coins/` holds the same six logos for martinezaccess.com's old home page, which sends `/swarm/coins/*` away. tests/coin-logos.test.mjs holds that no coin is without a file.
+- The crypto Bubbles showed one of their 100 coins (MAGMA) as text: a large coin they have no file for now takes the Tier List's (`lib/hub/moreLogos.ts`, written by the same script).

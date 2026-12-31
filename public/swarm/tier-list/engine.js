@@ -41,9 +41,16 @@ function readTicker(value) {
     return RENAMED_TICKERS[symbol] || symbol;
 }
 
-// Validate and sanitize URLs - only allow trusted domains
+// Every coin the page lists or finds in its search has its logo in a file of
+// ours, named by the coin's CoinGecko id (scripts/refresh-tier-logos.mjs).
+// Changed pictures get a new folder: browsers keep these files for a year.
+const OWN_LOGOS = '/swarm/coins/tl-v1/';
+const OWN_LOGO = /^\/swarm\/coins\/tl-v1\/[a-z0-9][a-z0-9._-]*\.webp$/;
+
+// Validate and sanitize URLs - only allow our own logos and trusted domains
 function sanitizeLogoUrl(url) {
     if (typeof url !== 'string') return '';
+    if (OWN_LOGO.test(url)) return url;
     const allowedDomains = [
         'coingecko.com',
         'assets.coingecko.com',
@@ -85,8 +92,9 @@ function getTierLetter(tier) {
     return t ? (isDegenMode ? t.degenLetter : t.letter) : tier;
 }
 
-// Known logo CDN prefixes, compressed to one char in share links
+// Known logo prefixes, compressed to one char in share links
 const LOGO_HOSTS = [
+    { code: 's', prefix: OWN_LOGOS },
     { code: 'a', prefix: 'https://assets.coingecko.com/coins/images/' },
     { code: 'i', prefix: 'https://coin-images.coingecko.com/coins/images/' },
     { code: 'm', prefix: 'https://s2.coinmarketcap.com/static/img/coins/64x64/' }
@@ -300,74 +308,74 @@ async function rateLimitedFetch(url, options = {}) {
 // Static coin data for each category (no API calls needed)
 const STATIC_CATEGORY_COINS = {
     'top-marketcap': [
-        { symbol: 'BTC', name: 'Bitcoin', id: 'bitcoin', image: 'https://coin-images.coingecko.com/coins/images/1/large/bitcoin.png' },
-        { symbol: 'ETH', name: 'Ethereum', id: 'ethereum', image: 'https://coin-images.coingecko.com/coins/images/279/large/ethereum.png' },
-        { symbol: 'XRP', name: 'XRP', id: 'ripple', image: 'https://coin-images.coingecko.com/coins/images/44/large/xrp-symbol-white-128.png' },
-        { symbol: 'SOL', name: 'Solana', id: 'solana', image: 'https://coin-images.coingecko.com/coins/images/4128/large/solana.png' },
-        { symbol: 'BNB', name: 'BNB', id: 'binancecoin', image: 'https://coin-images.coingecko.com/coins/images/825/large/bnb-icon2_2x.png' },
-        { symbol: 'DOGE', name: 'Dogecoin', id: 'dogecoin', image: 'https://coin-images.coingecko.com/coins/images/5/large/dogecoin.png' },
-        { symbol: 'ADA', name: 'Cardano', id: 'cardano', image: 'https://coin-images.coingecko.com/coins/images/975/large/cardano.png' },
-        { symbol: 'TRX', name: 'TRON', id: 'tron', image: 'https://coin-images.coingecko.com/coins/images/1094/large/photo_2026-04-13_09-59-16.png' },
-        { symbol: 'LINK', name: 'Chainlink', id: 'chainlink', image: 'https://coin-images.coingecko.com/coins/images/877/large/Chainlink_Logo_500.png' },
-        { symbol: 'AVAX', name: 'Avalanche', id: 'avalanche-2', image: 'https://coin-images.coingecko.com/coins/images/12559/large/Avalanche_Circle_RedWhite_Trans.png' },
-        { symbol: 'SUI', name: 'Sui', id: 'sui', image: 'https://coin-images.coingecko.com/coins/images/26375/large/sui-ocean-square.png' },
-        { symbol: 'XLM', name: 'Stellar', id: 'stellar', image: 'https://coin-images.coingecko.com/coins/images/100/large/fmpFRHHQ_400x400.jpg' },
-        { symbol: 'SHIB', name: 'Shiba Inu', id: 'shiba-inu', image: 'https://coin-images.coingecko.com/coins/images/11939/large/shiba.png' },
-        { symbol: 'ZEC', name: 'Zcash', id: 'zcash', image: 'https://coin-images.coingecko.com/coins/images/486/large/Brandmark-Yellow_%281%29.png' },
-        { symbol: 'BCH', name: 'Bitcoin Cash', id: 'bitcoin-cash', image: 'https://coin-images.coingecko.com/coins/images/780/large/bitcoin-cash-circle.png' },
-        { symbol: 'LTC', name: 'Litecoin', id: 'litecoin', image: 'https://coin-images.coingecko.com/coins/images/2/large/litecoin.png' },
-        { symbol: 'XMR', name: 'Monero', id: 'monero', image: 'https://coin-images.coingecko.com/coins/images/69/large/monero_logo.png' },
-        { symbol: 'HYPE', name: 'Hyperliquid', id: 'hyperliquid', image: 'https://coin-images.coingecko.com/coins/images/50882/large/hyperliquid.jpg' },
-        { symbol: 'M', name: 'MemeCore', id: 'memecore', image: 'https://coin-images.coingecko.com/coins/images/53247/large/square-bg-transparent.png', tone: 'dark' },
-        { symbol: 'CC', name: 'Canton', id: 'canton-network', image: 'https://coin-images.coingecko.com/coins/images/70468/large/Canton-Ticker_%281%29.png' }
+        { symbol: 'BTC', name: 'Bitcoin', id: 'bitcoin', image: '/swarm/coins/tl-v1/bitcoin.webp' },
+        { symbol: 'ETH', name: 'Ethereum', id: 'ethereum', image: '/swarm/coins/tl-v1/ethereum.webp' },
+        { symbol: 'XRP', name: 'XRP', id: 'ripple', image: '/swarm/coins/tl-v1/ripple.webp' },
+        { symbol: 'SOL', name: 'Solana', id: 'solana', image: '/swarm/coins/tl-v1/solana.webp' },
+        { symbol: 'BNB', name: 'BNB', id: 'binancecoin', image: '/swarm/coins/tl-v1/binancecoin.webp' },
+        { symbol: 'DOGE', name: 'Dogecoin', id: 'dogecoin', image: '/swarm/coins/tl-v1/dogecoin.webp' },
+        { symbol: 'ADA', name: 'Cardano', id: 'cardano', image: '/swarm/coins/tl-v1/cardano.webp' },
+        { symbol: 'TRX', name: 'TRON', id: 'tron', image: '/swarm/coins/tl-v1/tron.webp' },
+        { symbol: 'LINK', name: 'Chainlink', id: 'chainlink', image: '/swarm/coins/tl-v1/chainlink.webp' },
+        { symbol: 'AVAX', name: 'Avalanche', id: 'avalanche-2', image: '/swarm/coins/tl-v1/avalanche-2.webp' },
+        { symbol: 'SUI', name: 'Sui', id: 'sui', image: '/swarm/coins/tl-v1/sui.webp' },
+        { symbol: 'XLM', name: 'Stellar', id: 'stellar', image: '/swarm/coins/tl-v1/stellar.webp' },
+        { symbol: 'SHIB', name: 'Shiba Inu', id: 'shiba-inu', image: '/swarm/coins/tl-v1/shiba-inu.webp' },
+        { symbol: 'ZEC', name: 'Zcash', id: 'zcash', image: '/swarm/coins/tl-v1/zcash.webp' },
+        { symbol: 'BCH', name: 'Bitcoin Cash', id: 'bitcoin-cash', image: '/swarm/coins/tl-v1/bitcoin-cash.webp' },
+        { symbol: 'LTC', name: 'Litecoin', id: 'litecoin', image: '/swarm/coins/tl-v1/litecoin.webp' },
+        { symbol: 'XMR', name: 'Monero', id: 'monero', image: '/swarm/coins/tl-v1/monero.webp' },
+        { symbol: 'HYPE', name: 'Hyperliquid', id: 'hyperliquid', image: '/swarm/coins/tl-v1/hyperliquid.webp' },
+        { symbol: 'M', name: 'MemeCore', id: 'memecore', image: '/swarm/coins/tl-v1/memecore.webp' },
+        { symbol: 'CC', name: 'Canton', id: 'canton-network', image: '/swarm/coins/tl-v1/canton-network.webp' }
     ],
     'ai': [
-        { symbol: 'RENDER', name: 'Render', id: 'render-token', image: 'https://coin-images.coingecko.com/coins/images/11636/large/rndr.png' },
-        { symbol: 'TAO', name: 'Bittensor', id: 'bittensor', image: 'https://coin-images.coingecko.com/coins/images/28452/large/ARUsPeNQ_400x400.jpeg' },
-        { symbol: 'FET', name: 'Artificial Superintelligence Alliance', id: 'fetch-ai', image: 'https://coin-images.coingecko.com/coins/images/5681/large/ASI.png' },
-        { symbol: 'GRT', name: 'The Graph', id: 'the-graph', image: 'https://coin-images.coingecko.com/coins/images/13397/large/Graph_Token.png' },
-        { symbol: 'AR', name: 'Arweave', id: 'arweave', image: 'https://coin-images.coingecko.com/coins/images/4343/large/oRt6SiEN_400x400.jpg' },
-        { symbol: 'AKT', name: 'Akash Network', id: 'akash-network', image: 'https://coin-images.coingecko.com/coins/images/12785/large/akash-logo.png' },
-        { symbol: 'AIOZ', name: 'AIOZ Network', id: 'aioz-network', image: 'https://coin-images.coingecko.com/coins/images/14631/large/aioz-logo-200.png' },
-        { symbol: 'FIL', name: 'Filecoin', id: 'filecoin', image: 'https://coin-images.coingecko.com/coins/images/12817/large/filecoin.png' },
-        { symbol: 'BAT', name: 'Basic Attention Token', id: 'basic-attention-token', image: 'https://coin-images.coingecko.com/coins/images/677/large/basic-attention-token.png' },
-        { symbol: 'THETA', name: 'Theta Network', id: 'theta-token', image: 'https://coin-images.coingecko.com/coins/images/2538/large/theta-token-logo.png', tone: 'light' },
-        { symbol: 'ATH', name: 'Aethir', id: 'aethir', image: 'https://coin-images.coingecko.com/coins/images/36179/large/logogram_circle_dark_green_vb_green_%281%29.png' },
-        { symbol: 'VIRTUAL', name: 'Virtuals Protocol', id: 'virtual-protocol', image: 'https://coin-images.coingecko.com/coins/images/34057/large/LOGOMARK.png' }
+        { symbol: 'RENDER', name: 'Render', id: 'render-token', image: '/swarm/coins/tl-v1/render-token.webp' },
+        { symbol: 'TAO', name: 'Bittensor', id: 'bittensor', image: '/swarm/coins/tl-v1/bittensor.webp' },
+        { symbol: 'FET', name: 'Artificial Superintelligence Alliance', id: 'fetch-ai', image: '/swarm/coins/tl-v1/fetch-ai.webp' },
+        { symbol: 'GRT', name: 'The Graph', id: 'the-graph', image: '/swarm/coins/tl-v1/the-graph.webp' },
+        { symbol: 'AR', name: 'Arweave', id: 'arweave', image: '/swarm/coins/tl-v1/arweave.webp' },
+        { symbol: 'AKT', name: 'Akash Network', id: 'akash-network', image: '/swarm/coins/tl-v1/akash-network.webp' },
+        { symbol: 'AIOZ', name: 'AIOZ Network', id: 'aioz-network', image: '/swarm/coins/tl-v1/aioz-network.webp' },
+        { symbol: 'FIL', name: 'Filecoin', id: 'filecoin', image: '/swarm/coins/tl-v1/filecoin.webp' },
+        { symbol: 'BAT', name: 'Basic Attention Token', id: 'basic-attention-token', image: '/swarm/coins/tl-v1/basic-attention-token.webp' },
+        { symbol: 'THETA', name: 'Theta Network', id: 'theta-token', image: '/swarm/coins/tl-v1/theta-token.webp' },
+        { symbol: 'ATH', name: 'Aethir', id: 'aethir', image: '/swarm/coins/tl-v1/aethir.webp' },
+        { symbol: 'VIRTUAL', name: 'Virtuals Protocol', id: 'virtual-protocol', image: '/swarm/coins/tl-v1/virtual-protocol.webp' }
     ],
     'rwa': [
-        { symbol: 'LINK', name: 'Chainlink', id: 'chainlink', image: 'https://coin-images.coingecko.com/coins/images/877/large/Chainlink_Logo_500.png' },
-        { symbol: 'ONDO', name: 'Ondo', id: 'ondo-finance', image: 'https://coin-images.coingecko.com/coins/images/26580/large/ONDO.png', tone: 'dark' },
-        { symbol: 'HBAR', name: 'Hedera', id: 'hedera-hashgraph', image: 'https://coin-images.coingecko.com/coins/images/3688/large/hbar.png' },
-        { symbol: 'AVAX', name: 'Avalanche', id: 'avalanche-2', image: 'https://coin-images.coingecko.com/coins/images/12559/large/Avalanche_Circle_RedWhite_Trans.png' },
-        { symbol: 'VET', name: 'VeChain', id: 'vechain', image: 'https://coin-images.coingecko.com/coins/images/1167/large/VET.png' },
-        { symbol: 'XDC', name: 'XDC Network', id: 'xdce-crowd-sale', image: 'https://coin-images.coingecko.com/coins/images/2912/large/xdc-icon.png' },
-        { symbol: 'QNT', name: 'Quant', id: 'quant-network', image: 'https://coin-images.coingecko.com/coins/images/3370/large/5ZOu7brX_400x400.jpg' },
-        { symbol: 'INJ', name: 'Injective', id: 'injective-protocol', image: 'https://coin-images.coingecko.com/coins/images/12882/large/Other_200x200.png' },
-        { symbol: 'IOTA', name: 'IOTA', id: 'iota', image: 'https://coin-images.coingecko.com/coins/images/692/large/IOTA_Thumbnail_%281%29.png' }
+        { symbol: 'LINK', name: 'Chainlink', id: 'chainlink', image: '/swarm/coins/tl-v1/chainlink.webp' },
+        { symbol: 'ONDO', name: 'Ondo', id: 'ondo-finance', image: '/swarm/coins/tl-v1/ondo-finance.webp' },
+        { symbol: 'HBAR', name: 'Hedera', id: 'hedera-hashgraph', image: '/swarm/coins/tl-v1/hedera-hashgraph.webp' },
+        { symbol: 'AVAX', name: 'Avalanche', id: 'avalanche-2', image: '/swarm/coins/tl-v1/avalanche-2.webp' },
+        { symbol: 'VET', name: 'VeChain', id: 'vechain', image: '/swarm/coins/tl-v1/vechain.webp' },
+        { symbol: 'XDC', name: 'XDC Network', id: 'xdce-crowd-sale', image: '/swarm/coins/tl-v1/xdce-crowd-sale.webp' },
+        { symbol: 'QNT', name: 'Quant', id: 'quant-network', image: '/swarm/coins/tl-v1/quant-network.webp' },
+        { symbol: 'INJ', name: 'Injective', id: 'injective-protocol', image: '/swarm/coins/tl-v1/injective-protocol.webp' },
+        { symbol: 'IOTA', name: 'IOTA', id: 'iota', image: '/swarm/coins/tl-v1/iota.webp' }
     ],
     'gaming': [
-        { symbol: 'IMX', name: 'Immutable', id: 'immutable-x', image: 'https://coin-images.coingecko.com/coins/images/17233/large/immutableX-symbol-BLK-RGB.png', tone: 'dark' },
-        { symbol: 'BEAM', name: 'Beam', id: 'beam-2', image: 'https://coin-images.coingecko.com/coins/images/32417/large/cgicon.png' },
-        { symbol: 'GALA', name: 'Gala', id: 'gala', image: 'https://coin-images.coingecko.com/coins/images/12493/large/GALA_token_image_-_200PNG.png' },
-        { symbol: 'SAND', name: 'The Sandbox', id: 'the-sandbox', image: 'https://coin-images.coingecko.com/coins/images/12129/large/sandbox_logo.jpg' },
-        { symbol: 'AXS', name: 'Axie Infinity', id: 'axie-infinity', image: 'https://coin-images.coingecko.com/coins/images/13029/large/axie_infinity_logo.png' },
-        { symbol: 'MANA', name: 'Decentraland', id: 'decentraland', image: 'https://coin-images.coingecko.com/coins/images/878/large/decentraland-mana.png' },
-        { symbol: 'RON', name: 'Ronin', id: 'ronin', image: 'https://coin-images.coingecko.com/coins/images/20009/large/photo_2024-04-06_22-52-24.jpg' },
-        { symbol: 'PRIME', name: 'Echelon Prime', id: 'echelon-prime', image: 'https://coin-images.coingecko.com/coins/images/29053/large/prime-logo-small-border_%282%29.png' },
-        { symbol: 'GUN', name: 'GUNZ', id: 'gunz', image: 'https://coin-images.coingecko.com/coins/images/55027/large/gunz.jpg' },
-        { symbol: 'NXPC', name: 'Nexpace', id: 'nexpace', image: 'https://coin-images.coingecko.com/coins/images/55703/large/wk63iOZz_400x400.png' }
+        { symbol: 'IMX', name: 'Immutable', id: 'immutable-x', image: '/swarm/coins/tl-v1/immutable-x.webp' },
+        { symbol: 'BEAM', name: 'Beam', id: 'beam-2', image: '/swarm/coins/tl-v1/beam-2.webp' },
+        { symbol: 'GALA', name: 'Gala', id: 'gala', image: '/swarm/coins/tl-v1/gala.webp' },
+        { symbol: 'SAND', name: 'The Sandbox', id: 'the-sandbox', image: '/swarm/coins/tl-v1/the-sandbox.webp' },
+        { symbol: 'AXS', name: 'Axie Infinity', id: 'axie-infinity', image: '/swarm/coins/tl-v1/axie-infinity.webp' },
+        { symbol: 'MANA', name: 'Decentraland', id: 'decentraland', image: '/swarm/coins/tl-v1/decentraland.webp' },
+        { symbol: 'RON', name: 'Ronin', id: 'ronin', image: '/swarm/coins/tl-v1/ronin.webp' },
+        { symbol: 'PRIME', name: 'Echelon Prime', id: 'echelon-prime', image: '/swarm/coins/tl-v1/echelon-prime.webp' },
+        { symbol: 'GUN', name: 'GUNZ', id: 'gunz', image: '/swarm/coins/tl-v1/gunz.webp' },
+        { symbol: 'NXPC', name: 'Nexpace', id: 'nexpace', image: '/swarm/coins/tl-v1/nexpace.webp' }
     ],
     'meme': [
-        { symbol: 'DOGE', name: 'Dogecoin', id: 'dogecoin', image: 'https://coin-images.coingecko.com/coins/images/5/large/dogecoin.png' },
-        { symbol: 'SHIB', name: 'Shiba Inu', id: 'shiba-inu', image: 'https://coin-images.coingecko.com/coins/images/11939/large/shiba.png' },
-        { symbol: 'PEPE', name: 'Pepe', id: 'pepe', image: 'https://coin-images.coingecko.com/coins/images/29850/large/pepe-token.jpeg' },
-        { symbol: 'WIF', name: 'dogwifhat', id: 'dogwifcoin', image: 'https://coin-images.coingecko.com/coins/images/33566/large/dogwifhat.jpg' },
-        { symbol: 'BONK', name: 'Bonk', id: 'bonk', image: 'https://coin-images.coingecko.com/coins/images/28600/large/bonk.jpg' },
-        { symbol: 'FLOKI', name: 'FLOKI', id: 'floki', image: 'https://coin-images.coingecko.com/coins/images/16746/large/PNG_image.png' },
-        { symbol: 'TRUMP', name: 'Official Trump', id: 'official-trump', image: 'https://coin-images.coingecko.com/coins/images/53746/large/trump.png' },
-        { symbol: 'FARTCOIN', name: 'Fartcoin', id: 'fartcoin', image: 'https://coin-images.coingecko.com/coins/images/50891/large/fart.jpg' },
-        { symbol: 'MOG', name: 'Mog Coin', id: 'mog-coin', image: 'https://coin-images.coingecko.com/coins/images/31059/large/MOG_LOGO_200x200.png' }
+        { symbol: 'DOGE', name: 'Dogecoin', id: 'dogecoin', image: '/swarm/coins/tl-v1/dogecoin.webp' },
+        { symbol: 'SHIB', name: 'Shiba Inu', id: 'shiba-inu', image: '/swarm/coins/tl-v1/shiba-inu.webp' },
+        { symbol: 'PEPE', name: 'Pepe', id: 'pepe', image: '/swarm/coins/tl-v1/pepe.webp' },
+        { symbol: 'WIF', name: 'dogwifhat', id: 'dogwifcoin', image: '/swarm/coins/tl-v1/dogwifcoin.webp' },
+        { symbol: 'BONK', name: 'Bonk', id: 'bonk', image: '/swarm/coins/tl-v1/bonk.webp' },
+        { symbol: 'FLOKI', name: 'FLOKI', id: 'floki', image: '/swarm/coins/tl-v1/floki.webp' },
+        { symbol: 'TRUMP', name: 'Official Trump', id: 'official-trump', image: '/swarm/coins/tl-v1/official-trump.webp' },
+        { symbol: 'FARTCOIN', name: 'Fartcoin', id: 'fartcoin', image: '/swarm/coins/tl-v1/fartcoin.webp' },
+        { symbol: 'MOG', name: 'Mog Coin', id: 'mog-coin', image: '/swarm/coins/tl-v1/mog-coin.webp' }
     ]
 };
 
@@ -1062,7 +1070,8 @@ function showSearchMessage(message) {
     coinInput.setAttribute('aria-expanded', 'true');
 }
 
-// Local coin search index (coins-index.json, built by scripts/build-coin-index.js).
+// Local coin search index (coins-index.json: symbol, name, CoinGecko id, and
+// 's' when its logo is a file of ours).
 // Loaded async at startup; search falls back to the live API when the index is
 // missing or has no match for a query.
 let coinIndex = null;
@@ -1080,12 +1089,33 @@ async function loadCoinIndex() {
                 symbol: sanitizeCoinName(String(entry[0])).toUpperCase(),
                 name: String(entry[1] || ''),
                 id: String(entry[2] || ''),
-                large: expandLogoRef(String(entry[3] || ''))
+                large: entry[3] === 's' ? sanitizeLogoUrl(`${OWN_LOGOS}${entry[2]}.webp`) : expandLogoRef(String(entry[3] || ''))
             }))
             .filter(coin => coin.symbol);
+        useOwnLogos();
     } catch (e) {
         // Offline or index missing. live search still works
     }
+}
+
+// Lists saved or shared before Dec 31, 2026 name CoinGecko's pictures: the
+// same coin's own file takes their place.
+function useOwnLogos() {
+    if (!coinIndex) return;
+    let changed = false;
+    coins.forEach(symbol => {
+        const data = customCoinData[symbol];
+        if (!data || OWN_LOGO.test(data.logo || '')) return;
+        const own = coinIndex.find(c => c.symbol === symbol && OWN_LOGO.test(c.large) && (data.id
+            ? sanitizeCoinName(c.id) === data.id
+            : sanitizeCoinName(c.name) === data.name));
+        if (!own) return;
+        data.logo = own.large;
+        data.id = sanitizeCoinName(own.id);
+        refreshCoinLogos(symbol);
+        changed = true;
+    });
+    if (changed && viewMode === 'builder') saveToLocalStorage();
 }
 
 // Search the local index. Results are shaped like CoinGecko API search hits
@@ -2374,7 +2404,7 @@ function revealTray() {
 }
 
 // ============================================
-// LOGOS: real coin logos from CoinGecko's free API, monograms meanwhile
+// LOGOS: our own files; CoinGecko's free API for a coin we don't have, a monogram meanwhile
 // ============================================
 
 const monogramCache = new Map();
@@ -2425,14 +2455,6 @@ function monogramPngDataUrl(symbol) {
     return canvas.toDataURL('image/png');
 }
 
-// A few curated logos are drawn dark (or light) on a transparent background.
-// They get a contrasting disc (see style.css), but only when the logo shown
-// is the curated one, so another coin with the same ticker is unaffected.
-function logoToneFor(symbol, url) {
-    const curated = findStaticCoin(symbol);
-    return curated && curated.tone && sanitizeLogoUrl(url || '') === curated.image ? curated.tone : '';
-}
-
 // Show a coin's real logo, falling back to its monogram if it is missing or fails
 function setLogoImage(img, symbol, url) {
     if (!img) return;
@@ -2440,18 +2462,13 @@ function setLogoImage(img, symbol, url) {
     img.onerror = function () {
         this.onerror = null;
         this.classList.add('is-monogram');
-        delete this.dataset.tone;
         this.src = monogramDataUrl(symbol);
     };
     if (safe) {
         img.classList.remove('is-monogram');
-        const tone = logoToneFor(symbol, safe);
-        if (tone) img.dataset.tone = tone;
-        else delete img.dataset.tone;
         if (img.getAttribute('src') !== safe) img.src = safe;
     } else {
         img.classList.add('is-monogram');
-        delete img.dataset.tone;
         img.src = monogramDataUrl(symbol);
     }
 }
@@ -3028,7 +3045,7 @@ function getTierSummary() {
     return summary.join('\n');
 }
 
-// Convert image URL to data URL using canvas with CORS proxy
+// Convert image URL to data URL using canvas; pictures that aren't ours go through a CORS proxy
 async function imageToDataURL(url) {
     return new Promise((resolve) => {
         const img = new Image();
@@ -3061,6 +3078,10 @@ async function imageToDataURL(url) {
             }
         }, 5000);
 
+        if (OWN_LOGO.test(url)) {
+            img.src = url;
+            return;
+        }
         // Use wsrv.nl image proxy to add CORS headers
         const proxyUrl = `https://wsrv.nl/?url=${encodeURIComponent(url)}&w=128&h=128&fit=contain&output=png`;
         img.src = proxyUrl;
@@ -3268,13 +3289,12 @@ async function createExportCanvas() {
             `;
 
             const logo = document.createElement('img');
-            const darkLogo = logoToneFor(coinName, customCoinData[coinName]?.logo) === 'dark';
             logo.style.cssText = `
                 width: 52px;
                 height: 52px;
                 object-fit: contain;
                 border-radius: 50%;
-                background: ${darkLogo ? '#EEEBE4' : EXPORT_LOGO_BG};
+                background: ${EXPORT_LOGO_BG};
             `;
             logo.src = imageCache[coinName];
             logo.alt = coinName;

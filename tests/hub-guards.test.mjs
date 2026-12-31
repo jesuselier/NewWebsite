@@ -258,6 +258,8 @@ const PURE = [
   "exchanges",
   // the perps' logo files (Dec 16, 2026): the manifest scripts/refresh-coin-logos.mjs writes, data only
   "coinLogos",
+  // the Tier List's logos the bubbles take for coins they have none of (Dec 31, 2026): written by its script, data only
+  "moreLogos",
   // the pool tax burn (Dec 17, 2026): its model, and the pools at its start (read once, data only; server only on the
   // page, the test below: only Supply and halving's panel imports it)
   "poolBurn", "poolTaxStart",
