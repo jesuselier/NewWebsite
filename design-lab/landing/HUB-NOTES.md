@@ -9751,3 +9751,9 @@ Measured with a processor four times slower than a fast phone's.
 - Lists saved or shared before still open; the page swaps in our logo for every coin it knows. A coin found by a live search that we don't have still uses CoinGecko's picture.
 - `public/brand/coins/` holds the same six logos for martinezaccess.com's old home page, which sends `/swarm/coins/*` away. tests/coin-logos.test.mjs holds that no coin is without a file.
 - The crypto Bubbles showed one of their 100 coins (MAGMA) as text: a large coin they have no file for now takes the Tier List's (`lib/hub/moreLogos.ts`, written by the same script).
+
+## A signal's card on the chart shows the whole post (Dec 31, 2026)
+
+- Jesus: "signal text gets cut off a bit when you scroll over bubble". The card at a trader's picture on the chart (`SaidCard`, Signals.tsx) held two lines; it now holds the post. Over 160 characters it is wider (up to 480 px).
+- A card taller than its chart grows up over the rest of the tile (`fit`). Only a post too long for that too ends in "…"; the Signals tile has it whole.
+- The trader's name is no longer shortened on a phone.
