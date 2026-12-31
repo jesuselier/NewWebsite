@@ -19,7 +19,7 @@
 .pt .pt-gamma[aria-current]::after { background: #579DE2; }
 .pt .pt-venice[aria-current]::after { background: #FF5A4A; }
 .pt .pt-tiers[aria-current]::after { background: #A78BFA; }
-.pt .pt-subs[aria-current]::after { background: #35B4A7; }
+.pt .pt-subs[aria-current]::after { background: #30D158; }
 .pt a:focus-visible { outline-offset: -4px; }
 /* the Terminal, filled in: what a subscription is for (Dec 30, 2026) */
 .pt .pt-term, .mb-tabs .pt-term {
@@ -40,7 +40,7 @@
 .ga-claim { display: none; align-items: center; min-height: 44px; padding: 0 8px; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; white-space: nowrap; transition: color .16s ease; }
 @media (hover: hover) { .ga-claim:hover { color: var(--swarm-text); } }
 .ga-claim-s { display: none; }
-@media (min-width: 1024px) { html:not([data-in]) .ga-claim { display: flex; } html:not([data-in]) .pt-bar .hub-go { display: none; } }
+@media (min-width: 1024px) { html:not([data-in]) .ga-claim { display: flex; } }
 @media (max-width: 1439px) { html:not([data-in]) .pt a { padding: 0 10px; } html:not([data-in]) .pt a:not(.pt-term)::before { display: none; } }
 @media (max-width: 1239px) { .ga-claim-l { display: none; } .ga-claim-s { display: inline; } }
 @media (max-width: 1119px) { html:not([data-in]) .pt-tiers:not([aria-current]) { display: none; } }

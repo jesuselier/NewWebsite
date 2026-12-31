@@ -2,7 +2,7 @@
 // its holding info as well not just subnets" / "I also see two search bars").
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { cutWallet, isWallet, lookOf } from "../lib/hub/walletLook.ts";
 import { bytesOf } from "../lib/hub/myWallet.ts";
 import { flowOf, totalOf } from "../lib/hub/whales.ts";
@@ -43,7 +43,7 @@ test("the address stays in the browser: the chain's own public nodes are asked, 
   assert.deepEqual([...(use + box + ask + sheet).matchAll(/fetch\(([^)]*)\)/g)].map((m) => m[1]), ['"/swarm/api/hub/whales/names"'], "the whole list of names, never one wallet");
   for (const src of [use, box, ask, sheet]) assert.ok(!/searchParams|URLSearchParams|sendBeacon|history\.(?:push|replace)State|localStorage|sessionStorage/.test(src));
   assert.match(use, /bytesOf\(w\) !== null/);
-  for (const f of ["hub/_components/QuickFind.tsx", "subnets/_components/Finder.tsx"]) assert.ok(!/api\/hub\/whales|readWallet/.test(read(A + f)), f);
+  for (const f of ["subnets/_components/NetTable.tsx", "subnets/_components/Finder.tsx"]) assert.ok(!/api\/hub\/whales|readWallet/.test(read(A + f)), f);
   // a visitor reads nothing: the search leads to the members' door
   const finder = read(`${A}subnets/_components/Finder.tsx`);
   assert.match(finder, /if \(!bar \|\| !isWallet\(value\) \|\| !signedIn\(\)\) return;/);
@@ -52,7 +52,6 @@ test("the address stays in the browser: the chain's own public nodes are asked, 
 });
 
 test("one search on a page: the bar's", () => {
-  for (const f of ["Glance.tsx", "ScoreBoard.tsx"]) assert.ok(!/<input/.test(read(`${A}subnets/_components/${f}`)), f);
-  const css = read(`${A}hub/parts.css`);
-  assert.match(css, /\n\.scr-find:has\(input:placeholder-shown\):not\(:focus-within\) \{ display: none !important; \}/, "the screener's own only while it holds the table to a search");
+  for (const f of ["Glance.tsx", "NetTable.tsx"]) assert.ok(!/<input/.test(read(`${A}subnets/_components/${f}`)), f);
+  assert.ok(!existsSync(new URL(`../${A}hub/_components/QuickFind.tsx`, import.meta.url)), "the hub's own is gone: it is the Terminal's other side");
 });

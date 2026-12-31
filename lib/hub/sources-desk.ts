@@ -5,8 +5,11 @@ import { patiently } from "./cached";
 import type { CoinsView } from "./coins";
 import { DESK, type DeskPage } from "./deskAsk";
 import { putReady, takeReady, type Ready } from "./ready";
+import { flowView, type FlowView } from "./rotation";
 import { getCoins } from "./sources-coins";
-import { getTerminal, getTrendPage, getWhaleView } from "./sources-subnet-pages";
+import type { NetTableView } from "./netTable";
+import { getSubnetTable, getTerminal, getTrendPage, getWhaleView } from "./sources-subnet-pages";
+import { dayShifts } from "./sources-trades";
 import { netRow, type NetRow, type TermView } from "./terminal";
 import type { TrendDeskPage, TrendPage } from "./trendPage";
 import { whaleAlerts, type AlertsRun } from "./whaleAlerts";
@@ -35,12 +38,21 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
 const whalesNow = once(getWhaleView);
 const termNow = once(getTerminal);
 
-async function bodyOf(page: DeskPage): Promise<TerminalDesk | WhalesDesk | TrendDeskPage | CoinsView | null> {
+async function bodyOf(page: DeskPage): Promise<TerminalDesk | WhalesDesk | TrendDeskPage | NetTableView | CoinsView | FlowView | null> {
   if (page === "crypto") return getCoins();
   if (page === "trending") {
     // the live trades beside it need only whale watch's codes; without them the rest stands
     const [trend, whales] = await Promise.all([getTrendPage(), whalesNow().catch(() => null)]);
     return trend && { ...trend, codes: whales?.codes ?? null };
+  }
+  if (page === "flow") {
+    const [day, view] = await Promise.all([dayShifts(), termNow()]);
+    return day && view && flowView(day.shifts, new Map(view.rows.map((r) => [r.n, { n: r.n, name: r.name, logo: r.logo }])), { at: day.at, from: day.from, taoUsd: view.taoUsd });
+  }
+  if (page === "subnets") {
+    // without the big moves the rest of the table stands
+    const [whales, view] = await Promise.all([whalesNow().catch(() => null), termNow()]);
+    return view && getSubnetTable(view, whales);
   }
   const [whales, view] = await Promise.all([whalesNow(), termNow()]);
   if (!whales) return null;
@@ -90,7 +102,7 @@ let ticked = 0;
  * minutes old, and the phones were then told of those.
  */
 export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "no answer from the chain" | "failed"; bags: BagsRun | "failed" }> {
-  const pages = ["terminal", "whales", "trending", "crypto"] as const;
+  const pages = ["terminal", "whales", "trending", "crypto", "subnets", "flow"] as const;
   const have = await takeReady(pages.map(readyDesk));
   const all = Date.now() - ticked >= FRESH_MS;
   ticked = Date.now();

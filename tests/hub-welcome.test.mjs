@@ -68,7 +68,7 @@ test("the way there: in every bar for a visitor, behind the phones' button, at t
   assert.match(read(`${SW}front/page.tsx`), /<a className="fp-claim" href=\{links\.welcome\}>Member\? Claim your access<\/a>/);
   const bar = read(`${SW}hub/page-tabs.css`);
   assert.match(bar, /^\.ga-claim \{ display: none;/m);
-  assert.match(bar, /@media \(min-width: 1024px\) \{ html:not\(\[data-in\]\) \.ga-claim \{ display: flex; \} html:not\(\[data-in\]\) \.pt-bar \.hub-go \{ display: none; \} \}/);
+  assert.match(bar, /@media \(min-width: 1024px\) \{ html:not\(\[data-in\]\) \.ga-claim \{ display: flex; \} \}/);
 });
 
 test("the built page (when present): the steps are in the server's HTML, under the link the site's pages use", (t) => {

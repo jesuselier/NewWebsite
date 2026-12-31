@@ -2,8 +2,8 @@ import { PEOPLE, REFER_PERCENT, WHOP_BALANCE, earnedIn } from "@/lib/hub/affilia
 import type { HubLinks } from "@/lib/hub/links";
 import { REGULAR_COPY, SALE_COPY } from "@/lib/hub/sale";
 import { SWARM_ORIGIN } from "@/lib/swarm";
-import MemberTabs from "../../_member/MemberTabs";
 import SiteFoot from "../../_member/SiteFoot";
+import Title from "../../_member/Title";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
@@ -24,11 +24,8 @@ export default function Affiliate({ links }: { links: HubLinks }) {
     <div className="gam sn wh afp">
       <GammaBarTop links={links} here="affiliate" />
       <main>
-        <header className="sn-top wh-hero">
-          <h1>Affiliate</h1>
-          <MemberTabs links={links} here="affiliate" />
-        </header>
         <div className="sn-in">
+          <Title name="Affiliate" />
           <section className="wh-card af-get" aria-labelledby="af-h">
             <h2 id="af-h">Get {REFER_PERCENT}%</h2>
             <p>Every month, from everyone who joins Swarm with your link.</p>

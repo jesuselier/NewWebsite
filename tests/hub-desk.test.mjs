@@ -1,0 +1,56 @@
+// The Terminal's two sides, Trade and Analytics (Jesus, Dec 30, 2026: "hub I'm sure we can keep it in the same page as main
+// terminal hub"), and a new member's first page ("Do a better job at explaining and making onboarding nice"). HUB-NOTES.md "Dec 31, 2026".
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+
+const root = new URL("../", import.meta.url);
+const read = (f) => readFileSync(new URL(f, root), "utf8");
+const W = "app/(swarm)/swarm/";
+const DESK = `${W}m/[pass]/(desk)/`;
+const code = (f) => read(f).replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+
+test("both sides are under one layout, so the Terminal's tiles stay while Analytics is read", () => {
+  for (const f of ["layout.tsx", "terminal/page.tsx", "hub/page.tsx"]) assert.match(read(DESK + f), /\.pass !== pagesPass\(process\.env\)\) notFound\(\);/, `${f} asks for the pass itself`);
+  for (const f of ["m/[pass]/terminal/page.tsx", "m/[pass]/hub/page.tsx"]) assert.ok(!existsSync(new URL(W + f, root)), f);
+  assert.match(code(`${DESK}layout.tsx`), /<DeskView links=\{hubLinks\(process\.env\.VERCEL_ENV\)\}>\{children\}<\/DeskView>/);
+  const view = code(`${W}terminal/_views/DeskView.tsx`);
+  assert.match(view, /<TradeRoom>\s*<main>[\s\S]*<TerminalDesk base=\{links\.subnets\} \/>[\s\S]*<\/main>\s*<\/TradeRoom>/);
+  assert.match(code(`${W}terminal/_components/Rooms.tsx`), /was \|\| on \? <Activity mode=\{on \? "visible" : "hidden"\}>\{children\}<\/Activity> : null/, "not drawn until looked at, kept from then on");
+});
+
+test("the Terminal stays as light as it was: Analytics is asked for when a member goes near it, never before", () => {
+  const go = code(`${W}terminal/_components/DeskSwitch.tsx`);
+  assert.match(go, />Trade<Going \/><\/Link>/);
+  assert.match(go, />Analytics<Going \/><\/Link>/);
+  assert.match(go, /<Link href=\{analytics\} prefetch=\{near \? null : false\}/);
+  assert.match(go, /<Link href=\{trade\} prefetch=\{false\}/);
+  assert.match(go, /aria-current=\{on \? "page" : undefined\}[\s\S]*aria-current=\{on \? undefined : "page"\}/);
+  // the one door for its panels: they never load with the tiles
+  for (const f of ["terminal/_views/DeskView.tsx", "terminal/_components/TerminalDesk.tsx", "terminal/_components/Tiles.tsx"]) assert.ok(!/HubPage|BittensorSection|MarketSection/.test(code(W + f)), f);
+});
+
+test("a subnet opened from an Analytics panel lands on Trade's chart without a new page", () => {
+  assert.match(code(`${W}terminal/_components/OpenOn.tsx`), /openOn\(n\);\s*if \(!aside && toTrade\(\)\) e\.preventDefault\(\);/);
+  const desk = code(`${W}terminal/_components/desk.ts`);
+  assert.match(desk, /if \(go === to\) go = null;/, "a switch that went away takes only its own way with it");
+});
+
+test("a new member's page: why, the three steps, one field, an example, and the way past it", () => {
+  const hi = code(`${W}portfolio/_components/Welcome.tsx`);
+  assert.deepEqual([...hi.matchAll(/<li>([A-Z][^<]*)<\/li>/g)].map((m) => m[1]), ["Open your wallet app", "Tap Receive", "Copy the address"]);
+  assert.match(hi, /<AddWallet first paste \/>/);
+  assert.match(hi, /onClick=\{\(\) => homeIs\("terminal"\)\}>Skip to the Terminal<\/a>/);
+  // the example is a real wallet that belongs to nobody with a name, and says that it is one
+  assert.match(hi, /kind \?\? "whale"\) === "whale" && !whales\.who\[x\.w\]\?\.name/);
+  assert.match(hi, /A real whale&rsquo;s wallet/);
+  assert.ok(!/fetch\(|\/api\//.test(hi), "an address never leaves the browser for our server");
+});
+
+test("joinswarm.ai opens on the Terminal for who skipped it, and on the Portfolio again once a wallet is in", () => {
+  const home = read(`${W}portfolio/_components/home.ts`);
+  assert.match(home, /swarm_home=\$\{page\}; path=\/; max-age=\$\{page === "terminal" \? 31_536_000 : 0\}; samesite=lax; secure/);
+  assert.match(code(`${W}portfolio/_components/Wallets.tsx`), /homeIs\("portfolio"\)/);
+  // the cookie only chooses between two pages of ours: whatever else it says is the Portfolio
+  assert.match(read("proxy.ts"), /get\("swarm_home"\)\?\.value === "terminal" \? "\/terminal" : "\/portfolio"/);
+});

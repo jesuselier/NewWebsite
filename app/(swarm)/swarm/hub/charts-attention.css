@@ -3,8 +3,8 @@
    (the one quoted line), the pandemic gaming boom (stat tiles, then Newzoo's forecast revisions as a ChartFigure) and
    the 2021 proof (stat tiles in two captioned groups, then one log scale bar chart as a ChartFigure; both charts draw
    with the hub's chart vocabulary in hub.css).
-   Colours only through the chart tokens (viz-tokens.css): the levered buy on the cycle in the up teal; the forecast
-   cut in the down coral and the raise in the up teal; the proof's stocks in categorical blue and its tokens in
+   Colours only through the chart tokens (viz-tokens.css): the levered buy on the cycle in the up green; the forecast
+   cut in the down red and the raise in the up green; the proof's stocks in categorical blue and its tokens in
    categorical violet; everything else ink, tick grey or the reference grey. The aperture mark beside the section title
    is an image in its own colours, unchanged (never recoloured, rotated or given a glow); no chart colour here is gold. */
 

@@ -1,6 +1,6 @@
 // The hub's sections sit on the screen's centre on wide screens (Jesus, Dec 15, 2026: "can u make all the sections more
-// centered on the site?"). From 1280 px the hub is three columns (the sidebar, the main column, an empty spacer as wide
-// as the sidebar at most) capped at 2 x --side + --main-max = 2168 px and centred; up to 2168 px it renders as before.
+// centered on the site?"). Since Dec 31, 2026 the hub is the Terminal's other side, so nothing stands at its left: one
+// column, as wide as the screen up to --main-max (1624 px) and centred from there.
 // Like the hub's other guards this reads the sources: it cascades every .hub and .main rule of the stylesheets the hub
 // page loads, in load order, at a set of widths, lays out the grid's tracks, and checks where the main column lands, so
 // an edit to those rules that drops the centring, moves the content up to 2168 px or resizes a panel fails here. Its
@@ -114,32 +114,13 @@ function layout(w) {
   const hubW = capped ? Math.min(w, px(hub["max-width"], vars)) : w;
   const hubLeft = capped ? (w - hubW) / 2 : 0;
   const list = tracks(hub["grid-template-columns"]);
-  const kind = list.map((t) => (/^minmax\(0,\s*1fr\)$/.test(t) ? "fr" : /^minmax\(0,\s*.+\)$/.test(t) ? "grow" : "fixed"));
-  assert.equal(kind.filter((k) => k === "fr").length, 1, `one minmax(0, 1fr) track at ${w}: ${hub["grid-template-columns"]}`);
-  assert.ok(kind.filter((k) => k === "grow").length <= 1, `at most one capped track at ${w}`);
-  const sizes = list.map((t, i) => (kind[i] === "fixed" ? px(t, vars) : 0));
-  let free = hubW - sizes.reduce((a, b) => a + b, 0);
-  list.forEach((t, i) => {
-    if (kind[i] !== "grow") return;
-    sizes[i] = Math.min(px(/^minmax\(0,\s*(.+)\)$/.exec(t)[1], vars), Math.max(free, 0));
-    free -= sizes[i];
-  });
-  sizes[kind.indexOf("fr")] = Math.max(free, 0);
+  assert.deepEqual(list.map((t) => /^minmax\(0,\s*.+\)$/.test(t)), [true], `one capped column at ${w}: ${hub["grid-template-columns"]}`);
+  const sizes = list.map((t) => Math.min(px(/^minmax\(0,\s*(.+)\)$/.exec(t)[1], vars), hubW));
   const pad = px(vars["--pad"], vars);
-  const mainTrack = list.length === 1 ? 0 : 1;
-  const side = mainTrack ? sizes[0] : 0;
-  const mainLeft = hubLeft + side;
-  const mainW = Math.min(sizes[mainTrack], "max-width" in main ? px(main["max-width"], vars) : Infinity);
-  const spacer = list.length === 3 ? sizes[2] : 0;
-  return { hub, list, sizes, pad, hubLeft, side, mainLeft, mainW, spacer, content: [mainLeft + pad, mainLeft + mainW - pad] };
-}
-
-/** Today's layout before Dec 15, 2026: the sidebar at the left edge, the main column next to it up to 1672 px. */
-function before(w) {
-  const side = w >= 1280 ? 248 : w >= 1024 ? 216 : 0;
-  const pad = w <= 640 ? 16 : w <= 1023 ? 32 : 56;
-  const mainW = Math.min(w - side, 1560 + 2 * pad);
-  return { side, pad, mainLeft: side, mainW };
+  const mainW = Math.min(sizes[0], "max-width" in main ? px(main["max-width"], vars) : Infinity);
+  // the one column is centred in the screen
+  const mainLeft = hubLeft + (hub["justify-content"] === "center" ? (hubW - sizes[0]) / 2 : 0);
+  return { hub, list, pad, mainLeft, mainW, content: [mainLeft + pad, mainLeft + mainW - pad] };
 }
 
 const PHONES_TO_1920 = [320, 390, 640, 641, 768, 1023, 1024, 1279, 1280, 1440, 1512, 1728, 1919, 1920];
@@ -149,68 +130,27 @@ test("the stylesheets the hub loads are found, and .hub and .main are only under
   const files = sheets();
   assert.ok(files.includes("app/(swarm)/swarm.css") && files.includes(`${HUB}hub.css`), files.join(", "));
   const hubRules = css.filter((r) => r.selectors.includes(".hub") || r.selectors.includes(".main"));
-  assert.ok(hubRules.length >= 6, "the hub's grid and main column rules are read");
+  assert.ok(hubRules.length >= 4, "the hub's grid and main column rules are read");
   for (const r of hubRules) for (const c of r.media) holds(c, 1440);
 });
 
-test("the main column (hubmain) and its content are exactly as before at every width", () => {
+test("the panels are as wide as the screen up to 1560 px of content, and sit on its centre at every width", () => {
   for (const w of [...PHONES_TO_1920, ...WIDE]) {
     const now = layout(w);
-    const was = before(w);
-    assert.equal(now.mainW, was.mainW, `the main column (hubmain) is ${was.mainW} px wide at ${w}, so no panel changes size`);
-    assert.equal(now.pad, was.pad, `--pad at ${w}`);
-    assert.equal(now.side, was.side, `the sidebar's width at ${w}`);
-  }
-});
-
-test("at 1920 px and below, and up to 2168 px, nothing moves: the sidebar at the left edge, the main column beside it", () => {
-  for (const w of [...PHONES_TO_1920, 1921, 2048, 2133, 2167, 2168]) {
-    const now = layout(w);
-    assert.equal(now.hubLeft, 0, `the hub starts at the left edge at ${w}`);
-    assert.equal(now.mainLeft, before(w).mainLeft, `the main column starts where it did at ${w}`);
-  }
-  // the phones' and the top bar's grid is still one column, and 1024 to 1279 two, with no cap below 1280
-  for (const w of [320, 390, 768, 1023]) assert.deepEqual(layout(w).list, ["minmax(0, 1fr)"], `one column at ${w}`);
-  for (const w of [1024, 1279]) assert.deepEqual(layout(w).list, ["var(--side)", "minmax(0, 1fr)"], `two columns at ${w}`);
-  for (const w of [320, 1023, 1024, 1279]) assert.ok(!("max-width" in layout(w).hub), `no cap at ${w}`);
-});
-
-test("from 2168 px up the sections sit on the screen's centre, with the sidebar right beside them", () => {
-  for (const w of WIDE.filter((x) => x >= 2168)) {
-    const now = layout(w);
+    assert.equal(now.pad, w <= 640 ? 16 : 32, `--pad at ${w}: the Terminal's own, so both sides start at the same line`);
+    assert.equal(now.mainW, Math.min(w, 1560 + 2 * now.pad), `the main column at ${w}`);
     const centre = (now.content[0] + now.content[1]) / 2;
     assert.ok(Math.abs(centre - w / 2) < 1e-9, `the content's centre is ${centre} at ${w}, the screen's ${w / 2}`);
-    assert.equal(now.content[1] - now.content[0], 1560, `the content is 1560 px wide at ${w}`);
-    assert.equal(now.content[0] - (now.hubLeft + now.side), 56, `56 px from the sidebar's rule to the content at ${w}`);
-    assert.ok(now.mainLeft + now.mainW + now.spacer <= w, `nothing past the right edge at ${w}`);
+    assert.ok(now.mainLeft >= 0 && now.mainLeft + now.mainW <= w, `nothing past an edge at ${w}`);
   }
-  // between 1920 and 2168 the content moves towards the centre and never past it
-  for (const w of [1921, 2048, 2133, 2167]) {
-    const now = layout(w);
-    const off = (now.content[0] + now.content[1]) / 2 - w / 2;
-    assert.ok(off > 0 && off < 124, `the content is ${off} px right of centre at ${w}`);
-  }
-  // the spacer is never wider than the sidebar, so the hub's cap is what centres it
-  for (const w of [1280, 1920, 2048, 2168, 2560, 3840]) assert.ok(layout(w).spacer <= 248, `spacer at ${w}`);
-  assert.equal(layout(1920).spacer, 0);
-  assert.equal(layout(2048).spacer, 128);
 });
 
-test("the centring rule: one source for the sidebar's width and the main column's cap, no 100vw", () => {
+test("one source for the column's cap, no 100vw, and one child: nothing stands beside the panels", () => {
   const hub = read(`${HUB}hub.css`);
-  assert.match(hub, /^\.hub \{ --pad: 56px; --main-max: calc\(1560px \+ 2 \* var\(--pad\)\);/m);
-  assert.match(hub, /@media \(min-width: 1280px\) \{\s*\.hub \{\s*--side: 248px;\s*grid-template-columns: var\(--side\) minmax\(0, var\(--main-max\)\) minmax\(0, 1fr\);\s*max-width: calc\(2 \* var\(--side\) \+ var\(--main-max\)\); margin-inline: auto;\s*\}\s*\}/);
+  assert.match(hub, /^\.hub \{ --pad: 32px; --main-max: calc\(1560px \+ 2 \* var\(--pad\)\);[^}]*grid-template-columns: minmax\(0, var\(--main-max\)\); justify-content: center;/m);
   assert.match(hub, /^\.main \{ min-width: 0; max-width: var\(--main-max\);/m);
-  assert.match(hub, /Jesus, Dec 15, 2026: "can u make all the sections more centered on the site\?"/);
-  // the shell's own rules (.hub, .side, .main): each width written once, and no viewport width to centre by
-  const shell = css.filter((r) => r.selectors.some((s) => [".hub", ".side", ".main"].includes(s))).map((r) => r.body).join("\n");
+  const shell = css.filter((r) => r.selectors.some((s) => [".hub", ".main"].includes(s))).map((r) => r.body).join("\n");
   assert.equal(shell.match(/\b1560px\b/g).length, 1, "1560 px is written once");
-  assert.equal(shell.match(/\b248px\b/g).length, 1, "248 px is written once");
   assert.ok(!/\d+(?:d|s|l)?vw\b/.test(shell), "no viewport width in the hub's shell");
-});
-
-test("the hub has exactly two children, the sidebar and the main column, so nothing lands in the spacer", () => {
-  const page = read(`${HUB}HubPage.tsx`);
-  assert.match(page, /<div className="hub" id="top">\s*<Sidebar links=\{links\} \/>\s*<main className="main"[^>]*>[\s\S]*?<\/main>\s*<\/div>/);
-  assert.match(read(`${HUB}_components/Sidebar.tsx`), /return \(\s*<header className="side">/);
+  assert.match(read(`${HUB}HubPage.tsx`), /<div className="hub" id="top">\s*<main className="main"[^>]*>[\s\S]*?<\/main>\s*<\/div>/);
 });

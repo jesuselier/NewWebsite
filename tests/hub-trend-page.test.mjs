@@ -78,16 +78,14 @@ test("the page is for members, its numbers come from the desk's route, and the c
   assert.ok(!/getTrendPage|sources/.test(read(`${dir}page.tsx`)), "nothing of it on the page everyone can open");
   assert.match(read(`${dir}_components/useTrend.ts`), /changeOf\(r, "h1", \{ px, usd: null, unit: "tao", at: t \}, page\)/);
   assert.match(read(`${dir}_components/TrendLists.tsx`), /onPointerDown=\{\(\) => warmNet\(r\.n\)\} onClick=\{\(\) => onLook\(r\.n\)\}/);
-  assert.match(read("lib/hub/sources-desk.ts"), /const pages = \["terminal", "whales", "trending", "crypto"\] as const;/);
-  // the hub's panel and this page tell a move from the same readings
+  assert.match(read("lib/hub/sources-desk.ts"), /const pages = \["terminal", "whales", "trending", "crypto", "subnets", "flow"\] as const;/);
   assert.match(read("lib/hub/sources-subnet-pages.ts"), /await trendReadings\(snap, recent\.ok \? recent\.data : null, book\)/);
-  assert.match(read("app/(swarm)/swarm/hub/_components/TrendingPanel.tsx"), /await trendReadings\(bittensor, data\.recent \? data\.recent\.data : null, data\.book\)/);
 });
 
 test("a row's market cap, volume and score stand in the same columns in every row (his words: \"They need to be more organized\")", () => {
   const dir = "app/(swarm)/swarm/trending/_components/";
   const css = read(`${dir}trending.css`);
-  assert.match(css, /\.trp \.tr-in \{ display: grid; grid-template-columns: 80px minmax\(0, 1fr\) auto;/);
+  assert.match(css, /\.trp \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/);
   assert.match(css, /\.trp \.tr-in > \.tr-so \{ grid-column: 3;/);
   // the score's label is its warning where there is one
   assert.match(read(`${dir}TrendLists.tsx`), /<span className="tr-so">\{r\.why \? null : <i className="tr-l" aria-hidden="true">Score<\/i>\}<ScoreChip /);
@@ -95,5 +93,14 @@ test("a row's market cap, volume and score stand in the same columns in every ro
 
 test("on a phone the currency stays on the screen beside what to show (Dec 30, 2026: it made the page 711 px wide)", () => {
   const css = read("app/(swarm)/swarm/trending/_components/trending.css");
-  assert.ok(css.includes(".trp .wh-picks > :nth-child(2) { width: auto; } .trp .wh-picks > :nth-child(2) button { flex: none; }"));
+  // what to show has a line of its own, as wide as the phone; the switch and the currency are on the next
+  assert.match(css, /@media \(max-width: 767px\) \{ \.trp \.tr-side, \.trp \.tr-side \.sn-pick \{ width: 100%; \} \.trp \.tr-side \.sn-pick button \{ flex: 1 1 0; \}/);
+});
+
+test("thin markets are out of Big moves until a member asks for them (Dec 30, 2026)", () => {
+  const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");
+  assert.match(board, /useBack\("trending-thin", false, isYesNo\)/, "their choice is kept in this tab");
+  assert.match(board, /lowVolume\(r\.vol, usd\) !== true && r\.why !== THIN;/, "the page's own rule for low volume, and none that says Thin market; one whose volume is not known stays");
+  assert.match(board, /<button type="button" role="switch" aria-checked=\{thin\}/);
+  assert.match(board, /keep=\{thin \? undefined : traded\}/);
 });

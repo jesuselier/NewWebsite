@@ -1,7 +1,7 @@
 // Trending subnets (Jesus, Dec 21, 2026: "take off Fear & Greed tab and instead replace that section w/ a trending tab
 // that puts % moves on subnets on Bittensor / So if a subnet moves more than 5% in a certain time frame it plops it up &
 // it has the most recent subnet move on the top"): the rule (lib/hub/trending.ts), the blocks read and how the cache
-// keeps them, the view (charts/TrendingView.tsx) and its loader (sources-trend.ts). The real data is every subnet's
+// keeps them, the page (trending/) and its loader (sources-trend.ts). The real data is every subnet's
 // price at 163 blocks about 10 minutes apart from Dec 20, 15:44 UTC, and the chain snapshot at block 9,773,447 (Dec 21,
 // 2026, 20:43 UTC), read from the public node (tests/fixtures/hub/bt-trend-2026-12-21.json.gz; 9 blocks it no longer
 // had are gaps).
@@ -18,8 +18,6 @@ import {
   TREND_KEEP_MS,
   TREND_MIN,
   TREND_REARM,
-  TREND_ROWS,
-  TREND_ROWS_PHONE,
   TREND_SPANS,
   TREND_STEP,
   fillGaps,
@@ -65,7 +63,6 @@ test("the frames: over 5% within 1H (first) or 4H, kept a day, 10 rows before Sh
   assert.equal(TREND_REARM, 0.03);
   assert.deepEqual(TREND_SPANS.map((s) => [s.key, s.ms, s.label]), [["h1", HOUR, "1H"], ["h4", 4 * HOUR, "4H"]]);
   assert.equal(TREND_KEEP_MS, 24 * HOUR);
-  assert.deepEqual([TREND_ROWS, TREND_ROWS_PHONE], [10, 8]);
 });
 
 test("a move starts at the first reading past 5%, either way; exactly 5% is not a move", () => {
@@ -160,7 +157,6 @@ test("gaps: the closest reading to an hour before stands in, within a quarter of
   // the same quarter for the server's readings and the browser's live prices
   assert.deepEqual([44, 45, 60, 75, 76].map((m) => trendFits(HOUR, 0, m * MIN)), [false, true, true, true, false]);
   assert.equal(trendFits(HOUR, undefined, HOUR), false);
-  assert.match(read(`${HUB}_components/charts/TrendingView.tsx`), /trendFits\(SPAN_MS\[k\], k === "h1" \? hourAt\(anchorTs, bt\.t\)\.ts : anchorTs\[k\], bt\.t\) \? live : \[\]/);
   // the readings' order does not matter, and a block read twice counts once
   const s = series([...flat(7), 1.06, 1.04, 1.07]);
   assert.deepEqual(trendMoves([...s, s[3], s[7]].reverse(), reg()), trendMoves(s, reg()));
@@ -373,56 +369,21 @@ test("the loader: public nodes only (never the archive), one entry an hour kept 
 
 // ---------- the view
 
-test("the view: the frame switch, one table, the live prices through the server's own rule, a name opens its screener row", () => {
-  const src = read(`${HUB}_components/charts/TrendingView.tsx`);
-  assert.match(src, /^"use client";/);
-  assert.match(src, /useState<TrendKey>\(moves\.h1\.length \|\| !moves\.h4\.length \? "h1" : "h4"\)/);
-  assert.match(src, /<Seg label="Time frame" options=\{SPAN_OPTIONS\} value=\{key\} onChange=\{setKey\} \/>/);
-  assert.match(src, /Moves over 5%, newest first/);
-  // a live price counts once, only when it is newer than every reading of the page's own; only a move seen live is lit
-  assert.match(src, /if \(bt && bt !== cur\.bt && bt\.block > block && bt\.t > readAt\)/);
-  assert.match(src, /rowClass\(i, m\.at > readAt && m\.from === undefined\)/);
-  assert.match(read(`${HUB}_components/TrendingPanel.tsx`), /const times = readings\.map\(\(r\) => r\.ts\);[\s\S]*readAt: Math\.max\(\.\.\.times\),/);
-  assert.match(src, /stepTrend\(/);
-  assert.match(src, /<a className="trd-sub" href="#screener" onClick=\{\(e\) => go\(e, m\.netuid\)\}>/);
-  assert.match(src, /<th scope="row">/);
-  assert.match(src, /<time dateTime=\{new Date\(m\.at\)\.toISOString\(\)\} title=\{m\.from === undefined \? etTime\(m\.at\) : /);
-  // every row is in the HTML: only a class says which wait behind Show all
-  assert.ok(!/\.slice\(/.test(src), "no row is left out of the HTML");
-  assert.ok(!/dangerouslySetInnerHTML|localStorage/.test(src));
-});
-
-test("CSS: rows wait behind Show all only with JavaScript; the lit row is still with reduced motion; never gold", () => {
+test("the time frame's buttons are a label of the frame shown without JavaScript, as in the Bittensor section", () => {
   const css = read(`${HUB}charts-sentiment.css`).replace(/\/\*[\s\S]*?\*\//g, "");
-  assert.match(css, /html\[data-js\] \.trd:not\(\[data-all\]\) \.trd-more \{ display: none; \}/);
-  assert.match(css, /html\[data-js\] \.trd:not\(\[data-all\]\) \.trd-more9 \{ display: none; \}/);
-  for (const [, sel] of css.matchAll(/([^{}]*\.trd-more9?)\s*\{ display: none; \}/g)) assert.match(sel, /html\[data-js\]/, "never without JavaScript");
-  // the time frame's buttons are a label of the frame shown without JavaScript, as in the Bittensor section
   assert.match(css, /html:not\(\[data-js\]\) \.snt \.seg button\[aria-checked="false"\] \{ display: none; \}/);
   assert.match(css, /html:not\(\[data-js\]\) \.snt \.seg button \{ pointer-events: none; cursor: default; \}/);
-  assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.trd-new > \* \{ animation: none; \} \}/);
-  assert.match(css, /\.trd-sub \{[^}]*height: 44px;/, "a 44 px target");
   assert.ok(!/gold|#F5C542/i.test(css));
 });
 
-test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off perps tab and eth/btc'; the macro calendar went under the crypto heatmap)", () => {
-  const src = read(`${HUB}_components/TrendingPanel.tsx`);
-  assert.ok(!/^["']use client["']/.test(src), "a server component");
-  const at = (x) => {
-    assert.ok(src.includes(x), x);
-    return src.indexOf(x);
-  };
-  assert.ok(at('title="Trending subnets"') < at("<TrendingView {...trend} />"));
-  assert.ok(!/<MacroTable\b|term: "Macro"/.test(src + read(`${HUB}_components/charts/TrendingView.tsx`)));
-  assert.match(src, /src="Bittensor chain"\s+source="bittensor"/);
-  assert.match(src, /<figure className="c-body" aria-labelledby="trending-t">/);
-  // without the chain's snapshot the panel says so, as every Bittensor panel does
-  assert.match(src, /if \(!bittensor\.ok\) return null;/);
-  assert.match(src, /asOf=\{trend && bittensor\.ok \? bittensor\.asOf : null\}/);
-  assert.match(src, /unavailableText="Unavailable\. The Bittensor chain did not answer, so no numbers are shown\."/);
-  // nothing of the two tabs is left: no switch, no view, no read of their own
+test("one Trending: its own page and the Terminal's tile, no panel of the hub's (Dec 31, 2026); nothing of the Perps and ETH/BTC tabs is left (Jesus, Dec 21, 2026: 'take off perps tab and eth/btc')", () => {
+  const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");
+  assert.match(board, /<Title name="Trending">/);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/Tiles.tsx"), /<HotList /);
+  // a live price counts once, only when it is newer than every reading of the page's own
+  assert.match(read("app/(swarm)/swarm/trending/_components/useTrend.ts"), /const now = chain && chain\.t > page\.at \? chain : null;/);
   const root = new URL("../", import.meta.url);
-  for (const f of ["lib/hub/charts/perps.ts", "lib/hub/charts/ethBtc.ts", "lib/hub/charts/sntViews.ts", ...["PerpsView", "EthBtcView", "SntTabs"].map((c) => `${HUB}_components/charts/${c}.tsx`)]) {
+  for (const f of ["lib/hub/charts/perps.ts", "lib/hub/charts/ethBtc.ts", "lib/hub/charts/sntViews.ts", ...["PerpsView", "EthBtcView", "SntTabs", "TrendingView"].map((c) => `${HUB}_components/charts/${c}.tsx`), `${HUB}_components/TrendingPanel.tsx`]) {
     assert.ok(!existsSync(new URL(f, root)), f);
   }
   const noComments = (x) => x.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
@@ -433,13 +394,15 @@ test("the panel: Trending subnets alone, no tabs (Jesus, Dec 21, 2026: 'take off
   }
 });
 
-test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut on the left side'): in the sidebar with the members' pages, and second in the row of panels, right after the screener", () => {
-  assert.deepEqual(PARTS[0].panels[1], { id: "trending", label: "Trending subnets", short: "Trending" });
-  const side = read(`${HUB}_components/Sidebar.tsx`);
-  assert.match(side, /<a href=\{links\.trending\}>Trending<\/a>/);
+test("the shortcut (Jesus, Dec 21, 2026: 'trending subnets should be a shortcut on the left side'): in the menu at the side, in the Terminal's row and in the bar at a phone's foot", () => {
+  assert.ok(!PARTS[0].panels.some((x) => x.id === "trending"));
+  const M = "app/(swarm)/swarm/_member/";
+  assert.match(read(`${M}MemberNav.tsx`), /label: "Trending", href: links\.trending/);
+  assert.match(read(`${M}MemberTabs.tsx`), /label: "Trending", href: links\.trending/);
+  assert.match(read(`${M}TabBar.tsx`), /\["in", \[[^\]]*"trending"/);
 });
 
-test("the built hub (when present): the rows of panels, one Trending panel, no Perps or ETH/BTC tab", (t) => {
+test("the built hub (when present): the rows of panels, no Trending panel, no Perps or ETH/BTC tab", (t) => {
   const dir = builtHub();
   if (!dir) {
     t.skip(NO_HUB);
@@ -457,6 +420,6 @@ test("the built hub (when present): the rows of panels, one Trending panel, no P
     // US macro is inside the heatmap's panel, made in the browser once it is asked for (panelOpen.ts, Dec 30, 2026)
     assert.equal(html.split(` id="${href}"`).length, href === "us-macro" ? 1 : 2, `#${href} (${label}) is on the page once`);
   }
-  assert.equal(html.split(' id="trending"').length, 2);
+  assert.equal(html.split(' id="trending"').length, 1);
   assert.ok(!/ETH\/BTC|snt-r-|name="snt-view"/.test(html));
 });

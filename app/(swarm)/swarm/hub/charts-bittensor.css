@@ -122,98 +122,9 @@
 }
 
 
-/* ---------- Subnet screener (BUILD-SPEC 7.9, hub v3: ScreenerTable.tsx, SubnetDetail.tsx) ----------
-   One real table (.scr-x) at the density of Jesus's reference screener: 32 px rows under a 30 px header on a desktop,
-   11 px headers, figures in JetBrains Mono 12 px (as in the reference; the kit's mono, tabular by design, which
-   docs/swarm-brand.md gives to prices and percentages: the hub's one mono table, its other figures stay in Host
-   Grotesk), plain coloured change text, 1 px row rules. Cap # and Subnet (a 16 px logo, the name over its SN) on the
-   left, then Emission, Price τ, 1H, 4H, 1D, 1W, 1M, MCap τ, Vol 24H τ, Flow 1D τ (Dec 14, 2026), Vol/Cap, Liquidity τ,
-   Root Prop and the Last 7 days candles. It fits whole from a 1,073 px table (a window of about 1,435 px and up: a 1,440 px
-   window fits again, as before Flow 1D, Subnet 133 px; from a 1,136 px panel body every column shares the extra width
-   instead of Subnet alone); narrower (1,366 and 1,280 px windows, tablets) it scrolls sideways inside .scr-wrap with
-   the Subnet column pinned.
-   The τ or $ switch swaps the amount columns' text only: every width below is fixed, set for the wider of the two
-   headers ("Flow 1D $"), so a switch never moves a column. Phones and touch screens keep 44 px rows and header
-   buttons. The Subnet
-   cell is a button (logo or monogram, name, SN, a chevron) that opens the row's detail in a row under it. Changes are
-   sign and colour only: up teal #35B4A7 (--viz-long), down the hub's coral text step (--viz-div-neg-3, as every down
-   number on the hub: #C25E53 is under 4.5:1 for small text on the panel), 0.00% muted; the candles are --viz-up and
-   --viz-down. The generic pieces (.scr, .scr-wrap, .scr-tools, .scr-sort, .caret, .chg, .scr-off, .more) are
-   in hub.css. */
-.scr-x { width: 100%; min-width: 1073px; table-layout: fixed; border-collapse: separate; border-spacing: 0; font: 500 12px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
-/* rows trade places while somebody reads: the browser must not scroll after one of them */
-.scr-x tbody { overflow-anchor: none; }
-.scr-x th, .scr-x td { height: 32px; padding: 0 6px; border-top: 1px solid var(--swarm-line); text-align: right; vertical-align: middle; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--swarm-text); }
-/* a figure is never cut: one wider than its cell runs into the padding on its left, so its right edge stays in line
-   with the figures above and below it (a flex box overflows at its start; plain right-aligned text would spill right) */
-.scr-x td:not(.scr-spark) { overflow: visible; text-overflow: clip; }
-.scr-x td:not(.scr-spark, .scr-rank) > :is(.num, .chg, .scr-off, .scr-new) { display: flex; justify-content: flex-end; }
-.scr-x td .num { font: 500 12px/1.2 var(--swarm-font-mono); letter-spacing: -.02em; }
-.scr-x thead th { height: 30px; padding: 0; border-top: 0; background: var(--swarm-surface-raised); font: 600 11px/1.2 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.scr-x thead th button {
-  display: flex; align-items: center; justify-content: flex-end; gap: 4px; width: 100%; min-height: 30px; padding: 0 6px 0 2px;
-  border: 0; background: none; font: inherit; text-align: right; color: inherit; cursor: pointer;
-}
-.scr-x thead th button:hover, .scr-x thead th[aria-sort] button { color: var(--swarm-text); }
-.scr-x thead th button:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -3px; }
-.scr-x .caret { width: 6px; height: 5px; }
-.scr-x .scr-rank, .scr-x .scr-netuid { text-align: left; }
-.scr-x thead .scr-rank button, .scr-x thead .scr-netuid button { justify-content: flex-start; text-align: left; }
-.scr-x thead .scr-netuid button { padding-left: 4px; }
-/* column widths: each header holds its label and the sort caret (label + 18 px: 2 px before the label, the caret's 10
-   and the 6 px that line it up with the figures, in τ and in $, measured Dec 14, 2026: "Liquidity $" 51.1 px), each
-   figure column its usual widest figure ("-$66.2K", "$0.9570"); Subnet takes what is left (128 px at the table's 1,073
-   px, 133 px in a 1,440 px window). Every change column (1H to 1M) is 60 px, so an 8 character change ("+138.27%")
-   runs at most 2 px into its own padding and never into the figure before it (Dec 14, 2026 review: at 57 px it did); Last 7 days draws its candles 62 px wide */
-.scr-x .scr-rank { width: 58px; padding-left: 16px; }
-.scr-x thead th.scr-rank { padding-left: 0; }
-.scr-x thead .scr-rank button { padding-left: 16px; padding-right: 0; }
-.scr-x .scr-emissionShare { width: 61px; }
-.scr-x .scr-priceTao { width: 58px; }
-.scr-x .scr-h1, .scr-x .scr-h4, .scr-x .scr-d1 { width: 60px; }
-.scr-x .scr-w1, .scr-x .scr-m1 { width: 60px; }
-.scr-x td:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1) { padding-left: 2px; }
-.scr-x .scr-marketCapTao { width: 57px; }
-.scr-x .scr-vol24h { width: 68px; }
-.scr-x .scr-flow1d { width: 68px; }
-.scr-x .scr-volCap { width: 58px; }
-.scr-x .scr-poolTao { width: 70px; }
-.scr-x .scr-rootProp { width: 67px; }
-.scr-x .scr-spark { width: 80px; padding-right: 12px; }
-.scr-x thead th.scr-spark { padding: 0 12px 0 6px; }
-.scr-x td.scr-rank { color: var(--swarm-text-muted); }
-.scr-x td.scr-rank .num { color: inherit; }
-.scr-x .chg { justify-content: flex-end; }
-.scr-new, .scr-x .scr-off { font-size: 11px; color: var(--swarm-text-muted); }
-/* Last 7 days: a candle for every 12 hours, in the hub's up and down (subnets.css .sh draws them) */
-.scr, .hm-sn { --up: var(--viz-up); --dn: var(--viz-down); }
-.scr-spark span + span { display: none; }
-.scr-wk { display: block; height: 22px; }
-@media (pointer: coarse) { .scr-wk { height: 28px; } }
+/* ---------- one subnet's detail (SubnetDetail.tsx, under the heatmap) and the subnets' logos (ScreenerLogo.tsx) ---------- */
+.hm-sn { --up: var(--viz-up); --dn: var(--viz-down); }
 
-/* the Subnet cell: one button, the row's height; pinned while the numbers scroll */
-.scr-x .scr-netuid { position: sticky; left: 0; z-index: 1; padding: 0 0 0 4px; background: var(--swarm-surface); }
-.scr-x thead .scr-netuid { z-index: 2; padding: 0; background: var(--swarm-surface-raised); }
-.scr-sub {
-  position: relative; display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; padding: 0 2px; border: 0; border-radius: 6px;
-  background: none; font: 600 12px/1.2 var(--swarm-font-body); text-align: left; color: var(--swarm-text); cursor: pointer;
-}
-.scr-sub:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
-.scr-sub:hover .scr-name { text-decoration: underline; text-decoration-color: var(--swarm-hive); text-underline-offset: 2px; }
-/* the name on one line, its SN small and muted under it */
-.scr-nm { display: flex; flex: 1; flex-direction: column; min-width: 0; }
-.scr-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scr-sn { font: 500 10px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
-/* what it does in two words after its number; the longest few end in an ellipsis */
-:is(.scr-sn, .qf-sn):has(small) { display: flex; gap: 4px; white-space: nowrap; }
-:is(.scr-sn, .qf-sn) small { overflow: hidden; min-width: 0; text-overflow: ellipsis; font: inherit; }
-/* a chevron (not a change marker): down when closed, up when open. Beside the name, so the line under it has the whole width */
-.scr-sub .scr-name { padding-right: 16px; }
-.scr-sub::after {
-  content: ""; position: absolute; right: 6px; top: calc(50% - .5em); width: 5px; height: 5px; margin-top: -4px; border-right: 1.5px solid var(--swarm-text-muted);
-  border-bottom: 1.5px solid var(--swarm-text-muted); transform: rotate(45deg);
-}
-.scr-sub[aria-expanded="true"]::after { margin-top: 0; transform: rotate(225deg); }
 .scr-logo, .scr-mono { flex: none; width: 16px; height: 16px; border-radius: 50%; }
 /* a logo sits on its monogram (shown until the image has loaded, then the image fades in over it) on a light backing
    with a 1 px light ring, so a dark logo never disappears into the row */
@@ -230,13 +141,6 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .scr-mono[data-s="4"] { background: var(--viz-cat-4); }
 .scr-mono[data-s="5"] { background: var(--viz-cat-5); }
 .scr-mono[data-s="6"] { background: var(--viz-cat-6); }
-/* the row under the pointer and the open row stand out (the pinned cell too) */
-.scr-x tbody tr:not(.scr-dr):hover > *, .scr-x tbody tr.scr-on > * { background: var(--swarm-surface-raised); }
-
-/* the detail row: pinned to the panel's width, so it stays in view while the table scrolls */
-/* as tall as the rows that are not in the page yet (ScreenerTable.tsx) */
-.scr-x tr.scr-rest > td { padding: 0; border: 0; pointer-events: none; }
-.scr-x tr.scr-dr > td { height: auto; padding: 0; border-top: 0; overflow: visible; white-space: normal; text-align: left; }
 .scr-d { position: sticky; left: 0; box-sizing: border-box; width: 100cqw; padding: 14px 20px 20px; }
 /* at most five tiles, the hub's cap (Dec 14, 2026: there were ten), the related readings paired in split tiles (market cap and liquidity, emission share and Root Prop, Vol 24H and Vol/Cap, Flow 1D and 7D;
    stat-tiles.css .tile-split), each τ amount's dollars under it. Five in a row from a 1,040 px panel;
@@ -256,95 +160,8 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .scr-wait { display: flex; align-items: center; justify-content: center; min-height: 484px; margin: 0; padding: 0 24px; text-align: center; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* no chart is coming: no empty box where it would have stood */
 .scr-wait[data-end] { min-height: 96px; }
-@container scr (min-width: 1040px) {
-  .scr-d .tiles[data-n="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-  .scr-d .tiles[data-n="5"] > .tile { grid-column: auto; }
-  /* five across, a split column is 61 to 65 px from a 1,040 to 1,078 px body: 16 px values keep two shares ("12.15%",
-     "13.34%") 7 px apart or more over all 138 subnets (at 18 px they touched; measured Dec 14, 2026) */
-  .scr-d .tiles[data-n="5"] .tile-cv { font-size: 16px; }
-}
 .scr-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .scr-link { text-decoration: none; }
-
-/* a wide panel body (a window of about 1,500 px and up, to the 1,558 px table of a 1,920 px one): Subnet gets a width
-   too (the columns add up to 1,136 px), so the table shares the extra width out over every column by its width, as the
-   reference spreads its columns, instead of leaving it all to Subnet */
-@container scr (min-width: 1136px) {
-  .scr-x .scr-netuid { width: 200px; }
-}
-/* touch screens: 44 px rows and header buttons (the rows stay dense with a mouse) */
-@media (pointer: coarse) {
-  .scr-x td, .scr-x tbody th { height: 44px; }
-  .scr-x thead th { height: 44px; }
-  .scr-x thead th button, .scr-sub { min-height: 44px; }
-}
-/* below a 1,073 px panel body (1,366 and 1,280 px windows, tablets) the table scrolls anyway, so it widens to give names
-   room (Subnet 208 px), and a rule marks the pinned column's edge */
-@container scr (max-width: 1072px) {
-  .scr-x { min-width: 1144px; }
-  .scr-x .scr-netuid { border-right: 1px solid var(--swarm-line); }
-}
-/* while it scrolls (a 600 to 1,072 px panel body), the box's right edge fades out over 28 px so the cut columns read as
-   more to the right (a Mac hides the scrollbar); where an animation can follow the scroll, the fade goes at the end */
-@property --scr-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
-@keyframes scr-fade { 0%, 90% { --scr-fade: 28px; } 100% { --scr-fade: 0px; } }
-@container scr (min-width: 600px) and (max-width: 1072px) {
-  .scr-wrap { --scr-fade: 28px; mask-image: linear-gradient(to left, transparent, #000 var(--scr-fade)); }
-  @supports (animation-timeline: scroll()) {
-    .scr-wrap { animation: scr-fade linear both; animation-timeline: scroll(self inline); }
-  }
-}
-/* phones: Cap #, Subnet, Price and one more number (the sorted change, emission share, Vol 24H, Vol/Cap, liquidity or
-   Root Prop; else 1D, which covers the default market cap order), so the table fits without a sideways scroll and a gain column is always on
-   screen, then the week's candles from a 350 px panel (Dec 28, 2026). 44 px rows: each Subnet button is a full size tap target. */
-@container scr (max-width: 599px) {
-  .scr-x { min-width: 0; }
-  .scr-x :is(.scr-emissionShare, .scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-marketCapTao, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp, .scr-spark) { display: none; }
-  .scr[data-phone="h1"] .scr-x .scr-h1, .scr[data-phone="h4"] .scr-x .scr-h4,
-  .scr[data-phone="d1"] .scr-x .scr-d1, .scr[data-phone="w1"] .scr-x .scr-w1, .scr[data-phone="m1"] .scr-x .scr-m1,
-  .scr[data-phone="emissionShare"] .scr-x .scr-emissionShare, .scr[data-phone="poolTao"] .scr-x .scr-poolTao,
-  .scr[data-phone="vol24h"] .scr-x .scr-vol24h, .scr[data-phone="flow1d"] .scr-x .scr-flow1d, .scr[data-phone="volCap"] .scr-x .scr-volCap,
-  .scr[data-phone="rootProp"] .scr-x .scr-rootProp { display: table-cell; }
-  .scr-x td, .scr-x tbody th { height: 44px; }
-  .scr-x thead th { height: 44px; }
-  .scr-x thead th button, .scr-sub { min-height: 44px; }
-  .scr-x .scr-netuid { border-right: 0; }
-  .scr-x .scr-rank { width: 48px; }
-  .scr-x th, .scr-x td { padding: 0 6px; }
-  .scr-x .scr-rank { padding-left: 12px; }
-  .scr-x thead .scr-rank button { padding-left: 12px; }
-  .scr-x thead th button { padding: 0 6px; }
-  .scr-x .scr-priceTao { width: 72px; }
-  .scr-x :is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp) { width: 76px; }
-  .scr-x td:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp),
-  .scr-x thead th:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp) button { padding-right: 12px; }
-  .scr-x .scr-netuid { padding: 0 4px 0 6px; }
-  .scr-sub { gap: 8px; font-size: 13px; }
-  .scr-sn { font-size: 11px; }
-  .scr-d { padding: 12px 16px 16px; }
-  .scr-d .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .scr-d .tiles > .tile, .scr-d .tiles[data-n] > .tile { grid-column: auto; }
-  .scr-d .tiles > .tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
-  .scr-d .tile-v { font-size: 18px; }
-  .scr-d .tile-cv { font-size: 16px; }
-}
-/* a phone with the candles but no room left for the two words: none of them, rather than most of them cut */
-@container scr (min-width: 350px) and (max-width: 389px) {
-  .scr-sn small { display: none; }
-}
-@container scr (min-width: 350px) and (max-width: 599px) {
-  .scr-x .scr-spark { display: table-cell; width: 76px; }
-  .scr-spark span:has(+ span) { display: none; }
-  .scr-spark span + span { display: inline; }
-}
-/* the narrowest phones: one tile a row, so each pair keeps its two readings side by side */
-@container scr (max-width: 299px) {
-  .scr-d .tiles { grid-template-columns: minmax(0, 1fr); }
-}
-/* the narrowest phones: Subnet, Price and the one number (Cap # is still the "Sort by" select's first choice) */
-@container scr (max-width: 439px) {
-  .scr-x .scr-rank { display: none; }
-}
 
 /* ---------- Sum of subnet prices (sum- classes) ----------
    Four tiles (Now, 1D change, 30D change, Subnets): one row on a wide panel, two by two below a 600 px body. */
@@ -581,23 +398,6 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
    the signed flow second so it shows without scrolling (fix round: names broke mid-word, "Quantu / m") */
 .bt-flow .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 
-/* ---------- Subnets track, B4 (Dec 15, 2026): the screener detail's Cost 100τ (scr-d3) ----------
-   a third column in the second tile (Market cap and liquidity) for a pool that can be priced (SubnetDetail.tsx). That
-   tile gets the room: from a 1,040 px panel body the five tiles take the whole row and the second is half again as wide as the others; 600 to 1,039 px the first two share the top row, the second
-   twice as wide, and the other three share the next; on phones the first two take a row each. A detail without the
-   column keeps the layout above */
-@container scr (min-width: 1040px) {
-  .scr-d.scr-d3 .tiles[data-n="5"] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
-}
-@container scr (min-width: 600px) and (max-width: 1039px) {
-  .scr-d.scr-d3 .tiles > .tile:nth-child(1) { grid-column: span 2; }
-  .scr-d.scr-d3 .tiles > .tile:nth-child(2) { grid-column: span 4; }
-  .scr-d.scr-d3 .tiles[data-n="5"] > .tile:nth-child(n + 3) { grid-column: span 2; }
-}
-@container scr (max-width: 599px) {
-  .scr-d.scr-d3 .tiles > .tile:nth-child(-n + 2) { grid-column: 1 / -1; }
-}
-
 /* ---------- Subnet shorts (Dec 16, 2026): bt-shorts, sh- classes (ShortsPanel.tsx, charts/ShortsTable.tsx) ----------
    Every rule here is scoped to bt-shorts or an sh- class. No gold: P&L in the hub's up and down tones (.chg), Overdue
    in the down tone, everything else ink or muted. */
@@ -645,10 +445,11 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
 .bt-shorts .c-body:has(details.tv[open]) .sh-hm { display: none; }
 @container (max-width: 599px) { .sh-hm { margin-top: 12px; } }
 /* the box's right edge fades over 28 px while there is more to the right (where an animation can follow the scroll it
-   goes at the end; a box with nothing to scroll has no fade). The screener's fade (--scr-fade, scr-fade, above) is
-   only for its own container, so this box takes the same property and keyframes outside it. The same scroll timeline
-   draws the pinned column's edge rule (--sh-edge) whenever the box scrolls, at any width: a box with nothing to scroll
-   has no active timeline, so no rule */
+   goes at the end; a box with nothing to scroll has no fade). The same scroll timeline draws the pinned column's edge
+   rule (--sh-edge) whenever the box scrolls, at any width: a box with nothing to scroll has no active timeline, so no
+   rule */
+@property --scr-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes scr-fade { 0%, 90% { --scr-fade: 28px; } 100% { --scr-fade: 0px; } }
 @property --sh-edge { syntax: "<color>"; inherits: true; initial-value: transparent; }
 @keyframes sh-edge { from, to { --sh-edge: var(--swarm-line); } }
 .sh-wrap { mask-image: linear-gradient(to left, transparent, #000 var(--scr-fade)); }

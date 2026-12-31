@@ -20,7 +20,7 @@ const HUB = "app/(swarm)/swarm/hub";
 
 test("the hub page is ISR with revalidate 600, and the browser's rhythm is that same 10 minutes", () => {
   // the member page renders HubPage.tsx; the page at /hub is its locked door (Dec 28, 2026)
-  const page = read("app/(swarm)/swarm/m/[pass]/hub/page.tsx");
+  const page = read("app/(swarm)/swarm/m/[pass]/(desk)/hub/page.tsx");
   const all = [...page.matchAll(/^export const revalidate = (\d+);$/gm)];
   assert.equal(all.length, 1, "one revalidate export");
   assert.equal(Number(all[0][1]), 600);

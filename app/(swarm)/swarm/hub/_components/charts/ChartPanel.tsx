@@ -28,7 +28,7 @@ export type ChartPanelProps = {
   legend?: ReactNode;
   /** The coin switch or the range toggle (standard UI, never gold), on the tiles' row. */
   controls?: ReactNode;
-  /** The figure: a client chart component, or a ChartSlot while the chart is not built. */
+  /** The figure: a client chart component. */
   children?: ReactNode;
   /** The table view (TableView): its table icon sits in the header, the table opens under the plot. */
   table?: ReactNode;

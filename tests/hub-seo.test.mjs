@@ -69,7 +69,7 @@ test("metadata: one TITLE and DESCRIPTION everywhere, and og and twitter keep th
 
 test("headings: the h1 names the phrase; the members' hub's parts are Subnets, TAO and Market", () => {
   assert.match(page, new RegExp(`<MembersPage title="${H1}" `));
-  assert.equal([...view.matchAll(/<h1>([^<]*)<\/h1>/g)].map((m) => m[1]).join("|"), H1);
+  assert.equal([...view.matchAll(/<h1\b[^>]*>([^<]*)<\/h1>/g)].map((m) => m[1]).join("|"), H1);
   assert.deepEqual(PARTS.map((p) => p.label), ["Subnets", "TAO", "Market"]);
 });
 
@@ -98,13 +98,6 @@ test("the hub adds its site name in its own copy of the graph; the shared struct
   assert.match(body, /const keep = structuredData\["@graph"\]/);
   assert.doesNotMatch(body, /(?:\]|\bn(?:\.\w+|\[[^\]]+\])+)\s*(?:=(?![=>])|\+=)/, "no assignment into a shared node");
   assert.doesNotMatch(body, /\.(?:push|splice|unshift|sort|reverse)\(|Object\.assign\(/, "no mutation");
-});
-
-test("the Trending panel's h3 is its name; the page's h1 breaks evenly", () => {
-  const src = read(`${HUB}_components/TrendingPanel.tsx`);
-  assert.match(src, /title="Trending subnets"/);
-  // the page's h1 breaks evenly on two lines
-  assert.match(read(`${HUB}hub.css`), /\.intro h1 \{[^}]*text-wrap: balance;[^}]*\}/);
 });
 
 test("the built hub (when present): one title, h1 and JSON-LD, the og and twitter fields, the graph resolves", (t) => {
@@ -181,7 +174,7 @@ test("the built hub (when present): one title, h1 and JSON-LD, the og and twitte
   assert.match(wp.dateModified, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
 });
 
-test("the built member hub (when present): its headings and the Trending panel's name", (t) => {
+test("the built member hub (when present): its headings and its first panel's name", (t) => {
   const dir = builtHub();
   if (!dir) {
     t.skip(NO_HUB);
@@ -194,12 +187,12 @@ test("the built member hub (when present): its headings and the Trending panel's
     return all[0];
   };
   const amp = (s) => s.replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replaceAll("&quot;", '"');
-  assert.equal(one(/<h1>([^<]*)<\/h1>/g, "h1")[1], H1);
+  assert.equal(one(/<h1\b[^>]*>([^<]*)<\/h1>/g, "h1")[1], H1);
   assert.equal(one(/<h2 class="sec-t" id="subnets-h">([^<]*)<\/h2>/g, "Subnets h2")[1], "Subnets");
   assert.equal(one(/<h2 class="sec-t" id="bittensor-h">([^<]*)<\/h2>/g, "TAO h2")[1], "TAO");
   // a member's page is nobody's search result
   one(/<meta name="robots" content="noindex[^"]*"\/>/g, "noindex");
-  // the Trending panel's h3: its name alone
-  const snt = one(/<h3 class="p-title" id="trending-t">([\s\S]*?)<\/h3>/g, "Trending h3")[1];
-  assert.equal(amp(snt.replace(/<[^>]+>/g, "")), "Trending subnets");
+  // the first panel's h3: its name alone
+  const first = one(/<h3 class="p-title" id="rotation-t">([\s\S]*?)<\/h3>/g, "the first h3")[1];
+  assert.equal(amp(first.replace(/<[^>]+>/g, "")), "Where the money is moving");
 });

@@ -329,13 +329,13 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   const dir = "app/(swarm)/swarm/terminal/";
   const tiles = read(`${dir}_components/Tiles.tsx`);
   assert.match(tiles, /=> t\.kind === "stats" && !desk\.narrow && desk\.big !== t\.id && desk\.charts\.includes\(t\.n \?\? 0\);/, "a price beside its own chart");
-  const view = read(`${dir}_views/TerminalView.tsx`);
+  const view = read(`${dir}_views/DeskView.tsx`);
   assert.ok(!/<details|ga-foot|Swarm Hub|DISCLAIMER|<Finder/.test(view), "nothing under the tiles (Jesus, Dec 30, 2026), and no search: the subnet's name is one");
-  assert.match(view, /tools=\{<EditBar \/>\}/, "Edit at the top right");
+  assert.match(view, /tools=\{<OnTrade><EditBar \/><\/OnTrade>\}/, "Edit at the top right, over its own tiles only");
   const bar = read(`${dir}_components/EditBar.tsx`);
   for (const to of ["edit", "add", "over"]) assert.ok(bar.includes(`ask("${to}")`), to);
   // Jesus, Dec 30, 2026: "take off the ? how to read this"
-  for (const f of ["_views/TerminalView.tsx", "_components/EditBar.tsx", "_components/Terminal.tsx", "_components/TerminalDesk.tsx"]) assert.doesNotMatch(read(`${dir}${f}`), /How to read this|"help"|help=/, f);
+  for (const f of ["_views/DeskView.tsx", "_components/EditBar.tsx", "_components/Terminal.tsx", "_components/TerminalDesk.tsx"]) assert.doesNotMatch(read(`${dir}${f}`), /How to read this|"help"|help=/, f);
   assert.match(read(`${dir}_components/Grid.tsx`), /\{veil \? <div className="tm-veil" onPointerDown=\{take\(t\.id\)\}>/, "while editing the whole tile is a hand");
   const css = read(`${dir}_components/terminal.css`);
   assert.match(css, /\.tm-body \.tr-in \{ display: grid; grid-template-columns: 88px minmax\(0, 1fr\) auto;/, "market cap, volume and score in columns");
@@ -420,7 +420,7 @@ test("every subnet opens on the Terminal from every page, and the keyboard and t
   for (const env of ["production", "preview", undefined]) assert.equal(terminalBeside(hubLinks(env).subnets), hubLinks(env).terminal);
   // the window of Whale Watch, Portfolio, All subnets and Scores; the Hub's table; a subnet's own page
   assert.match(src("whales/_components/SubnetCard.tsx"), /<OpenOn n=\{n\} name=\{net\.name\} base=\{base\} onOpen=\{onOpen\} \/>/);
-  assert.match(src("subnets/_components/ScoreBoard.tsx"), /<WalletLook n=\{look\} base=\{base\}/);
+  assert.match(src("subnets/_components/NetTable.tsx"), /<Sheet\s+view=\{sheet\}\s+rows=\{small\}\s+look=\{look\}\s+base=\{base\}/);
   assert.match(src("hub/_components/SubnetDetail.tsx"), /<OpenOn n=\{netuid\}/);
   assert.match(src("subnets/_views/SubnetOne.tsx"), /\{member \? <span><OpenOn n=\{view\.n\}/);
   // a plain link: a new tab opens on it too

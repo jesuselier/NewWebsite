@@ -30,7 +30,7 @@ import HashLanding from "./HashLanding";
 import type { TaoDay } from "./charts/TaoPrice";
 import TaoView, { TaoShell, TaoSwitch } from "./charts/TaoView";
 import PanelShell from "./PanelShell";
-import Screener from "./Screener";
+import MoneyFlow from "./charts/MoneyFlow";
 import { screenerData, subnetRows } from "./screenerData";
 import Section from "./Section";
 import type { Daily, TaoUsd } from "./SubnetDetail";
@@ -39,7 +39,6 @@ import StakeFlowPanel from "./StakeFlowPanel";
 import StakingPanel from "./StakingPanel";
 import SupplyPanel from "./SupplyPanel";
 import SubnetHeatmap from "./SubnetHeatmap";
-import TrendingPanel from "./TrendingPanel";
 
 const BT_DOWN = "Unavailable. The Bittensor chain did not answer, so no numbers are shown.";
 // the TAO price and TAO DCA panels stand on Hyperliquid's TAO daily candles alone: their line names that read (final
@@ -49,7 +48,7 @@ const DCA_DOWN = "Unavailable. Hyperliquid's TAO candles did not answer, so no D
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no history is shown.";
 const NO_SUBNET_LIST = "Unavailable. The Bittensor chain did not answer, so the ten largest subnets cannot be picked.";
 
-/** A change chip for a tile: the signed percent at one decimal, teal up, coral down (as signedPct rounds it). */
+/** A change chip for a tile: the signed percent at one decimal, green up, red down (as signedPct rounds it). */
 function chip(x: number): StatDelta {
   return { text: signedPct(x, 1), dir: direction(x, 1) };
 }
@@ -67,9 +66,8 @@ function Empty({ height }: { height: number }) {
 }
 
 /**
- * The hub's first two parts. Subnets (Jesus, Dec 28, 2026: "Subnet screener should be on top of the hub" / "Priority
- * should be on subnets and providing value there"): the Subnet screener with two subnets to compare on top of it, the
- * subnets trending now, the heatmap, then the panels that add them up (Sum of subnet prices, Stake flow, Subnet shorts,
+ * The hub's first two parts. Subnets (Jesus, Dec 28, 2026: "Priority should be on subnets and providing value there"):
+ * where the money is moving, the heatmap, then the panels that add them up (Sum of subnet prices, Stake flow, Subnet shorts,
  * Largest subnets, Emission share, Deregistration watch). TAO: Bittensor's announcements when there are posts, TAO price
  * (its USD or BTC view, charts/TaoView.tsx), Supply and halving, Staking, TAO DCA. One component, because both parts read
  * the same rows and prices; each part is a Section of its own (lib/hub/hubParts.ts). A shared link to any panel lands
@@ -114,7 +112,7 @@ export default function BittensorSection(props: {
   // the archive history at any age (the last good one the server has): its panels, the screener's 1W, 1M and Last 7
   // days, and the heatmap's 1W always show it
   const hist = props.bthist.ok ? props.bthist.data : null;
-  // one array for the screener, the heatmap and Trending, so their shared data (screenerData.ts) is computed once per render
+  // one array for the heatmap, the sum and the shorts, so their shared data (screenerData.ts) is computed once per render
   const { rows, histAsOf } = subnetRows(bittensor, props.bthist);
   // the Emission share panel's input, and from it a subnet detail's TAO a day (its share of what the chain pays all
   // subnets a day, the panel's table number) with its USD at that panel's one TAO price (rounded as the panel has it)
@@ -140,14 +138,12 @@ export default function BittensorSection(props: {
   return (
     <>
       <Section id="subnets" part="subnets" title="Subnets" updated={asOf} live={asOf !== null ? "bittensor" : undefined}>
-        <PanelShell id="screener" title="Subnet screener" source="bittensor" asOf={asOf} renderedAt={renderedAt} unavailableText={BT_DOWN} className="c-scr">
-          {d && rows ? (
-            <Screener rows={rows} block={block} hist={{ asOf: histAsOf }} daily={daily} taoUsd={taoUsd} base={props.subnetsHref} />
-          ) : (
-            <div className="scr-empty" />
-          )}
+        {/* its numbers come after the page, from the trades the site keeps (sources-trades.ts), so the page's own read says nothing of them */}
+        <PanelShell id="rotation" title="Where the money is moving" source="bittensor" asOf={renderedAt} liveAge={false} renderedAt={renderedAt} unavailableText={BT_DOWN} className="c-chart full">
+          <figure className="c-body" aria-labelledby="rotation-t">
+            <MoneyFlow base={props.subnetsHref} />
+          </figure>
         </PanelShell>
-        <TrendingPanel bittensor={bittensor} bthist={props.bthist} taoUsd={taoUsd} renderedAt={renderedAt} />
         <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} base={props.subnetsHref} renderedAt={renderedAt} />
         <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
         <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />

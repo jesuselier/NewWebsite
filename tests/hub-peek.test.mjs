@@ -56,5 +56,5 @@ test("quick look: the mouse's only, after a rest, never in the way, and asked fo
   assert.match(look, /popover="manual" aria-hidden="true"/);
   assert.doesNotMatch(look, /<button|<a |onClick/);
   for (const f of ["terminal/_components/Board.tsx", "terminal/_components/News.tsx", "terminal/_components/Feed.tsx", "trending/_components/TrendLists.tsx", "whales/_components/Moves.tsx"]) assert.match(read(`${SW}${f}`), /data-peek=\{/, f);
-  for (const f of ["subnets/_components/ScoreBoard.tsx", "subnets/_components/Glance.tsx", "hub/_components/ScreenerTable.tsx"]) assert.doesNotMatch(read(`${SW}${f}`), /data-peek/, `${f}: a big table has no place for it`);
+  for (const f of ["subnets/_components/NetTable.tsx", "subnets/_components/Glance.tsx"]) assert.doesNotMatch(read(`${SW}${f}`), /data-peek/, `${f}: a big table has no place for it`);
 });

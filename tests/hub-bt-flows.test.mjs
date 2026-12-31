@@ -12,7 +12,7 @@ import { builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
 import { readRecentRaw, subnetNetuids } from "../lib/hub/bittensorReader.ts";
 import { RECENT_MARGIN, buildRecent } from "../lib/hub/bittensorRecent.ts";
 import { FLOW_ANCHOR_ITEMS, FLOW_CHECK_RAO, FLOW_HEAD_ITEMS, FLOW_OFF_FLOOR_RAO, FLOW_OFF_PCT, FLOW_WEEK_ITEMS, LENDING_ITEMS, SHORT_BOOK_ITEMS, buildFlows, emitsTo, flowBetween, flowCells, flowsOn, leftOutOf, offCounts, rootPropOf, volumeBetween } from "../lib/hub/subnetFlows.ts";
-import { RECENT_COLS, SCR_COLUMNS, moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
+import { moneyText, screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 import { compact, compactAmount, sharePct, signedAmount, signedCompactUsd } from "../lib/hub/format.ts";
 
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/hub/${name}`, import.meta.url))).toString("utf8"));
@@ -561,9 +561,6 @@ test("screener: Vol 24H, Vol/Cap and Root Prop reach the rows through flowCells,
   assert.equal(by.get(109).rootProp, null);
   assert.deepEqual([by.get(133).vol24h, by.get(133).volCap], [null, null]);
   assert.equal(sharePct(by.get(133).rootProp), "96.86%");
-  // the columns sit between market cap and Last 7 days in the reference's order
-  const keys = SCR_COLUMNS.map((c) => c.key);
-  assert.deepEqual(keys.slice(keys.indexOf("m1")), ["m1", "marketCapTao", "vol24h", "flow1d", "volCap", "poolTao", "rootProp"]);
   // Flow 1D and the detail's Flow 7D, to six significant digits; SN133 (registered after the 1D block) reads "new"
   assert.equal(by.get(51).flow1d, Number(row(f, 51)[3].toPrecision(6)));
   assert.equal(by.get(51).flow7d, Number(row(f, 51)[4].toPrecision(6)));
@@ -587,8 +584,7 @@ test("screener: Vol 24H, Vol/Cap and Root Prop reach the rows through flowCells,
   assert.equal(sortItems(items, "vol24h", "desc")[0].netuid, 28, "SN28 swapped the most TAO in this read");
   assert.equal(sortItems(items, "rootProp", "desc").at(-1).netuid, 109);
   // they come with the 1H to 1D archive read: n/a together when it is gone, and without its flows (an old v1 entry)
-  for (const k of ["h1", "h4", "d1", "vol24h", "flow1d", "volCap", "rootProp"]) assert.ok(RECENT_COLS.includes(k), k);
-  assert.deepEqual(sortItems(items, "vol24h", "desc", RECENT_COLS).map((r) => r.netuid), [...items.map((r) => r.netuid)].sort((a, b) => a - b));
+  assert.deepEqual(sortItems(items, "vol24h", "desc", ["vol24h"]).map((r) => r.netuid), [...items.map((r) => r.netuid)].sort((a, b) => a - b));
   const old = screenerItems({ rows, registeredAt, recent: { ...built.data, flows: undefined }, ids: null, month: null });
   assert.ok(old.every((r) => r.vol24h === null && r.volCap === null && r.rootProp === null && r.flow1d === null && r.flow7d === null));
   const none = screenerItems({ rows, registeredAt, recent: null, ids: null, month: null });

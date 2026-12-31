@@ -1,5 +1,5 @@
-// The subnet screener's row type and two cell formatters, shared by the server (Screener.tsx builds the rows) and the
-// browser (ScreenerTable.tsx, SubnetDetail.tsx). The columns, the sort and the change cells are in
+// The hub's row type of a subnet and two cell formatters, shared by the server (screenerData.ts builds the rows) and the
+// browser (charts/Heatmap.tsx, SubnetDetail.tsx). The columns, the sort and the change cells are in
 // lib/hub/bittensorScreener.ts. Pure: safe in the client bundle.
 import { sharePct } from "./format.ts";
 import type { HistoryChange } from "./btHistory";

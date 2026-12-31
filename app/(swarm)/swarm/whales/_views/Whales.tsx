@@ -1,6 +1,5 @@
 import type { HubLinks } from "@/lib/hub/links";
 import DeskFirst from "../../_member/DeskFirst";
-import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
@@ -22,10 +21,6 @@ export default function Whales({ links }: { links: HubLinks }) {
       <GammaBarTop links={links} live here="whales" />
       <main>
         <div className="sn-in">
-          <header className="tm-title">
-            <h1>Whale Watch</h1>
-            <MemberTabs links={links} here="whales" />
-          </header>
           <WhalesDesk base={links.subnets} />
           <SiteFoot links={links}>
             From the Bittensor chain, at today&rsquo;s prices.

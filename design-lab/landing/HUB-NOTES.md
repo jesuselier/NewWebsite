@@ -9404,8 +9404,8 @@ reads the subnets' channels on Bittensor's Discord and passes on what their owne
 - **How it comes** (`lib/hub/sources-talk.ts`): the live site asks Ditto once to call `api/hub/news/discord`, keeps the
   secret in our store and checks each call's signature with it. A few channels at a time are read too, each once a day, so
   what was deleted on Discord goes here as well. Members' browsers never contact Ditto, and its package is not installed.
-- **As of today Ditto answers "bittensor_discord_unconfigured"**: its own reading is not switched on. The site asks again by
-  itself and starts when it is. `api/hub/news/tick` says how it stands (`talk`).
+- **How it stands:** `api/hub/news/tick` says so (`talk`). Ditto took the site on later the same day (`"on"`), and lists 146
+  channels. Asked for owners' messages alone it returns none, whichever the channel, so nothing shows until it does.
 
 ## Dec 30, 2026: the price at the top of the front page, Join counted by page, a lighter Hub, no jump under the outage line
 
@@ -9480,3 +9480,15 @@ Jesus asked for the second trader's channel in the Signals tab: Shizzy's, with t
 - A person's post in a channel is that trader's own, with their name (`TRADERS`) and picture (`FACES` in `Signals.tsx`). A bot's keeps the bot's name.
 - A channel that does not answer keeps what it had, and the other goes on. `api/hub/whales/tick` says for each how many posts are up, or "refused": then the bot needs View Channel and Read Message History there.
 - The phone alert follows: "New signal from" and the name. Its switch is called Signals now.
+
+## Dec 31, 2026: one look for the members' pages, and Analytics inside the Terminal
+
+Jesus picked eight ideas for the pages outside the Terminal, with two changes of his own: "Do a better job at explaining and making onboarding nice for swarm members to add wallet / Maybe we should just take them straight to terminal", and "hub I'm sure we can keep it in the same page as main terminal hub and find ways to put information that compliments". The Terminal's own screen stays as it was.
+
+- **The Terminal has two sides, Trade and Analytics** (`m/[pass]/(desk)/layout.tsx`, `terminal/_views/DeskView.tsx`). `/terminal` and `/hub` keep their addresses and share one layout, so the tiles stay as they were left (`Rooms.tsx`, React's Activity: hidden, nothing of theirs runs). Analytics is asked for only when a member goes near its switch. What repeated other pages is off it: the screener, Trending, the sidebar and its search. Its panels are in three parts, Subnets, TAO and Market (`lib/hub/hubParts.ts`), in the Terminal's own green and red.
+- **Money flow** (`lib/hub/rotation.ts`): TAO that people take from one subnet straight to another. On the chain that is a sale and a purchase by the same wallet in the same block for the same TAO, within 2%. They are found while the day's trades are read (`sources-trades.ts`, the field "shifts" of `trades-4`), and only block, place, the two subnets and the amount are kept, never the wallet. First in Analytics as a picture, and a tile on the Terminal. After the first deploy the day fills up over 24 hours; until then both say how many hours they cover.
+- **One table of subnets** (`lib/hub/netTable.ts`, `subnets/_components/NetTable.tsx`) in place of three: Prices, Whales, Score. `/subnets/scores` is the same table opened on Score. Its rows are the Terminal's (`TermView`), so a number cannot differ between pages. On a phone a row has one number; a score opens in place. Two picked subnets go to their comparison, more stand under each other with the best reading marked, and on a phone side by side.
+- **A day's change is one number everywhere.** The Hub measured from the price exactly 24 hours ago, the other pages from the last price kept before that, up to an hour older. All use `openPoint` in `lib/hub/subnetCandles.ts` now, and a day or longer starts on the hour, so two pages read a quarter of an hour apart still start from one price.
+- **A menu at the side** of every members' page from 1,024 px (`_member/MemberNav.tsx`, `nav.css`), one name for each page, and small titles (`_member/Title.tsx`), so the first rows come sooner.
+- **A member with no wallet** sees why to add one, three steps, one field and a real whale's wallet as an example (`portfolio/_components/Welcome.tsx`). "Skip to the Terminal" makes joinswarm.ai open there from then on: a cookie of ours that says only that, `swarm_home`, read in `proxy.ts`. Adding a wallet takes it back to the Portfolio.
+- **Trending** leaves thinly traded subnets out until the Thin markets switch is on.

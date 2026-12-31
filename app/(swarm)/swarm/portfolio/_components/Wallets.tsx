@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState } from "react";
 import { MOST_WALLETS, type Holding } from "@/lib/hub/bags";
 import { typed } from "@/lib/hub/format";
 import { bytesOf } from "@/lib/hub/myWallet";
@@ -9,29 +9,40 @@ import { shortWallet } from "@/lib/hub/whales";
 import { Mark } from "../../terminal/_components/bits";
 import { Nets } from "../../terminal/_components/EditTile";
 import Icon from "../../terminal/_components/Icon";
+import { homeIs } from "./home";
 import { putOwn, toggleWallet, useOwn, useWallets } from "./store";
 
-/** One public address, checked before it is kept. */
-export function AddWallet({ first }: { first?: boolean }) {
+/** One public address, checked before it is kept. `paste`: a button that takes what was copied, and shows the portfolio when it is one. */
+export function AddWallet({ first, paste }: { first?: boolean; paste?: boolean }) {
+  const field = useRef<HTMLInputElement>(null);
   const wallets = useWallets();
   const [text, setText] = useState("");
   const [wrong, setWrong] = useState<string | null>(null);
-  const save = (e: FormEvent) => {
-    e.preventDefault();
-    const w = text.trim();
+  const save = (said: string) => {
+    const w = said.trim();
     if (!bytesOf(w)) return setWrong("That is not a Bittensor address. It starts with a 5 and has 48 characters.");
     if (wallets.includes(w)) return setWrong("That one is here already.");
     toggleWallet(w);
+    homeIs("portfolio");
     setText("");
   };
+  // a browser that doesn't let a page read what was copied: the field, ready for a paste by hand
+  const take = async () => {
+    const copied = await navigator.clipboard?.readText?.().catch(() => "");
+    field.current?.focus();
+    if (!copied?.trim()) return;
+    setText(copied.trim().slice(0, 100));
+    save(copied);
+  };
   return (
-    <form className="tm-ask pf-ask" onSubmit={save}>
+    <form className="tm-ask pf-ask" onSubmit={(e) => { e.preventDefault(); save(text); }}>
       <label>
-        <span>Bittensor address</span>
-        <input value={text} onChange={(e) => { setText(e.target.value); setWrong(null); }} placeholder="5..." autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={wrong !== null || undefined} />
+        <span>{paste ? "Your Bittensor address" : "Bittensor address"}</span>
+        <input ref={field} value={text} onChange={(e) => { setText(e.target.value); setWrong(null); }} placeholder="5..." autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} aria-invalid={wrong !== null || undefined} />
       </label>
+      {paste ? <button type="button" className="hi-paste" onClick={take}>Paste</button> : null}
       <button type="submit" className={first ? "pf-go" : "btn-out"}>{first ? "Show my portfolio" : "Add wallet"}</button>
-      <p role={wrong ? "alert" : undefined}>{wrong ?? "The public address only. It stays in this browser."}</p>
+      <p role={wrong ? "alert" : undefined}>{wrong ?? (paste ? "The public address only: it can\u2019t move your coins. It stays in this browser." : "The public address only. It stays in this browser.")}</p>
     </form>
   );
 }

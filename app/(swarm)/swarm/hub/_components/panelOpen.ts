@@ -9,9 +9,8 @@ import { PANEL_OF } from "@/lib/hub/hubParts";
 // (PanelShell.tsx). The page was 25,000 elements before. An effect in a panel runs once the panel has been on screen, so
 // nothing another panel needs may hang on one.
 
-/** The panel in the server's HTML, the same for everyone; a link to another one is opened as soon as the page runs. Always
- * open: the search in the bar takes its list from the screener, and lands in it (quickFindStore.ts), from any panel. */
-const FIRST = "screener";
+/** The panel in the server's HTML, the same for everyone; a link to another one is opened as soon as the page runs. */
+const FIRST = "rotation";
 
 function follow(changed: () => void): () => void {
   const seen = new MutationObserver(changed);
@@ -22,7 +21,7 @@ function follow(changed: () => void): () => void {
 /** Whether panel `id` is the one on screen. The macro table is in the heatmap's panel; no panel named, all of them show. */
 function shows(id: string): boolean {
   const on = document.documentElement.dataset.panel;
-  return !on || id === FIRST || (PANEL_OF[id] ?? id) === on || (id === "crypto-heatmap" && on === "us-macro");
+  return !on || (PANEL_OF[id] ?? id) === on || (id === "crypto-heatmap" && on === "us-macro");
 }
 
 /** True from the first time panel `id` is on screen; it then stays as the reader left it. */

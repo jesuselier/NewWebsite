@@ -1,5 +1,6 @@
-// Dec 14, 2026 (Jesus: "build them out"): the subnet screener never shows a blank 1H or 4H column (E1: keep the last
-// good anchor while it fits its label, else hide the column and the heatmap's window), and its τ or $ switch (N4).
+// Dec 14, 2026 (Jesus: "build them out"): the Subnet heatmap never shows a blank 1H or 4H (E1: keep the last
+// good anchor while it fits its label, else hide the window), and its amounts in τ or $ (N4). The Subnet screener, whose
+// columns these were, went on Dec 31, 2026.
 // Fixture: the archive read of Dec 3, 2026 cut to 7 subnets (tests/fixtures/hub/bt-recent-2026-12-03.json).
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -8,11 +9,7 @@ import ts from "typescript";
 import { FLOWS_KEEP_BLOCKS, RECENT_SPANS, anchorTimes, hourAnchors, hourAt, keepAnchors, keepFlows, priceOf } from "../lib/hub/bittensorRecent.ts";
 import {
   BLANK_HIDES,
-  CHANGE_COLS,
   LAPSE_AHEAD_MS,
-  MONEY_COLS,
-  SCR_COLUMNS,
-  colLabel,
   flowDir,
   hiddenCols,
   moneyText,
@@ -176,14 +173,10 @@ test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
   const rowsOf = (hidden) => subnetTiles(items, "1d", [], undefined, hidden)[0].tip.rows.map((r) => r.a);
   assert.deepEqual(rowsOf([]), ["1H", "1D", "1W", "Market cap", "Price"]);
   assert.deepEqual(rowsOf(["1h"]), ["1D", "1W", "Market cap", "Price"]);
-  // the screener and the heatmap share the rule: the table removes the column, the heatmap its 1H button
+  // the server's rule and the browser's are one: the heatmap leaves out its 1H button
   const heat = read("app/(swarm)/swarm/hub/_components/charts/Heatmap.tsx");
   assert.match(heat, /const h1Off = hide\.includes\("h1"\) \|\| hiddenCols\(items\)\.includes\("h1"\);/);
   assert.match(heat, /options=\{windows\.map\(/);
-  const table = read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx");
-  assert.match(table, /const live = hiddenCols\(items\)\.filter/);
-  assert.match(table, /const cols = useMemo\(\(\) => SCR_COLUMNS\.filter\(\(c\) => !hidden\.includes\(c\.key\)\), \[hidden\]\);/);
-  assert.match(table, /const sort = hidden\.includes\(picked\.key\) \? SCR_DEFAULT_SORT : picked;/);
   const data = read("app/(swarm)/swarm/hub/_components/screenerData.ts");
   assert.match(data, /hiddenCols\(items, anchors, snapshot \? snapshot\.ts : null\)/);
   assert.match(data, /flowOn\.d1 \? \[\] : \(\["flow1d"\] as const\)/);
@@ -198,19 +191,6 @@ test("E1: a hidden window leaves the subnet heatmap's tooltips too", () => {
   // hidden by the tax, is shown)
   assert.match(src, /\["hub-bt-recent-v9"\]/);
   assert.ok(!/hub-bt-recent-v[2345678]"\]/.test(src));
-});
-
-test("τ or $: amount headers swap τ for $; a change left in τ beside the dollars says so; the rest stay", () => {
-  const label = (key, unit) => colLabel(SCR_COLUMNS.find((c) => c.key === key), unit);
-  assert.deepEqual(
-    SCR_COLUMNS.map((c) => colLabel(c, "usd")),
-    ["Cap #", "Subnet", "Emission", "Price $", "1H", "4H", "1D", "1W", "1M", "MCap $", "Vol 24H $", "Flow 1D $", "Vol/Cap", "Liquidity $", "Root Prop"],
-  );
-  assert.deepEqual(SCR_COLUMNS.map((c) => colLabel(c, "tao")), SCR_COLUMNS.map((c) => c.label));
-  assert.equal(label("d1", "usd"), "1D");
-  assert.equal(colLabel(SCR_COLUMNS.find((c) => c.key === "m1"), "usd", ["h1", "h4", "d1", "w1"]), "1M τ", "TAO's price a month ago is not known");
-  assert.deepEqual(MONEY_COLS, ["priceTao", "marketCapTao", "vol24h", "poolTao", "flow1d"]);
-  assert.deepEqual(CHANGE_COLS, ["h1", "h4", "d1", "w1", "m1"]);
 });
 
 test("τ or $: each amount in TAO or at the TAO price, with the hub's own formats", () => {
@@ -253,13 +233,8 @@ test("format: signed amounts and dollar amounts never read 0 when they are not",
   for (const t of [signedAmount(-1), signedAmount(-1, true)]) assert.ok(!/[‒-―]/.test(t));
 });
 
-test("τ or $: the switch sits in the tools row at every width, $ disabled without a price, kept in try/catch", () => {
-  const table = read("app/(swarm)/swarm/hub/_components/ScreenerTable.tsx");
-  assert.match(table, /\{ value: "usd", label: "\$", disabled: !hasUsd \}/);
-  assert.match(table, /const usd = liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, useLiveMids\(\)\);/);
-  assert.match(table, /const unit: ScreenerUnit = chosen === "usd" && hasUsd \? "usd" : "tao";/);
-  // one choice for the whole site, in dollars until the reader says otherwise (Dec 29, 2026)
-  for (const f of ["ScreenerTable.tsx", "SubnetDetail.tsx", "charts/Heatmap.tsx", "charts/TrendingView.tsx"]) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), /import \{ (?:setUnit, )?useUnit \} from "(?:\.\.\/)+subnets\/_components\/unit";/, f);
+test("τ or $: one choice for the whole site, dollars until the reader says otherwise (Dec 29, 2026), kept in try/catch", () => {
+  for (const f of ["SubnetDetail.tsx", "charts/Heatmap.tsx", "charts/MoneyFlow.tsx"]) assert.match(read(`app/(swarm)/swarm/hub/_components/${f}`), /import \{ (?:setUnit, )?useUnit \} from "(?:\.\.\/)+subnets\/_components\/unit";/, f);
   const store = read("app/(swarm)/swarm/subnets/_components/unit.ts");
   // every localStorage read and write inside try/catch; the server and hydration render dollars
   const uses = [...store.matchAll(/localStorage/g)].filter((u) => !/^\s*\/\//.test(store.slice(store.lastIndexOf("\n", u.index) + 1, u.index)));
@@ -269,35 +244,10 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
     assert.ok(before.lastIndexOf("try {") > before.lastIndexOf("} catch"), "inside a try block");
   }
   assert.match(store, /\(\) => "usd" as Unit,/);
-  const css = read("app/(swarm)/swarm/hub/hub.css");
-  assert.match(css, /html\[data-js\] \.scr-tools \{ display: flex;/);
-  assert.match(css, /@media \(min-width: 1024px\) \{ \.scr-tools :is\(\.scr-sort, \.scr-dir\) \{ display: none; \} \}/);
-  // phones: Sort by, the select and the switch on one line from 390 px (measured: 318 of 324 px)
-  assert.match(css, /\.scr-sort select \{ max-width: 156px; padding: 0 30px 0 12px;/);
-  assert.match(css, /\.scr-unit \.seg button \{ min-width: 44px; padding: 0 9px; \}/);
-  // fixed column widths, set for the wider of the τ and $ headers: a switch never moves a column
-  const bt = read("app/(swarm)/swarm/hub/charts-bittensor.css");
-  // the whole table fits a 1,440 px window (a 1,078 px panel body; Dec 14, 2026 review: at 1,136 px it scrolled there)
-  const minW = Number((bt.match(/\.scr-x \{ width: 100%; min-width: (\d+)px; table-layout: fixed;/) || [])[1]);
-  assert.equal(minW, 1073);
-  assert.match(bt, /\.scr-x \.scr-flow1d \{ width: 68px; \}/);
-  const widths = [...bt.matchAll(/^\.scr-x (\.scr-[\w]+(?:, \.scr-x \.scr-[\w]+)*) \{ width: (\d+)px;/gm)].flatMap(([, sel, w]) => sel.split(", ").map(() => Number(w)));
-  assert.equal(widths.length, 15, "every column but Subnet has a width");
-  const sum = widths.reduce((a, b) => a + b, 0);
-  assert.ok(sum + 128 <= minW, `columns ${sum} px and Subnet 128 px in the table's ${minW} px`);
-  // a 1,440 px window gives the screener a 1,078 px panel body (measured Dec 14, 2026, macOS overlay scrollbars): the
-  // table's minimum width must fit it, and the scroll rules must start exactly one pixel under that minimum
-  assert.ok(minW <= 1078, `the ${minW} px table fits a 1,440 px window's 1,078 px panel body`);
-  assert.equal([...bt.matchAll(new RegExp(`@container scr (?:\\(min-width: 600px\\) and )?\\(max-width: ${minW - 1}px\\)`, "g"))].length, 2, "both scroll rules start under the table's minimum");
-  // every change column holds an 8 character change ("+138.27%"): none narrower than 60 px
-  for (const col of ["h1", "h4", "d1", "w1", "m1"]) {
-    const w = Number((bt.match(new RegExp(`^\\.scr-x [^{]*\\.scr-${col}\\b[^{]*\\{ width: (\\d+)px;`, "m")) || [])[1]);
-    assert.ok(w >= 60, `${col} column ${w} px`);
-  }
   // the page passes its own TAO price, apart from the Emission share input (which can be missing)
   const section = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
   assert.match(section, /const taoUsd: TaoUsd \| null = tao && tao\.usd > 0 \? \{ px: Number\(tao\.usd\.toPrecision\(6\)\), at: usdAt \} : null;/);
-  assert.match(section, /<Screener rows=\{rows\} block=\{block\} hist=\{\{ asOf: histAsOf \}\} daily=\{daily\} taoUsd=\{taoUsd\} base=\{props\.subnetsHref\} \/>/);
+  assert.match(section, /<SubnetHeatmap rows=\{rows\} [^\n]* taoUsd=\{taoUsd\} base=\{props\.subnetsHref\} /);
   // the detail shows both: τ values with their $ under them
   const detail = read("app/(swarm)/swarm/hub/_components/SubnetDetail.tsx");
   assert.match(detail, /sub: inUsd\(item\.priceTao, usdPrice\)/);
@@ -307,8 +257,7 @@ test("τ or $: the switch sits in the tools row at every width, $ disabled witho
   assert.match(detail, /value: !on \? "0%" : item\.emissionShare === null \? null : emissionCell\(item\),/);
   assert.match(detail, /sub: !item\.emissionOn \? "off" : !item\.started \? "not started" : undefined,/);
   assert.ok(!/key: "Market cap"|key: `\$\{label\} change`/.test(detail), "no key wider than a 61 px column");
-  // five across, the split values are 16 px, in the screener and in the subnet heatmap's detail
-  assert.match(read("app/(swarm)/swarm/hub/charts-bittensor.css"), /@container scr \(min-width: 1040px\) \{[^}]*\}[^}]*\}\s*\/\*[^*]*\*\/\s*\.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
+  // five across, the split values are 16 px
   assert.match(read("app/(swarm)/swarm/hub/charts-heatmap.css"), /\.hm \.hm-d \.scr-d \.tiles\[data-n="5"\] \.tile-cv \{ font-size: 16px; \}/);
 });
 
@@ -352,10 +301,7 @@ test("a subnet's detail shows at most five tiles (the hub's cap; the Dec 14 buil
   assert.ok(src.includes("const cost = item.tc ? item.tc[COST_SIZES.indexOf(COST_SIZE)] : null;"));
   assert.ok(src.includes("...(cost === null ? [] : [{ key: `Cost ${COST_SIZE}\\u00a0τ`, value: sharePct(cost) }]),"));
   assert.ok(src.includes('className={cost === null ? "scr-d" : "scr-d scr-d3"}'));
-  for (const [file, scope, any] of [
-    ["charts-bittensor.css", ".scr-d.scr-d3", "@container scr "],
-    ["charts-heatmap.css", ".hm .hm-d .scr-d.scr-d3", "@container "],
-  ]) {
+  for (const [file, scope, any] of [["charts-heatmap.css", ".hm .hm-d .scr-d.scr-d3", "@container "]]) {
     const css = read(`app/(swarm)/swarm/hub/${file}`);
     const esc = (x) => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // five across with the second tile half again as wide; on phones the first two take a row each

@@ -5,7 +5,7 @@
 // draws them as HTML over the svg: the model has no images; the crypto heatmap has none, only Hyperliquid's names).
 // No React, no DOM; run-time imports only from the hub's pure modules by .ts path.
 //
-// The scale: seven steps from the screener's coral (down) and teal (up) families with a grey middle,
+// The scale: seven steps from red (down) and green (up) families with a grey middle,
 // as CSS classes hm-s0 (largest fall) to hm-s6 (largest rise), hm-s3 the middle (charts-heatmap.css holds the hexes and
 // the validator's numbers). Direction first: a change, at the one decimal its tile shows, is grey only when it reads
 // 0.0%; any other change takes its own side's colour, the smallest shade under the first edge, the next from it, the
@@ -48,7 +48,7 @@ export type HeatSteps = readonly [mid: number, large: number];
 /**
  * The crypto heatmap's 24h change: the middle shades from 3%, the largest from 8%. On the read of Dec 4, 2026, 15:25
  * UTC (179 perps, 169 down) that put 23, 102 and 54 perps in the smallest, middle and largest shades, none grey and
- * no swatch empty (the halfway points of the old nearest-step scale, 5.5% and 10.5%, left the middle teal empty).
+ * no swatch empty (the halfway points of the old nearest-step scale, 5.5% and 10.5%, left the middle green empty).
  */
 export const MARKET_STEPS: HeatSteps = [0.03, 0.08];
 

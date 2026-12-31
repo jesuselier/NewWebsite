@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from "react";
 
 /**
- * A small chip beside a tile's value: up and long are the long side's teal, down and short the short side's coral, flat
+ * A small chip beside a tile's value: up and long are the long side's green, down and short the short side's red, flat
  * muted. Sign and colour only (no triangle). Never gold.
  */
 export type StatDelta = {
@@ -18,7 +18,7 @@ export type StatDelta = {
   room?: string;
 };
 
-/** A value's colour: a side (long teal, short coral) or a direction (up teal, down coral). */
+/** A value's colour: a side (long green, short red) or a direction (up green, down red). */
 export type StatTone = "long" | "short" | "up" | "down";
 
 export type StatTile = {

@@ -206,8 +206,8 @@ test("sig6 and dataValue: six significant digits, never fewer than a number's wh
   for (const x of [0.0123449999, -0.17022467090997495, 19834.014863445, 0.0022714504315755816]) {
     assert.ok(Math.abs(Number(dataValue(x)) - x) <= Math.abs(x) * 5e-6, `${x}`);
   }
-  // the four cells that carry one write it this way
-  for (const f of ["Num.tsx", "ScreenerTable.tsx", "charts/SubnetText.tsx"]) {
+  // the cells that carry one write it this way
+  for (const f of ["charts/SubnetText.tsx"]) {
     const src = read(`app/(swarm)/swarm/hub/_components/${f}`);
     assert.ok(/<data value=\{dataValue\(/.test(src) && !/<data value=\{String\(/.test(src), f);
   }

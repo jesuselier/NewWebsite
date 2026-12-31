@@ -67,6 +67,8 @@ export const ON_TOP: readonly ScoreKey[] = SCORE_PARTS.filter((p) => p.off !== u
 
 export type Verdict = "hold" | "mixed" | "trade" | "high";
 export const VERDICTS: Record<Verdict, string> = { hold: "Long-term hold", mixed: "In between", trade: "Trade", high: "High risk" };
+/** What a score says of a pool too small to trade in. */
+export const THIN = "Thin market";
 /** From these scores on. */
 export const HOLD_FROM = 60;
 export const MIXED_FROM = 40;
@@ -181,7 +183,7 @@ export function scoreOf({ row: r, raw, money, change, flow7d, quiet, code, line,
   });
   const score = Math.round(Math.max(0, Math.min(100, (got / of) * 100 + (quiet === null ? 0 : postPoints(quiet)) + (code === null ? 0 : codePoints(code)))));
   const ugly = change === null || priceTone(change) === "risk";
-  const danger = r.thinPool ? "Thin market" : r.protectedDaysLeft === null && r.deregRank !== null && r.deregRank <= 5 ? "Could be removed" : null;
+  const danger = r.thinPool ? THIN : r.protectedDaysLeft === null && r.deregRank !== null && r.deregRank <= 5 ? "Could be removed" : null;
   const kept = !danger && score >= HOLD_FROM && ugly;
   const why = danger ?? (kept ? (change === null ? "Too new" : "Weak chart") : null);
   const verdict: Verdict = danger ? "high" : kept ? "mixed" : score >= HOLD_FROM ? "hold" : score >= MIXED_FROM ? "mixed" : "trade";

@@ -405,6 +405,15 @@
 .tsw-facts { margin: 0; font: 400 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; } .tsw-facts div { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; } .tsw-facts dt { overflow: hidden; color: var(--swarm-text-muted); text-overflow: ellipsis; white-space: nowrap; } .tsw-facts dd { flex: none; margin: 0; color: var(--swarm-text); }
 .tsw .tsw-go { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; padding: 8px 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 20%, transparent); font: 600 15px/1.3 var(--swarm-font-body); cursor: default; } .tsw .tsw-go.up { color: var(--up); } .tsw .tsw-go.dn { color: var(--dn); } .tsw-go b { overflow: hidden; font: inherit; text-overflow: ellipsis; white-space: nowrap; } .tsw-go span { flex: none; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
 
+/* ---------- which subnets TAO leaves and which it goes to ---------- */
+.fl-top { margin: 0 4px 4px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .fl { margin: 0; padding: 0; list-style: none; }
+.fl button { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(48px, 1fr) 64px; gap: 8px; align-items: center; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-radius: 8px; background: none; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); text-align: left; cursor: pointer; }
+.fl b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; } .fl em { font-style: normal; font-variant-numeric: tabular-nums; text-align: right; }
+.fl i { position: relative; height: 8px; border-radius: 4px; background: var(--ctl); } .fl s { position: absolute; top: 0; height: 8px; border-radius: 4px; }
+.fl [data-way="in"] s { left: 50%; background: var(--up); } .fl [data-way="out"] s { right: 50%; background: var(--dn); }
+.fl button[aria-current] { background: var(--card-2); } @media (hover: hover) { .fl button:hover:not(:disabled) { background: var(--card-2); } }
+@container tile (max-width: 279px) { .fl button { grid-template-columns: 24px minmax(0, 1fr) auto; } .fl i { display: none; } }
+
 /* ---------- what is posted on Discord ---------- */
 .ts-mark { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--on); color: var(--ink); }
 .ts-him { display: block; flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; }
@@ -419,13 +428,25 @@
 /* before the numbers are there: the same tiles, empty */
 @media (prefers-reduced-motion: no-preference) { .tm-frame > .tm-tile { animation: mb-wait 1.6s ease-in-out infinite alternate; } }
 
+/* ---------- its two sides, first in the bar (DeskSwitch.tsx) ---------- */
+.tm-side { display: flex; flex: none; height: 44px; padding: 4px; border-radius: 999px; background: var(--ctl); }
+.tm-side a { display: flex; align-items: center; justify-content: center; padding: 0 16px; border-radius: 999px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); text-decoration: none; white-space: nowrap; }
+.tm-side a::after { content: ""; position: absolute; inset: -4px 0; } .tm-side a { position: relative; }
+.tm-side a[aria-current], .tm-side a:has([data-going]) { background: var(--on); color: var(--ink); }
+.tm-side:has([data-going]) a[aria-current]:not(:has([data-going])) { background: none; color: var(--swarm-text-muted); }
+@media (hover: hover) { .tm-side a:not([aria-current]):hover { color: var(--swarm-text); } .tm-side a:has([data-going]):hover { color: var(--ink); } }
+@media (max-width: 1023px) {
+  /* in the place of the page's name, beside the logo's mark (tabbar.css) */
+  html[data-in] .gam.tmv .ga-name { display: none; }
+  .tmv .ga-logo:has(+ .ga-name) { width: 36px; overflow: hidden; } .tmv .ga-logo:has(+ .ga-name) img { width: 120px; max-width: none; }
+}
+
 /* ---------- a computer: the tiles fill the window ---------- */
 @media (min-width: 1024px) {
   .tmv { --col: 100%; --pad: 16px; --ga-h: 56px; }
-  .tmv .ga-bar .hub-go { display: none; }
   .tmv .ga-bar .mb-tabs { gap: 0; margin: 0 0 0 8px; padding: 0; background: none; }
-  .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
-  .tmv .ga-bar .mb-tabs a:not(.pt-term):hover { color: var(--swarm-text); }
+  .tmv .ga-bar .mb-tabs a { height: 44px; padding: 0 12px; font-size: 15px; color: var(--swarm-text-muted); white-space: nowrap; }
+  .tmv .ga-bar .mb-tabs a:hover { color: var(--swarm-text); }
   .tm-tabs { display: none; }
   .tm-grid { grid-auto-rows: minmax(44px, 1fr); min-height: calc(100vh - var(--ga-h) - 16px); min-height: calc(100dvh - var(--ga-h) - 16px); }
   /* a tile is as tall as its rows, never as what is in it */
@@ -442,9 +463,11 @@
 @container tile (max-width: 279px) { .tm-table :is(th, td):nth-child(n + 4) { display: none; } .tm-table :is(th, td):nth-child(3) { padding-right: 12px; }
   .tm-body .tr-in { grid-template-columns: minmax(0, 1fr) auto; } .tm-body .tr-in > span + span:not(.tr-so) { display: none; } .tm-body .tr-in > .tr-so { grid-column: 2; } }
 
-/* the bar of a small window: no room for its last tab, and while the tiles are arranged none for the other pages */
-@media (min-width: 1024px) and (max-width: 1119px) { .tmv .ga-bar .mb-tabs a:last-child { display: none; } }
-@media (min-width: 1024px) and (max-width: 1279px) { .tmv .ga-bar:has(.tm-done) .mb-tabs a:not(.pt-term) { display: none; } }
+/* the bar of a small window: the logo's mark alone, and while the tiles are arranged no room for the other pages */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .tmv .ga-logo { width: 36px; overflow: hidden; } .tmv .ga-logo img { width: 120px; max-width: none; }
+  .tmv .ga-bar:has(.tm-done) .mb-tabs a { display: none; }
+}
 
 /* a small window: the narrow tiles are a quarter of it, not a sixth, and the chart is half */
 @media (min-width: 1024px) and (max-width: 1279px) { .tm-tile:is([data-kind="chart"], [data-kind="wallet"]):not([data-full]) { grid-column: span max(var(--w), 6); } .tm-tile[data-kind="news"]:not([data-full]) { grid-row: span min(var(--h), 6); }
@@ -453,7 +476,8 @@
 /* a mouse needs less room than a finger: more rows of everything */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
   .tm-tools button { min-width: 36px; height: 36px; }
-  .tmv .ga-bar .mb-tabs a:not(.pt-term) { height: 36px; }
+  .tm-side { height: 36px; padding: 2px; }
+  .tmv .ga-bar .mb-tabs a { height: 36px; }
   .tm-head { min-height: 44px; padding: 0 4px 0 12px; }
   .wh .tm-head h2:not(:where(dialog h2)) { font-size: 15px; }
   .tm-name { min-height: 36px; } .tm-name:focus-visible { outline-offset: -2px; }
@@ -584,3 +608,6 @@
   /* a red score says it already, and the volume beside it needs the room */
   .tm-body .tr-in .so-why { display: none; }
 }
+/* a small phone: the price's change stays whole beside the links, and the bar keeps its menu */
+@media (max-width: 399px) { .tm-head .lk { grid-template-columns: repeat(4, 36px); } .tm-head:has(.lk) .tm-px { gap: 4px; } .tm-head:has(.lk) .tm-px > * { font-size: 13px; } }
+@media (max-width: 339px) { .tmv .ga-logo { display: none; } }

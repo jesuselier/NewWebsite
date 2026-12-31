@@ -1,6 +1,5 @@
 import type { HubLinks } from "@/lib/hub/links";
 import DeskFirst from "../../_member/DeskFirst";
-import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
@@ -22,10 +21,6 @@ export default function Trending({ links }: { links: HubLinks }) {
       <DeskFirst page="trending" />
       <GammaBarTop links={links} live here="trending" />
       <main>
-        <header className="sn-top wh-hero">
-          <h1>Trending</h1>
-          <MemberTabs links={links} here="trending" />
-        </header>
         <div className="sn-in">
           <TrendDesk base={links.subnets} terminal={links.terminal} />
           <SiteFoot links={links}>

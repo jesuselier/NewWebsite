@@ -221,32 +221,35 @@ test("a reading's bar: longer is always better, and its length never disagrees w
 });
 
 test("the scoreboard: every reading in its colour with its words, the method printed from the rules, no advice", () => {
-  // a member's page since Dec 28, 2026: the view, and the page that shows it
-  const src = read("app/(swarm)/swarm/subnets/_views/Scores.tsx");
-  assert.match(read("app/(swarm)/swarm/m/[pass]/subnets/scores/page.tsx"), /export const revalidate = 600;/);
-  assert.match(src, /SCORE_PARTS\.filter\(.*\)\.map/);
+  // a member's page since Dec 28, 2026, and the Score view of the one table since Dec 30: the view, and the page that shows it
+  const src = read("app/(swarm)/swarm/subnets/_views/SubnetsView.tsx");
+  const page = read("app/(swarm)/swarm/m/[pass]/subnets/scores/page.tsx");
+  assert.match(page, /<SubnetsView links=\{[^}]*(?:\}|\)\}) first="score" \/>/);
+  // the numbers come after the page (sources-desk.ts), so the page itself is made once a day
+  assert.match(page, /export const revalidate = 86400;/);
+  assert.match(src, /SCORE_PARTS\.map/);
   assert.match(src, /<SiteFoot links=\{links\}>\s+Revenue from <a href=\{REVENUE_URL\}/);
-  const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
+  const board = read("app/(swarm)/swarm/subnets/_components/NetTable.tsx");
   assert.match(board, /<Meter tone=\{cell\.tone\} level=\{cell\.level\} \/>/);
   assert.match(board, /aria-pressed=\{on\}/);
-  // it opens on the best five, each column's winner checked (his words: "Top 5 is better"), none of them high risk
-  assert.match(board, /const FIRST = 5;/);
-  assert.match(board, /r\.verdict !== "high"\) : list\)\.slice\(0, FIRST\)/);
-  assert.doesNotMatch(board, /Your \$\{/);
-  assert.match(board, /aria-sort=/);
+  // the best on top, none of them high risk (netTable.ts, tests/hub-nets.test.mjs), and among the compared each column's winner checked
+  assert.match(board, /data-won=\{won \|\| undefined\}>\{won \? <Ahead \/> : null\}/);
+  assert.match(board, /aria-pressed=\{mine\}/);
   const words = [...SCORE_PARTS.flatMap((p) => [p.label, p.rule]), ...Object.values(VERDICTS)].join(" ");
   assert.doesNotMatch(words, /[\u2013\u2014]|guarantee|undervalued|\bn\/a\b|will (rise|grow|go up)/i);
   for (const p of SCORE_PARTS) assert.ok(p.label.split(" ").length <= 5, p.label);
 });
 
-test("every score comes in without a wait: a first few rows with the tap, one row redrawn by a pick, far cards laid out later", () => {
-  const board = read("app/(swarm)/swarm/subnets/_components/ScoreBoard.tsx");
-  assert.match(board, /const Line = memo\(function Line\(/);
-  assert.match(board, /const rest = useDeferredValue\(all\);/);
-  assert.match(board, /alone \|\| rest \? list : list\.slice\(0, NEXT\);/);
+test("every score comes in without a wait: a first few rows, more as one scrolls, one row redrawn by a pick, far rows laid out later", () => {
+  const board = read("app/(swarm)/swarm/subnets/_components/NetTable.tsx");
+  assert.match(board, /const Row = memo\(function Row\(/);
+  assert.match(board, /const STEP = 40;/);
+  assert.match(board, /list\.slice\(0, rows\)\.map/);
+  assert.match(board, /new IntersectionObserver\(.*setN\(\(was\) => was \+ STEP\)/);
+  assert.match(board, /const pick = useCallback\(/);
   assert.match(board, /const toggle = useCallback\(/);
-  const css = read("app/(swarm)/swarm/subnets/_components/subnets.css");
-  assert.match(css, /\.sb tbody tr \{ [^}]*content-visibility: auto; contain-intrinsic-height: auto 386px; \}/);
+  const css = read("app/(swarm)/swarm/subnets/_components/nets.css");
+  assert.match(css, /\.nb-r \{ [^}]*content-visibility: auto; contain-intrinsic-height: auto 52px; \}/);
   // Compare stands over the phone's tab bar, not behind it
-  assert.match(css, /\.sb-bar \{ position: sticky; bottom: calc\(var\(--tabbar, 0px\) \+ 16px\);/);
+  assert.match(read("app/(swarm)/swarm/subnets/_components/subnets.css"), /\.sb-bar \{ position: sticky; bottom: calc\(var\(--tabbar, 0px\) \+ 16px\);/);
 });

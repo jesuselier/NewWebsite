@@ -12,17 +12,18 @@ import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-sub
 import { trendReadings } from "./sources-trend";
 import { getNetNews } from "./sources-news";
 import { getBigWallets, namedWallets } from "./sources-whales";
-import { levelOf, SCORE_PARTS, scoreOf, type BoardRow, type Score, type ScoreCard } from "./holdScore";
+import { levelOf, SCORE_PARTS, scoreOf, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays, getTaoLead } from "./sources-price";
 import pastIndex from "./pastIndex.json";
 import { packNear, packSince, type Since } from "./pastChart";
-import { CANDLE_RANGES, closesBefore, DAY, dayShape, HOUR, inUsd, openAt, taoAt, type Point, type TaoRate } from "./subnetCandles";
+import { CANDLE_RANGES, closesBefore, DAY, dayShape, HOUR, inUsd, openAt, taoAt, weekShape, type Point, type TaoRate } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
 import { factsOf, type Fact, type HolderRow } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
 import type { WhaleView, Who } from "./whales";
 import type { NameRow } from "./subnetNames";
+import type { NetMore, NetTableView } from "./netTable";
 import { HOUR_STEPS, MARKS, STEP_MS, monthsOf, trendOf, type ChartData, type TermView } from "./terminal";
 import { TAO_RANGES, type Bar } from "./taoPrice";
 import { storyLinks, storyOf, subnetSlug, type SubnetStory } from "./subnetPages";
@@ -158,16 +159,6 @@ export const getScores = cache(async (): Promise<{ by: Map<number, Score>; throu
   return { by: new Map(rows.flatMap((r): [number, Score][] => { const s = of(r); return s ? [[r.netuid, s]] : []; })), through };
 });
 
-/** The scoreboard, the best score first. */
-export const getScoreboard = cache(async (): Promise<{ rows: BoardRow[]; through: string; taoUsd: number | null }> => {
-  const [names, scores, book] = await Promise.all([getSubnetNames(), getScores(), getCandleBook()]);
-  const rows = names.flatMap((x): BoardRow[] => {
-    const s = scores.by.get(x.n);
-    return s ? [{ ...x, score: s.score, verdict: s.verdict, why: s.why, cells: s.parts.map(({ got, tone, w, x: by }) => ({ tone, w, x: by, level: levelOf(tone, got) })) }] : [];
-  });
-  return { rows: rows.sort((a, b) => b.score - a.score), through: scores.through, taoUsd: book.taoUsd };
-});
-
 const cardOf = (s: Score | undefined): ScoreCard | null =>
   s ? { score: s.score, verdict: s.verdict, why: s.why, parts: SCORE_PARTS.map(({ key, label }, i) => { const { got, tone, w, x } = s.parts[i]; return { key, label, w, x, level: levelOf(tone, got), ...(tone ? { tone } : {}) }; }) } : null;
 
@@ -211,34 +202,40 @@ export const getSubnetOverview = cache(async (): Promise<Overview> => {
   };
 });
 
-/** The members' list: the same, with every score and what stands out (glance.ts). */
-export async function getMemberOverview(): Promise<Overview> {
-  const [all, scores, got, recent, whales, raw] = await Promise.all([getSubnetOverview(), getScores(), read(), getSubnetRecent(), getWhaleView().catch(() => null), getScoreRaw()]);
-  if (!got) return all;
+/** The members' table (netTable.ts): the Terminal's own rows, and beside them the week in candles, the emissions, a week of
+ * big moves, the team's code and posts, and every reading of the score. */
+export async function getSubnetTable(term: TermView, whales: WhaleView | null): Promise<NetTableView | null> {
+  const [got, scores, code] = await Promise.all([read(), getScores(), getCode()]);
+  if (!got) return null;
+  const { rows, book, ids } = got;
   const sums = whales && whaleSums(whales.moves["7d"], (n) => whales.price[n] ?? 0);
-  const size = got.rows.reduce((a, r) => a + (r.started ? (r.marketCapTao ?? 0) : 0), 0);
-  const rows = new Map(got.rows.map((r) => [r.netuid, r]));
+  const size = rows.reduce((a, r) => a + (r.started ? (r.marketCapTao ?? 0) : 0), 0);
+  const by = new Map(rows.map((r) => [r.netuid, r]));
   return {
-    ...all,
-    items: all.items.map((x) => {
-      const r = rows.get(x.n);
-      if (!r?.started) return x;
+    at: term.at,
+    taoUsd: term.taoUsd,
+    taoHour: term.taoHour,
+    through: scores.through,
+    // what it would cost to trade one is the Terminal's own business
+    rows: term.rows.map((r) => ({ ...r, marks: null, deep: null })),
+    more: term.rows.flatMap((x): NetMore[] => {
+      const r = by.get(x.n);
+      if (!r) return [];
       const s = scores.by.get(x.n);
-      const f = flowCells(recent.ok ? recent.data.flows : null, r.netuid, r.marketCapTao, r.registeredAt);
-      return {
-        ...x,
-        ...(s ? { score: [s.score, s.verdict] as [number, typeof s.verdict] } : {}),
-        sig: {
-          vol: f.vol24hTao === null ? null : Math.round(f.vol24hTao),
-          in1: whole(f.flow1d),
-          in7: whole(f.flow7d),
-          ...dayOf(r, f, got.book.points(r.netuid), got.book.at, raw.get(r.netuid)?.buys),
-          wh: sums ? (sums.get(x.n) ?? [0, 0, 0]) : null,
-          em: r.emissionShare !== null && r.marketCapTao && size > 0 ? Number((r.emissionShare / (r.marketCapTao / size)).toPrecision(3)) : null,
-          post: s?.quiet ?? null,
-          fl: s ? flagsOf(s.parts.map((p, i) => ({ key: SCORE_PARTS[i].key, tone: p.tone })), r.thinPool) : [],
-        },
-      };
+      const points = book.points(x.n);
+      const seen = code[repoIn(linksOf(r, ids[x.n])) ?? ""];
+      return [{
+        n: x.n,
+        wk: [weekShape(inUsd(points, book.rate), book.at), weekShape(points, book.at)],
+        since: book.since(x.n, r.registeredAt),
+        es: r.emissionShare === null ? null : Number(r.emissionShare.toPrecision(4)),
+        em: r.emissionShare !== null && r.marketCapTao && size > 0 ? Number((r.emissionShare / (r.marketCapTao / size)).toPrecision(3)) : null,
+        wh: sums ? (sums.get(x.n) ?? [0, 0, 0]) : null,
+        post: s?.quiet ?? null,
+        ...(seen ? { code: seen } : {}),
+        fl: s ? flagsOf(s.parts.map((p, i) => ({ key: SCORE_PARTS[i].key, tone: p.tone })), r.thinPool) : [],
+        cells: s ? s.parts.map(({ got, tone, w, x: v }) => ({ tone, w, x: v, level: levelOf(tone, got) })) : null,
+      }];
     }),
   };
 }

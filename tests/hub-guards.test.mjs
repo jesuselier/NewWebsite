@@ -214,8 +214,10 @@ const PURE = [
   "monthOpen", "macro", "dca",
   // the quick look card's place (Dec 30, 2026)
   "peek",
-  // the Trending panel (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
+  // trending subnets (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape
   "trending",
+  // the members' one table of subnets, and where TAO goes when it leaves a subnet for another (Dec 31, 2026)
+  "netTable", "rotation",
   // the Portfolio's arithmetic (Dec 28, 2026), and its trades (Dec 29, 2026)
   "bags",
   "walletBook",
@@ -373,7 +375,7 @@ test("charts: no dashed lines, no #55555B, no gold, no HTML injection", () => {
 
 test("the chart tokens are the validated palette, verbatim, and load after the hub's styles", () => {
   const tokens = read("app/(swarm)/swarm/hub/viz-tokens.css");
-  for (const pair of ["--viz-long: #35B4A7", "--viz-short: #C25E53", "--viz-surface: #111114", "--viz-cat-1: #5FA2EA", "--viz-other: #47474B", "--viz-ref: #8E8A80"]) {
+  for (const pair of ["--viz-long: #30D158", "--viz-short: #FF4245", "--viz-surface: #111114", "--viz-cat-1: #5FA2EA", "--viz-other: #47474B", "--viz-ref: #8E8A80"]) {
     assert.ok(tokens.includes(pair), pair);
   }
   const page = read("app/(swarm)/swarm/hub/HubPage.tsx");

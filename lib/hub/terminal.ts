@@ -243,7 +243,7 @@ export function monthsOf(days: readonly (readonly [t: number, close: number])[])
 
 // ---------- the tiles
 
-export type TileKind = "chart" | "board" | "list" | "stats" | "holders" | "tape" | "feed" | "trending" | "fresh" | "movers" | "moves" | "whales" | "teams" | "wallet" | "alerts" | "news" | "signals" | "swap" | "trend" | "months" | "season";
+export type TileKind = "chart" | "board" | "list" | "stats" | "holders" | "tape" | "feed" | "trending" | "fresh" | "movers" | "moves" | "flow" | "whales" | "teams" | "wallet" | "alerts" | "news" | "signals" | "swap" | "trend" | "months" | "season";
 /** A tile's size: columns out of 12, and rows. `min`: the least it still reads well at. */
 export type Spec = { name: string; line: string; w: number; h: number; minW: number; minH: number };
 export const TILES: Readonly<Record<TileKind, Spec>> = {
@@ -258,6 +258,7 @@ export const TILES: Readonly<Record<TileKind, Spec>> = {
   fresh: { name: "New subnets", line: "The last ones registered", w: 4, h: 6, minW: 3, minH: 3 },
   movers: { name: "Movers", line: "The biggest gains and falls", w: 4, h: 5, minW: 3, minH: 3 },
   moves: { name: "Whale moves", line: "Every move over $100,000", w: 5, h: 5, minW: 2, minH: 3 },
+  flow: { name: "Money flow", line: "Which subnets TAO leaves and enters", w: 3, h: 5, minW: 2, minH: 3 },
   whales: { name: "Biggest whales", line: "What each one holds and does", w: 6, h: 5, minW: 4, minH: 3 },
   teams: { name: "Team wallets", line: "Which teams moved tokens out", w: 4, h: 5, minW: 3, minH: 3 },
   wallet: { name: "Portfolio", line: "What you hold and what it made", w: 5, h: 8, minW: 2, minH: 3 },
@@ -273,7 +274,7 @@ export const KINDS = Object.keys(TILES) as TileKind[];
 /** What a tile's tab says on a phone, where one tile shows at a time. */
 export const TABS: Readonly<Record<TileKind, string>> = {
   chart: "Chart", board: "Subnets", list: "Watchlist", stats: "Numbers", holders: "Wallets", tape: "Trades", feed: "Activity", trending: "Trending", fresh: "New",
-  movers: "Movers", moves: "Moves", whales: "Whales", teams: "Teams", wallet: "Portfolio", alerts: "Alerts", news: "News", signals: "Signals", swap: "Buy/Sell", trend: "TAO trend", months: "Months", season: "Season",
+  movers: "Movers", moves: "Moves", flow: "Flow", whales: "Whales", teams: "Teams", wallet: "Portfolio", alerts: "Alerts", news: "News", signals: "Signals", swap: "Buy/Sell", trend: "TAO trend", months: "Months", season: "Season",
 };
 export const COLUMNS = 12;
 export const MAX_H = 10;

@@ -2,9 +2,8 @@ import { PARTS } from "@/lib/hub/hubParts";
 
 /**
  * The hub is three parts, one at a time (Jesus, Dec 28, 2026: "On mobile I should have tabs segmented and more easily
- * accessed"; Dec 29: "bittensor hub needs to be segmented I reckon"; lib/hub/hubParts.ts): the switch, in the top bar
- * under 1,024 px and beside the page's title from there, and the part's panels as a row of links that stays on top while
- * you read. Plain links to the page's own anchors: html[data-seg] and html[data-panel] say which shows.
+ * accessed"; Dec 29: "bittensor hub needs to be segmented I reckon"; lib/hub/hubParts.ts): the switch and the part's
+ * panels as a row of links, on one line that stays under the Terminal's bar while you read (on a phone the panels' row does). Plain links to the page's own anchors: html[data-seg] and html[data-panel] say which shows.
  */
 export function PartSwitch() {
   return (

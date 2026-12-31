@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { terminalBeside } from "@/lib/hub/links";
+import { toTrade } from "./desk";
 import { openOn, useCanOpen } from "./store";
 
 /**
@@ -16,9 +17,14 @@ export default function OpenOn({ n, name, base, onOpen, className = "btn-out", c
       className={className}
       href={terminalBeside(base)}
       onClick={(e) => {
-        if (!onOpen || e.metaKey || e.ctrlKey || e.shiftKey) return void openOn(n);
-        e.preventDefault();
-        onOpen(n);
+        const aside = e.metaKey || e.ctrlKey || e.shiftKey;
+        if (onOpen && !aside) {
+          e.preventDefault();
+          return onOpen(n);
+        }
+        openOn(n);
+        // from the Terminal's own Analytics: its other side, not a new page
+        if (!aside && toTrade()) e.preventDefault();
       }}
       onAuxClick={() => void openOn(n)}
     >

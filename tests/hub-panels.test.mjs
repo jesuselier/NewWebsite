@@ -45,7 +45,7 @@ test("the server's page holds the inside of the first panel only; the others are
   }).default;
   const html = (id) => renderToString(React.createElement(shell, { id, title: "A title", source: "bittensor", asOf: 1, renderedAt: 1, unavailableText: "Unavailable." }, React.createElement("p", null, "the inside")));
   const first = PARTS[0].panels[0].id;
-  assert.equal(first, "screener");
+  assert.equal(first, "rotation");
   assert.match(html(first), /the inside/);
   for (const p of PARTS.flatMap((x) => x.panels).filter((p) => p.id !== first)) {
     assert.doesNotMatch(html(p.id), /the inside/, p.id);

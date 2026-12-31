@@ -29,9 +29,6 @@ type Props = {
   /** The button's words; the bar's is an icon with "Search" beside it on wide screens. */
   label?: string;
   bar?: boolean;
-  /** The choice stays on this page (the hub's comparison, CompareBar.tsx): what it does with it, and the other subnet. */
-  onPick?: (r: NameRow) => void;
-  not?: number;
   /** Another look for the button: its class and what is on it (`label` is then its name). */
   className?: string;
   children?: ReactNode;
@@ -43,7 +40,7 @@ type Props = {
  * button is a link to the list of all subnets. The bar's also takes a wallet (Jesus, Dec 28, 2026): pasted, a member sees
  * what it holds.
  */
-export default function Finder({ base, keep, label = "Search", bar, onPick, not = keep?.n, className = "btn-out", children }: Props) {
+export default function Finder({ base, keep, label = "Search", bar, className = "btn-out", children }: Props) {
   const box = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<NameRow[] | null>(null);
@@ -52,7 +49,7 @@ export default function Finder({ base, keep, label = "Search", bar, onPick, not 
   const [wallet, setWallet] = useState<string | null>(null);
   const pasted = bar && isWallet(text);
   const id = useId();
-  const found = useMemo(() => findNames((rows ?? []).filter((r) => r.n !== not), text), [rows, text, not]);
+  const found = useMemo(() => findNames((rows ?? []).filter((r) => r.n !== keep?.n), text), [rows, text, keep?.n]);
   const href = (r: NameRow) => (keep ? `${base}/${keep.side === "a" ? `${keep.n}-vs-${r.n}` : `${r.n}-vs-${keep.n}`}` : `${base}/${r.slug}`);
 
   const open = useCallback(() => {
@@ -162,15 +159,7 @@ export default function Finder({ base, keep, label = "Search", bar, onPick, not 
               <ul className="fd-list" data-typed={text.trim() ? "" : undefined}>
                 {found.map((r) => (
                   <li key={r.n}>
-                    <a
-                      href={href(r)}
-                      onClick={(e) => {
-                        if (!onPick) return;
-                        e.preventDefault();
-                        onPick(r);
-                        box.current?.close();
-                      }}
-                    >
+                    <a href={href(r)}>
                       <Logo netuid={r.n} name={r.name} logo={r.logo} size={36} />
                       <Named name={r.name} tag={r.tag} />
                       <span>Subnet {r.n}</span>

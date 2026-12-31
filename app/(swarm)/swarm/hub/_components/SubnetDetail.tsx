@@ -73,7 +73,7 @@ export default function SubnetDetail({
   // the $ under each τ amount: the page's TAO price, live (none without a price)
   const px = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, mids);
   const inUsd = (x: number | null, fmt: (v: number) => string): string | undefined => (x !== null && px !== null && px > 0 ? fmt(x * px) : undefined);
-  // a flow reading: signed, teal in and coral out, "new" for a subnet younger than the window (τ only, no $)
+  // a flow reading: signed, green in and red out, "new" for a subnet younger than the window (τ only, no $)
   const flowCol = (key: string, v: Exclude<FlowValue, "out">) => {
     if (v === "new" || v === null) return { key, value: v };
     const dir = flowDir(v);

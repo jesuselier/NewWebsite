@@ -87,7 +87,7 @@ test("the subnets' stories (250 KB of words) stay on the server", (t) => {
 });
 
 test("page names are written with capitals, the same in every menu", () => {
-  const files = ["_member/SiteFoot.tsx", "_member/MemberTabs.tsx", "_member/TabBar.tsx", "_member/shows.ts", "hub/_components/Sidebar.tsx", "hub/_components/PageTabs.tsx", "gamma/_components/GammaBarTop.tsx", "burns/_components/BurnsBar.tsx", "front/page.tsx"];
+  const files = ["_member/SiteFoot.tsx", "_member/MemberTabs.tsx", "_member/TabBar.tsx", "_member/shows.ts", "_member/MemberNav.tsx", "terminal/_components/DeskSwitch.tsx", "hub/_components/PageTabs.tsx", "gamma/_components/GammaBarTop.tsx", "burns/_components/BurnsBar.tsx", "front/page.tsx"];
   for (const f of files) {
     const src = read(SW + f).replace(/\/\*[^]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
     for (const small of ["Whale watch", "Tier list", "Swarm hub", "Fun corner", "TAO burns", "Venice burns"]) assert.ok(!src.includes(small), `${f}: ${small}`);

@@ -19,7 +19,6 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
     gamma: { href: links.gamma, label: "Gamma" },
     venice: { href: links.venice, label: "Venice" },
     subnets: { href: links.subnets, label: "Subnets" },
-    hub: { href: links.hub, label: "Hub" },
     terminal: { href: links.terminal, label: "Terminal" },
     whales: { href: links.whales, label: "Whales" },
     trending: { href: links.trending, label: "Trending" },
@@ -32,7 +31,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
       {(
         [
           ["out", ["price", "burns", "terminal", "gamma", "subnets"]],
-          ["in", ["portfolio", "hub", "terminal", "trending", "whales"]],
+          ["in", ["portfolio", "subnets", "terminal", "trending", "whales"]],
         ] as const
       ).map(([who, keys]) => (
         <nav key={who} className={`tb tb-${who}`} aria-label="Swarm pages">
@@ -48,7 +47,7 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
           Venice Burns
         </a>
         <a className="tb-hub" href={links.hub}>
-          Swarm Hub
+          Analytics
         </a>
         <a className="tb-tiers" href={links.tierlist}>
           Tier List
@@ -61,11 +60,11 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         </a>
       </Sheet>
       <Sheet id="tb-in">
+        <a className="tb-hub" href={links.hub}>
+          Analytics
+        </a>
         <a className="tb-crypto" href={links.crypto}>
           Crypto
-        </a>
-        <a className="tb-subnets" href={links.subnets}>
-          All subnets
         </a>
         <a className="tb-price" href={links.price}>
           TAO Price
@@ -78,9 +77,6 @@ export default function TabBar({ links, here }: { links: HubLinks; here: TabKey 
         </a>
         <a className="tb-venice" href={links.venice}>
           Venice Burns
-        </a>
-        <a className="tb-scores" href={`${links.subnets}/scores`}>
-          Trade or Hold
         </a>
         <a className="tb-affiliate" href={links.affiliate}>
           Affiliate

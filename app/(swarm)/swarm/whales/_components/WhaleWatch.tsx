@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { NetRow } from "@/lib/hub/terminal";
 import { SPANS, flowOf, totalOf, type SpanKey, type WhaleView } from "@/lib/hub/whales";
 import Peek from "../../_member/Peek";
+import Title from "../../_member/Title";
 import Pick from "../../subnets/_components/Pick";
 import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useNarrow } from "../../terminal/_components/store";
@@ -76,13 +77,13 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
   const q = find.trim();
   return (
     <>
-      <div className="wh-over">
+      <Title name="Whale Watch">
         <Totals view={view} span={span} />
         <div className="wh-picks">
           <Pick label="How far back" value={span} options={SHORT} onPick={setSpan} />
           {view.taoUsd !== null ? <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /> : null}
         </div>
-      </div>
+      </Title>
       <div className="wh-two">
         <section className="wh-card wh-left" aria-label="Wallets">
           <Pick wide label="Which wallets" value={show} options={SHOWS} onPick={(next) => { setFind(""); setShow(next); }} />

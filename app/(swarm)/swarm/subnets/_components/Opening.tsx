@@ -15,7 +15,7 @@ const LONGEST_MS = 20_000;
  * Edge). Only where there is a mouse, as a finger that scrolls presses too, and never for links that are only in view. */
 const ASK_SOONER = JSON.stringify({ prefetch: [{ where: { href_matches: ["/subnets/*", "/swarm/subnets/*"] }, eagerness: "conservative" }] });
 
-/** The rows of tabs every page has: at its top, the members' own, at the foot of a phone, the hub's sidebar. */
+/** The rows of tabs every page has: at its top, the members' own, at the foot of a phone, at the side. */
 const TABS = ".pt, .sn-tabs, .tb, .mem-nav";
 /** A tab's page is asked for once a mouse rests on it, and on a phone as the finger lands: these are few, and a tab under a
  * finger or a pointer is nearly always the next page (Jesus, Dec 30, 2026: "make sure loading times are crisp"). */

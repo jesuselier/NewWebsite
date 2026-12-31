@@ -5,7 +5,7 @@
 .swarm { --t-s: #A78BFA; --t-a: #5AA9F5; --t-b: #3CCFB4; --t-c: #F2A35E; --t-d: #F0735F; --t-f: #8F939C; --t-ink: #0B0B0D; --tl-pop: #1A1A1F; }
 .tier-s { --t: var(--t-s); } .tier-a { --t: var(--t-a); } .tier-b { --t: var(--t-b); }
 .tier-c { --t: var(--t-c); } .tier-d { --t: var(--t-d); } .tier-f { --t: var(--t-f); }
-.tl { --col: 1560px; }
+.tl { --col: 1560px; overflow-x: clip; }
 .tl main { max-width: calc(var(--col) + 2 * var(--pad)); margin: 0 auto; padding: 0 var(--pad); }
 
 /* ---------- the top: one title, the search, the coins ---------- */

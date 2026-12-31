@@ -6,7 +6,7 @@ import { dataValue, signedPct } from "@/lib/hub/format";
 // Every string is a React text node.
 
 /**
- * A 7D or 30D change: the signed percent, one decimal, teal when up and coral when down (sign and colour, no
+ * A 7D or 30D change: the signed percent, one decimal, green when up and red when down (sign and colour, no
  * triangle); "new" (muted) when the subnet registered after the anchor block, "n/a" when the archive had no reading
  * there.
  */

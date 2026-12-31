@@ -33,9 +33,6 @@ export type TrendKey = (typeof TREND_SPANS)[number]["key"];
 export const TREND_KEEP_MS = 86_400_000;
 /** Live prices further apart than this do not say when a move between them started. */
 export const TREND_GAP_MS = 120_000;
-/** Rows shown before "Show all", and on a phone. */
-export const TREND_ROWS = 10;
-export const TREND_ROWS_PHONE = 8;
 
 /**
  * A subnet's newest move: when it started (ms: the first reading whose price is past 5%), its largest change (a fraction, signed), and

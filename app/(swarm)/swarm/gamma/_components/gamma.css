@@ -25,20 +25,12 @@
 .ga-logo { display: flex; flex: none; align-items: center; min-height: 44px; border-radius: 10px; }
 .ga-logo img { width: 160px; height: auto; }
 .ga-r { display: flex; align-items: center; gap: 8px; margin-left: auto; }
-.ga-back { gap: 8px; text-decoration: none; white-space: nowrap; }
-.ga-back::before {
-  content: ""; flex: none; width: 14px; height: 14px; background: currentColor;
-  -webkit-mask: var(--ga-back) center / contain no-repeat; mask: var(--ga-back) center / contain no-repeat;
-}
-.ga-s { display: none; }
 .ga-bar .ga-join { height: 44px; width: auto; margin-top: 0; padding: 0 18px; font-size: 15px; }
 @media (max-width: 1023px) {
   .ga-logo img { width: 120px; }
   .ga-bar .ga-join { padding: 0 14px; font-size: 14px; }
 }
-@media (max-width: 640px) { .ga-l { display: none; } .ga-s { display: inline; } .ga-back { padding: 0 12px; gap: 6px; } }
-@media (max-width: 359px) { .ga-logo img { width: 104px; } .ga-bar .ga-join, .ga-back { padding: 0 10px; } }
-@media (forced-colors: active) { .ga-back::before { forced-color-adjust: none; background: ButtonText; } }
+@media (max-width: 359px) { .ga-logo img { width: 104px; } .ga-bar .ga-join { padding: 0 10px; } }
 
 /* ---------- the headline ---------- */
 /* the first screen, as the burns page's: the words over the core (GammaField.tsx), which takes 250 px or more under them */
@@ -221,6 +213,3 @@ html:not([data-js]) .gam .snt-all { display: none; }
 .ga-how dt { font: 600 16px/1.4 var(--swarm-font-body); color: var(--swarm-text); }
 .ga-how dd { margin: 4px 0 0; font: 400 15px/1.6 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .ga-wrap .cta-panel { margin-top: 40px; }
-.ga-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; margin-top: 40px; padding: 24px 0 48px; border-top: 1px solid var(--swarm-line); font: 400 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.ga-foot a { display: inline-flex; align-items: center; min-height: 44px; color: var(--swarm-text); font-weight: 600; text-decoration: none; }
-.ga-foot a:hover { text-decoration: underline; }

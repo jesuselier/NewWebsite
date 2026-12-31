@@ -1,38 +1,14 @@
-/* The hub's three parts (Dec 28, 2026; lib/hub/hubParts.ts, Parts.tsx, Sidebar.tsx): the sidebar's own links, the
-   switch and the row of panels, and the comparison on top of the screener (CompareBar.tsx). Every tap is 44 px or more. */
-
-/* ---------- 1,024 px and wider: the sidebar ---------- */
-.side > :is(.mem-nav, .pg) { display: none; }
-@media (min-width: 1024px) {
-  .side > .mem-nav { display: block; margin: 12px 0 4px; }
-  .mem-nav a { display: flex; align-items: center; min-height: 36px; padding: 0 12px; border-radius: 10px; color: var(--swarm-text); font: 600 16px/1.2 var(--swarm-font-body); text-decoration: none; }
-  .mem-nav a:is(:hover, [aria-current]) { background: var(--swarm-surface-raised); }
-  /* the Terminal, filled in, as at the top of the other pages (page-tabs.css) */
-  .mem-nav .side-term, .mem-nav .side-term:hover { gap: 8px; height: 44px; margin-bottom: 8px; border-radius: 999px; background: #F5F5F7; color: #0B0B0D; }
-  .side-term::before { content: ""; flex: none; width: 18px; height: 18px; background: var(--term-mark) center / contain no-repeat; }
-  .side > .pg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
-  .pg a {
-    display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 8px 0 10px; border: 1px solid var(--swarm-line); border-radius: 13px;
-    background: var(--swarm-surface-raised); color: var(--swarm-text); font: 600 14px/1 var(--swarm-font-body); text-decoration: none;
-  }
-  .pg a::before { content: ""; flex: none; width: 14px; height: 18px; background: var(--price-mark) center / contain no-repeat; }
-  .pg .pg-burns::before { background-image: var(--burns-flame); }
-  .pg .pg-gamma::before { background-image: var(--gamma-mark); }
-  .pg .pg-venice::before { background-image: var(--venice-mark); }
-  .pg .pg-subs::before { background-image: var(--subs-mark); }
-  .pg .pg-tiers::before { background-image: var(--tiers-mark); }
-  .pg a:hover { border-color: var(--swarm-hive); }
-}
-@media (min-width: 1024px) and (max-width: 1279px) { .side > .pg { grid-template-columns: minmax(0, 1fr); } }
-@media (min-width: 1024px) and (pointer: coarse) { .mem-nav a { min-height: 44px; } .pg a { height: 44px; } }
+/* Analytics, the Terminal's other side (Dec 31, 2026; terminal/_views/DeskView.tsx): three parts, one panel at a time
+   (Dec 28, 2026; lib/hub/hubParts.ts, Parts.tsx). Every tap is 44 px or more. The Terminal's bar is over it: its box is
+   taken out, so the bar stays at the top all the way down this side too. */
+.tmv:has(~ .hub) { display: contents; }
 
 /* ---------- one part, and of it one panel at a time (Jesus, Dec 29, 2026: "bittensor hub needs to be segmented") ---------- */
-html[data-seg="subnets"] .main > [data-part]:not([data-part="subnets"]),
-html[data-seg="tao"] .main > [data-part]:not([data-part="tao"]),
-html[data-seg="market"] .main > [data-part]:not([data-part="market"]) { display: none; }
+html[data-seg="subnets"] :is(.main, .ab) > [data-part]:not([data-part="subnets"]),
+html[data-seg="tao"] :is(.main, .ab) > [data-part]:not([data-part="tao"]),
+html[data-seg="market"] :is(.main, .ab) > [data-part]:not([data-part="market"]) { display: none; }
 
-html[data-panel="screener"] .main .panel:not(#screener),
-html[data-panel="trending"] .main .panel:not(#trending),
+html[data-panel="rotation"] .main .panel:not(#rotation),
 html[data-panel="subnet-heatmap"] .main .panel:not(#subnet-heatmap),
 html[data-panel="sumprices"] .main .panel:not(#sumprices),
 html[data-panel="flows"] .main .panel:not(#flows),
@@ -53,7 +29,7 @@ html[data-panel="us-macro"] #crypto-heatmap :is(.p-head, .p-tool, .hm-src, .hm-b
 /* the panel's own name is the screen's title; the part's is in the switch */
 html[data-panel] .main > .sec:not(#attention) > .sec-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
-.ps { display: flex; flex: 1 1 auto; max-width: 420px; height: 44px; margin: 0 auto; padding: 4px; border-radius: 999px; background: rgb(118 118 128 / .24); }
+.ps { display: flex; height: 44px; padding: 4px; border-radius: 999px; background: rgb(118 118 128 / .24); }
 .ps a {
   position: relative; display: flex; flex: 1 1 0; align-items: center; justify-content: center; border-radius: 999px;
   color: var(--swarm-text-muted); font: 600 15px/1 var(--swarm-font-body); text-decoration: none; transition: background-color .16s ease, color .16s ease;
@@ -75,65 +51,29 @@ html[data-seg="subnets"] .ps [data-part-link="subnets"], html[data-seg="tao"] .p
 .pb a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -4px; border-radius: 8px; }
 html:not([data-seg]) .pb { position: static; }
 
+/* one line under the bar: the part, its panels, when the chain was read */
 @media (min-width: 1024px) {
-  .side > .ps { display: none; }
-  .hub .intro { align-items: center; margin-top: 24px; }
-  .intro > .sec-upd { margin-left: auto; }
+  .ab { position: sticky; top: 56px; z-index: 15; display: flex; align-items: center; gap: 24px; height: 64px; background: var(--swarm-ground); box-shadow: 0 0 0 100vmax var(--swarm-ground); clip-path: inset(0 -100vmax); }
+  .ab > .ps { flex: none; width: 288px; }
+  .ab > .pb { position: static; flex: 0 1 auto; height: 44px; margin: 0; padding: 0; border: 0; }
+  .ab > .sec-upd { flex: none; margin-left: auto; white-space: nowrap; }
+  @media (max-width: 1359px) { .ab > .sec-upd { display: none; } }
   /* the stamp is the chain's */
-  html[data-seg="market"] .intro > .sec-upd { visibility: hidden; }
-  .intro > .ps { flex: none; width: 336px; margin: 0; }
-  .pb { top: 0; margin: 8px 0 0; padding: 0; }
-  .pb a:first-child { padding-left: 0; }
-  .pb a:first-child::after { left: 0; }
-  html[data-panel] .main > .sec { margin-top: 16px; }
-  html[data-panel="us-macro"] .mac { max-width: none; }
+  html[data-seg="market"] .ab > .sec-upd { visibility: hidden; }
+  html[data-panel] .main > .sec { margin-top: 0; }
+  html[data-panel="us-macro"] .mac { grid-column: 1 / -1; max-width: none; }
   html[data-panel="us-macro"] .mac-t { font-size: 22px; }
 }
-/* a small laptop: the title, the switch and every tab on their own line still */
-@media (min-width: 1024px) and (max-width: 1359px) { .intro h1 { font-size: 40px; } }
-@media (min-width: 1024px) and (max-width: 1199px) {
-  .intro h1 { font-size: 32px; }
-  .intro > .sec-upd { display: none; }
-  .intro > .ps { width: 300px; }
-  .pb { gap: 0; }
-  .pb a { padding: 0 6px; }
-  .pb a::after { right: 6px; left: 6px; }
-  .pb a:last-child { padding-right: 0; }
-  .pb a:last-child::after { right: 0; }
-}
+@media (min-width: 1024px) and (pointer: fine) { .ab { height: 56px; } .ab > .ps { height: 36px; padding: 2px; } }
+@media (min-width: 1024px) and (max-width: 1279px) { .ab { gap: 12px; } .ab > .ps { width: 240px; } .ab .pb { gap: 0; } .ab .pb a { padding: 0 8px; } .ab .pb a::after { right: 8px; left: 8px; } }
 @media (max-width: 1023px) {
-  .intro > .ps { display: none; }
-  html[data-panel] .main > .intro { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  /* the part goes with the page, its panels stay */
+  .ab { display: contents; }
+  .ps { margin: 12px 0 4px; }
+  .ab > .sec-upd { display: none; }
   html[data-panel] .main > .sec:not(.panel) { margin-top: 8px; }
-  /* a short panel stays under the row, not in the middle of the screen */
-  .hub { grid-template-rows: auto 1fr; }
-  /* the bar shows the logo's hex alone (the link keeps its "Swarm" name), so the switch has the room */
-  .side .side-logo { width: 36px; overflow: hidden; }
-  .side .side-logo img { width: 120px; max-width: none; }
-  .main > .pb ~ :is([data-part="tao"], [data-part="market"]).sec:not(.sec ~ .sec[data-part="market"]) { margin-top: 24px; }
 }
 @media (forced-colors: active) { .pb a[aria-current]::after { background: Highlight; } }
-
-/* ---------- two subnets to compare, on top of the screener ---------- */
-.cmp { display: flex; align-items: center; gap: 8px; padding: 4px 20px 16px; container-type: inline-size; }
-.cmp > span { flex: none; font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.cmp a { display: flex; align-items: center; height: 44px; border-radius: 999px; text-decoration: none; cursor: pointer; transition: background-color .16s ease; }
-.cmp-one { flex: 0 1 220px; min-width: 0; gap: 8px; padding: 0 16px 0 8px; background: rgb(118 118 128 / .24); color: var(--swarm-text); font: 600 15px/1.2 var(--swarm-font-body); }
-.cmp-one b { flex: 1 1 auto; min-width: 0; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.cmp-one::after { content: ""; flex: none; width: 6px; height: 6px; margin-top: -4px; border: solid var(--swarm-text-muted); border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
-.cmp-go { flex: none; justify-content: center; min-width: 44px; padding: 0 20px; background: #F5F5F7; color: #0B0B0D; font: 600 15px/1 var(--swarm-font-body); }
-@media (hover: hover) { .cmp-one:hover { background: rgb(118 118 128 / .4); } .cmp-go:hover { background: #C7C7CC; } }
-.cmp a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
-@media (max-width: 640px) { .cmp { gap: 6px; padding: 2px 16px 12px; } .cmp-one { flex: 1 1 0; } .cmp-go { padding: 0 14px; } }
-/* no room for the word: its arrow */
-@media (max-width: 379px) {
-  .cmp-one { padding: 0 10px 0 6px; gap: 6px; }
-  .cmp-go { width: 44px; padding: 0; }
-  .cmp-go span { width: 9px; height: 9px; margin-left: -4px; overflow: hidden; border: solid currentColor; border-width: 2px 2px 0 0; rotate: 45deg; text-indent: 20px; white-space: nowrap; }
-}
-/* one search on the page (Jesus, Dec 28, 2026: "I also see two search bars"): the bar's. This one shows only while that one
-   holds the table to what was searched, with the button that ends it */
-.scr-find:has(input:placeholder-shown):not(:focus-within) { display: none !important; }
 
 /* ---------- a phone: a panel is a screen (Jesus, Dec 28, 2026: "I need the site as a whole to be more mobile friendly") ----------
    No box around it: its name as large as a page's, its rows as wide as the phone, nothing to read under 13 px but a
@@ -143,7 +83,7 @@ html:not([data-seg]) .pb { position: static; }
     --swarm-surface: var(--swarm-ground); --viz-surface: var(--swarm-ground);
     border: 0; border-radius: 0; background: none;
   }
-  html[data-panel] .main .panel :is(.c-body, .cmp) { padding-inline: 0; }
+  html[data-panel] .main .panel .c-body { padding-inline: 0; }
   html[data-panel] .panel > .p-head { padding: 12px 0 4px; }
   html[data-panel] .panel:is(.snt, .xch) > .p-head > .p-title { display: flex; align-items: center; min-height: 44px; }
   /* its switch ends before the table icon */
@@ -166,41 +106,10 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] .main .ctrls > .seg { flex: 1 1 auto; }
   html[data-panel] .main .ctrls > .seg button { flex: 1 1 auto; padding: 0 8px; }
 
-  /* the screener */
-  html[data-panel] .main .scr-tools { padding: 0 0 12px; border-bottom: 0; }
-  html[data-panel] .main .scr-sort { flex: 1 1 0; min-width: 0; }
-  html[data-panel] .main .scr-sort span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  html[data-panel] .main .scr-sort select { flex: 1 1 auto; max-width: none; height: 44px; padding: 0 36px 0 16px; border: 0; border-radius: 999px; background-color: rgb(118 118 128 / .24); font-size: 16px; }
-  html[data-panel] .main .scr-x { font-size: 15px; }
-  html[data-panel] .main .scr-x :is(td, tbody th) { height: 56px; }
-  html[data-panel] .main .scr-x tr.scr-dr > td { height: auto; }
-  html[data-panel] .main .scr-x thead th { background: none; font-size: 13px; }
-  html[data-panel] .main .scr-x td .num { font: 500 15px/1.2 var(--swarm-font-body); letter-spacing: 0; }
-  html[data-panel] .main .scr-x .chg { font-size: 15px; }
-  html[data-panel] .main .scr-x .scr-rank { display: none; }
-  html[data-panel] .main .scr-x .scr-netuid { padding: 0; }
-  html[data-panel] .main .scr-x :is(.scr-netuid button, .scr-sub) { padding-left: 2px; }
-  html[data-panel] .main .scr-x td.scr-spark { padding-left: 12px; }
-  html[data-panel] .main .scr-x .scr-priceTao { width: 72px; }
-  html[data-panel] .main .scr-x :is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp) { width: 82px; }
-  html[data-panel] .main .scr-x :is(td, th):last-child, html[data-panel] .main .scr-x td:is(.scr-h1, .scr-h4, .scr-d1, .scr-w1, .scr-m1, .scr-emissionShare, .scr-vol24h, .scr-flow1d, .scr-volCap, .scr-poolTao, .scr-rootProp) { padding-right: 0; }
-  html[data-panel] .main .scr-x thead th:not(.scr-netuid, .scr-priceTao) button { padding-right: 0; }
   html[data-panel] .main .scr-d { padding-inline: 0; }
-  html[data-panel] .main .scr-x .scr-sub { gap: 12px; min-height: 56px; font-size: 15px; }
-  html[data-panel] .main .scr-x :is(.scr-lw, .scr-logo, .scr-mono) { width: 32px; height: 32px; }
   html[data-panel] .main .scr-mono { font-size: 13px; }
-  html[data-panel] .main :is(.scr-sn, .scr-new, .scr-off) { font-size: 13px; }
-  html[data-panel] .main .more-btn { width: 100%; height: 48px; margin: 16px 0 0; border: 0; border-radius: 999px; background: rgb(118 118 128 / .24); font-size: 15px; }
 
   /* the other lists and tables */
-  html[data-panel] .main .trd { font-size: 15px; }
-  html[data-panel] .main .trd :is(th, td) { height: 56px; padding: 0 4px; }
-  html[data-panel] .main .trd thead th { height: 36px; font-size: 13px; }
-  html[data-panel] .main .trd tr > :first-child { padding-left: 0; }
-  html[data-panel] .main .trd tr > :last-child { padding-right: 0; }
-  html[data-panel] .main .trd-sub { gap: 12px; height: 56px; }
-  html[data-panel] .main .trd-sub :is(.scr-lw, .scr-mono, .scr-logo) { width: 32px; height: 32px; }
-  html[data-panel] .main .trd .n:last-child { width: 92px; }
   html[data-panel] .main :is(.hm .mv-tb, .sh-x, .sh-wx, .tv table, .mac-tb, .xch-tb) { font-size: 14px; }
   html[data-panel] .main .hm .mv-tb tbody tr { height: 44px; }
   html[data-panel] .main :is(.mv-tb, .sh-x, .sh-wx, .tv, .mac-tb, .xch-tb) thead th { font-size: 13px; }
@@ -208,4 +117,4 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] .main :is(.sh-sn, .sh-own, .sh-lim > summary, .sh-lim dl, .sm-sn, .sm-k, .tile-k, .tile-s, .tile-cu, .tile-d, .xch-k, .c-unit, .snt-cap) { font-size: 13px; }
   html[data-panel] .main .tile-u { font-size: max(.6em, 13px); }
 }
-@media (max-width: 399px) { html[data-panel] .main .scr-x .scr-spark { display: none; } .ps a { font-size: 14px; } }
+@media (max-width: 399px) { .ps a { font-size: 14px; } }

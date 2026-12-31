@@ -2,42 +2,36 @@
    coins a line each, and the window of one. The subnet pages' rulebook (subnets.css): its sizes, spaces, corners, three
    colors and grays, nothing of its own. */
 .cyp .wh-card > h2 { white-space: nowrap; }
-.cy-mkt { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; margin-top: 32px; }
-/* the market: the word, how many signs are on, and the six */
-.cy-mood { display: flex; flex-direction: column; }
-.cyp .cy-mood h2 { font: 800 var(--h1)/1.05 var(--swarm-font-display); color: var(--t); }
-.cy-mood > p { margin: 8px 0 0; font: 400 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .cy-seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; width: 100%; }
-.cy-seg i { position: relative; height: 8px; overflow: hidden; border-radius: 4px; background: var(--fill); }
+.cy-seg i { height: 8px; border-radius: 4px; background: var(--fill); }
 .cy-seg i[data-on] { background: var(--t); }
-.cy-seg i[data-on="half"] { background: var(--fill); } .cy-seg i[data-on="half"]::before { content: ""; position: absolute; inset: 0 50% 0 0; background: var(--t); }
-.cy-mood > .cy-seg { margin-top: 24px; } .cy-mood > .cy-seg i { height: 12px; border-radius: 4px; }
-.cy-mood > .cy-ends { display: flex; justify-content: space-between; margin-top: 8px; font-size: 15px; }
-.cy-signs { display: flex; flex: 1; flex-direction: column; margin: 12px 0 0; padding: 0; list-style: none; }
-.cy-signs li { display: grid; flex: 1 1 52px; grid-template-columns: minmax(0, 1fr) auto 16px; align-items: center; gap: 12px; min-height: 52px; border-top: 1px solid var(--line); font: 400 17px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.cy-signs li:first-child { border-top: 0; }
-.cy-signs b { font: 600 17px/1.3 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; }
-/* on: full, half on: half full, off: a ring, so it reads without the color too */
-.cy-dot { position: relative; width: 16px; height: 16px; overflow: hidden; border: 2px solid var(--t); border-radius: 50%; }
-.cy-dot::before { content: ""; position: absolute; inset: 0; background: var(--t); }
-.cy-dot[data-got="0.5"]::before { inset: 0 50% 0 0; } .cy-dot[data-got="0"]::before { display: none; }
+/* the market in one line: the word, then six signs that are one bar together, each part on, half on or off */
+.cyp .cy-mood { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 32px; margin-top: 16px; padding: 16px 24px; }
+.cyp .cy-mood h2 { color: var(--t); } .cy-mood small { display: block; margin-top: 4px; font: 400 13px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text-muted); }
+.cy-signs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; list-style: none; }
+.cy-signs li > :is(span, b) { display: block; overflow: hidden; padding-right: 4px; text-overflow: ellipsis; white-space: nowrap; }
+.cy-signs span { margin-top: 8px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.cy-signs b { margin-top: 2px; font: 600 15px/1.3 var(--swarm-font-body); color: var(--swarm-text); font-variant-numeric: tabular-nums; }
+.cy-on { position: relative; display: block; height: 12px; overflow: hidden; border-radius: 4px; background: var(--fill); }
+.cy-on::before { content: ""; position: absolute; inset: 0; background: var(--t); }
+.cy-on[data-got="0.5"]::before { inset: 0 50% 0 0; } .cy-on:is([data-got="0"], :not([data-got]))::before { display: none; }
 /* Bitcoin, and under its candles what each day was */
-.cy-btc .cc { margin-top: 16px; }
+.cy-btc { margin-top: 16px; } .cy-btc .cc { margin-top: 16px; }
 .cy-btc .cc-box { grid-template: "plot y" 340px "s ." 16px "x ." 32px / minmax(0, 1fr) 78px; }
 .cy-strip { grid-area: s; align-self: end; display: block; overflow: hidden; border-radius: 4px; }
 .cy-strip rect { fill: var(--t); }
 .cy-btc .mt-key { margin-top: 16px; }
 
 /* the coins */
-.cy-coins { margin-top: 16px; }
+.cy-coins { margin-top: 16px; } .cyp .cy-coins { padding: 16px 24px; }
 .cy-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
 .cy-coins ul { margin: 0; padding: 0; list-style: none; }
 .cy-coins li + li { border-top: 1px solid var(--line); }
 .cy-cols, .cy-row { display: grid; grid-template-columns: 40px minmax(96px, 2fr) minmax(88px, 1fr) 72px 72px 72px minmax(96px, 132px) minmax(120px, 168px) 88px minmax(148px, 1fr); align-items: center; gap: 0 16px; }
-.cy-cols { margin-top: 24px; padding-bottom: 8px; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.cy-cols { margin-top: 12px; padding-bottom: 4px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .cy-cols span:first-child { grid-column: 1 / 3; }
 .cy-cols span:is(:nth-child(2), :nth-child(3), :nth-child(4), :nth-child(5), :nth-child(8)) { text-align: right; }
-.cy-row { width: calc(100% + 16px); min-height: 64px; margin: 0 -8px; padding: 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); font: 400 15px/1.3 var(--swarm-font-body); text-align: left; cursor: pointer; transition: background-color .16s ease; }
+.cy-row { width: calc(100% + 16px); min-height: 56px; margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 12px; background: none; color: var(--swarm-text); font: 400 15px/1.3 var(--swarm-font-body); text-align: left; cursor: pointer; transition: background-color .16s ease; }
 @media (hover: hover) { .cy-row:hover { background: var(--card-2); } }
 .cy-logo { display: inline-flex; flex: none; align-items: center; justify-content: center; overflow: hidden; border-radius: 50%; background: var(--fill); }
 .cy-logo[data-dark] { background: var(--swarm-text); }
@@ -81,19 +75,17 @@
 .cy-parts b { font-weight: 600; color: var(--swarm-text); font-variant-numeric: tabular-nums; }
 
 /* a narrower screen gives up the columns the window has as well */
-@media (max-width: 1279px) {
+@media (max-width: 1359px) {
   .cy-wide, .cy-cols span:is(:nth-child(4), :nth-child(5), :nth-child(8)) { display: none; }
   .cy-cols, .cy-row { grid-template-columns: 40px minmax(96px, 2fr) minmax(88px, 1fr) 72px minmax(96px, 132px) minmax(120px, 168px) minmax(148px, 1fr); }
 }
 @media (max-width: 1023px) {
-  .cy-mkt { grid-template-columns: minmax(0, 1fr); }
-  .cy-signs li { min-height: 48px; }
+  .cyp .cy-mood { grid-template-columns: minmax(0, 1fr); gap: 16px; }
 }
 @media (max-width: 767px) {
-  .cy-mkt { margin-top: 24px; }
   .cyp .wh-card { padding: 24px 16px; }
-  .cyp .cy-mood { text-align: center; }
-  .cy-signs { text-align: left; }
+  .cyp .cy-mood { padding: 16px; } .cyp .cy-mood h2 { display: flex; align-items: baseline; justify-content: space-between; }
+  .cy-signs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
   .cy-btc .cc-box { grid-template: "plot y" 300px "s ." 16px "x ." 32px / minmax(0, 1fr) 62px; }
   .cy-btc .mt-key { justify-content: center; }
   /* no box round the list: its rows are as wide as the phone */
@@ -108,4 +100,4 @@
   .cy-so { grid-area: m; justify-self: end; flex-direction: row-reverse; margin-top: 12px; } .cy-so .pk-l { display: none; } .cy-so .pk-s { display: inline; }
   .cy-checks { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
 }
-@media (max-width: 399px) { .cy-row { grid-template-columns: 40px minmax(0, 1fr) 48px 112px; } }
+@media (max-width: 399px) { .cy-signs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; } .cy-row { grid-template-columns: 40px minmax(0, 1fr) 48px 112px; } }

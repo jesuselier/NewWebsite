@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(f, root), "utf8");
 const A = "app/(swarm)/swarm/";
 const PAGES = [
   "price/page.tsx", "burns/page.tsx", "gamma/page.tsx", "venice/page.tsx", "tierlist/page.tsx",
-  "subnets/_views/SubnetList.tsx", "subnets/_views/SubnetOne.tsx", "subnets/_views/SubnetPair.tsx", "subnets/_views/Scores.tsx",
+  "subnets/_views/SubnetList.tsx", "subnets/_views/SubnetOne.tsx", "subnets/_views/SubnetPair.tsx", "subnets/_views/SubnetsView.tsx",
   "whales/_views/Whales.tsx", "trending/_views/Trending.tsx", "portfolio/_views/PortfolioView.tsx", "crypto/_views/Crypto.tsx", "_member/MembersPage.tsx",
 ];
 
@@ -45,6 +45,10 @@ test("a day ago: right after a deploy the prices of a day back come from the scr
   // the traded counter was not read then: a gap, and what followed keeps its place
   assert.deepEqual(got.t.map((_, i) => unpackVol(got.v[1], i)).map((x) => x && Math.round(x)), [0, null, 5]);
   assert.deepEqual(has.t, [200, 400]);
+  // a day back, once the hours' own readings stand beside it, the moving one is not wanted: every page starts from theirs
+  const H = 3_600_000;
+  const day = { t: [0, H, 24 * H], p: { 1: packPrice(2) + packPrice(3) + packPrice(4) }, v: { 1: packVol(0) + packVol(1) + packVol(1) } };
+  assert.deepEqual(withReadings(day, [{ ts: H / 2, prices: [[1, 7]] }, { ts: 23.5 * H, prices: [[1, 7]] }], -1).t, [0, H, 23.5 * H, 24 * H]);
   assert.match(read("lib/hub/sources-candles.ts"), /if \(recent\) since = withReadings\(since, recent\.anchors, seedEnd\);/);
   // and with no day at all, the picture opens on the first span it has, or is not there
   const field = read(`${A}subnets/_components/CandleField.tsx`);

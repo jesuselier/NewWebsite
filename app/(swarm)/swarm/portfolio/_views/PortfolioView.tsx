@@ -1,6 +1,5 @@
 import type { HubLinks } from "@/lib/hub/links";
 import DeskFirst from "../../_member/DeskFirst";
-import MemberTabs from "../../_member/MemberTabs";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import "../../hub/hub.css";
 import "../../hub/viz-tokens.css";
@@ -24,7 +23,6 @@ export default function PortfolioView({ links }: { links: HubLinks }) {
       <GammaBarTop links={links} live here="portfolio" />
       <main>
         <div className="sn-in">
-          <header className="tm-title"><h1>Portfolio</h1><MemberTabs links={links} here="portfolio" /></header>
           <Portfolio base={links.subnets} />
           <SiteFoot links={links}>
             From the Bittensor chain and Hyperliquid.

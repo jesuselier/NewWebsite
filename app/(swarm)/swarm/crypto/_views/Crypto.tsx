@@ -1,6 +1,5 @@
 import type { HubLinks } from "@/lib/hub/links";
 import DeskFirst from "../../_member/DeskFirst";
-import MemberTabs from "../../_member/MemberTabs";
 import SiteFoot from "../../_member/SiteFoot";
 import GammaBarTop from "../../gamma/_components/GammaBarTop";
 import "../../hub/hub.css";
@@ -23,10 +22,6 @@ export default function Crypto({ links }: { links: HubLinks }) {
       <DeskFirst page="crypto" />
       <GammaBarTop links={links} live here="crypto" />
       <main>
-        <header className="sn-top wh-hero">
-          <h1>Crypto</h1>
-          <MemberTabs links={links} here="crypto" />
-        </header>
         <div className="sn-in">
           <CoinDesk />
           <SiteFoot links={links}>

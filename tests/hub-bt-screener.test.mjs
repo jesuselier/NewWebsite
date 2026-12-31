@@ -2,7 +2,6 @@
 // the rows, sort and cells (lib/hub/bittensorScreener.ts). Fixture: the archive read of Dec 3, 2026 cut to 7 subnets,
 // with the same blocks read again with plain JSON-RPC (one subnet per call, no app codecs) as `verified`.
 import { KEPT_LOGOS } from "../lib/hub/subnetLogos.ts";
-import { unpackShape, weekShape } from "../lib/hub/subnetCandles.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -18,16 +17,11 @@ import {
   recentChanges,
 } from "../lib/hub/bittensorRecent.ts";
 import {
-  SCR_COLUMNS,
-  phoneColumn,
-  SCR_DEFAULT_SORT,
   changeCell,
-  firstSort,
   logoSrc,
   logoVersion,
   monogram,
   monogramSlot,
-  nextSort,
   ranks,
   screenerItems,
   sortItems,
@@ -133,9 +127,7 @@ const rows = fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: 
 
 test("screener rows: rank by market cap, the six changes, the identity's links, nothing invented", () => {
   const ids = { 51: { logo: "https://lium.io/web-app-manifest-512x512.png", web: "https://lium.io/", gh: "https://github.com/Datura-ai/lium-io" }, 4: { web: "https://targon.com/" } };
-  // the week in candles (subnetCandles.ts weekShape), as made: "" (too few readings) draws nothing
-  const shapes = new Map([[51, "AzAz"], [4, ""]]);
-  const items = screenerItems({ rows, registeredAt: reg, recent, ids, shapes });
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids });
   const by = new Map(items.map((r) => [r.netuid, r]));
   assert.deepEqual(
     [...ranks(rows)].sort((a, b) => a[1] - b[1]).map(([n]) => n),
@@ -150,8 +142,6 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.equal(logoSrc(51, r51.logo), `/swarm/api/hub/logo/51?v=${r51.logo}`);
   assert.equal(r51.web, "https://lium.io/");
   assert.equal(r51.gh, "https://github.com/Datura-ai/lium-io");
-  assert.equal(r51.k, "AzAz");
-  assert.equal(by.get(4).k, undefined);
   // a change measures the row's own price (the snapshot's, the price the row shows) against the anchor's: the price
   // column and its changes never come from two different blocks
   assert.equal(pct(r51.d1), pct(0.109367616 / fx.verified.d1.prices[51] - 1));
@@ -163,14 +153,13 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
   assert.notEqual(by.get(4).logo, r51.logo);
   assert.equal(by.get(4).gh, undefined);
   assert.equal(by.get(132).m1, "new");
-  assert.equal(by.get(8).k, undefined);
   // Liquidity: the pool's TAO exactly as read (the chain's tao_in; SN51's on Dec 3), null when it is not a number
-  const pool = (poolTao) => screenerItems({ rows: [{ ...rows[0], poolTao }], registeredAt: null, recent: null, ids: null, shapes: null })[0].poolTao;
+  const pool = (poolTao) => screenerItems({ rows: [{ ...rows[0], poolTao }], registeredAt: null, recent: null, ids: null })[0].poolTao;
   assert.equal(pool(185_211.100209164), 185_211.100209164);
   assert.equal(pool(Number.NaN), null);
   assert.equal(pool(undefined), null);
   // every source missing: changes n/a, no logo but our own copy, no links, the snapshot's own values stay
-  const bare = screenerItems({ rows: fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true })), registeredAt: null, recent: null, ids: null, shapes: null });
+  const bare = screenerItems({ rows: fx.snapshot.subnets.map((s) => ({ ...s, emissionOn: true, started: true })), registeredAt: null, recent: null, ids: null });
   for (const r of bare) {
     assert.deepEqual([r.h1, r.h4, r.d1, r.w1, r.m1], [null, null, null, null, null]);
     assert.equal(r.logo, KEPT_LOGOS.has(r.netuid) ? logoVersion(`kept:${r.netuid}`) : null, "our own copy, or none");
@@ -180,17 +169,16 @@ test("screener rows: rank by market cap, the six changes, the identity's links, 
 });
 
 test("screener sort: market cap high to low first; every column both ways; n/a and new last both ways", () => {
-  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null, shapes: null });
-  assert.deepEqual(SCR_DEFAULT_SORT, { key: "marketCapTao", dir: "desc" });
+  const items = screenerItems({ rows, registeredAt: reg, recent, ids: null });
   assert.deepEqual(sortItems(items, "marketCapTao", "desc").map((r) => r.netuid), [51, 64, 4, 8, 120, 53, 132]);
   assert.deepEqual(sortItems(items, "rank", "asc").map((r) => r.netuid), [51, 64, 4, 8, 120, 53, 132]);
-  for (const c of SCR_COLUMNS) {
+  for (const key of ["rank", "netuid", "emissionShare", "priceTao", "h1", "h4", "d1", "w1", "m1", "marketCapTao", "vol24h", "flow1d", "volCap", "poolTao", "rootProp"]) {
     for (const dir of ["asc", "desc"]) {
-      const out = sortItems(items, c.key, dir);
+      const out = sortItems(items, key, dir);
       assert.equal(out.length, items.length);
-      const vals = out.map((r) => r[c.key]).filter((v) => typeof v === "number");
+      const vals = out.map((r) => r[key]).filter((v) => typeof v === "number");
       const sorted = [...vals].sort((a, b) => (dir === "asc" ? a - b : b - a));
-      assert.deepEqual(vals, sorted, `${c.key} ${dir}`);
+      assert.deepEqual(vals, sorted, `${key} ${dir}`);
     }
   }
   // 1M: SN132 is "new" and sorts last both ways
@@ -201,45 +189,6 @@ test("screener sort: market cap high to low first; every column both ways; n/a a
   // 1D high to low on Dec 3, each from its row's own (snapshot) price: SN132 first ... SN53 last
   const d1 = sortItems(items, "d1", "desc").map((r) => r.netuid);
   assert.deepEqual(d1, [132, 4, 120, 8, 51, 64, 53]);
-});
-
-test("screener controls: a header press flips its own column, another column starts in its first direction", () => {
-  assert.deepEqual(nextSort(SCR_DEFAULT_SORT, "marketCapTao"), { key: "marketCapTao", dir: "asc" });
-  assert.deepEqual(nextSort(SCR_DEFAULT_SORT, "h1"), { key: "h1", dir: "desc" });
-  assert.deepEqual(nextSort(SCR_DEFAULT_SORT, "rank"), { key: "rank", dir: "asc" });
-  assert.deepEqual(firstSort("rank"), { key: "rank", dir: "asc" });
-  assert.deepEqual(firstSort("emissionShare"), { key: "emissionShare", dir: "desc" });
-  // short one-line headers, tau for TAO; the fifteen sort columns in the reference screener's order (Last 7 days
-  // follows, unsorted): ... 1M, market cap, Vol (24h), Flow 1D (Dec 14, 2026), Vol/Cap, Liquidity, Root Prop
-  assert.deepEqual(SCR_COLUMNS.map((c) => c.label), [
-    "Cap #",
-    "Subnet",
-    "Emission",
-    "Price τ",
-    "1H",
-    "4H",
-    "1D",
-    "1W",
-    "1M",
-    "MCap τ",
-    "Vol 24H τ",
-    "Flow 1D τ",
-    "Vol/Cap",
-    "Liquidity τ",
-    "Root Prop",
-  ]);
-  assert.deepEqual(firstSort("poolTao"), { key: "poolTao", dir: "desc" });
-  for (const k of ["vol24h", "flow1d", "volCap", "rootProp"]) assert.deepEqual(firstSort(k), { key: k, dir: "desc" });
-  // a phone shows one number column after Price: the sorted one when it is a change, emission, volume, flow, Vol/Cap,
-  // liquidity or Root Prop, else 1D (so the default market cap view shows a gain column, not market cap)
-  assert.deepEqual(
-    ["rank", "netuid", "priceTao", "marketCapTao", "h1", "m1", "emissionShare", "poolTao", "vol24h", "flow1d", "volCap", "rootProp"].map((k) => phoneColumn(k)),
-    ["d1", "d1", "d1", "d1", "h1", "m1", "emissionShare", "poolTao", "vol24h", "flow1d", "volCap", "rootProp"],
-  );
-  assert.equal(phoneColumn(SCR_DEFAULT_SORT.key), "d1");
-  // a hidden column is never the phone's one number (1D instead)
-  assert.equal(phoneColumn("h1", ["h1"]), "d1");
-  assert.equal(phoneColumn("flow1d", ["flow1d"]), "d1");
 });
 
 test("screener cells: sign and colour, 0.00% muted without a sign, new and n/a", () => {
@@ -262,35 +211,3 @@ test("monogram: first letter or digit of the name, upper case, one of six colour
   assert.ok([...Array(200).keys()].every((n) => monogramSlot(n) >= 1 && monogramSlot(n) <= 6));
 });
 
-test("Last 7 days in candlesticks (Jesus, Dec 28, 2026: \"The charts on subnet screener should be candlesticks not base lines\"): one for every 12 hours, the open one last, drawn for the rows on screen", () => {
-  const H = 3_600_000, now = Date.UTC(2026, 11, 28, 15), step = 12 * H;
-  // a price every hour for eight days, rising, with a dip in the third half day of the window
-  const first = Math.floor(now / step) * step - 13 * step;
-  const pts = Array.from({ length: 8 * 24 }, (_, i) => now - (8 * 24 - 1 - i) * H).map((at, i) => [at, at >= first + 2 * step && at < first + 3 * step ? 0.5 : 1 + i / 100]);
-  const c = unpackShape(weekShape(pts, now));
-  assert.equal(c.length, 14);
-  assert.ok(c.every((x) => x && x[1] >= Math.max(x[0], x[3]) && x[2] <= Math.min(x[0], x[3])), "open, high, low, close");
-  assert.equal(c[2][2], 0, "the dip is the week's low");
-  assert.equal(c[13][1], 63, "now is the week's high");
-  assert.equal(weekShape(pts.slice(-3), now), "", "too few readings: nothing to draw, never a made-up candle");
-  // the screener reads the subnet pages' own readings and sends each row its candles packed (56 characters)
-  assert.ok(weekShape(pts, now).length === 56);
-  const HUB = "app/(swarm)/swarm/hub/_components/";
-  const src = (f) => readFileSync(new URL(`../${HUB}${f}`, import.meta.url), "utf8");
-  assert.match(src("screenerData.ts"), /weekShape\(book\.points\(r\.netuid\), book\.at\)/);
-  assert.match(src("ScreenerTable.tsx"), /import Shape from "\.\.\/\.\.\/subnets\/_components\/Shape";/);
-  assert.ok(!/<polyline|linePath|weekSpark/.test(src("ScreenerTable.tsx")), "no base line left");
-  // the open row: the subnet pages' own chart, asked for once when it opens
-  assert.match(src("SubnetDetail.tsx"), /import CandleView from "\.\.\/\.\.\/subnets\/_components\/CandleView";/);
-  assert.match(src("SubnetDetail.tsx"), /const data = useChart\(n\);/);
-});
-
-test("two subnets side by side on top of the screener (Jesus, Dec 28, 2026: \"people should be able to have that awesome comparison\")", () => {
-  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/CompareBar.tsx", import.meta.url), "utf8");
-  // the two largest first, never the same one twice, a plain link to their comparison
-  assert.match(src, /useState\(\(\) => top\(1\)\);\s*const \[b, setB\] = useState\(\(\) => top\(2\)\);/);
-  assert.match(src, /not=\{other\.n\}/);
-  assert.match(src, /<a className="cmp-go" href=\{`\$\{base\}\/\$\{a\.n\}-vs-\$\{b\.n\}`\}/);
-  const css = readFileSync(new URL("../app/(swarm)/swarm/hub/parts.css", import.meta.url), "utf8");
-  assert.match(css, /\.cmp a \{[^}]*height: 44px;/, "a 44 px target");
-});

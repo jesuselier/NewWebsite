@@ -9,6 +9,7 @@ import type { WhaleView } from "@/lib/hub/whales";
 import { AlertsBell } from "../../_member/Alerts";
 import Peek from "../../_member/Peek";
 import { useDesk } from "../../_member/useDesk";
+import Title from "../../_member/Title";
 import Waiting from "../../_member/Waiting";
 import Window from "../../_member/Window";
 import Pick from "../../subnets/_components/Pick";
@@ -22,11 +23,11 @@ import Safe from "../../terminal/_components/Safe";
 import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import Alerts from "./Alerts";
-import First from "./First";
 import { useAny } from "./Tiles";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
 import { useBags, type Bag } from "./useBags";
 import Wallets from "./Wallets";
+import Welcome from "./Welcome";
 import WorthNow, { Hide, Made, toneOf, walletsWord } from "./WorthNow";
 
 const UNITS = [
@@ -42,13 +43,15 @@ export default function Portfolio({ base }: { base: string }) {
   const ready = useReady();
   const any = useAny();
   const [open, setOpen] = useState<"all" | "hand" | null>(null);
-  if (!ready) return <Waiting failed={false} tall={[512, 512]} />;
+  const [look, setLook] = useState<Look | null>(null);
+  if (!ready) return <><Title name="Portfolio" /><Waiting failed={false} tall={[512, 512]} /></>;
   return (
     <>
-      {!any ? <First onHand={() => setOpen("hand")} /> : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <Waiting failed={failed} tall={[512, 512]} />}
+      {!any ? <><Title name="Portfolio" /><Welcome data={data} base={base} onHand={() => setOpen("hand")} onLook={(w) => setLook({ w })} /></> : data ? <Bags view={data.view} whales={data.whales} base={base} onEdit={() => setOpen("all")} /> : <><Title name="Portfolio" /><Waiting failed={failed} tall={[512, 512]} /></>}
       <Window open={open !== null} label="What you hold" at="mine" onClose={() => setOpen(null)}>
         <Wallets rows={data?.view.rows ?? null} by={open === "hand"} />
       </Window>
+      {!any && data ? <Sheet view={data.whales} rows={data.view.rows} look={look} base={base} onLook={setLook} /> : null}
     </>
   );
 }
@@ -58,18 +61,16 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const [face, setFace] = useState<Face>("holds");
   const b = useBags(view, whales.codes);
   const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, extra, money, signed } = b;
-  if (b.waiting) return b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />;
+  if (b.waiting) return <><Title name="Portfolio" />{b.lost ? <p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p> : <Waiting failed={false} tall={[512, 512]} />}</>;
   const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
   const dayOf = (t: number) => (range === "1d" ? etClock(t) : etDay(t));
   return (
     <div className="pf">
-      <div className="pf-tools">
+      <Title name="Portfolio">
+        <Hide on={hide} />
+        <button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button>
         <Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} />
-        <span>
-          <Hide on={hide} />
-          <button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button>
-        </span>
-      </div>
+      </Title>
       <div className="pf-two">
         <section className="wh-card pf-worth" aria-label="Your portfolio">
           <WorthNow b={b} />

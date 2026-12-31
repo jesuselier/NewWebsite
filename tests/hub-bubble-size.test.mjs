@@ -430,9 +430,12 @@ test("the view each heatmap opens on marks <html> before the first paint, and th
   assert.ok(runScript({ [mkt]: "bubbles" }).calls.every((k) => k === "data-hv"), "it writes nothing but data-hv");
   assert.ok(!/[\u2013\u2014]/.test(heatViewScript()));
   // in the page before the panels (an inline script runs before what follows it is parsed and painted)
-  const page = read(`${HUB}HubPage.tsx`);
-  const at = page.indexOf("<script dangerouslySetInnerHTML={{ __html: heatViewScript() + partsScript() }} />");
-  assert.ok(at > 0 && at < page.indexOf('<div className="hub" id="top">'));
+  // since Dec 31, 2026 the Terminal's layout holds it, over both of its sides: a script in the hub's own page would not run
+  // when a member comes over from Trade
+  const page = read("app/(swarm)/swarm/terminal/_views/DeskView.tsx");
+  const at = page.indexOf("<script dangerouslySetInnerHTML={{ __html: `${heatViewScript()};${partsScript()}` }} />");
+  assert.ok(at > 0 && at < page.indexOf("<GammaBarTop") && at < page.indexOf("{children}"));
+  assert.doesNotMatch(read(`${HUB}HubPage.tsx`), /<script/);
   // the switch keeps the mark in step (and a failed Bubbles chunk drops it)
   const store = read(`${HUB}_components/viewStore.ts`);
   assert.equal(store.match(/markViews\(\);/g)?.length, 3, "setHeatView, dropHeatView and the storage event");

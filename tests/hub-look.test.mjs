@@ -73,12 +73,13 @@ test("one light: gradients on a panel sit in its header and its edge, so the plo
 });
 
 test("the sticky bars: solid by default, glass only where the browser can blur and the reader has not asked for less", () => {
-  assert.match(hub, /\.side, \.bb, \.ga-bar \{ background: var\(--swarm-ground\); \}/);
+  assert.match(hub, /^\.bb, \.ga-bar \{ background: var\(--swarm-ground\); \}/m);
   const at = hub.indexOf("@media (prefers-reduced-transparency: no-preference)");
   assert.ok(at > 0);
   for (const m of hub.matchAll(/(?:-webkit-)?backdrop-filter: blur\(16px\)/g)) assert.ok(m.index > at);
-  // the computer's side column is not over anything, so it is not glass
-  assert.match(hub, /@media \(max-width: 1023px\) \{ \.side \{ background: rgb\(11 11 13 \/ \.74\);/);
+  // the members' menu at the side is not over anything, so it is not glass
+  const nav = readFileSync(new URL("../app/(swarm)/swarm/_member/nav.css", import.meta.url), "utf8");
+  assert.match(nav, /border-bottom: 0; background: var\(--swarm-ground\); -webkit-backdrop-filter: none; backdrop-filter: none;/);
 });
 
 test("the fade between pages: CSS only, and off for a reader who asked for less motion", () => {
