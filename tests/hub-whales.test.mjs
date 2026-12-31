@@ -272,7 +272,7 @@ test("the biggest wallets' past comes with the site: out of the file as it went 
     assert.ok(k.fulls.length && k.fulls.every((r, i) => r.b >= 4_920_360 && (!i || r.b > k.fulls[i - 1].b)), key);
     assert.equal(typeof W3.wholeStory(k, () => 0.01), "boolean");
   }
-  assert.ok(keys.size >= 14);
+  assert.ok(keys.size >= 26);
   // which wallet somebody opens is not said: the file is asked for by one address, whole
   const ask = read("app/(swarm)/swarm/_member/whaleBooks.ts");
   assert.deepEqual([...ask.matchAll(/fetch\(([^,]*),/g)].map((m) => m[1]), ['"/swarm/api/hub/whales/books"']);
