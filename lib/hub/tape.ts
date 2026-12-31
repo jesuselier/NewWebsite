@@ -23,7 +23,7 @@ export const SIZES = [
 export type SizeKey = (typeof SIZES)[number]["key"];
 
 const HEX = Array.from({ length: 256 }, (_, i) => i.toString(16).padStart(2, "0"));
-const hexOf = (b: Uint8Array, at: number, n: number): string => {
+export const hexOf = (b: Uint8Array, at: number, n: number): string => {
   let s = "";
   for (let i = at; i < at + n; i++) s += HEX[b[i]];
   return s;
@@ -97,8 +97,10 @@ export function tradesOf(b: Uint8Array, codes: TapeCodes, block: number, ts: num
 /** What a block did to one wallet: tokens that came (more than 0) or went, by subnet, and the TAO they were traded for; 0: they only moved. */
 export type ActLine = readonly [n: number, tokens: number, tao: number];
 /** `moved`: what its TAO did in that block, for the records that say no fee. */
-export function actOf(b: Uint8Array, codes: TapeCodes, w: string, moved: number): ActLine[] {
-  const mine = linesOf(b, codes, w).filter((x) => x.tokens > 0);
+export const actOf = (b: Uint8Array, codes: TapeCodes, w: string, moved: number): ActLine[] => actFrom(linesOf(b, codes, w), moved);
+/** The same, of the wallet's own lines. */
+export function actFrom(lines: readonly StakeLine[], moved: number): ActLine[] {
+  const mine = lines.filter((x) => x.tokens > 0);
   const paid = mine.reduce((s, x) => s + (x.buy ? -x.tao : x.tao), 0);
   const known = mine.every((x) => x.fee !== null);
   // before there was a fee in them: what moved for nothing left the TAO as it was

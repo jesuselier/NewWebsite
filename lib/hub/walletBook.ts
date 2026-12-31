@@ -16,8 +16,8 @@ import type { ActLine } from "./tape.ts";
 export type Look = readonly [b: number, x: number, f: number];
 /** Everything it held at a block. `s`: the TAO each subnet's trade was for (more than 0: bought), out of that block's events. */
 export type Full = { b: number; t: number; x: number; f: number; h: readonly Holding[]; s?: readonly Holding[] };
-/** What a block's events say the wallet did in it (tape.ts actOf). */
-export type Act = { b: number; m: readonly ActLine[] };
+/** What a block's events say the wallet did in it (tape.ts actOf). `t`: when that was, where the notes say (deeds.ts). */
+export type Act = { b: number; t?: number; m: readonly ActLine[] };
 export type Kept = { looks: readonly Look[]; fulls: readonly Full[]; acts: readonly Act[] };
 export const NO_BOOK: Kept = { looks: [], fulls: [], acts: [] };
 
@@ -47,6 +47,12 @@ export const lineOf = once((k: Kept): readonly Look[] => {
 /** The last block at or before `from` the account is known at; -1: none. */
 const startOf = (line: readonly Look[], from: number): number => line.findLastIndex((l) => l[0] <= from);
 
+/** Whether the account at a block is known: from a reading of it, or from two around it that say the same. */
+export function knownAt(line: readonly Look[], b: number): boolean {
+  const i = startOf(line, b);
+  return i >= 0 && (line[i][0] === b || (i + 1 < line.length && !changed(line[i], line[i + 1])));
+}
+
 // ---------- what to ask for next
 
 /** Questions in one POST, and once there are many places to look at. */
@@ -66,19 +72,48 @@ const GRID = 4_096;
 const PLACES = 80;
 const NOBODY: ReadonlySet<number> = new Set();
 
-// Where to look, from our server's notes (deeds.ts, Dec 31, 2026): each block they name is asked about with the one before
-// it, and what is left between those is the same on both sides, or is looked for as ever.
-/** The blocks the notes name for a wallet, and whether tokens moved in each. */
-export type Hints = ReadonlyMap<number, boolean>;
-const NO_HINTS: Hints = new Map();
-/** The named blocks since `from`, the newest first, and no more of them than are looked for. */
-const named = (hints: Hints, from: number, to: number): number[] => [...hints.keys()].filter((b) => b > from && b <= to).sort((a, b) => b - a).slice(0, MOST_DEEDS);
-/** The two sides of each named block that are not known yet, the newest first. */
-export function hintLooks(line: readonly Look[], from: number, hints: Hints): number[] {
-  if (!line.length || !hints.size) return [];
-  const known = new Set(line.map((l) => l[0]));
-  const out = new Set(named(hints, from, line[line.length - 1][0]).flatMap((b) => [b, b - 1]));
-  return [...out].filter((b) => !known.has(b)).sort((a, b) => b - a);
+// What our server's notes say of a wallet (deeds.ts, Dec 31, 2026): each deed's block, how often the wallet paid in it, what
+// its TAO did, and the tokens that moved.
+type Noted = ReadonlyMap<number, { f: number; x: number; m: readonly ActLine[]; t?: number }>;
+/** A deed's TAO is right to this, for the network's fee, and the sum of them to a millionth of all that moved. */
+const FEE = 0.002;
+/** The notes count no further. */
+const PAID = 3;
+/**
+ * Both sides of every noted deed, without asking for them: between two known blocks the notes must lead from what the
+ * account was to what it became, in how often it signed and in its TAO. Where they don't, something is not in them (an
+ * exchange's wallet, a block nobody could read), and that stretch is looked into as ever, until they do.
+ */
+export function toldLooks(line: readonly Look[], from: number, noted: Noted): Look[] {
+  if (line.length < 2 || !noted.size) return [];
+  const all = [...noted].filter(([b]) => b > from).sort((a, b) => a[0] - b[0]);
+  const out: Look[] = [];
+  let j = 0;
+  for (let i = Math.max(0, startOf(line, from)); i < line.length - 1; i++) {
+    const [a, c] = [line[i], line[i + 1]];
+    while (j < all.length && all[j][0] <= a[0]) j++;
+    const first = j;
+    while (j < all.length && all[j][0] <= c[0]) j++;
+    const mine = all.slice(first, j);
+    if (!mine.length || c[0] - a[0] === 1) continue;
+    let more = c[1] - a[1] - mine.reduce((s, [, d]) => s + d.x, 0);
+    const often = mine.filter(([, d]) => d.x === PAID);
+    if (more < 0 || (more > 0 && often.length !== 1)) continue;
+    const left = c[2] - a[2] - mine.reduce((s, [, d]) => s + d.f, 0);
+    if (Math.abs(left) > FEE * (mine.length + 1) + 1e-6 * mine.reduce((s, [, d]) => s + Math.abs(d.f), 0)) continue;
+    let [x, f] = [a[1], a[2]];
+    mine.forEach(([b, d], n) => {
+      if (b - 1 > a[0] && mine[n - 1]?.[0] !== b - 1) out.push([b - 1, x, f]);
+      x += d.x;
+      if (d.x === PAID) {
+        x += more;
+        more = 0;
+      }
+      f += d.f + left / mine.length;
+      if (b < c[0]) out.push([b, x, f]);
+    });
+  }
+  return out;
 }
 /** The days (of `per` blocks) in which something happened that is not known to its block, the newest first: their notes are of use. */
 export function openDays(line: readonly Look[], from: number, per: number): number[] {
@@ -137,10 +172,12 @@ export function nextLooks(line: readonly Look[], from: number, lead = true, busy
   }
   return out;
 }
-/** Where a stretch began, and the way there cut up already. */
-export const gridOf = (line: readonly Look[], from: number): number[] => {
+/** Where a stretch began, and the way there cut up already: since `noted` a day at a time (of `per` blocks), as the notes are. */
+export const gridOf = (line: readonly Look[], from: number, noted = Infinity, per = GRID): number[] => {
   const known = new Set(line.map((l) => l[0]));
-  return [from, ...wide(from, line[line.length - 1][0])].filter((b) => !known.has(b));
+  const to = line[line.length - 1][0];
+  const since = Math.min(to, Math.max(from, noted));
+  return [from, ...wide(from, since), ...(since < to ? steps(since - 1, to, per) : [])].filter((b, i, all) => !known.has(b) && all.indexOf(b) === i);
 };
 /** The places a long stretch is looked at first. */
 export function wide(a: number, b: number): number[] {
@@ -179,8 +216,8 @@ export function deedBlocks(line: readonly Look[], from: number): { at: number[];
   return { at, since: line[Math.max(0, first)]?.[0] ?? Infinity };
 }
 
-/** The blocks known to have something in them whose events were not read yet, the newest first, behind a gap or not. `hints`: those in which tokens moved are known before anything was asked. */
-export function nextActs(k: Kept, from: number, hints: Hints = NO_HINTS): number[] {
+/** The blocks known to have something in them whose events were not read yet, the newest first, behind a gap or not. */
+export function nextActs(k: Kept, from: number): number[] {
   const line = lineOf(k);
   const first = Math.max(0, startOf(line, from));
   const have = new Set(k.acts.map((a) => a.b));
@@ -196,7 +233,6 @@ export function nextActs(k: Kept, from: number, hints: Hints = NO_HINTS): number
     const [a, c] = [k.fulls[i - 1], k.fulls[i]];
     if (c.b - a.b === 1 && a.b >= line[first][0] && !have.has(c.b) && !out.includes(c.b) && leftOf(a, c, []).some((l) => Math.abs(l.by) > l.may)) out.push(c.b);
   }
-  if (line.length && hints.size) for (const b of named(hints, from, line[line.length - 1][0])) if (hints.get(b) && !have.has(b) && !out.includes(b)) out.push(b);
   return out.sort((a, b) => b - a);
 }
 
@@ -536,7 +572,9 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
     const hole = !(a && a.b >= since);
     const came = hole || c.b - a.b <= 1 ? new Map<number, number>() : cameOf(a, c, k.acts, k.fulls[k.fulls.length - 1].b);
     if (!mine.length && !came.size && !(hole && since < c.b)) return void out.push(last ? { ...c, s: said(last.m, taoOf(c.h) - taoOf(a?.h ?? [])) } : c);
-    const timeAt = (b: number) => (a ? a.t + ((c.t - a.t) * (b - a.b)) / (c.b - a.b) : c.t - (c.b - b) * 12_000);
+    // the notes say when; else it is somewhere on the way
+    const when = new Map(mine.flatMap((x) => (x.t ? [[x.b, x.t], [x.b - 1, x.t - 12_000]] : [])) as [number, number][]);
+    const timeAt = (b: number) => when.get(b) ?? (a ? a.t + ((c.t - a.t) * (b - a.b)) / (c.b - a.b) : c.t - (c.b - b) * 12_000);
     const ns = new Set([...c.h, ...(a?.h ?? []), ...mine.flatMap((x) => x.m)].map((x) => x[0]));
     const end = new Map(c.h).set(0, rootOf(c));
     const sums = new Map<number, number>();
@@ -562,15 +600,25 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
       let x = begin.get(n) ?? 0;
       let b = from;
       let area = 0;
+      let grew = 0;
+      // where it sold all it had, what it had earned by then is what it sold on top of the deeds before: no part of that is of what it holds now
+      const known = [{ area: 0, grew: 0 }];
       const areas = mine.map((y, j) => {
         area += x * (y.b - b);
         b = y.b;
-        x = Math.max(0, x + (early.get(j)?.find((l) => l[0] === n)?.[1] ?? 0) + y.m.filter((l) => l[0] === n).reduce((s, l) => s + l[1], 0));
+        const had = x + (early.get(j)?.find((l) => l[0] === n)?.[1] ?? 0);
+        const by = y.m.filter((l) => l[0] === n).reduce((s, l) => s + l[1], 0);
+        x = Math.max(0, had + by);
+        if (by < 0 && had + by <= had * 1e-6 && -by <= had * (1.004 + (GROWS * (y.b - from)) / DAY_BLOCKS)) known.push({ area, grew: (grew -= had + by) });
         return area;
       });
       area += x * (c.b - b);
-      const grew = (end.get(n) ?? 0) - (begin.get(n) ?? 0) - (sums.get(n) ?? 0) - (came.get(n) ?? 0);
-      return [n, areas.map((y) => (area > 0 ? (grew * y) / area : 0))];
+      known.push({ area, grew: (end.get(n) ?? 0) - (begin.get(n) ?? 0) - (sums.get(n) ?? 0) - (came.get(n) ?? 0) });
+      return [n, areas.map((y) => {
+        const i = known.findLastIndex((q) => q.area <= y);
+        const [p, q] = [known[i], known[Math.min(i + 1, known.length - 1)]];
+        return q.area > p.area ? p.grew + ((q.grew - p.grew) * (y - p.area)) / (q.area - p.area) : p.grew;
+      })];
     }));
     const now = new Map(begin);
     /** `gone`: what goes in the next block: it was there. */

@@ -107,6 +107,21 @@ test("the names of the blocks asked for next came along with the answer before",
   assert.equal(W.nextActs(k, 949_600).length, 9);
 });
 
+test("rewards on tokens that were all sold are not said of the ones bought after: two readings a week apart are enough", () => {
+  const day = 7_200;
+  const T = (b) => b * 12_000;
+  const full = (b, x, f, h) => ({ b, t: T(b), x, f, h });
+  // it had 1,000 of 64, earned 3 on them, sold all 1,003 on the second day, bought 500 on the sixth and earned 1 since
+  const [sold, bought] = [2 * day, 6 * day];
+  const k = {
+    looks: [[sold - 1, 1, 10], [sold, 2, 20], [bought - 1, 2, 20], [bought, 3, 15]],
+    fulls: [full(1, 1, 10, [[0, 10], [64, 1_000]]), full(7 * day, 3, 15, [[0, 15], [64, 501]])],
+    acts: [{ b: sold, t: T(sold), m: [[64, -1_003, 10]] }, { b: bought, t: T(bought), m: [[64, 500, 5]] }],
+  };
+  const has = new Map(W.pointsOf(k).map((r) => [r.b, new Map(r.h).get(64) ?? 0]));
+  assert.deepEqual([has.get(sold - 1), has.get(sold), has.get(bought - 1), has.get(bought), has.get(7 * day)], [1_003, 0, 0, 500, 501]);
+});
+
 test("what is being asked is not asked twice, and an answer that never came is asked again", () => {
   const c = chain([{ b: 960_000, tao: -1, h: { 64: 10 } }, { b: 980_000, tao: -1, h: { 64: 10 } }], { x: 1, f: 50, h: {} });
   let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);

@@ -36,15 +36,17 @@ async function namesOf(rpc: Rpc, blocks: readonly number[]): Promise<string[]> {
   if (!Array.isArray(hashes) || hashes.length !== blocks.length) throw new Error("tape: no blocks");
   return hashes;
 }
-function readOf(block: number, events: string | null | undefined, now: string | null | undefined, codes: TapeCodes, also?: (events: Uint8Array, block: number) => void): BlockRead[] {
+/** Somebody else who wants a block's events; `ts`: when it was, ms, where that was asked. */
+export type Also = (events: Uint8Array, block: number, ts: number | null) => void;
+function readOf(block: number, events: string | null | undefined, now: string | null | undefined, codes: TapeCodes, also?: Also): BlockRead[] {
   if (!events) return [];
   const ts = Number(uintLE(now) ?? 0) || null;
   const bytes = bytesOfHex(events);
-  also?.(bytes, block);
+  also?.(bytes, block, ts);
   return [{ block, ts, trades: tradesOf(bytes, codes, block, ts ?? 0) }];
 }
 /** The trades of up to 50 blocks, each with its own time; a block that was not read is left out. `also`: what else somebody wants of each one's events. */
-export async function readBlocks(rpc: Rpc, blocks: readonly number[], codes: TapeCodes, also?: (events: Uint8Array, block: number) => void): Promise<BlockRead[]> {
+export async function readBlocks(rpc: Rpc, blocks: readonly number[], codes: TapeCodes, also?: Also): Promise<BlockRead[]> {
   const hashes = await namesOf(rpc, blocks);
   const raws = await rpc.batchSettled(hashes.map((h) => ["state_queryStorageAt", [[EVENTS_KEY, KEY.now], h]]));
   return raws.flatMap((r, i) => {
@@ -56,14 +58,15 @@ export async function readBlocks(rpc: Rpc, blocks: readonly number[], codes: Tap
 /**
  * The same of older blocks, from the archive: it has a budget for what people ask of the past, and there a
  * state_queryStorageAt costs several times what the same value does by state_getStorage (Dec 31, 2026: no more than some 190
- * blocks at once and 8 a second, against a thousand and 18). `times` false: nobody needs to know when these blocks were.
+ * blocks at once and 8 a second, against a thousand and 18). `timed`: the blocks of which it matters when they were.
  */
-export async function readOld(rpc: Rpc, blocks: readonly number[], codes: TapeCodes, also: (events: Uint8Array, block: number) => void, times: boolean): Promise<BlockRead[]> {
+export async function readOld(rpc: Rpc, blocks: readonly number[], codes: TapeCodes, also: Also, timed: (block: number) => boolean): Promise<BlockRead[]> {
   const hashes = await namesOf(rpc, blocks);
-  const values = async (key: string) => (await rpc.batchSettled(hashes.map((h) => ["state_getStorage", [key, h]]))).map((r) => (r.ok ? (r.result as string | null) : null));
-  const [events, whens] = await Promise.all([values(EVENTS_KEY), times ? values(KEY.now) : null]);
+  const values = async (key: string, of: readonly number[]) => new Map((await rpc.batchSettled(of.map((b) => ["state_getStorage", [key, hashes[blocks.indexOf(b)]]]))).map((r, i) => [of[i], r.ok ? (r.result as string | null) : null]));
+  const some = blocks.filter(timed);
+  const [events, whens] = await Promise.all([values(EVENTS_KEY, blocks), some.length ? values(KEY.now, some) : new Map<number, string | null>()]);
   // without its time a trade would stand at the wrong place: then the block counts as not read
-  return blocks.flatMap((b, i) => (whens && !whens[i] ? [] : readOf(b, events[i], whens?.[i], codes, also)));
+  return blocks.flatMap((b) => (timed(b) && !whens.get(b) ? [] : readOf(b, events.get(b), whens.get(b), codes, also)));
 }
 
 async function read(): Promise<TapeStart> {

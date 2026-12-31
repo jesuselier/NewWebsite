@@ -8,6 +8,8 @@ const SWARM_HOST = [{ type: "host" as const, value: "(?:www\\.)?joinswarm\\.ai" 
 const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.com" }];
 
 const nextConfig: NextConfig = {
+  // the days of notes that came with the site (lib/hub/sources-deeds.ts) are files its function opens by name
+  outputFileTracingIncludes: { "/swarm/api/hub/deeds/*": ["./data/deeds/*"] },
   async headers() {
     return [
       // The hub's coin logos (public/swarm/coins/<version>/<NAME>.webp) and the BTCC ad's (public/swarm/coins/btcc-v1): a

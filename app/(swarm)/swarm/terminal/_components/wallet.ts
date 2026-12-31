@@ -34,3 +34,14 @@ export async function readAccounts(addresses: readonly string[]): Promise<(Pick<
     return !a || a.error ? null : { free: freeTao(a.result ?? null), signed: signedOf(a.result ?? null) };
   });
 }
+
+/** Any questions at once; undefined: the node would not answer that one. */
+export async function askLight(calls: readonly (readonly [method: string, params: readonly unknown[]])[], ms = 8_000): Promise<unknown[]> {
+  const res = await fetch(BURNS_HTTP, { method: "POST", headers: { "content-type": "application/json" }, body: `[${calls.map(([m, p], i) => rpcBody(i, m, [...p])).join(",")}]`, signal: AbortSignal.timeout(ms) });
+  if (!res.ok) throw new Error(`wallet: HTTP ${res.status}`);
+  const all = new Map(((await res.json()) as { id: number; result?: unknown; error?: unknown }[]).map((a) => [a.id, a]));
+  return calls.map((_, i) => {
+    const a = all.get(i);
+    return !a || a.error ? undefined : (a.result ?? null);
+  });
+}
