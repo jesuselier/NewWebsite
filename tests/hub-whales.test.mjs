@@ -286,6 +286,8 @@ test("the biggest wallets' past comes with the site: out of the file as it went 
   const ask = read("app/(swarm)/swarm/_member/whaleBooks.ts");
   assert.deepEqual([...ask.matchAll(/fetch\(([^,]*),/g)].map((m) => m[1]), ["FILE"]);
   assert.match(ask, /^const FILE = "\/swarm\/api\/hub\/whales\/books\?v=2";$/m, "a week in the browser: a new file has a new number");
+  // a slow line: the wallet stops waiting, the file goes on coming
+  assert.match(ask, /Promise\.race\(\[whaleBooks\(\), new Promise<null>\(\(r\) => setTimeout\(r, WAIT_MS, null\)\)\]\)/);
   const route = read("app/(swarm)/swarm/api/hub/whales/books/route.ts");
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, /);
   assert.ok(!/searchParams|public|s-maxage/.test(route.replace(/\/\/[^\n]*/g, "")));
