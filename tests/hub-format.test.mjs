@@ -149,5 +149,9 @@ test("a members' page writes no date and no number with toLocaleString: it build
   for (const d of ["_member", "terminal/_components", "portfolio/_components", "whales/_components", "trending/_components", "crypto/_components", "subnets/_components"]) {
     for (const f of readdirSync(new URL(`${d}/`, root)).filter((x) => /\.tsx?$/.test(x) && x !== "Still.tsx")) assert.doesNotMatch(readFileSync(new URL(`${d}/${f}`, root), "utf8"), /toLocale(Date|Time)?String\(/, f);
   }
-  for (const f of ["pastChart", "subnetView", "format", "holdScore"]) assert.doesNotMatch(readFileSync(new URL(`../lib/hub/${f}.ts`, import.meta.url), "utf8"), /\.toLocale(Date|Time)?String\(/, f);
+  // and the free pages (Jan 1, 2027): a comma in one price took 44 ms of a slow phone's first second
+  for (const d of ["price/_components", "gamma/_components", "venice/_components", "burns/_components"]) {
+    for (const f of readdirSync(new URL(`${d}/`, root)).filter((x) => /\.tsx?$/.test(x))) assert.doesNotMatch(readFileSync(new URL(`${d}/${f}`, root), "utf8"), /toLocale(Date|Time)?String\(|new Intl\./, f);
+  }
+  for (const f of ["pastChart", "subnetView", "format", "holdScore", "taoPrice", "venice", "gamma", "burns"]) assert.doesNotMatch(readFileSync(new URL(`../lib/hub/${f}.ts`, import.meta.url), "utf8"), /\.toLocale(Date|Time)?String\(|new Intl\./, f);
 });

@@ -9840,3 +9840,5 @@ Jesus: "continue to optimize the page throughout, look through the cracks, every
 **A part that breaks stays in its own place.** Every chart (`CandleView.tsx`), every window (`Window.tsx`) and the Portfolio's line stand in `Safe`, as the Terminal's tiles and the Hub's panels did: it says so there, with "Try again", and the page goes on.
 
 **Discord on the subnet pages.** 90 pages had no link, and seven led to an invitation that had run out. Now: the team's own while it works, else the subnet's channel in Bittensor's Discord (`subnetDiscord.ts`), where it stands under the subnet's own name. The list is made by `scripts/refresh-discord-links.mjs` (about a minute); do it again once a quarter. A subnet that takes its number later isn't on it and shows only what it names itself.
+
+**Price, Venice and Gamma open lighter.** They wrote their numbers with the browser's own number writer, whose first use took about 45 ms of a slow phone's first second. Now `num` of `format.ts` does it, as on the members' pages; every word on the three pages stayed the same. `tests/hub-format.test.mjs` holds it.

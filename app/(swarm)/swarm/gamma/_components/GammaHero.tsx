@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { blockText, dayLabel, heroParts, midnightOf, stamp, tau } from "@/lib/hub/burns";
+import { num as whole } from "@/lib/hub/format";
 import { GAMMA_SINCE, gammaUsd, spentPct, type GammaView } from "@/lib/hub/gamma";
 import { gammaGlow } from "@/lib/hub/charts/gammaShader";
 import GammaField from "./GammaField";
@@ -65,7 +66,7 @@ export default function GammaHero({ view, buys }: { view: GammaView; buys: numbe
   const figures = [
     today?.open && today.days === 1 ? { k: "Bought today", v: tau(today.tao, 1), tau: true } : null,
     week !== null ? { k: "Last 7 days", v: tau(week, 0), tau: true } : null,
-    users > 0 ? { k: "Users", v: users.toLocaleString("en-US"), tau: false } : null,
+    users > 0 ? { k: "Users", v: whole(users), tau: false } : null,
   ].filter((x) => x !== null);
   return (
     <section className="gh" aria-labelledby="gamma-h1">

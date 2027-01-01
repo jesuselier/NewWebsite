@@ -13,6 +13,7 @@
 // - Before both, on Mar 12, 2025, 33.5 million VVV went there: mostly the launch's giveaway that nobody claimed. The
 //   page's total starts after it (BEFORE).
 import { dayLabel, midnightOf, nextDate, utcDate } from "./burns.ts";
+import { num } from "./format.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import { joinBars } from "./taoPrice.ts";
 
@@ -407,10 +408,6 @@ export function veniceCharts(candles: readonly VeniceCandle[]): VeniceCharts {
 
 // ---------- words
 
-/** One formatter for each number of decimals, kept: making one is the slow part, and the page writes about 900 numbers (Dec 30,
- * 2026: a quarter of a second of the first 2.5 s on a slowed phone). */
-const formats: Intl.NumberFormat[] = [];
-const num = (x: number, d = 0): string => (formats[d] ??= new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })).format(x);
 /** VVV in full: 501,061.42. */
 export const vvvText = (x: number, d = 0): string => num(x, d);
 /** Short: 1.29K, 22.1K, 2.5M, 81.4M. */

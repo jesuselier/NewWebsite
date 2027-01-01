@@ -1,6 +1,7 @@
 // The free price page's numbers (joinswarm.ai/, Dec 28, 2026; Jesus: "just have the page be a general Bittensor price
 // watch", "to look like the gamma, burn pages"; design-lab/landing/HUB-NOTES.md "Dec 28, 2026"). Pure: type-only imports
 // besides the subnet charts' own spans. Every candle is Hyperliquid's (TAO's perpetual), and MEXC's before Feb 19, 2024.
+import { num } from "./format.ts";
 import { DAY, HOUR, startOf, type SubCandle } from "./subnetCandles.ts";
 
 export type TaoRange = "1d" | "7d" | "30d" | "90d" | "1y" | "all";
@@ -99,7 +100,7 @@ export const capOf = (usd: number, issued: number | null): number | null => (iss
 
 /** A price in its two parts for the headline: "$246" and ".31". */
 export function dollars(x: number): { int: string; frac: string; len: number } {
-  const s = x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const s = num(x, 2);
   const [int, frac] = s.split(".");
   return { int, frac: `.${frac}`, len: s.length + 1 };
 }
