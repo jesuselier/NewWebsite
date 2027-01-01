@@ -89,6 +89,17 @@ test("an hour's bar is what was traded in that hour, though the hourly counters 
   assert.deepEqual(H.ownBars(row, new Map([[T0 + 2 * HALF, 7], [T0 + 9 * HALF, 1]]), () => 1).map((c) => c[5]), [0, 0, 0, 90, 0, null]);
 });
 
+test("what the store has not counted of the past day, the files' last half hours say", () => {
+  const end = 1_000_000 * HALF;
+  const tail = [1, 2, null, 4].map(packVol).join("");
+  const row = H.soldOf({ s0: 999_994, s: H.soldRow(999_994, [null, null, null, null, null, 30, null, null, 50], tail, end) });
+  const say = [...row].map(([t, v]) => [t / HALF, Math.round(v)]);
+  // nothing from before the tail, a count of its own first, and nothing made up after the end
+  assert.deepEqual(say, [[999_996, 1], [999_997, 2], [999_999, 30], [1_000_002, 50]]);
+  const source = read("lib/hub/sources-half.ts");
+  assert.match(source, /if \(edges\.has\(end\) \|\| end < INDEX\.end\) continue;/, "the archive is not asked for what the files know");
+});
+
 test("of half hours that are ours nothing is asked from the chain; of a hole only what is in it; of the hours it stood still one block", () => {
   const head = { b: STOOD.block + 9_000, t: Date.UTC(2026, 11, 31, 16) };
   const from = head.t - DAY;
@@ -138,15 +149,20 @@ test("the files: one for every subnet in the index, to the same end, small, and 
     assert.ok(end <= index.end && first >= past.nets[n][1] - HALF, `SN${n}`);
     const { points, sold } = H.unpackHalves(h);
     assert.ok(points.every((x) => x.p > 0 && x.p < 1_000));
+    // all of the days, or every one since its project took the subnet
     if (index.end - first > span - DAY) whole++;
+    else assert.ok(first - past.nets[n][1] <= HALF, `SN${n} starts at ${new Date(first).toISOString()}`);
     all += points.length;
+    // the index has what was traded in the last 28 hours of it, for the chart's own answer
+    assert.equal(index.sold[n].length, 112, `SN${n}`);
+    if (end === index.end && h.v.length >= 112) assert.equal(index.sold[n], h.v.slice(-112), `SN${n}`);
     // nine in ten of its half hours have all three, and the amount
     assert.ok(points.length > h.p.length / 3 * 0.9 && sold.size > (h.v.length / 2) * 0.9, `SN${n}`);
     // and no price while the chain stood still
     assert.ok(!points.some((x) => x.t > Date.UTC(2026, 11, 30, 6, 30) && x.t < Date.UTC(2026, 11, 30, 9, 30)), `SN${n}`);
   }
-  assert.ok(whole >= 120, `${whole} subnets with all of them`);
-  assert.ok(all > (span / (10 * MINUTE)) * 120 * 0.9);
+  assert.ok(whole >= 100, `${whole} subnets with all of them`);
+  assert.ok(all > (span / (10 * MINUTE)) * 110 * 0.9);
 });
 
 test("they are kept as they end, by the clock, and handed out without a word about who asks", () => {

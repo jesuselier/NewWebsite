@@ -1,6 +1,6 @@
 import "server-only";
 import { afterwards } from "./cached";
-import { dayHalves, HALF, packHalves, type Halves } from "./halfHours";
+import { dayHalves, HALF, packHalves, soldRow, type Halves } from "./halfHours";
 import halfIndex from "./halfIndex.json";
 import { putReady, sureReady, takeReady } from "./ready";
 import { archiveTurn, getBittensor } from "./sources";
@@ -12,9 +12,11 @@ import { DAY, packPrice, packVol, startOf, unpackPrice, unpackVol, type Point } 
 //              from the public node within 45 minutes of it, by the clock that comes every twelve, and kept three days
 //   half:<d>   one whole day (UTC) of every subnet, put together from those and the candles' readings ten minutes apart,
 //              once it is over, and kept until the files have it
+// What was traded in the last 28 hours before the files' end comes along with their index (`sold`), so nothing older than
+// that end is read again: the archive lends a server little, and for hours at a time nothing (Jan 1, 2027).
 // One lookup for all of a kind, when a server starts and when a new one is due: the store counts each command.
 
-const INDEX = halfIndex as unknown as { v: string; end: number; nets: Record<string, [reg: number, first: number]> };
+const INDEX = halfIndex as unknown as { v: string; end: number; nets: Record<string, [reg: number, first: number]>; sold: Record<string, string> };
 /** The chart's own answer covers this much, and the day before today must still be in it when the day is put together. */
 const REACH = 28 * 2 + 1;
 const EDGE_S = 3 * 86_400;
@@ -58,7 +60,7 @@ const readEdges = (head: Head, late: number): Promise<void> =>
     await known(head);
     let left = late;
     for (const end of endsOf(head)) {
-      if (edges.has(end)) continue;
+      if (edges.has(end) || end < INDEX.end) continue;
       const near = head.b - blockOf(end, head) < PUBLIC;
       if (!near && left-- <= 0) break;
       const b = blockOf(end, head);
@@ -93,11 +95,11 @@ export async function getEdges(n: number): Promise<{ points: Point[]; s0: number
     // (its counter is left out: the candles' own counts from another day on)
     return p ? [[e!.t, p, null]] : [];
   });
-  const s = own.slice(1).map((e, i) => {
+  const sold = own.slice(1).map((e, i) => {
     const [was, now] = [own[i] && of(own[i]!.v, n), e && of(e.v, n)];
-    return packVol(was != null && now != null && now >= was ? now - was : null);
+    return was != null && now != null && now >= was ? now - was : null;
   });
-  return points.length ? { points, s0: ends[0] / HALF, s: s.join("") } : null;
+  return points.length ? { points, s0: ends[0] / HALF, s: soldRow(ends[0] / HALF, sold, INDEX.sold[n] ?? "", INDEX.end) } : null;
 }
 
 // ---------- whole days

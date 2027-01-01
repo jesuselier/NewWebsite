@@ -18,6 +18,7 @@ import { fileURLToPath } from "node:url";
 import { STOOD } from "../lib/hub/blockTime.ts";
 import { VOLUME } from "../lib/hub/fineCandles.ts";
 import { HALF, packHalves } from "../lib/hub/halfHours.ts";
+import { packVol } from "../lib/hub/subnetCandles.ts";
 
 const args = process.argv.slice(2);
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : null);
@@ -149,6 +150,8 @@ function write() {
   for (const d of existsSync(OUT) ? readdirSync(OUT) : []) rmSync(join(OUT, d), { recursive: true });
   mkdirSync(join(OUT, v), { recursive: true });
   const nets = {};
+  // the last 28 hours' trade, for the chart's own answer (lib/hub/sources-half.ts)
+  const sold = {};
   for (const [n, [reg, first]] of Object.entries(PAST.nets)) {
     const at = (s, k) => has.get(s)?.[k]?.find((y) => y[0] === +n)?.[1] ?? null;
     // a price belongs to its third of a half hour only if its block was made there: none while the chain stood still
@@ -163,9 +166,10 @@ function write() {
     const packed = packHalves(from / 3, rows);
     if (!packed) continue;
     nets[n] = [reg, packed.from * HALF];
+    sold[n] = rows.slice(-56).map((r) => packVol(r.v)).join("");
     writeFileSync(join(OUT, v, `${n}.json`), JSON.stringify(packed));
   }
-  writeFileSync(join(ROOT, "lib/hub/halfIndex.json"), JSON.stringify({ v, end: (to / 3) * HALF, nets }));
+  writeFileSync(join(ROOT, "lib/hub/halfIndex.json"), JSON.stringify({ v, end: (to / 3) * HALF, nets, sold }));
   console.log(v, Object.keys(nets).length, "subnets", new Date((from / 3) * HALF).toISOString(), "to", new Date((to / 3) * HALF).toISOString());
 }
 
