@@ -2,7 +2,7 @@
 // on the 30m and I'm expecting to be able to scroll past further back"). Pure. Until then the server had the last day,
 // and a member's browser read what is older from Bittensor's archive node itself, which stops a reader after about two
 // days of them (and sooner one whose wallet it has just read). Now they are ours, in three rows that meet:
-//   the last 90 days up to the day it was made   files that never change (public/swarm/half, scripts/build-half-seed.mjs)
+//   up to 90 days before the day it was made      files that never change (public/swarm/half, scripts/build-half-seed.mjs)
 //   every whole day (UTC) since                  the store, a day at a time (sources-half.ts)
 //   the last 28 hours                            the chart's own answer (terminal.ts ChartData.near)
 // A half hour holds three prices, ten and twenty minutes into it and at the last block before it ends, and what was

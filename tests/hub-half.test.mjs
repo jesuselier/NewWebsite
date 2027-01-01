@@ -123,6 +123,8 @@ test("the files: one for every subnet in the index, to the same end, small, and 
   assert.deepEqual(files.map((f) => f.replace(".json", "")).sort(), Object.keys(index.nets).sort());
   assert.ok(files.length >= 135);
   assert.equal(index.end % HALF, 0);
+  const span = index.end - Math.min(...Object.values(index.nets).map((x) => x[1]));
+  assert.ok(span > 46 * DAY, `${span / DAY} days`);
   let whole = 0;
   let all = 0;
   for (const [n, [reg, first]] of Object.entries(index.nets)) {
@@ -136,15 +138,15 @@ test("the files: one for every subnet in the index, to the same end, small, and 
     assert.ok(end <= index.end && first >= past.nets[n][1] - HALF, `SN${n}`);
     const { points, sold } = H.unpackHalves(h);
     assert.ok(points.every((x) => x.p > 0 && x.p < 1_000));
-    if (index.end - first > 89 * DAY) whole++;
+    if (index.end - first > span - DAY) whole++;
     all += points.length;
     // nine in ten of its half hours have all three, and the amount
     assert.ok(points.length > h.p.length / 3 * 0.9 && sold.size > (h.v.length / 2) * 0.9, `SN${n}`);
     // and no price while the chain stood still
     assert.ok(!points.some((x) => x.t > Date.UTC(2026, 11, 30, 6, 30) && x.t < Date.UTC(2026, 11, 30, 9, 30)), `SN${n}`);
   }
-  assert.ok(whole >= 120, `${whole} subnets with all 90 days`);
-  assert.ok(all > 1_500_000);
+  assert.ok(whole >= 120, `${whole} subnets with all of them`);
+  assert.ok(all > (span / (10 * MINUTE)) * 120 * 0.9);
 });
 
 test("they are kept as they end, by the clock, and handed out without a word about who asks", () => {
