@@ -78,6 +78,9 @@ type Props<K extends string> = {
   traded?: boolean;
 };
 
+/** A candle's number by its name, or by its letter where the chart is narrow (subnets.css .cc-s). */
+const Word = ({ long, short }: { long: string; short: string }) => <><span className="cc-l">{long}</span><span className="cc-s">{short}</span></>;
+
 const NONE: readonly SubCandle[] = [];
 
 /** Where everything on the chart goes, in percent: the same until the candles change. */
@@ -260,11 +263,11 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
                   <dt>{when(sel[0], spec.step)}</dt>
                   <dd className={dir(sel[4] / sel[1] - 1)}>{signedPct(sel[4] / sel[1] - 1)}</dd>
                 </div>
-                <div><dt>{frames ? "O" : "Opened"}</dt><dd>{p(sel[1])}</dd></div>
-                <div><dt>{frames ? "H" : "Highest"}</dt><dd>{p(sel[2])}</dd></div>
-                <div><dt>{frames ? "L" : "Lowest"}</dt><dd>{p(sel[3])}</dd></div>
-                <div><dt>{frames ? "C" : sel === now ? "Now" : "Closed"}</dt><dd>{p(sel[4])}</dd></div>
-                {bars ? <div className="cc-vo"><dt>Volume</dt><dd>{sel[5] === null ? "Not known" : amount(sel[5])}</dd></div> : null}
+                <div><dt>{frames ? "O" : <Word long="Opened" short="O" />}</dt><dd>{p(sel[1])}</dd></div>
+                <div><dt>{frames ? "H" : <Word long="Highest" short="H" />}</dt><dd>{p(sel[2])}</dd></div>
+                <div><dt>{frames ? "L" : <Word long="Lowest" short="L" />}</dt><dd>{p(sel[3])}</dd></div>
+                <div><dt>{frames ? "C" : <Word long={sel === now ? "Now" : "Closed"} short="C" />}</dt><dd>{p(sel[4])}</dd></div>
+                {bars ? <div className="cc-vo"><dt>{frames ? "Volume" : <Word long="Volume" short="V" />}</dt><dd>{sel[5] === null ? "Not known" : amount(sel[5])}</dd></div> : null}
               </>
             ) : (
               <>
