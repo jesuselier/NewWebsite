@@ -1,4 +1,7 @@
+import { packBars } from "@/lib/hub/pastChart";
 import { getTaoBars, isShort, shortKeep } from "@/lib/hub/sources-live";
+import { MINUTE } from "@/lib/hub/subnetCandles";
+import type { Bar } from "@/lib/hub/taoPrice";
 
 // TAO's own candles of a minute and of half an hour (Dec 30, 2026), for the Terminal's 1m and 30m: Hyperliquid's, like
 // every TAO price on the site. Asked by a browser only while such a chart is open; the CDN keeps an answer, so this runs
@@ -14,5 +17,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ frame: str
   const { frame } = await params;
   if (!isShort(frame)) return json(404, { error: "no such chart" }, 0);
   const bars = await getTaoBars(frame);
-  return bars ? json(200, bars, shortKeep(frame)) : json(503, { error: "no answer" }, 0);
+  return bars ? json(200, frame === "30m-old" ? packBars(bars.map(([t, o, h, l, c]): Bar => [t, o, h, l, c]), 30 * MINUTE) : bars, shortKeep(frame)) : json(503, { error: "no answer" }, 0);
 }

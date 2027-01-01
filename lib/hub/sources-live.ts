@@ -56,6 +56,8 @@ const SHORT = {
   "1m": { interval: "1m", back: 2 * 3_600_000, keep: 15 },
   "1m-day": { interval: "1m", back: 24 * 3_600_000, keep: 600 },
   "30m": { interval: "30m", back: 14 * 24 * 3_600_000, keep: 600 },
+  // the older ones, once for a browser that goes there: as far back as the subnets' own (halfHours.ts), packed
+  "30m-old": { interval: "30m", back: 92 * 24 * 3_600_000, keep: 6 * 3_600 },
 } as const;
 export type ShortFrame = keyof typeof SHORT;
 export const isShort = (x: string): x is ShortFrame => Object.hasOwn(SHORT, x);

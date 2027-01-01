@@ -34,6 +34,12 @@ const nextConfig: NextConfig = {
         missing: SITE_HOST,
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // and for the half hours of their 30m candles (public/swarm/half/<version>, scripts/build-half-seed.mjs)
+      {
+        source: "/swarm/half/:v/:file",
+        missing: SITE_HOST,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   async redirects() {
@@ -75,6 +81,7 @@ const nextConfig: NextConfig = {
       // files beside them (public/swarm/coins/btcc-v1, lib/hub/charts/bubbleAd.ts).
       { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       { source: "/swarm/past/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      { source: "/swarm/half/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // On joinswarm.ai the price page lives at /, the hub at /hub, the pitch at /join, the legal pages at /terms, /privacy and /refunds, and the
       // checkout's return page at /welcome.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },

@@ -5,6 +5,8 @@ import { within } from "./cached";
 import { flowCells } from "./subnetFlows";
 import { getBittensor } from "./sources";
 import { getCandleBook, getTaoHours } from "./sources-candles";
+import { ownBars, soldOf } from "./halfHours";
+import { getEdges, halfFiles } from "./sources-half";
 import { getCode } from "./sources-code";
 import { getPosts, getWriters, getXNames } from "./sources-posts";
 import { getRevenue } from "./sources-revenue";
@@ -549,7 +551,7 @@ function sinceOf(n: number, registered: number, points: readonly Point[], rate: 
   const has = PAST.nets[n];
   // a slot that changed hands since they were made has none of its own in them
   const mine = has && has[0] === registered ? has : null;
-  return { v: mine ? PAST.v : null, first: mine ? mine[1] : points[0][0], ...packSince(points, (t) => taoAt(rate, t), mine ? PAST.end : 0, 50 * 60_000) };
+  return { v: mine ? PAST.v : null, half: halfFiles(n, registered), first: mine ? mine[1] : points[0][0], ...packSince(points, (t) => taoAt(rate, t), mine ? PAST.end : 0, 50 * 60_000) };
 }
 
 /** How far back Trending's readings some ten minutes apart go: what a chart's half hours are made of. */
@@ -570,11 +572,17 @@ export async function getTermChart(n: number): Promise<ChartData | null> {
   const row = got.rows.find((r) => r.netuid === n);
   if (!row) return null;
   const points = got.book.points(n);
-  const { usd, tao } = chartOf(points, got.book.rate, got.book.at);
+  // and the last block of every half hour of the past day between them: a candle opens where the one before it closed
+  const ends = await getEdges(n).catch(() => null);
+  const all = ends ? [...points, ...ends.points].sort((a, b) => a[0] - b[0]).filter((x, i, row) => !i || x[0] - row[i - 1][0] >= 1_000) : points;
+  const { usd, tao } = chartOf(all, got.book.rate, got.book.at);
+  const sold = soldOf(ends ?? {});
+  if (usd["1d"]) usd["1d"] = ownBars(usd["1d"], sold, (t) => taoAt(got.book.rate, t));
+  if (tao["1d"]) tao["1d"] = ownBars(tao["1d"], sold, () => 1);
   const dollars = inUsd(points, got.book.rate);
   const leadOf = (of: typeof points, sets: typeof usd) => Object.fromEntries(CANDLE_RANGES.flatMap((r) => { const first = sets[r.key]?.[0][0]; return LED.has(r.key) ? [[r.key, first === undefined ? [] : closesBefore(of, r.step, first)]] : []; }));
-  const near = points.filter((x) => x[0] > got.book.at - NEAR_MS);
-  return { n, at: got.book.at, since: sinceOf(n, row.registeredAt, points, got.book.rate), ...(near.length ? { near: packNear(near, (t) => taoAt(got.book.rate, t)) } : {}), usd, tao, lead: { usd: leadOf(dollars, usd), tao: leadOf(points, tao) }, opens: { usd: opensOf(dollars, got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
+  const near = all.filter((x) => x[0] > got.book.at - NEAR_MS);
+  return { n, at: got.book.at, since: sinceOf(n, row.registeredAt, points, got.book.rate), ...(near.length ? { near: { ...packNear(near, (t) => taoAt(got.book.rate, t)), ...(ends ? { s0: ends.s0, s: ends.s } : {}) } } : {}), usd, tao, lead: { usd: leadOf(dollars, usd), tao: leadOf(points, tao) }, opens: { usd: opensOf(dollars, got.book.at), tao: opensOf(points, got.book.at) }, ranges: CANDLE_RANGES.filter((r) => tao[r.key]).map(({ key, label, step, each, words }) => ({ key, label, step, each, words, every: EVERY[key] })) };
 }
 /** A date under every so many candles: 6 hours, 2 days, a week and 3 weeks apart. */
 const EVERY = { "1d": 6, "7d": 12, "30d": 14, "90d": 21 } as const;

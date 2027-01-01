@@ -49,6 +49,8 @@ export const TAO_STEPS = { h: HOUR, q: 4 * HOUR, d: DAY } as const;
 export type Since = {
   /** The files' folder; null: this subnet has none (it is newer than they are), and `t` holds everything. */
   v: string | null;
+  /** The folder of its half hours (halfHours.ts); null: none. */
+  half?: string | null;
   /** When it could first be traded (ms). */
   first: number;
   t0: number;
@@ -58,7 +60,7 @@ export type Since = {
   r: string;
 };
 /** A subnet's prices of the past day some ten minutes apart, for its half hours (fineCandles.ts). */
-export type Near = Pick<Since, "t0" | "t" | "p" | "r">;
+export type Near = Pick<Since, "t0" | "t" | "p" | "r"> & { /** What was traded in each half hour, in TAO, from the half hour `s0` since 1970 on (halfHours.ts). */ s0?: number; s?: string };
 /** The same for TAO: hourly candles since. */
 export type SinceTao = { v: string; first: number; bars: Bar[] };
 

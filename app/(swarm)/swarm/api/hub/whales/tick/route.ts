@@ -4,6 +4,7 @@ import { codeTick } from "@/lib/hub/sources-code";
 import { daysNoted } from "@/lib/hub/sources-deeds";
 import { deskTick } from "@/lib/hub/sources-desk";
 import { feedState } from "@/lib/hub/sources-feed";
+import { halfTick } from "@/lib/hub/sources-half";
 import { newsLooks, newsOn, newsTick } from "@/lib/hub/sources-news";
 import { postTick } from "@/lib/hub/sources-posts";
 import { signalsState } from "@/lib/hub/sources-signals";
@@ -40,6 +41,8 @@ export async function GET(): Promise<Response> {
     const news = posts.then(async () => newsTick(await teams, until)).catch(() => 0);
     // the subnets' trades since the last time (lib/hub/sources-trades.ts), once this is answered
     after(() => Promise.all([growBook(until + 170_000), newsLooks()]));
+    // and the half hours that ended since, for the Terminal's 30m charts (lib/hub/sources-half.ts)
+    after(() => halfTick().catch((e: Error) => console.warn(`[hub] half hours: ${e?.message}`)));
     return Response.json({ last, alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), noted: await daysNoted().catch(() => null), trades: await growState().catch(() => null), code: await code, ...(newsOn() ? { posts: await posts, news: await news } : { posts: "off", news: "off" }), feed: feedState(), signals: await signalsState() }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);

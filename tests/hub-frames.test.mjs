@@ -121,10 +121,10 @@ const pool = (trades) => (b) => {
   return { t: at(b), p: 0.02 * 1.01 ** done, v: 1000 + (b - HEAD.b) * 0.03 + done * 5 };
 };
 /** Reads until nothing is left to read, as the browser does; how many blocks in each turn. */
-function readAll(of, step, from, from10 = [], reads = new Map()) {
+function readAll(of, step, from, had = F.NONE_HAD, reads = new Map()) {
   const turns = [];
   for (;;) {
-    const left = F.needs(reads, HEAD, step, from, from10);
+    const left = F.needs(reads, HEAD, step, from, had);
     if (!left.length) return { reads, turns };
     assert.ok(turns.length < 5);
     assert.ok(left.every((x, i) => i === 0 || x.b !== left[i - 1].b));
@@ -197,12 +197,12 @@ test("30m: the server's ten minutes in between for the past day, and before that
   const of = pool([HEAD.b - 700, HEAD.b - 1300]);
   const from10 = start + 3 * HOUR + 4 * MINUTE;
   const own = Array.from({ length: 18 }, (_, i) => ({ t: from10 + i * 10 * MINUTE, p: 0 })).filter((x) => x.t <= HEAD.t).map((x) => ({ t: x.t, p: of(Math.floor(HEAD.b - (HEAD.t - x.t) / F.BLOCK)).p }));
-  const { reads, turns } = readAll(of, 30 * MINUTE, start, own.map((x) => x.t));
+  const { reads, turns } = readAll(of, 30 * MINUTE, start, F.hadOf(own.map((x) => x.t), new Map(), 30 * MINUTE));
   // 13 marks and the newest block; then two in each of the 6 candles that began before the server's readings
   assert.deepEqual(turns, [14, 12]);
   // it missed two of three in one half hour: that one is read like the older ones
   const holes = own.map((x) => x.t).filter((t) => t < start + 5 * HOUR || t > start + 5 * HOUR + 15 * MINUTE);
-  assert.deepEqual(readAll(of, 30 * MINUTE, start, holes).turns, [14, 14]);
+  assert.deepEqual(readAll(of, 30 * MINUTE, start, F.hadOf(holes, new Map(), 30 * MINUTE)).turns, [14, 14]);
   const c = F.fineCandles(reads.values(), own, 30 * MINUTE, () => 200);
   assert.equal(c.length, 13);
   assert.ok(c.every((x, i) => (!i || x[0] - c[i - 1][0] === 30 * MINUTE) && x[5] !== null));
@@ -216,9 +216,9 @@ test("what is read once is not asked for again, and a new minute asks for one bl
   const start = T0 + 10 * HOUR - 45 * MINUTE;
   const { reads } = readAll(pool([]), MINUTE, start);
   const later = { b: HEAD.b + 5, t: HEAD.t + MINUTE };
-  assert.deepEqual(F.needs(reads, later, MINUTE, start, []).map((x) => [x.b, x.v]), [[F.blockBefore(later, T0 + 10 * HOUR + MINUTE), true]]);
+  assert.deepEqual(F.needs(reads, later, MINUTE, start, F.NONE_HAD).map((x) => [x.b, x.v]), [[F.blockBefore(later, T0 + 10 * HOUR + MINUTE), true]]);
   // half hours: the running one is counted again after two minutes, not at every block
-  const seen = Array.from({ length: 12 }, (_, i) => start + i * 10 * MINUTE);
+  const seen = F.hadOf(Array.from({ length: 12 }, (_, i) => start + i * 10 * MINUTE), new Map(), 30 * MINUTE);
   const half = readAll(pool([]), 30 * MINUTE, start, seen).reads;
   assert.deepEqual(F.needs(half, later, 30 * MINUTE, start, seen), []);
   assert.deepEqual(F.needs(half, { b: HEAD.b + 10, t: HEAD.t + 2 * MINUTE }, 30 * MINUTE, start, seen).map((x) => x.b), [HEAD.b + 10]);
