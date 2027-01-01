@@ -306,8 +306,8 @@ test("under a finger everything that can be tapped answers", () => {
   assert.match(css, /@media \(pointer: coarse\) \{[^@]*\.swarm :is\(a, button, summary\):active:not\(:disabled\) \{ opacity: \.55; \}/);
   // what moves, moves only for those who let it
   for (const part of css.split("@media").slice(1)) if (/scale|animation/.test(part)) assert.match(part, /^ \(pointer: coarse\) and \(prefers-reduced-motion: no-preference\)/);
-  // the two sites beside the hub
-  for (const f of ["app/(funnel)/funnel.css", "public/swarm-site/swarm-site.css"]) assert.match(read(f), /@media \(pointer: coarse\) \{ [^\n]*:active \{ opacity/, f);
+  // the site beside the hub
+  assert.match(read("app/(funnel)/funnel.css"), /@media \(pointer: coarse\) \{ [^\n]*:active \{ opacity/);
 });
 
 test("a subnet page is only ever asked for by a tap: no list in view and no scrolling finger costs a page", () => {

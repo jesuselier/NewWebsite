@@ -33,23 +33,6 @@
       "email": "JMCrypto@wealthgardenent.com"
     },
     {
-      "@type": "WebPage",
-      "@id": "https://www.joinswarm.ai/join#webpage",
-      "url": "https://www.joinswarm.ai/join",
-      "name": "Swarm: AI Crypto Trading Community by JM Crypto",
-      "description": "Swarm is an AI crypto trading community on Discord by Jesus Martinez of JM Crypto: live trade alerts, custom AI tools, his watch list, weekly live calls. Join on Whop.",
-      "inLanguage": "en",
-      "isPartOf": {
-        "@id": "https://www.joinswarm.ai/#website"
-      },
-      "about": {
-        "@id": "https://www.joinswarm.ai/#organization"
-      },
-      "video": {
-        "@id": "https://www.joinswarm.ai/#launch-video"
-      }
-    },
-    {
       "@type": "Person",
       "@id": "https://www.joinswarm.ai/#founder",
       "name": "Jesus Martinez",
@@ -61,25 +44,6 @@
         "https://x.com/JesusMartinez",
         "https://www.instagram.com/jesusmartinezbuilds/"
       ]
-    },
-    {
-      "@type": "VideoObject",
-      "@id": "https://www.joinswarm.ai/#launch-video",
-      "name": "Welcome To Swarm | AI Agentic Trading",
-      "description": "Jesus Martinez of JM Crypto explains the crypto curve, why crypto cycles are about attention, and why he built Swarm, his AI crypto trading community for the new era.",
-      "uploadDate": "2026-10-16T08:32:51-07:00",
-      "duration": "PT4M5S",
-      "thumbnailUrl": [
-        "https://i.ytimg.com/vi/n15W6X84IGg/maxresdefault.jpg",
-        "https://i.ytimg.com/vi/n15W6X84IGg/sddefault.jpg",
-        "https://i.ytimg.com/vi/n15W6X84IGg/hqdefault.jpg"
-      ],
-      "embedUrl": "https://www.youtube-nocookie.com/embed/n15W6X84IGg",
-      "url": "https://www.youtube.com/watch?v=n15W6X84IGg",
-      "inLanguage": "en",
-      "author": {
-        "@id": "https://www.joinswarm.ai/#founder"
-      }
     }
   ]
 }

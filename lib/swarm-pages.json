@@ -1,22 +1,14 @@
 [
   {
-    "path": "/join",
-    "lastmod": "2027-01-01",
-    "hash": "66f05a448f6ea7f6"
-  },
-  {
     "path": "/terms",
-    "lastmod": "2027-01-01",
-    "hash": "4f48f7ae9ecee077"
+    "lastmod": "2027-01-01"
   },
   {
     "path": "/privacy",
-    "lastmod": "2026-12-03",
-    "hash": "c9cca2b8d10746f0"
+    "lastmod": "2026-12-03"
   },
   {
     "path": "/refunds",
-    "lastmod": "2027-01-01",
-    "hash": "a4f11881dcf85c00"
+    "lastmod": "2027-01-01"
   }
 ]

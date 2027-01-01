@@ -1,9 +1,8 @@
 // Where every "Join Swarm" button goes (Jesus, Dec 30, 2026: "the join swarm button should just take them straight to the
-// whop"; until then it opened the pitch page, /join). The buttons link our own address (links.ts, api/join/route.ts),
+// whop"; until then it opened the pitch page, /join, which is gone since Jan 1, 2027). The buttons link our own address (links.ts, api/join/route.ts),
 // which sends people on to Swarm's page on Whop: the one with the sale (its address still says early bird), Swarm Monthly from the same instant
 // the prices on our pages change (sale.ts), once that page can take buyers (MONTHLY_OPEN). So no page names a Whop link, and none can hold on to the old one.
-// Whoever sent them comes along: ?a= (Whop's own affiliate code) and utm_*, by the rules of the checkout on /join
-// (public/swarm-site/checkout.js).
+// Whoever sent them comes along: ?a= (Whop's own affiliate code) and utm_*.
 // Pure: only other pure hub modules (the tests load it with Node's type stripping).
 import { withCampaign } from "./links.ts";
 import { SALE_END_MS, saleState } from "./sale.ts";
@@ -13,7 +12,7 @@ export const WHOP_PAGE = { sale: "https://whop.com/swarmai/earlybirdvip/", regul
 /**
  * Swarm Monthly's page on Whop had no price and no button (seen Dec 30 and 31, 2026): whoever came there could not join. So
  * the buttons stay on the sale's page past the end of the sale until it does (Jesus, Dec 31: "Yes do that"). Then
- * this turns true, and so does the one in scripts/build-swarm-site.mjs, for the link on /join (tests/hub-sale.test.mjs).
+ * this turns true (tests/hub-sale.test.mjs).
  */
 export const MONTHLY_OPEN: boolean = false;
 

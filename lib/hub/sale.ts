@@ -3,9 +3,8 @@
 // pricing, can u check and update the site to match all of hte new info on whop?" Whop's page then showed $139.98 struck,
 // $69.99 a month and "Save 50%", so the site says the same. (Who joined at $49.99 keeps it: the Terms.)
 // No day is named for the end of the 50%: he gave none, and no price after it either, so what follows is the same $69.99
-// with nothing struck. Once he names them, the price goes into REGULAR_COPY and the moment into SALE_END_UTC here, END in
-// design-lab/landing/a-core-glow/index.html and in scripts/build-swarm-site.mjs, and every page, open tabs too, turns by
-// itself. Its Join Swarm button goes straight to Whop (joinWhop.ts). The hub itself names no Whop link or plan
+// with nothing struck. Once he names them, the price goes into REGULAR_COPY and the moment into SALE_END_UTC here, and
+// every page, open tabs too, turns by itself. Its Join Swarm button goes straight to Whop (joinWhop.ts). The hub itself names no Whop link or plan
 // (tests/hub-sale.test.mjs).
 // One instant drives everything: the server's state at render (html[data-bf-ssr], for readers without JavaScript)
 // and the first script in <head>, which sets html[data-bf] from the visitor's clock before first paint and flips it

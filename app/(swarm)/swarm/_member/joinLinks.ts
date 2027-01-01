@@ -1,6 +1,6 @@
 import { withCampaign } from "@/lib/hub/links";
 
-/** The code this visit came with, kept for its other pages; gone with the tab. checkout.js (/join) reads and writes the same. */
+/** The code this visit came with, kept for its other pages; gone with the tab. */
 const KEY = "swarm-from";
 
 /**

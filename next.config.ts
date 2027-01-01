@@ -1,8 +1,8 @@
 import type { NextConfig } from "next";
 
 // joinswarm.ai (with or without www) serves Swarm's front page at / (app/(swarm)/swarm/front), the Swarm members' data hub
-// at /hub (app/(swarm)/swarm/hub for everyone else; proxy.ts shows a member the hub itself) and the static Swarm pitch
-// page in public/swarm-site (built by scripts/build-swarm-site.mjs) at /join, with its legal pages. /welcome is where Whop's
+// at /hub (app/(swarm)/swarm/hub for everyone else; proxy.ts shows a member the hub itself) and the static legal pages in
+// public/swarm-site (built by scripts/build-swarm-site.mjs) at /terms, /privacy and /refunds. /welcome is where Whop's
 // checkout sends buyers (app/(swarm)/swarm/welcome, Dec 30, 2026). martinezaccess.com keeps every existing route.
 const SWARM_HOST = [{ type: "host" as const, value: "(?:www\\.)?joinswarm\\.ai" }];
 const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.com" }];
@@ -82,11 +82,15 @@ const nextConfig: NextConfig = {
       { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       { source: "/swarm/past/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       { source: "/swarm/half/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
-      // On joinswarm.ai the price page lives at /, the hub at /hub, the pitch at /join, the legal pages at /terms, /privacy and /refunds, and the
+      // On joinswarm.ai the front page lives at /, the hub at /hub, the legal pages at /terms, /privacy and /refunds, and the
       // checkout's return page at /welcome.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },
       { source: "/index.html", has: SWARM_HOST, destination: "/", permanent: true },
-      { source: "/swarm-site/index.html", has: SWARM_HOST, destination: "/join", permanent: true },
+      // The pitch page is gone (Jesus, Jan 1, 2027: "I actually don't like the /join page at all. I think the main page
+      // joinswarm.ai is fine"). Its address is in members' affiliate links (/join?a=name), so it leads to the front page,
+      // which hands the code on to Whop (the redirect keeps the query). Temporary, so that no browser remembers it for good.
+      { source: "/join", has: SWARM_HOST, destination: "/", permanent: false },
+      { source: "/swarm-site/index.html", has: SWARM_HOST, destination: "/", permanent: false },
       // temporary: until Dec 28, 2026 this said "/" for good, which some browsers still remember
       { source: "/swarm/hub", has: SWARM_HOST, destination: "/hub", permanent: false },
       { source: "/swarm/front", has: SWARM_HOST, destination: "/", permanent: true },
@@ -129,12 +133,11 @@ const nextConfig: NextConfig = {
         { source: "/subnets/:slug(scores|[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?)", has: SWARM_HOST, destination: "/swarm/subnets/:slug" },
         // whale watch and the members' terminal (Dec 28, 2026), and where a new buyer gets into the Discord (Dec 30)
         { source: "/:page(whales|terminal|trending|portfolio|crypto|affiliate|welcome)", has: SWARM_HOST, destination: "/swarm/:page" },
-        { source: "/join", has: SWARM_HOST, destination: "/swarm-site/index.html" },
         { source: "/:page(terms|privacy|refunds)", has: SWARM_HOST, destination: "/swarm-site/:page.html" },
         { source: "/robots.txt", has: SWARM_HOST, destination: "/swarm/robots.txt" },
         { source: "/sitemap.xml", has: SWARM_HOST, destination: "/swarm/sitemap.xml" },
         { source: "/favicon.ico", has: SWARM_HOST, destination: "/brand/swarm/icons/favicon.ico" },
-        // Apple Pay for Whop's embedded checkout: Whop's domain association file (scripts/build-swarm-site.mjs), served
+        // Apple Pay for a checkout of Whop's on this site (none since Jan 1, 2027): Whop's domain association file (scripts/build-swarm-site.mjs), served
         // only on joinswarm.ai, with a 200 and no redirect, as Apple requires.
         {
           source: "/.well-known/apple-developer-merchantid-domain-association",
@@ -146,7 +149,7 @@ const nextConfig: NextConfig = {
         // Swarm domain. beforeFiles rewrites keep matching after a hit, so the destinations above are excluded too.
         {
           source:
-            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|join$|bittensor$|hub$|whales$|terminal$|trending$|portfolio$|crypto$|affiliate$|burns$|gamma$|venice$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
+            "/:path((?!_next/|_vercel/|brand/|swarm-site/|swarm/|swarm-analytics\\.js$|bittensor$|hub$|whales$|terminal$|trending$|portfolio$|crypto$|affiliate$|burns$|gamma$|venice$|tierlist$|subnets$|subnets/scores$|subnets/[1-9][0-9]{0,4}(?:-[a-z0-9-]*)?$|terms$|privacy$|refunds$|welcome$|favicon\\.ico$|robots\\.txt$|sitemap\\.xml$|\\.well-known/apple-developer-merchantid-domain-association$).+)",
           has: SWARM_HOST,
           destination: "/swarm/page-not-found",
         },
@@ -154,8 +157,8 @@ const nextConfig: NextConfig = {
       afterFiles: [
         // The tier list moved to joinswarm.ai/tierlist (Dec 24, 2026): this page takes a visitor and their saved list there.
         { source: "/tier-list", destination: "/tier-list-moved.html" },
-        // Preview deployments show the Swarm pitch at /swarm and the hub at /swarm/hub (the two production hosts redirect both).
-        { source: "/swarm", destination: "/swarm-site/index.html" },
+        // Preview deployments show Swarm's front page at /swarm and the hub at /swarm/hub (the two production hosts redirect both).
+        { source: "/swarm", destination: "/swarm/front" },
       ],
       fallback: [],
     };

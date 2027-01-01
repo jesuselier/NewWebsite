@@ -197,7 +197,7 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     parts.observe(html, { attributeFilter: ["data-seg", "data-panel"] });
     cleanups.push(() => parts.disconnect());
 
-    // Campaign and affiliate parameters on the way to the pitch and its checkout.
+    // Campaign and affiliate parameters on the way to Whop.
     carryCampaign();
 
     return () => cleanups.forEach((f) => f());

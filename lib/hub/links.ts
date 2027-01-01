@@ -1,5 +1,5 @@
 // Links on the hub that depend on where the page runs. Every Join Swarm button goes straight to Whop, through JOIN (Jesus,
-// Dec 30, 2026; joinWhop.ts). The pitch page stays at joinswarm.ai/join for those who are sent there, and the legal pages
+// Dec 30, 2026; joinWhop.ts). The legal pages
 // are /terms, /privacy and /refunds (host rewrites in next.config.ts). Vercel preview deployments have no Swarm host, so
 // there the legal pages are their files. The page is rendered on the server (at build and
 // when it regenerates), where Vercel sets VERCEL_ENV, so the HTML is right without any client script.

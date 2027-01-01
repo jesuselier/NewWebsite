@@ -12,10 +12,11 @@ test("the hub's Whop Pixel is the build script's, character for character", () =
   assert.equal(`<script>${WHOP_PIXEL_JS}</script>`, JSON.parse(constant[1]));
 });
 
-test("the built pitch carries the same Pixel and the same analytics queue", () => {
-  const pitch = read("public/swarm-site/index.html");
-  assert.equal(pitch.split(`<script>${WHOP_PIXEL_JS}</script>`).length - 1, 1);
-  assert.ok(pitch.includes(`<script>${ANALYTICS_QUEUE_JS}</script>\n<script defer src="${ANALYTICS_SRC}"></script>`));
+test("the legal pages carry the same Pixel and the same analytics queue", () => {
+  for (const page of ["terms", "privacy", "refunds"].map((f) => read(`public/swarm-site/${f}.html`))) {
+    assert.equal(page.split(`<script>${WHOP_PIXEL_JS}</script>`).length - 1, 1);
+    assert.ok(page.includes(`<script>${ANALYTICS_QUEUE_JS}</script>\n<script defer src="${ANALYTICS_SRC}"></script>`));
+  }
 });
 
 test("the Swarm layout renders the Pixel in <head> and the analytics at the end of <body>", () => {

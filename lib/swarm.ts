@@ -1,5 +1,5 @@
 // Swarm, Jesus's AI crypto trading community, served at joinswarm.ai.
-// The page itself is static (public/swarm-site, built by scripts/build-swarm-site.mjs);
+// Its legal pages are static (public/swarm-site, built by scripts/build-swarm-site.mjs);
 // next.config.ts serves it at / on that host. martinezaccess.com is unaffected.
 
 // Vercel redirects joinswarm.ai to www.joinswarm.ai, so the www host is canonical.

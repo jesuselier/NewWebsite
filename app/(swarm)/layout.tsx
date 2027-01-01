@@ -9,7 +9,7 @@ import "../../public/brand/swarm/swarm-tokens.css";
 import "./swarm.css";
 import "./press.css";
 
-// Root layout for Swarm's Next.js pages (today the data hub, served at joinswarm.ai/). The pitch, legal and 404 pages
+// Root layout for Swarm's Next.js pages (today the data hub, served at joinswarm.ai/). The legal and 404 pages
 // stay static files in public/swarm-site and never use this layout; the main site keeps app/(site)/layout.tsx.
 // Separate root layouts share no CSS, scripts or metadata, so nothing here reaches the main site or back.
 
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez" },
 };
 
-// Fonts the first view waits for, preloaded like the pitch page (same self-hosted files, same browser cache). No mono
+// Fonts the first view waits for, preloaded (the legal pages' self-hosted files, same browser cache). No mono
 // preload: the hub's only mono text is the Subnet screener's figures, far below the first view (swarm.css declares the
 // face with font-display swap, so it loads when the screener needs it).
 const FONTS = ["bricolage-grotesque-latin.woff2", "host-grotesk-latin.woff2"];
@@ -57,14 +57,14 @@ export default function SwarmLayout({ children }: Readonly<{ children: React.Rea
         {/* signed in with Whop (lib/member/session.ts SHOWN_COOKIE): the locks and Join Swarm go before the first paint.
             Only the look; the members' pages are opened by proxy.ts */}
         <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_JS }} />
-        {/* The Whop Pixel, exactly as on the pitch page, once, inside <head> (tests/hub-pixel.test.mjs). */}
+        {/* The Whop Pixel, exactly as on the legal pages, once, inside <head> (tests/hub-pixel.test.mjs). */}
         <script dangerouslySetInnerHTML={{ __html: WHOP_PIXEL_JS }} />
       </head>
       <body className="swarm">
         {children}
         {/* a tap on a subnet is answered at once, on whichever page it is */}
         <Opening />
-        {/* Vercel Analytics the way the pitch page loads it: the queue (no hash or query in page views), then the loader. */}
+        {/* Vercel Analytics the way the legal pages load it: the queue (no hash or query in page views), then the loader. */}
         <script dangerouslySetInnerHTML={{ __html: ANALYTICS_QUEUE_JS }} />
         <script defer src={ANALYTICS_SRC} />
         <script dangerouslySetInnerHTML={{ __html: JOIN_COUNT_JS }} />
