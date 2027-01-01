@@ -477,6 +477,8 @@ function leftOf(a: Full, c: Full, acts: readonly Act[]): { n: number; by: number
     return { n, by, may: most * (by > 0 ? GROWS * days + 0.004 : 0.004), most };
   });
 }
+/** The most that rewards make of one token in so many blocks: they earn too. */
+const atMost = (blocks: number): number => (1 + GROWS) ** (blocks / DAY_BLOCKS);
 /** How close two readings are for what came between them to be known well enough: a day, and further back a thirtieth of the time since. */
 const nearAt = (ago: number): number => Math.max(DAY_BLOCKS, ago / 30);
 /**
@@ -553,7 +555,7 @@ export function wholeStory(k: Kept, px: (n: number) => number, from = Infinity):
   const story = storyOf([k], px);
   // it signed something before, and that may be the trades somebody looks for
   if (story.deeds.length < RECENT && lineOf(k)[0][1] > 0) return false;
-  const { lots, blind } = lotsOf(story, beganWith([k]), (n, b) => heldAt(k, b - 1).get(n) ?? 0, () => 1, (n) => px(n));
+  const { lots, blind } = lotsOf(story, beganWith([k]), (n, b) => tokensAt(k, n, b - 1), () => 1, (n) => px(n));
   const least = Math.max(LEAST_FLOW, worthOf(newest.h, px) / 500);
   return newest.h.every(([n, x]) => n === 0 || x * px(n) < least || lots.has(n)) && !blind.some((d) => d.b > from && d.tao >= least);
 }
@@ -629,7 +631,19 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
       if (!hole) return [n, n === 0 ? rootOf(a) : (new Map(a.h).get(n) ?? 0)];
       const left = (end.get(n) ?? 0) - (sums.get(n) ?? 0);
       const most = Math.max(end.get(n) ?? 0, ...mine.map((x) => Math.abs(x.m.find((l) => l[0] === n)?.[1] ?? 0)));
-      return [n, left < most * (0.01 + (GROWS * (c.b - from)) / DAY_BLOCKS) ? 0 : left];
+      if (left >= most * (0.01 + (GROWS * (c.b - from)) / DAY_BLOCKS)) return [n, left];
+      // but what it sold before it had bought as many, it had: no reward makes tokens out of none
+      let [x, at, bare, need, must] = [0, from, 0, 0, false];
+      for (const y of mine) {
+        const by = y.m.reduce((s, l) => (l[0] === n ? s + l[1] : s), 0);
+        if (!by) continue;
+        x = x * atMost(y.b - at) + by;
+        at = y.b;
+        need = Math.max(need, -(bare += by));
+        if (x < -FEW * most && x < 0.1 * by) must = true;
+        x = Math.max(0, x);
+      }
+      return [n, must ? Math.min(left, need) : 0];
     }));
     // tokens that came by themselves were there before a trade that could not have been without them; else they are said of the end
     const early = new Map<number, [n: number, by: number][]>();
@@ -640,6 +654,28 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
       if (j >= 0) early.set(j, [...(early.get(j) ?? []), [n, by]]);
     }
     const late = [...came].filter(([n]) => ![...early.values()].some((e) => e.some((y) => y[0] === n)));
+    const byIn = (j: number, n: number) => mine[j].m.reduce((s, l) => (l[0] === n ? s + l[1] : s), 0);
+    const cameIn = (j: number, n: number) => early.get(j)?.find((l) => l[0] === n)?.[1] ?? 0;
+    /** Whether the deed `j` can have left nothing: what follows needs no more than was bought or came since, with its rewards. */
+    const emptied = (n: number, j: number): boolean => {
+      let x = 0;
+      let at = mine[j].b;
+      const grow = (b: number) => {
+        x *= atMost(b - at);
+        at = b;
+      };
+      for (let i = j + 1; i < mine.length; i++) {
+        const by = byIn(i, n);
+        const more = cameIn(i, n);
+        if (!by && !more) continue;
+        grow(mine[i].b);
+        x += more + by;
+        if (x < -FEW * Math.abs(by)) return false;
+        x = Math.max(0, x);
+      }
+      grow(c.b);
+      return (end.get(n) ?? 0) - (late.find((l) => l[0] === n)?.[1] ?? 0) <= x * (1 + FEW) + 1e-6;
+    };
     const path = new Map([...ns].map((n): [number, number[]] => {
       // what the deeds alone would have left after each, and how much was held for how long between them
       let x = begin.get(n) ?? 0;
@@ -651,10 +687,10 @@ export const pointsOf = once((k: Kept): readonly Full[] => {
       const areas = mine.map((y, j) => {
         area += x * (y.b - b);
         b = y.b;
-        const had = x + (early.get(j)?.find((l) => l[0] === n)?.[1] ?? 0);
-        const by = y.m.filter((l) => l[0] === n).reduce((s, l) => s + l[1], 0);
+        const had = x + cameIn(j, n);
+        const by = byIn(j, n);
         x = Math.max(0, had + by);
-        if (by < 0 && had + by <= had * 1e-6 && -by <= had * (1.004 + (GROWS * (y.b - from)) / DAY_BLOCKS)) known.push({ area, grew: (grew -= had + by) });
+        if (by < 0 && had + by <= had * 1e-6 && -by <= had * (1.004 + (GROWS * (y.b - from)) / DAY_BLOCKS) && emptied(n, j)) known.push({ area, grew: (grew -= had + by) });
         return area;
       });
       area += x * (c.b - b);
@@ -705,6 +741,16 @@ export function heldAt(k: Kept, b: number): Map<number, number> {
   if (!p || !q || p.b >= b) return new Map(p?.h ?? []);
   const next = new Map(q.h);
   return new Map(p.h.map(([n, x]) => [n, x + ((next.get(n) ?? x) - x) * ((b - p.b) / (q.b - p.b))]));
+}
+
+/** The same of one subnet's tokens. A book of a big wallet has 140 subnets in every moment of it, and this is asked for each trade. */
+export function tokensAt(k: Kept, n: number, b: number): number {
+  const all = pointsOf(k);
+  const i = all.findLastIndex((r) => r.b <= b);
+  const [p, q] = [all[Math.max(0, i)], all[i + 1]];
+  const x = p?.h.find((y) => y[0] === n)?.[1];
+  if (x === undefined) return 0;
+  return !q || p.b >= b ? x : x + ((q.h.find((y) => y[0] === n)?.[1] ?? x) - x) * ((b - p.b) / (q.b - p.b));
 }
 
 /** A subnet's tokens bought or sold: how many, and the TAO that was paid or came back, fees with it. */

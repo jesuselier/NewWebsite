@@ -265,23 +265,27 @@ test("the biggest wallets' past comes with the site: out of the file as it went 
   assert.deepEqual(B.bookOf(file, a), W3.NO_BOOK);
   assert.equal(B.bookOf(file, "00ff102030405061"), null);
   assert.throws(() => B.bookOf(file.slice(0, -1), b));
+  // a file of another make, or none at all, is nobody's book: the wallet is read as ever
+  assert.equal(B.bookOf(new Uint8Array(400).fill(7), b), null);
+  assert.equal(B.bookOf(new Uint8Array(0), b), null);
   // the file that ships: every book in it can be read and told, and none is there twice
   const ships = new Uint8Array(gunzipSync(readFileSync(new URL("data/books/whales.bin.gz", root))));
   assert.ok(ships.length < 2_000_000, `${ships.length}`);
-  const v = new DataView(ships.buffer, ships.byteOffset, ships.length);
   const keys = new Set();
-  for (let at = 0; at < ships.length; at += 12 + v.getUint32(at + 8)) {
-    const key = Buffer.from(ships.slice(at, at + 8)).toString("hex");
+  for (let i = 0; i < new DataView(ships.buffer, ships.byteOffset, ships.length).getUint32(4); i++) {
+    const key = Buffer.from(ships.slice(8 + i * 28, 16 + i * 28)).toString("hex");
     assert.ok(!keys.has(key));
     keys.add(key);
     const k = B.bookOf(ships, key);
     assert.ok(k.fulls.length && k.fulls.every((r, i) => r.b >= 4_920_360 && (!i || r.b > k.fulls[i - 1].b)), key);
     assert.equal(typeof W3.wholeStory(k, () => 0.01), "boolean");
   }
-  assert.ok(keys.size >= 26);
+  assert.ok(keys.size >= 119);
+  assert.ok(readFileSync(new URL("data/books/whales.bin.gz", root)).length < 5_500 * keys.size, "what a phone fetches: like stands with like in it");
   // which wallet somebody opens is not said: the file is asked for by one address, whole
   const ask = read("app/(swarm)/swarm/_member/whaleBooks.ts");
-  assert.deepEqual([...ask.matchAll(/fetch\(([^,]*),/g)].map((m) => m[1]), ['"/swarm/api/hub/whales/books"']);
+  assert.deepEqual([...ask.matchAll(/fetch\(([^,]*),/g)].map((m) => m[1]), ["FILE"]);
+  assert.match(ask, /^const FILE = "\/swarm\/api\/hub\/whales\/books\?v=2";$/m, "a week in the browser: a new file has a new number");
   const route = read("app/(swarm)/swarm/api/hub/whales/books/route.ts");
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, /);
   assert.ok(!/searchParams|public|s-maxage/.test(route.replace(/\/\/[^\n]*/g, "")));

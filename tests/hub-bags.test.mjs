@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { register } from "node:module";
 import * as B from "../lib/hub/bags.ts";
 import { signedOf } from "../lib/hub/myWallet.ts";
 
@@ -155,6 +156,41 @@ test("the addresses and amounts stay in the browser: none of the page's files ca
   // the page everyone else gets shows nothing but the door
   assert.match(read(`${DIR}page.tsx`), /<MembersPage title="Portfolio" here="portfolio"/);
   assert.ok(!/PortfolioView|_components/.test(read(`${DIR}page.tsx`).replace(/^\s*\/\/.*$/gm, "")));
+});
+
+test("a wallet taken out leaves nothing behind: neither its address nor its trades, the last one too (Dec 31, 2026)", async () => {
+  const had = globalThis.localStorage;
+  const [a, b] = ["5GZJzCoZ6PcWjDtGp6gKSh7rHgpMxWgd6vHMq8rUq6eKSsBs", "5EYCAe5jLQhn6ofDSwHx3AZmsZPVFHnKpstqap4vqwDWtp7s"];
+  const kept = new Map([["swarm-bags", JSON.stringify([a, b])], ["swarm-bags-now", JSON.stringify({ [a]: [1], [b]: [2] })], ["swarm-bags-acts", JSON.stringify({ [a]: { looks: [] }, [b]: { looks: [] } })], ["swarm-watch", "[64]"]]);
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, String(v)), removeItem: (k) => void kept.delete(k) } });
+  try {
+    register("./hub-node-hooks.mjs", import.meta.url);
+    const { myWallets, toggleWallet } = await import("../app/(swarm)/swarm/portfolio/_components/store.ts");
+    assert.deepEqual(myWallets(), [a, b]);
+    toggleWallet(a);
+    assert.ok(![...kept.values()].join().includes(a));
+    assert.deepEqual([JSON.parse(kept.get("swarm-bags-now")), Object.keys(JSON.parse(kept.get("swarm-bags-acts")))], [{ [b]: [2] }, [b]], "the other one keeps its past");
+    toggleWallet(b);
+    assert.ok(![...kept.values()].join().includes(b));
+    assert.deepEqual([...kept.keys()], ["swarm-bags", "swarm-watch"]);
+    // put in again, nothing is touched
+    toggleWallet(a);
+    assert.deepEqual(myWallets(), [a]);
+  } finally {
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: had });
+  }
+  assert.match(read(`${DIR}_components/past.ts`), /import \{ BOOK_KEY, NOW_KEY, myWallets \} from "\.\/store";/);
+});
+
+test("a wallet whose first reading did not come is read at the next short question, and its best days are the chain's own (Dec 31, 2026)", () => {
+  assert.match(read(`${DIR}_components/past.ts`), /got\[i\] && \(bad\.has\(w\) \|\| \(seen\.has\(w\) && seen\.get\(w\) !== mark\(got\[i\]\)\)\)/);
+  for (const f of ["Portfolio.tsx", "Tiles.tsx"]) {
+    const src = read(`${DIR}_components/${f}`);
+    assert.match(src, /The chain didn&rsquo;t answer\. Trying again\./);
+    assert.doesNotMatch(src, /two minutes/);
+  }
+  // a day begins at 00:00 UTC, the evening before in New York
+  assert.match(read(`${DIR}_components/Portfolio.tsx`), /const dayOf = \(t: number\) => \(range === "1d" \? etClock\(t\) : utcDay\(t\)\);/);
 });
 
 test("a hundred crumbs do not keep the page waiting: only what is worth something needs its own chart", () => {

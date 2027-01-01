@@ -10,14 +10,12 @@ import { NO_BOOK, aheadOf, besideOf, daysToRead, doneOf, goesOn, knownAt, lineOf
 import { dayList, dayNotes, notedSince } from "../../_member/deedNotes";
 import { bookOfWhale, whaleBooks } from "../../_member/whaleBooks";
 import { askLight, readAccounts, readOwed, readWallet } from "../../terminal/_components/wallet";
-import { myWallets } from "./store";
+import { BOOK_KEY, NOW_KEY, myWallets } from "./store";
 
 // What the member's wallets hold now, held before and traded (Dec 28 and 29, 2026), read by their own browser from
 // Bittensor's public nodes: the addresses go nowhere else. The past never changes, so what was read once is kept in the
 // browser, and a visit reads only what is new. Of anybody else's wallet (a whale's, whales/_components/WhalePort.tsx) nothing
 // is kept: it is known until the page closes, and what is kept of the member's own stays as it is.
-const NOW_KEY = "swarm-bags-now";
-const BOOK_KEY = "swarm-bags-acts";
 /** How often a wallet is asked whether anything happened (200 bytes), and every how many times all it holds is read again. */
 const PEEK_MS = 20_000;
 const ALL_EVERY = 6;
@@ -96,11 +94,11 @@ function follow(key: string): () => void {
       turn = 0;
       if (document.visibilityState === "visible") read(names);
     };
-    // a trade shows in what the wallet signed: all it holds is read again at once, not two minutes later
+    // a trade shows in what the wallet signed: all it holds is read again at once, not two minutes later; so is one that did not come
     const peek = () => {
       if (document.visibilityState !== "visible") return;
       if (++turn >= ALL_EVERY) return all();
-      readAccounts(names).then((got) => read(names.filter((w, i) => got[i] && seen.has(w) && seen.get(w) !== mark(got[i]))), () => undefined);
+      readAccounts(names).then((got) => read(names.filter((w, i) => got[i] && (bad.has(w) || (seen.has(w) && seen.get(w) !== mark(got[i]))))), () => undefined);
     };
     all();
     const t = setInterval(peek, PEEK_MS);

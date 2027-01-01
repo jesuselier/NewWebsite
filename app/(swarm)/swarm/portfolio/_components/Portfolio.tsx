@@ -2,7 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { BAG_RANGES, bestWorst } from "@/lib/hub/bags";
-import { etClock, etDay, num } from "@/lib/hub/format";
+import { etClock, num, utcDay } from "@/lib/hub/format";
 import { changeOf, noChange, type TermView } from "@/lib/hub/terminal";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
@@ -107,9 +107,9 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const byN = useMemo(() => new Map(view.rows.map((r) => [r.n, r])), [view]);
   const { wallets, unit, rate, hide, range, spec, now, px, grid, w, total, drawn, sure, seeking, rows, open, closed, extra, money, signed } = b;
   const edit = <button type="button" className="btn-out" onClick={onEdit}>{walletsWord(wallets.length)}</button>;
-  if (b.waiting) return b.lost ? <><Title name="Portfolio">{edit}</Title><p className="wh-none">The chain didn&rsquo;t answer. It is asked again in two minutes.</p></> : <Waits />;
+  if (b.waiting) return b.lost ? <><Title name="Portfolio">{edit}</Title><p className="wh-none">The chain didn&rsquo;t answer. Trying again.</p></> : <Waits />;
   const ends = sure ? bestWorst(grid, w, range === "1d" ? DAY / 24 : DAY) : null;
-  const dayOf = (t: number) => (range === "1d" ? etClock(t) : etDay(t));
+  const dayOf = (t: number) => (range === "1d" ? etClock(t) : utcDay(t));
   const does = <><Hide on={hide} />{edit}</>;
   const was = view.taoWas[0];
   const day = (n: number): ReactNode => {
