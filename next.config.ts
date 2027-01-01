@@ -40,6 +40,12 @@ const nextConfig: NextConfig = {
         missing: SITE_HOST,
         headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
       },
+      // and for the pictures a trade's card can have (public/swarm/pnl/<version>, lib/hub/pnl.ts)
+      {
+        source: "/swarm/pnl/:v/:file",
+        missing: SITE_HOST,
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   async redirects() {
@@ -82,6 +88,7 @@ const nextConfig: NextConfig = {
       { source: "/swarm/coins/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       { source: "/swarm/past/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       { source: "/swarm/half/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
+      { source: "/swarm/pnl/:path*", has: SITE_HOST, destination: "https://www.joinswarm.ai/", permanent: false },
       // On joinswarm.ai the front page lives at /, the hub at /hub, the legal pages at /terms, /privacy and /refunds, and the
       // checkout's return page at /welcome.
       { source: "/swarm", has: SWARM_HOST, destination: "/", permanent: true },

@@ -27,6 +27,7 @@ import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import Alerts from "./Alerts";
 import Blocks from "./Blocks";
+import { PnlCard, PnlKey } from "./pnlAsk";
 import { useAny } from "./Tiles";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
 import { useBags, type Bag } from "./useBags";
@@ -96,6 +97,7 @@ function Waits({ failed = false, hush }: { failed?: boolean; hush?: boolean }) {
 
 function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () => void }) {
   const [look, setLook] = useState<Look | null>(null);
+  const [card, setCard] = useState<string | null>(null);
   const [room, setRoom] = useBack<Room>("pf-room", "holds", isRoom);
   /** The dot on Alerts goes once they were looked at. */
   const [went, setWent] = useState(false);
@@ -146,10 +148,10 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
       {narrow ? <div hidden={room !== "alerts"}>{alerts}</div> : null}
       <section className={`wh-card pf-hold${face === "trades" ? " pf-deals" : ""}`} aria-label="Holdings and trades" hidden={narrow && room === "alerts"}>
         {narrow ? null : <Faces on={face} onPick={(next) => setRoom(() => next)} />}
-        {face === "trades" ? <Trades b={b} first={10} onCoin={(n) => () => setLook({ n })} /> : rows.length ? (
+        {face === "trades" ? <Trades b={b} first={10} onCoin={(n) => () => setLook({ n })} onCard={setCard} /> : rows.length ? (
           <>
-            <div className="pf-cols" aria-hidden="true"><span>Coin</span><span>Price</span><span>24H</span><span>Share</span><span>Score</span><span>P/L</span><span>Staking</span><span>Worth</span></div>
-            <ul>{rows.map((r) => <Row key={r.n} r={r} day={day(r.n)} price={(px(r.n) ?? 0) * rate} unit={unit} total={total} span={spec.label} money={money} signed={signed} hide={hide} seeking={seeking} onLook={setLook} />)}</ul>
+            <div className="pf-cols" aria-hidden="true" data-pics><span>Coin</span><span>Price</span><span>24H</span><span>Share</span><span>Score</span><span>P/L</span><span>Staking</span><span>Worth</span></div>
+            <ul className="pf-pics">{rows.map((r) => <Row key={r.n} r={r} day={day(r.n)} price={(px(r.n) ?? 0) * rate} unit={unit} total={total} span={spec.label} money={money} signed={signed} hide={hide} seeking={seeking} onLook={setLook} onCard={setCard} />)}</ul>
           </>
         ) : <p className="wh-none">Nothing in this wallet yet.</p>}
       </section>
@@ -157,12 +159,13 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
       </div>
       <Sheet view={whales} rows={view.rows} look={look} base={base} onLook={setLook} />
       <Peek desk={{ view, whales }} />
+      {card ? <PnlCard b={b} of={card} onClose={() => setCard(null)} /> : null}
     </div>
   );
 }
 
 /** `span`: said under a gain that is over the chosen range, not since it was bought. */
-function Row({ r, day, price, unit, total, span, money, signed, hide, seeking, onLook }: { r: Bag; day: ReactNode; price: number; unit: "usd" | "tao"; total: number; span: string; money: (x: number) => string; signed: (x: number) => string; hide: boolean; seeking: boolean; onLook: (look: Look) => void }) {
+function Row({ r, day, price, unit, total, span, money, signed, hide, seeking, onLook, onCard }: { r: Bag; day: ReactNode; price: number; unit: "usd" | "tao"; total: number; span: string; money: (x: number) => string; signed: (x: number) => string; hide: boolean; seeking: boolean; onLook: (look: Look) => void; onCard: (of: string) => void }) {
   const part = total > 0 ? r.worth / total : 0;
   const inside = (
     <>
@@ -177,7 +180,7 @@ function Row({ r, day, price, unit, total, span, money, signed, hide, seeking, o
       <strong>{money(r.worth)}</strong>
     </>
   );
-  return <li>{r.n ? <button type="button" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook({ n: r.n })}>{inside}</button> : <div>{inside}</div>}</li>;
+  return <li>{r.n ? <button type="button" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook({ n: r.n })}>{inside}</button> : <div>{inside}</div>}{r.since === null ? null : <PnlKey of={`${r.n}`} what={r.row?.name ?? `Subnet ${r.n}`} onCard={onCard} />}</li>;
 }
 
 /** What staking added to it (Jesus, Dec 30, 2026: "a tracker next to your holdings that tracks how much extra you've earned from staking rewards"). TAO on Root: what waits to be claimed. */

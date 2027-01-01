@@ -2,6 +2,7 @@
 
 import { BAG_RANGES, MOST_OWN, MOST_WALLETS, type BagRange, type Holding } from "@/lib/hub/bags";
 import { bytesOf } from "@/lib/hub/myWallet";
+import { LOOKS, type Look } from "@/lib/hub/pnl";
 import { keptList } from "../../_member/kept";
 
 // What a member's Portfolio is made of, in their own browser only (Dec 28, 2026): the public addresses, what they typed
@@ -15,6 +16,9 @@ const own = keptList<Holding>("swarm-bags-own", isHolding, MOST_OWN);
 const seen = keptList<string>("swarm-bags-seen", isWord, 300);
 const hidden = keptList<string>("swarm-bags-hide", isWord, 1);
 const range = keptList<BagRange>("swarm-bags-range", (x): x is BagRange => BAG_RANGES.some((r) => r.key === x), 1);
+
+/** What the member's PnL cards look like, once they picked. */
+const look = keptList<Look>("swarm-pnl-look", (x): x is Look => LOOKS.some((l) => l.key === x), 1);
 
 const NO_WALLETS: readonly string[] = [];
 const NOTHING: readonly Holding[] = [];
@@ -49,5 +53,7 @@ export const putSeen = seen.put;
 /** The range every page and tile shows the member's wallets over (Jesus, Dec 29, 2026: "it should just be the same"). */
 export const useRange = (): BagRange => range.use()?.[0] ?? "7d";
 export const putRange = (next: BagRange): void => range.put([next]);
+export const useLook = (): Look | null => look.use()?.[0] ?? null;
+export const putLook = (next: Look): void => look.put([next]);
 export const useHidden = (): boolean => (hidden.use() ?? NO_WALLETS).length > 0;
 export const toggleHidden = (): void => hidden.toggle("on");

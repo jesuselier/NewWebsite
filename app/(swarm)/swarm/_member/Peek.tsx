@@ -42,6 +42,7 @@ export default function Peek({ desk }: { desk?: PeekDesk }) {
     let on: Element | null = null;
     let up = false;
     let id = 0;
+    let still = "";
     let t: ReturnType<typeof setTimeout> | undefined;
     const hide = () => {
       clearTimeout(t);
@@ -50,6 +51,11 @@ export default function Peek({ desk }: { desk?: PeekDesk }) {
     };
     const over = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      // it came under a mouse that did not move (a tile was let go there, a click changed the list): nobody pointed at it
+      if (still === `${e.clientX} ${e.clientY}`) {
+        on = null;
+        return;
+      }
       const el = (e.target as Element).closest<HTMLElement>("[data-peek]");
       if (el === on) return;
       on = el;
@@ -63,6 +69,9 @@ export default function Peek({ desk }: { desk?: PeekDesk }) {
         setAt({ ...spotOf(el), id: ++id });
       }, up ? NEXT_MS : REST_MS);
     };
+    const put = (e: PointerEvent) => {
+      still = `${e.clientX} ${e.clientY}`;
+    };
     const left = () => {
       on = null;
       hide();
@@ -70,6 +79,7 @@ export default function Peek({ desk }: { desk?: PeekDesk }) {
     document.addEventListener("pointerover", over, { passive: true });
     document.documentElement.addEventListener("pointerleave", left);
     addEventListener("pointerdown", hide, { capture: true, passive: true });
+    addEventListener("pointerup", put, { capture: true, passive: true });
     addEventListener("keydown", hide, true);
     addEventListener("scroll", hide, { capture: true, passive: true });
     addEventListener("blur", left);
@@ -78,6 +88,7 @@ export default function Peek({ desk }: { desk?: PeekDesk }) {
       document.removeEventListener("pointerover", over);
       document.documentElement.removeEventListener("pointerleave", left);
       removeEventListener("pointerdown", hide, true);
+      removeEventListener("pointerup", put, true);
       removeEventListener("keydown", hide, true);
       removeEventListener("scroll", hide, true);
       removeEventListener("blur", left);

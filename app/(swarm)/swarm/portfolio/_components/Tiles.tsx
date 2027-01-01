@@ -13,6 +13,7 @@ import { warmNet } from "../../whales/_components/SubnetCard";
 import Alerts from "./Alerts";
 import First from "./First";
 import { useHeldNow } from "./past";
+import { PnlCard, PnlKey } from "./pnlAsk";
 import { useOwn, useWallets } from "./store";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
 import { useBags } from "./useBags";
@@ -46,13 +47,14 @@ export function BagsTile(props: OfBags) {
 function Bags({ view, codes, onCoin, onHold }: OfBags) {
   const b = useBags(view, codes);
   const [face, setFace] = useState<Face>("holds");
+  const [card, setCard] = useState<string | null>(null);
   if (b.waiting) return <p className="tm-note">{b.lost ? <>The chain didn&rsquo;t answer. Trying again.</> : "Reading your wallet"}</p>;
   return (
     <div className="pf-tile">
       <WorthNow b={b} side={<span className="pf-do"><Hide on={b.hide} /><button type="button" className="btn-out" onClick={() => onHold(false)}>{walletsWord(b.wallets.length)}</button></span>} />
       <Faces wide on={face} onPick={setFace} />
-      {face === "trades" ? <div className="pf-hold pf-deals"><Trades b={b} first={30} small onCoin={onCoin} /></div> : b.rows.length ? (
-        <ul className="tm-rows pf-rows">
+      {face === "trades" ? <div className="pf-hold pf-deals"><Trades b={b} first={30} small onCoin={onCoin} onCard={setCard} /></div> : b.rows.length ? (
+        <ul className="tm-rows pf-rows pf-pics">
           {b.rows.map((r) => {
             const go = onCoin(r.n);
             const inside = (
@@ -64,10 +66,11 @@ function Bags({ view, codes, onCoin, onHold }: OfBags) {
                 {r.gain === null && b.seeking ? <u>Reading</u> : <Pct by={r.by} none="" />}
               </>
             );
-            return <li key={r.n}>{go ? <button type="button" data-peek={r.n || undefined} onPointerDown={() => r.n && warmNet(r.n)} onClick={go}>{inside}</button> : <div>{inside}</div>}</li>;
+            return <li key={r.n}>{go ? <button type="button" data-peek={r.n || undefined} onPointerDown={() => r.n && warmNet(r.n)} onClick={go}>{inside}</button> : <div>{inside}</div>}{r.since === null ? null : <PnlKey of={`${r.n}`} what={r.row?.name ?? `Subnet ${r.n}`} onCard={setCard} />}</li>;
           })}
         </ul>
       ) : <p className="tm-note">Nothing in this wallet yet.</p>}
+      {card ? <PnlCard b={b} of={card} onClose={() => setCard(null)} /> : null}
     </div>
   );
 }

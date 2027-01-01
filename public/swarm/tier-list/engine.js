@@ -50,10 +50,29 @@ function readTicker(value) {
 const OWN_LOGOS = '/swarm/coins/tl-v1/';
 const OWN_LOGO = /^\/swarm\/coins\/tl-v1\/[a-z0-9][a-z0-9._-]*\.webp$/;
 
+// Bittensor's subnets are ranked beside the coins (Jesus, Jan 1, 2027). In a
+// list one goes by its number ("SN64"), as the coins do by their ticker; on the
+// page it has its name. Names, logos and order come from the site's own public
+// list (loadSubnets), so a subnet that is renamed is renamed here too.
+const SUBNET = /^SN[1-9]\d{0,4}$/;
+const SUBNETS_URL = '/swarm/api/hub/subnets';
+const SUBNET_LOGO = /^\/swarm\/api\/hub\/logo\/[1-9]\d{0,4}\/big\?v=[a-z0-9]{1,16}$/;
+
+// A name as it is kept: a subnet's comes from our own list and may hold letters
+// a ticker can't (it is only ever written as text, never as HTML)
+function readName(symbol, name) {
+    return SUBNET.test(symbol) ? String(name || '').trim().slice(0, 40) : sanitizeCoinName(name || '');
+}
+
+// What stands under a coin: its ticker, or a subnet's name
+function labelOf(symbol) {
+    return (SUBNET.test(symbol) && customCoinData[symbol]?.name) || symbol;
+}
+
 // Validate and sanitize URLs - only allow our own logos and trusted domains
 function sanitizeLogoUrl(url) {
     if (typeof url !== 'string') return '';
-    if (OWN_LOGO.test(url)) return url;
+    if (OWN_LOGO.test(url) || SUBNET_LOGO.test(url)) return url;
     const allowedDomains = [
         'coingecko.com',
         'assets.coingecko.com',
@@ -332,6 +351,7 @@ const STATIC_CATEGORY_COINS = {
         { symbol: 'M', name: 'MemeCore', id: 'memecore', image: '/swarm/coins/tl-v1/memecore.webp' },
         { symbol: 'CC', name: 'Canton', id: 'canton-network', image: '/swarm/coins/tl-v1/canton-network.webp' }
     ],
+    'subnets': [], // the largest first, filled by loadSubnets
     'ai': [
         { symbol: 'RENDER', name: 'Render', id: 'render-token', image: '/swarm/coins/tl-v1/render-token.webp' },
         { symbol: 'TAO', name: 'Bittensor', id: 'bittensor', image: '/swarm/coins/tl-v1/bittensor.webp' },
@@ -466,7 +486,7 @@ function init() {
     setButtonText(shareBtn, SHARE_LABEL);
 
     // Fire-and-forget: search works against the live API until this lands
-    coinIndexReady = loadCoinIndex();
+    coinIndexReady = Promise.all([loadCoinIndex(), loadSubnets()]);
 
     importMovedList();
 
@@ -607,19 +627,30 @@ function getDefaultTierName(tier) {
 
 let openCatalogCategory = null;
 
+// So many of a long list show at first; the last tile opens the rest
+const CATALOG_FIRST = 19;
+let catalogOpen = false;
+const catalogList = () => {
+    // one without a logo is found by the search
+    const list = (STATIC_CATEGORY_COINS[openCatalogCategory] || []).filter(coin => coin.image);
+    return catalogOpen || list.length <= CATALOG_FIRST + 1 ? list : list.slice(0, CATALOG_FIRST);
+};
+
 function setupCatalog() {
     document.querySelectorAll('.tl-chip[data-category]').forEach(chip => {
         chip.addEventListener('click', () => openCatalog(chip.dataset.category));
     });
     if (catalogAddAll) catalogAddAll.addEventListener('click', addAllFromCatalog);
-    openCatalog('top-marketcap');
+    openCatalog(window.location.hash === '#subnets' ? 'subnets' : 'top-marketcap');
 }
 
-function openCatalog(category) {
-    const list = STATIC_CATEGORY_COINS[category];
-    if (!list || !catalogGrid) return;
+function openCatalog(category, all = false) {
+    if (!STATIC_CATEGORY_COINS[category] || !catalogGrid) return;
     closeTierPicker();
     openCatalogCategory = category;
+    catalogOpen = all;
+    catalogGrid.toggleAttribute('data-all', all);
+    const list = catalogList();
     document.querySelectorAll('.tl-chip[data-category]').forEach(chip => {
         chip.setAttribute('aria-pressed', chip.dataset.category === category ? 'true' : 'false');
     });
@@ -636,8 +667,9 @@ function openCatalog(category) {
         const logo = document.createElement('img');
         logo.alt = '';
         logo.decoding = 'async';
+        if (SUBNET.test(symbol)) logo.loading = 'lazy'; // there are over a hundred
         logo.referrerPolicy = 'no-referrer';
-        setLogoImage(logo, symbol, coin.image);
+        setLogoImage(logo, symbol, coin.image, coin.name);
 
         const name = document.createElement('span');
         name.className = 'cc-name';
@@ -650,6 +682,30 @@ function openCatalog(category) {
         });
         fragment.appendChild(btn);
     });
+    const more = STATIC_CATEGORY_COINS[category].filter(coin => coin.image).length - list.length;
+    if (more > 0) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'catalog-coin catalog-more';
+        const count = document.createElement('b');
+        count.textContent = `+${more}`;
+        const word = document.createElement('span');
+        word.className = 'cc-name';
+        word.textContent = 'Show all';
+        btn.append(count, word);
+        btn.addEventListener('click', () => {
+            const at = catalogGrid.scrollLeft;
+            openCatalog(category, true);
+            catalogGrid.scrollLeft = at;
+            catalogGrid.children[CATALOG_FIRST]?.focus({ preventScroll: true });
+        });
+        fragment.appendChild(btn);
+    } else if (!list.length) {
+        const note = document.createElement('p');
+        note.className = 'catalog-note';
+        note.textContent = subnetsFailed ? 'The subnets did not load. Reload the page to try again.' : 'Loading the subnets…';
+        fragment.appendChild(note);
+    }
     catalogGrid.innerHTML = '';
     catalogGrid.appendChild(fragment);
     catalogGrid.scrollLeft = 0;
@@ -666,7 +722,8 @@ function pickTierFor(symbol, anchor) {
 function syncCatalog() {
     if (!catalogGrid) return;
     let remaining = 0;
-    catalogGrid.querySelectorAll('.catalog-coin').forEach(btn => {
+    const tiles = catalogGrid.querySelectorAll('.catalog-coin[data-coin]');
+    tiles.forEach(btn => {
         const symbol = btn.dataset.coin;
         const added = coinSet.has(symbol) || coinExistsInDOM(symbol);
         if (!added) remaining++;
@@ -675,15 +732,18 @@ function syncCatalog() {
     });
     if (catalogAddAll) {
         catalogAddAll.disabled = remaining === 0;
-        catalogAddAll.textContent = remaining === 0 ? 'All added' : `Add all ${remaining}`;
+        catalogAddAll.textContent = remaining || !tiles.length ? 'Add all' : 'All added';
+        if (remaining) {
+            const count = document.createElement('span'); // a phone has no room for it
+            count.textContent = ` ${remaining}`;
+            catalogAddAll.appendChild(count);
+        }
     }
 }
 
 function addAllFromCatalog() {
-    const list = STATIC_CATEGORY_COINS[openCatalogCategory];
-    if (!list) return;
     let added = 0;
-    list.forEach(coin => {
+    catalogList().forEach(coin => {
         if (addCoinFromCategory(coin.symbol.toUpperCase(), coin, { quiet: true })) added++;
     });
     if (added > 0) announceToScreenReader(`Added ${added} coins to Unranked`);
@@ -704,7 +764,7 @@ function addCoinFromCategory(symbol, coinData, options = {}) {
     // Store coin data
     customCoinData[symbol] = {
         logo: sanitizeLogoUrl(coinData.image || coinData.large || coinData.thumb || ''),
-        name: sanitizeCoinName(coinData.name || ''),
+        name: readName(symbol, coinData.name),
         id: sanitizeCoinName(coinData.id || '')
     };
 
@@ -724,7 +784,7 @@ function addCoinFromCategory(symbol, coinData, options = {}) {
 
     saveToLocalStorage();
     if (!customCoinData[symbol].logo) backfillMissingLogos([symbol]);
-    if (!options.quiet) announceToScreenReader(`${symbol} added to Unranked`);
+    if (!options.quiet) announceToScreenReader(`${labelOf(symbol)} added to Unranked`);
     return true;
 }
 
@@ -793,6 +853,23 @@ function updatePoolCounts(poolCoins) {
     }
 }
 
+// Write a coin's name wherever it stands on it; again when a subnet's name arrives
+function nameCoin(coinEl) {
+    const symbol = coinEl.dataset.coin;
+    const name = customCoinData[symbol]?.name || symbol;
+    const label = labelOf(symbol);
+    const both = name === symbol ? symbol : `${name} (${symbol})`;
+    coinEl.title = both;
+    coinEl.setAttribute('aria-label', coinAriaLabel(symbol));
+    coinEl.querySelector('.coin-logo').alt = `${both} logo`;
+    coinEl.querySelector('.coin-text').textContent = label;
+    coinEl.querySelector('.coin-remove').setAttribute('aria-label', `Remove ${label}`);
+}
+
+function coinAriaLabel(symbol) {
+    return `${labelOf(symbol)} ${SUBNET.test(symbol) ? 'subnet' : 'coin'}. Press Enter to pick up and move.`;
+}
+
 // Create coin element
 function createCoinElement(coinName, index) {
     // SECURITY: Sanitize coin name
@@ -802,15 +879,12 @@ function createCoinElement(coinName, index) {
         return null;
     }
 
-    const coinFullName = customCoinData[safeCoinName]?.name || safeCoinName;
     const coinEl = document.createElement('div');
     coinEl.className = 'coin';
     coinEl.draggable = true;
     coinEl.dataset.coin = safeCoinName;
     coinEl.tabIndex = 0; // Make focusable for keyboard navigation
-    coinEl.title = coinFullName === safeCoinName ? safeCoinName : `${coinFullName} (${safeCoinName})`;
     coinEl.setAttribute('role', 'button');
-    coinEl.setAttribute('aria-label', `${safeCoinName} coin. Press Enter to pick up and move.`);
 
     // Create logo image (real logo from CoinGecko, monogram until it loads)
     const logo = document.createElement('img');
@@ -820,13 +894,11 @@ function createCoinElement(coinName, index) {
     logo.loading = 'lazy'; // PERFORMANCE: Native lazy loading
     logo.decoding = 'async'; // PERFORMANCE: Async image decoding
     logo.referrerPolicy = 'no-referrer'; // Help with hotlink protection
-    logo.alt = `${coinFullName} (${safeCoinName}) logo`;
     setLogoImage(logo, safeCoinName, customCoinData[safeCoinName]?.logo);
 
     // Create text span
     const text = document.createElement('span');
     text.className = 'coin-text';
-    text.textContent = safeCoinName;
 
     // Create remove button with double-tap confirmation
     const removeBtn = document.createElement('button');
@@ -834,7 +906,6 @@ function createCoinElement(coinName, index) {
     removeBtn.type = 'button';
     removeBtn.innerHTML = '&times;';
     removeBtn.title = 'Remove coin';
-    removeBtn.setAttribute('aria-label', `Remove ${safeCoinName}`);
     removeBtn.tabIndex = -1;
 
     const handleRemoveClick = (e) => {
@@ -860,6 +931,7 @@ function createCoinElement(coinName, index) {
     coinEl.appendChild(logo);
     coinEl.appendChild(text);
     coinEl.appendChild(removeBtn);
+    nameCoin(coinEl);
 
     // Drag events
     coinEl.addEventListener('dragstart', handleDragStart);
@@ -1097,9 +1169,54 @@ async function loadCoinIndex() {
             }))
             .filter(coin => coin.symbol);
         useOwnLogos();
+        dropOldSubnets();
     } catch (e) {
         // Offline or index missing. live search still works
     }
+}
+
+// Every subnet, the largest first, from the same public list as the search on
+// the subnets' pages.
+let subnetsFailed = false;
+async function loadSubnets() {
+    try {
+        const res = await fetch(SUBNETS_URL);
+        const raw = res.ok ? await res.json() : null;
+        if (!Array.isArray(raw)) throw new Error(`the subnets answered ${res.status}`);
+        STATIC_CATEGORY_COINS.subnets = raw.flatMap(row => {
+            const symbol = `SN${row?.n}`;
+            if (!SUBNET.test(symbol) || !row.name) return [];
+            const image = row.logo ? sanitizeLogoUrl(`/swarm/api/hub/logo/${row.n}/big?v=${row.logo}`) : '';
+            return [{ symbol, name: readName(symbol, row.name), id: symbol.toLowerCase(), image, large: image }];
+        });
+        dropOldSubnets();
+        nameSubnets();
+    } catch (e) {
+        subnetsFailed = true;
+    }
+    if (openCatalogCategory === 'subnets' && !catalogGrid.querySelector('.catalog-coin')) openCatalog('subnets');
+}
+
+// The coins' index has a few dozen subnets under names some had long ago: ours
+// take their place.
+function dropOldSubnets() {
+    if (coinIndex && STATIC_CATEGORY_COINS.subnets.length) coinIndex = coinIndex.filter(coin => !SUBNET.test(coin.symbol));
+}
+
+// The subnets already in the list (saved, or from a link) get today's name and logo.
+function nameSubnets() {
+    let changed = false;
+    STATIC_CATEGORY_COINS.subnets.forEach(({ symbol, name, id, image }) => {
+        const data = customCoinData[symbol];
+        if (!coinSet.has(symbol) || (data && data.name === name && data.logo === image)) return;
+        customCoinData[symbol] = { logo: image, name, id };
+        document.querySelectorAll(`.coin[data-coin="${symbol}"]`).forEach(coinEl => {
+            nameCoin(coinEl);
+            setLogoImage(coinEl.querySelector('.coin-logo'), symbol, image);
+        });
+        changed = true;
+    });
+    if (changed && viewMode === 'builder') saveToLocalStorage();
 }
 
 // Lists saved or shared before Dec 31, 2026 name CoinGecko's pictures: the
@@ -1122,15 +1239,26 @@ function useOwnLogos() {
     if (changed && viewMode === 'builder') saveToLocalStorage();
 }
 
-// Search the local index. Results are shaped like CoinGecko API search hits
-// so displaySearchResults consumes them unchanged.
+// Search the local index and the subnets. Results are shaped like CoinGecko API
+// search hits so displaySearchResults consumes them unchanged. In turns, so
+// "ta" shows Targon too, not only the larger coins.
 function searchCoinIndex(query, limit) {
-    if (!coinIndex || !query) return [];
+    if (!query) return [];
+    const coinHits = searchList(coinIndex || [], query, limit);
+    const subnetHits = searchList(STATIC_CATEGORY_COINS.subnets, query, limit);
+    return coinHits.flatMap((hits, i) => {
+        const nets = subnetHits[i];
+        return Array.from({ length: Math.max(hits.length, nets.length) }, (_, k) => [hits[k], nets[k]]).flat().filter(Boolean);
+    }).slice(0, limit);
+}
+
+// What a list has for a query: [the very word, starts with it, has it somewhere]
+function searchList(list, query, limit) {
     const q = query.toLowerCase();
     const exact = [];
     const starts = [];
     const includes = [];
-    for (const coin of coinIndex) {
+    for (const coin of list) {
         const sym = coin.symbol.toLowerCase();
         const name = coin.name.toLowerCase();
         // Exact NAME counts too: index order is market cap, so typing
@@ -1143,7 +1271,7 @@ function searchCoinIndex(query, limit) {
             if (includes.length < limit) includes.push(coin);
         }
     }
-    return exact.concat(starts, includes).slice(0, limit);
+    return [exact, starts, includes];
 }
 
 // Abort controller for in-flight searches. cancels stale requests on new keystrokes
@@ -1259,7 +1387,7 @@ function displaySearchResults(coinList) {
         logo.alt = `${coin.name} (${coin.symbol.toUpperCase()}) logo`;
         logo.className = 'search-logo';
         // SECURITY: setLogoImage sanitizes the URL from the API response
-        setLogoImage(logo, sanitizeCoinName(coin.symbol.toUpperCase()), coin.large || coin.thumb || '');
+        setLogoImage(logo, sanitizeCoinName(coin.symbol.toUpperCase()), coin.large || coin.thumb || '', coin.name);
 
         const info = document.createElement('div');
         info.className = 'search-info';
@@ -1282,11 +1410,11 @@ function displaySearchResults(coinList) {
             // SECURITY: Sanitize all data from API
             selectedCoin = {
                 symbol: sanitizeCoinName(coin.symbol.toUpperCase()),
-                name: sanitizeCoinName(coin.name || ''),
+                name: readName(coin.symbol.toUpperCase(), coin.name),
                 id: sanitizeCoinName(coin.id || ''),
                 logo: sanitizeLogoUrl(coin.large || coin.thumb || '')
             };
-            coinInput.value = selectedCoin.symbol;
+            coinInput.value = SUBNET.test(selectedCoin.symbol) ? selectedCoin.name : selectedCoin.symbol;
             searchResults.style.display = 'none';
             coinInput.setAttribute('aria-expanded', 'false');
             addCoin();
@@ -1314,9 +1442,10 @@ function findKnownCoin(query) {
     if (!q) return null;
     const curated = findStaticCoin(q.toUpperCase());
     if (curated) return { symbol: curated.symbol, name: curated.name, id: curated.id, logo: curated.image };
-    if (!coinIndex) return null;
-    const hit = coinIndex.find(c => c.symbol.toLowerCase() === q) ||
-        coinIndex.find(c => c.name.toLowerCase() === q);
+    const known = coinIndex || [];
+    const hit = known.find(c => c.symbol.toLowerCase() === q) ||
+        STATIC_CATEGORY_COINS.subnets.find(c => c.name.toLowerCase() === q) ||
+        known.find(c => c.name.toLowerCase() === q);
     return hit ? { symbol: hit.symbol, name: hit.name, id: hit.id, logo: hit.large } : null;
 }
 
@@ -1354,7 +1483,7 @@ function addCoin() {
     if (picked) {
         customCoinData[coinSymbol] = {
             logo: sanitizeLogoUrl(picked.logo || ''),
-            name: sanitizeCoinName(picked.name || ''),
+            name: readName(coinSymbol, picked.name),
             id: sanitizeCoinName(picked.id || '')
         };
     }
@@ -1377,7 +1506,7 @@ function addCoin() {
     coinInput.setAttribute('aria-expanded', 'false');
 
     saveToLocalStorage();
-    announceToScreenReader(`${coinSymbol} added to Unranked`);
+    announceToScreenReader(`${labelOf(coinSymbol)} added to Unranked`);
 
     // Coins typed by ticker alone get their logo from CoinGecko's free API
     if (!customCoinData[coinSymbol] || !customCoinData[coinSymbol].logo) {
@@ -1425,6 +1554,8 @@ function removeCoin(coinSymbol) {
     // Remove from Set
     coinSet.delete(safeCoinName);
 
+    const label = labelOf(safeCoinName);
+
     // Remove custom data if exists
     if (customCoinData[safeCoinName]) {
         delete customCoinData[safeCoinName];
@@ -1438,7 +1569,7 @@ function removeCoin(coinSymbol) {
     }
 
     saveToLocalStorage();
-    showUndoToast(safeCoinName);
+    showUndoToast(label);
 }
 
 // A purely visual copy of a removed coin that fades where the coin was
@@ -1541,7 +1672,7 @@ function undoRemove() {
     }
 
     saveToLocalStorage();
-    announceToScreenReader(`${symbol} restored`);
+    announceToScreenReader(`${labelOf(symbol)} restored`);
     lastRemovedCoin = null;
     clearTimeout(undoTimeout);
 }
@@ -1788,7 +1919,7 @@ function removeDuplicateCoins(container, movedCoin) {
         // Remove any other coin with the same symbol (not the one we just moved)
         if (coin !== movedCoin && coin.dataset.coin === movedSymbol) {
             coin.remove();
-            showNotification(`Removed a duplicate ${movedSymbol}.`, 'warning');
+            showNotification(`Removed a duplicate ${labelOf(movedSymbol)}.`, 'warning');
         }
     });
 }
@@ -1836,8 +1967,8 @@ function placeCoin(coinEl, dropTarget) {
 
     saveToLocalStorage();
     announceToScreenReader(dropTarget === coinContainer
-        ? `${coinEl.dataset.coin} moved to Unranked`
-        : `${coinEl.dataset.coin} ranked ${dropTarget.dataset.tier}`);
+        ? `${labelOf(coinEl.dataset.coin)} moved to Unranked`
+        : `${labelOf(coinEl.dataset.coin)} ranked ${dropTarget.dataset.tier}`);
 }
 
 // Move a coin with the tier picker ('pool' sends it back to Unranked)
@@ -2229,10 +2360,11 @@ function openTierPicker(coinEl, anchor = coinEl) {
     const data = customCoinData[symbol] || {};
     const currentTier = coinEl.closest('.tier-content')?.dataset.tier || null;
 
-    document.getElementById('tierPickerTitle').textContent = symbol;
+    document.getElementById('tierPickerTitle').textContent = labelOf(symbol);
     const nameEl = document.getElementById('tierPickerName');
     const placement = currentTier ? `In ${currentTier} tier` : 'Unranked';
-    nameEl.textContent = data.name && data.name.toUpperCase() !== symbol ? `${data.name} · ${placement}` : placement;
+    const second = labelOf(symbol) === symbol ? data.name : symbol; // a ticker has its name under it, a subnet its number
+    nameEl.textContent = second && second.toUpperCase() !== labelOf(symbol) ? `${second} · ${placement}` : placement;
     const logo = document.getElementById('tierPickerLogo');
     setLogoImage(logo, symbol, data.logo);
 
@@ -2428,7 +2560,7 @@ function logoHue(symbol) {
 }
 
 function monogramLabel(symbol) {
-    const clean = String(symbol || '?').replace(/[^A-Z0-9]/gi, '').toUpperCase() || '?';
+    const clean = String(symbol || '?').replace(SUBNET, sn => sn.slice(2)).replace(/[^A-Z0-9]/gi, '').toUpperCase() || '?';
     return clean.length > 3 ? clean.slice(0, 2) : clean;
 }
 
@@ -2465,21 +2597,52 @@ function monogramPngDataUrl(symbol) {
     return canvas.toDataURL('image/png');
 }
 
+// A few subnets' logos are black lines on nothing, made for a white page: on
+// this dark one they get a light round under them, as everywhere on the site.
+// (Only for pictures from our own address: another's can't be looked into.)
+const LIGHT_GROUND = '#EEEBE4'; // also in tierlist.css
+function needsLight(img) {
+    try {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 24;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        ctx.drawImage(img, 0, 0, 24, 24);
+        const px = ctx.getImageData(0, 0, 24, 24).data;
+        let drawn = 0;
+        let bright = 0;
+        for (let i = 0; i < px.length; i += 4) {
+            drawn += px[i + 3] / 255;
+            if ((0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2]) * px[i + 3] / 255 > 90) bright++;
+        }
+        return drawn < 480 && bright < drawn * 0.16; // of 576
+    } catch (_) {
+        return false;
+    }
+}
+
 // Show a coin's real logo, falling back to its monogram if it is missing or fails
-function setLogoImage(img, symbol, url) {
+function setLogoImage(img, symbol, url, name) {
     if (!img) return;
     const safe = sanitizeLogoUrl(url || '');
+    const letters = SUBNET.test(symbol) ? name || labelOf(symbol) : symbol;
     img.onerror = function () {
-        this.onerror = null;
+        this.onerror = this.onload = null;
         this.classList.add('is-monogram');
-        this.src = monogramDataUrl(symbol);
+        this.src = monogramDataUrl(letters);
     };
+    img.onload = function () {
+        if (!SUBNET_LOGO.test(safe)) return;
+        if (this.naturalWidth < 2) this.onerror(); // our logo route says "none" with a picture of one pixel
+        else this.classList.toggle('on-light', needsLight(this));
+    };
+    img.classList.remove('on-light');
     if (safe) {
         img.classList.remove('is-monogram');
         if (img.getAttribute('src') !== safe) img.src = safe;
+        else if (img.complete && img.naturalWidth) img.onload(); // it stands there already
     } else {
         img.classList.add('is-monogram');
-        img.src = monogramDataUrl(symbol);
+        img.src = monogramDataUrl(letters);
     }
 }
 
@@ -2527,7 +2690,7 @@ async function backfillMissingLogos(symbols) {
             if (logo) {
                 customCoinData[symbol] = {
                     logo: sanitizeLogoUrl(logo),
-                    name: sanitizeCoinName(data?.name || curated?.name || indexed?.name || ''),
+                    name: readName(symbol, data?.name || curated?.name || indexed?.name),
                     id: sanitizeCoinName(data?.id || curated?.id || indexed?.id || '')
                 };
                 refreshCoinLogos(symbol);
@@ -2535,6 +2698,9 @@ async function backfillMissingLogos(symbols) {
                 changed = true;
             }
         }
+
+        // A subnet without a logo on our own list has none
+        for (const symbol of Array.from(logoBackfillQueue)) if (SUBNET.test(symbol)) logoBackfillQueue.delete(symbol);
 
         // 2a. Coins with a known CoinGecko id: one batched markets call
         const withId = Array.from(logoBackfillQueue).filter(symbol => customCoinData[symbol]?.id);
@@ -2662,16 +2828,16 @@ function selectCoinForKeyboard(coinEl) {
     if (keyboardSelectedCoin) {
         keyboardSelectedCoin.classList.remove('keyboard-selected');
         keyboardSelectedCoin.setAttribute('aria-label',
-            `${keyboardSelectedCoin.dataset.coin} coin. Press Enter to pick up and move.`);
+            coinAriaLabel(keyboardSelectedCoin.dataset.coin));
     }
 
     keyboardSelectedCoin = coinEl;
     coinEl.classList.add('keyboard-selected');
     coinEl.setAttribute('aria-label',
-        `${coinEl.dataset.coin} selected. Use Up/Down arrows to move between tiers, Left/Right to reorder, Enter to confirm, Escape to cancel.`);
+        `${labelOf(coinEl.dataset.coin)} selected. Use Up/Down arrows to move between tiers, Left/Right to reorder, Enter to confirm, Escape to cancel.`);
 
     // Announce to screen readers
-    announceToScreenReader(`${coinEl.dataset.coin} selected. Use Up/Down to move between tiers, Left/Right to reorder.`);
+    announceToScreenReader(`${labelOf(coinEl.dataset.coin)} selected. Use Up/Down to move between tiers, Left/Right to reorder.`);
 }
 
 // Cancel keyboard selection
@@ -2679,7 +2845,7 @@ function cancelKeyboardSelection() {
     if (keyboardSelectedCoin) {
         keyboardSelectedCoin.classList.remove('keyboard-selected');
         keyboardSelectedCoin.setAttribute('aria-label',
-            `${keyboardSelectedCoin.dataset.coin} coin. Press Enter to pick up and move.`);
+            coinAriaLabel(keyboardSelectedCoin.dataset.coin));
         keyboardSelectedCoin = null;
         announceToScreenReader('Selection cancelled');
     }
@@ -2974,12 +3140,18 @@ function closeHelpModal() {
 const SHARES_NATIVELY = window.matchMedia('(hover: none)').matches && typeof navigator.canShare === 'function';
 const SHARE_LABEL = SHARES_NATIVELY ? 'Share' : 'Post on X';
 
+// What a list is called: of subnets alone, it says so
+function listTitle() {
+    const ranked = Array.from(document.querySelectorAll('.tier-content .coin'), el => el.dataset.coin);
+    return ranked.length && ranked.every(symbol => SUBNET.test(symbol)) ? 'My Bittensor subnet tier list' : 'My crypto tier list';
+}
+
 // The post: the ranking, then the link to it, cut to X's 280 characters (X counts every link as 23)
 function shareText() {
     const encoded = encodeShareableData('v');
     let url = buildShareUrl(encoded);
     if (url.length > 2000) url = SITE_LABEL;
-    const header = 'My crypto tier list';
+    const header = listTitle();
     let summary = getTierSummary();
     const budget = 280 - header.length - 4 - 'Rank yours: '.length - 23;
     if (summary.length > budget) summary = summary.substring(0, budget - 1) + '…';
@@ -3050,7 +3222,7 @@ function getTierSummary() {
     tiers.forEach(tier => {
         const tierContent = document.querySelector(`.tier-content[data-tier="${tier}"]`);
         const coins = Array.from(tierContent.querySelectorAll('.coin')).map(
-            coin => coin.dataset.coin
+            coin => labelOf(coin.dataset.coin)
         );
 
         if (coins.length > 0) {
@@ -3069,11 +3241,17 @@ async function imageToDataURL(url) {
         img.crossOrigin = 'anonymous';
 
         img.onload = () => {
+            if (img.naturalWidth < 2) return resolve(null); // our logo route's "none"
             try {
                 const canvas = document.createElement('canvas');
                 canvas.width = img.naturalWidth || 64;
                 canvas.height = img.naturalHeight || 64;
                 const ctx = canvas.getContext('2d');
+                if (SUBNET_LOGO.test(url) && needsLight(img)) {
+                    ctx.fillStyle = LIGHT_GROUND;
+                    ctx.arc(canvas.width / 2, canvas.height / 2, canvas.width / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
                 ctx.drawImage(img, 0, 0);
                 const dataUrl = canvas.toDataURL('image/png');
                 resolve(dataUrl);
@@ -3095,7 +3273,7 @@ async function imageToDataURL(url) {
             }
         }, 5000);
 
-        if (OWN_LOGO.test(url)) {
+        if (OWN_LOGO.test(url) || SUBNET_LOGO.test(url)) {
             img.src = url;
             return;
         }
@@ -3188,7 +3366,7 @@ async function createExportCanvas() {
         font-weight: 800;
         color: ${EXPORT_INK};
     `;
-    exportTitle.textContent = 'My crypto tier list';
+    exportTitle.textContent = listTitle();
     const exportBrand = document.createElement('img');
     exportBrand.src = '/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg';
     exportBrand.alt = 'Swarm';
@@ -3223,7 +3401,7 @@ async function createExportCanvas() {
             }
         }
         if (!imageCache[coinName]) {
-            imageCache[coinName] = monogramPngDataUrl(coinName);
+            imageCache[coinName] = monogramPngDataUrl(labelOf(coinName));
         }
     }));
 
@@ -3314,7 +3492,7 @@ async function createExportCanvas() {
                 background: ${EXPORT_LOGO_BG};
             `;
             logo.src = imageCache[coinName];
-            logo.alt = coinName;
+            logo.alt = labelOf(coinName);
             coinEl.appendChild(logo);
 
             // No overflow clipping here: html2canvas cuts off glyphs inside
@@ -3326,11 +3504,13 @@ async function createExportCanvas() {
                 font-weight: 600;
                 font-size: 13px;
                 line-height: 16px;
-                letter-spacing: 0.04em;
+                letter-spacing: ${SUBNET.test(coinName) ? '0' : '0.04em'};
                 margin-top: 6px;
                 white-space: nowrap;
             `;
-            text.textContent = coinName.length > 8 ? `${coinName.slice(0, 7)}…` : coinName;
+            const label = labelOf(coinName);
+            const most = SUBNET.test(coinName) ? 10 : 8;
+            text.textContent = label.length > most ? `${label.slice(0, most - 1).trim()}…` : label;
 
             coinEl.appendChild(text);
             content.appendChild(coinEl);
@@ -3553,7 +3733,7 @@ function restoreState(state) {
             if (data && typeof data === 'object') {
                 customCoinData[sanitizedKey] = {
                     logo: sanitizeLogoUrl(data.logo || ''),
-                    name: sanitizeCoinName(data.name || ''),
+                    name: readName(sanitizedKey, data.name),
                     id: sanitizeCoinName(data.id || '')
                 };
             }
@@ -3690,10 +3870,10 @@ function encodeShareableData(mode) {
     }
 
     // Encode name/logo for coins not in the static categories, so they
-    // survive the trip to another browser
+    // survive the trip to another browser (a subnet's number is enough)
     const metaParts = [];
     coins.forEach(symbol => {
-        if (findStaticCoin(symbol)) return;
+        if (SUBNET.test(symbol) || findStaticCoin(symbol)) return;
         const meta = customCoinData[symbol];
         if (!meta) return;
         const name = sanitizeCoinName(meta.name || '');
@@ -3912,7 +4092,7 @@ async function submitForReview() {
     // Keep a copy in the clipboard so it can also be DMed
     const copied = await copyTextWithFallback(url);
 
-    const symbols = coins.slice(0, 8).join(', ');
+    const symbols = coins.slice(0, 8).map(labelOf).join(', ');
     const extra = coins.length > 8 ? ` +${coins.length - 8} more` : '';
     const tweetText = `@${REVIEWER_X_HANDLE} review my portfolio 🔍\n\nHolding: ${symbols}${extra}\n\n${url}`;
 

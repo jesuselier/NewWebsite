@@ -26,7 +26,7 @@ test("the link is the front page's with the member's Whop username, and Join tak
   assert.match(read(`${A}subnets/_components/SubnetLife.tsx`), /carryCampaign\(\);/);
 });
 
-test("what it brings: 30% of the price the site shows, with the 50% off and after it", () => {
+test("what it brings: 30% of the price the site shows, with the 30% off and after it", () => {
   assert.equal(REFER_PERCENT, 30);
   assert.deepEqual([priceCents("sale"), priceCents("regular")], [6999, 9999]);
   assert.deepEqual(PEOPLE.map((n) => earnedIn("sale", n)), ["$21.00", "$104.99", "$209.97"]);

@@ -2,7 +2,8 @@
 
 import { useCallback, useDeferredValue, useEffect, useRef, useState, type ReactNode } from "react";
 import { NEWS_URL, NEXT_KEY, SIGNALS_URL, chartUrl, deskUrl, ownersUrl, tradesUrl } from "@/lib/hub/deskAsk";
-import { KINDS, MAX_TILES, START, TABS, TILES, addTile, dropTile, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type Saved, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { KINDS, MAX_TILES, START, TABS, TILES, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type Saved, type TileKind, type TileState } from "@/lib/hub/terminal";
+import { addIn, closeUp, dropOn, grow, pack } from "@/lib/hub/tiling";
 import { FIRST_FRAME, frameFor } from "@/lib/hub/frames";
 import { isFresh } from "@/lib/hub/signals";
 import type { TrendPage } from "@/lib/hub/trendPage";
@@ -31,7 +32,7 @@ import { useNews } from "./news";
 import { useNamed, useSignals } from "./signals";
 import TabTitle from "./TabTitle";
 import { useKeys } from "./keys";
-import { OPEN_TILE, backToOld, keepLayout, keptNow, moveIn, putBack, useNarrow, useReady, useSaved } from "./store";
+import { OPEN_TILE, backToOld, keepLayout, keptNow, moveIn, putBack, useNarrow, useReady, useSaved, useSmall } from "./store";
 import Safe from "./Safe";
 import { useSteady } from "./useSteady";
 import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
@@ -65,6 +66,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const saved = useSaved();
   const ready = useReady();
   const narrow = useNarrow();
+  const small = useSmall();
   const editing = useEditing() && !narrow;
   const unit = useUnit(view.taoUsd !== null);
   const [open, setOpen] = useState<Open>(null);
@@ -135,10 +137,11 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     toTile(next && !fresh ? placeOf(spotOf(next)) : 0);
   };
   const add = (kind: TileKind) => {
-    const next = addTile(layout, kind);
+    const next = addIn(layout, kind, small);
     change(next);
     close();
-    go(next.tiles[next.tiles.length - 1].id, true);
+    const fresh = next.tiles.find((t) => !layout.tiles.some((x) => x.id === t.id));
+    if (fresh) go(fresh.id, true);
   };
   /** The start again, or the layout from before it. */
   const turn = (words: string, to: () => void) => {
@@ -149,7 +152,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   };
   const drop = (t: TileState) => {
     setUndo({ was: keptNow(), words: `${titleOf(t, desk)} removed` });
-    change(dropTile(layout, t.id));
+    change(closeUp(layout, t.id, small));
     if (open?.is === "edit") close();
   };
   const lead = layout.tiles.find((t) => isOne(t.kind) && !t.pin);
@@ -216,6 +219,8 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const zone = useSwipe<HTMLDivElement>(inTabs(layout.tiles).map((t) => t.id), tab?.id ?? "", go, narrow && layout.tiles.length > 0);
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;
   const packed = layout.tiles.length >= MAX_TILES;
+  /** A button's way to another layout; null: there is none. */
+  const turned = (next: Layout) => (next === layout ? null : () => change(next));
   /** Two of a kind are told apart by their subnets. */
   const word = (t: TileState) => (layout.tiles.filter((x) => x.kind === t.kind).length > 1 ? titleOf(t, desk) : t.all ? "Subnets" : TABS[t.kind]);
   return (
@@ -228,6 +233,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
         <div ref={zone}><Grid
           layout={narrow ? { v: 1, tiles: [tab] } : layout}
           narrow={narrow}
+          small={small}
           big={big}
           veil={editing ? (t) => <Veil t={t} name={titleOf(t, desk)} onEdit={() => edit(t.id)} onDrop={() => drop(t)} /> : null}
           onLayout={change}
@@ -253,7 +259,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
       {!narrow && !chart && view.taoUsd !== null ? <div className="tm-foot"><Pick label="Currency" value={unit} options={UNITS} onPick={setUnit} /></div> : null}
 
       <Window open={open !== null && (open.is !== "edit" || edited !== undefined)} label={WINDOWS[open?.is ?? "edit"]} at={`${open?.is}${edited?.id ?? ""}`} onClose={close}>
-        {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} onMove={(to) => change(moveTile(layout, edited.id, to))} onDrop={() => drop(edited)} /> : null}
+        {edited ? <EditTile t={edited} desk={desk} title={titleOf(edited, desk)} place={layout.tiles.indexOf(edited)} count={layout.tiles.length} moved={(to) => turned(onto(layout, edited.id, to, small))} sized={(dw, dh) => turned(grow(layout, edited.id, dw, dh, small))} onDrop={() => drop(edited)} /> : null}
         {open?.is === "add" ? <>
           <header className="mw-top"><h2>Add a tile</h2></header>
           {packed ? <p className="mw-note">This screen is full. Remove a tile first.</p> : <Gallery onAdd={add} />}
@@ -275,6 +281,12 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
       {undo ? <p className="tm-undo" role="status"><span>{undo.words}</span><button type="button" onClick={() => { putBack(undo.was); setUndo(null); }}>Undo</button></p> : null}
     </div>
   );
+}
+
+/** One tile to where the one at that place in the order is. */
+function onto(l: Layout, id: string, to: number, small: boolean): Layout {
+  const s = pack(l.tiles, small).spots[to];
+  return s ? dropOn(l, id, [s.x + Math.floor(s.w / 2), s.y + Math.floor(s.h / 2)], small) : l;
 }
 
 /** A computer's screen of tiles stands there at once, and each fills a moment later without holding up the page. */

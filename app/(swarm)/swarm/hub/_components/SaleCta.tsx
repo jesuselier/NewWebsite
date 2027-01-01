@@ -23,12 +23,12 @@ export function Ring() {
 /**
  * The bottom call to action. Both states are in the HTML; html[data-bf] (the visitor's clock, set before first paint)
  * or, without JavaScript, html[data-bf-ssr] (the server's clock at render) shows one of them (app/(swarm)/swarm.css).
- * Sale: 50% off, $139.98/mo struck, gold $69.99/mo, as on Whop, until the instant in sale.ts. Regular, from that instant:
+ * Sale: 30% off, $99.99/mo struck, gold $69.99/mo, until the instant in sale.ts. Regular, from that instant:
  * the price with nothing struck.
  * Both buttons go straight to Whop (`join`, same tab, Dec 30, 2026), through an address of ours that picks the Whop page
  * by the same instant, so the link itself never changes.
  * A page rendered after the instant carries the regular state only, shown whatever the visitor's clock says. Screen readers
- * hear "Full price $139.98/mo, now $69.99/mo".
+ * hear "Full price $99.99/mo, now $69.99/mo".
  * `signIn` (Dec 28, 2026): the page a member comes back to, under the button as "Sign in with Whop". One gold button; the
  * sign-in is a plain link beside it.
  */

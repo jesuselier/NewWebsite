@@ -6,6 +6,7 @@
 
 const CATEGORIES = [
   { id: "top-marketcap", label: "Top 20" },
+  { id: "subnets", label: "Subnets" },
   { id: "ai", label: "AI" },
   { id: "rwa", label: "RWA" },
   { id: "gaming", label: "Gaming" },
@@ -52,10 +53,10 @@ export default function TierList() {
             <input
               type="text"
               id="coinInput"
-              placeholder="Search any coin"
+              placeholder="Search any coin or subnet"
               autoComplete="off"
               spellCheck={false}
-              aria-label="Search for a coin to add"
+              aria-label="Search for a coin or subnet to add"
               aria-autocomplete="list"
               role="combobox"
               aria-expanded="false"

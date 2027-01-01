@@ -101,3 +101,41 @@ test("a friend's list never takes the place of your own, and keeps what you do t
   // a browser with no room says so once
   assert.ok(code.includes("This browser can\\u2019t save your list. Copy the link to keep it."));
 });
+
+test("Bittensor's subnets are ranked beside the coins, by the site's own list (Jesus, Jan 1, 2027)", () => {
+  assert.match(html, /\{ id: "subnets", label: "Subnets" \}/);
+  assert.match(code, /const SUBNETS_URL = '\/swarm\/api\/hub\/subnets';/, "the public list, no member's data");
+  // what the engine does with that list, without a browser
+  const part = (from, to) => engine.slice(engine.indexOf(from), engine.indexOf(to));
+  const box = { URL, customCoinData: {} };
+  vm.runInNewContext(
+    `${part("function sanitizeCoinName", "// Validate tier names")}
+    const STATIC_CATEGORY_COINS = { subnets: [
+      { symbol: 'SN64', name: 'Chutes' }, { symbol: 'SN4', name: 'Targon' }, { symbol: 'SN104', name: 'TAOStatus' }, { symbol: 'SN6', name: 'Numinous' }] };
+    let coinIndex = [{ symbol: 'TA', name: 'Trusta AI' }, { symbol: 'TAG', name: 'TAGGER' }, { symbol: 'SN64', name: 'Old name' }, { symbol: 'SNX', name: 'Synthetix' }];
+    const coinSet = new Set();
+    ${part("function dropOldSubnets", "// The subnets already in the list")}
+    ${part("function searchCoinIndex", "async function searchCoins(")}
+    dropOldSubnets();
+    Object.assign(this, { logo: sanitizeLogoUrl, readName, labelOf, find: (q) => searchCoinIndex(q, 5).map((c) => c.symbol), SUBNET });`,
+    box,
+  );
+  assert.equal(box.logo("/swarm/api/hub/logo/64/big?v=d0ebb375"), "/swarm/api/hub/logo/64/big?v=d0ebb375");
+  for (const bad of ["/swarm/api/hub/logo/64/big?v=x&y=1", "/swarm/api/hub/logo/../m?v=1", "/swarm/api/hub/desk/subnets"]) assert.equal(box.logo(bad), "", bad);
+  // the name stands under it, the number is what a list and a link keep
+  box.customCoinData.SN29 = { name: "hoτfloaτ" };
+  box.customCoinData.BTC = { name: "Bitcoin" };
+  assert.deepEqual([box.labelOf("SN29"), box.labelOf("SN99"), box.labelOf("BTC")], ["hoτfloaτ", "SN99", "BTC"]);
+  // a name from our own list keeps its letters, one of a coin only what a ticker may have
+  assert.deepEqual([box.readName("SN29", "hoτfloaτ"), box.readName("BTC", "<b>Bitcoin</b>")], ["hoτfloaτ", "bBitcoinb"]);
+  // the number, the name, and a few letters: a subnet is not hidden behind larger coins; the index's old names are gone
+  assert.deepEqual([...box.find("sn64")], ["SN64"]);
+  assert.deepEqual([...box.find("chutes")], ["SN64"]);
+  assert.deepEqual([...box.find("ta")].slice(0, 4), ["TA", "TAG", "SN4", "SN104"]);
+  assert.deepEqual([...box.find("old name")], []);
+  assert.ok(!box.SUBNET.test("SNX") && !box.SUBNET.test("SN0"), "Synthetix is a coin");
+  // a link needs the number only, so every subnet fits in one
+  assert.match(code, /if \(SUBNET\.test\(symbol\) \|\| findStaticCoin\(symbol\)\) return;/);
+  // and one without a logo never asks CoinGecko, which has some under names they had long ago
+  assert.match(code, /if \(SUBNET\.test\(symbol\)\) logoBackfillQueue\.delete\(symbol\);/);
+});

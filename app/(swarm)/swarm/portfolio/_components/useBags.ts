@@ -40,7 +40,7 @@ function tradeOf(d: Deed, unit: Unit, priceAt: PriceAt, book: ReturnType<typeof 
   const now = f?.left ? left!(f) : 0;
   const [cost, back] = f ? (unit === "usd" ? [f.usd, f.backUsd] : [f.tao, f.backTao]) : [0, 0];
   const up = cost > 0 && Number.isFinite(back + now) ? { gain: back + now - cost, cost } : null;
-  return { ...d, worth: r === null ? null : d.tao * r, price: r === null ? null : (d.tao / d.tokens) * r, gain: c ? (unit === "usd" ? c.usd : c.tao) : null, by: c ? (unit === "usd" ? c.byUsd : c.byTao) : null, up };
+  return { ...d, worth: r === null ? null : d.tao * r, price: r === null ? null : (d.tao / d.tokens) * r, gain: c ? (unit === "usd" ? c.usd : c.tao) : null, by: c ? (unit === "usd" ? c.byUsd : c.byTao) : null, up, /** What a sale's tokens had cost, each, and since when they were held (PnlCard.tsx). */ was: c ? { entry: unit === "usd" ? c.inUsd : c.inTao, from: c.from } : null };
 }
 /** An amount in the chosen unit, and the same with its sign; dots while the member hides them. */
 export function wordsOf(unit: Unit, hide: boolean) {
@@ -163,8 +163,9 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
     // since it was bought. What was added by hand has no trades, nor has TAO: over the range. Else nothing, until its entry is found
     const over = n === 0 || mixed.has(n);
     const pl = lot && cost ? { entry: cost / lot.paid, gain: worth - cost, by: worth / cost - 1, cost } : { entry: null, ...((over ? w.each.get(n) : null) ?? { gain: null, by: null }), cost: 0 };
+    const since = pl.entry === null ? null : (book?.since.get(n) ?? null);
     const more = theirs || mixed.has(n) ? null : n === 0 ? (owed === undefined ? null : owed + (claimed ?? 0)) : lot ? earnedOf(book?.grown.get(n), tokens, now) : null;
-    return { n, row: byN.get(n) ?? null, tokens, worth, ...pl, more: more === null ? null : { tokens: more, worth: more * (px(n) ?? 0) * rate, owed: n === 0 ? owed! : 0 } };
+    return { n, row: byN.get(n) ?? null, tokens, worth, ...pl, since, more: more === null ? null : { tokens: more, worth: more * (px(n) ?? 0) * rate, owed: n === 0 ? owed! : 0 } };
   }).filter((r) => r.worth >= 0.01 * (unit === "usd" ? 1 : 0.005)).sort((a, b) => b.worth - a.worth);
 
   // of a whale's hundred coins, what the crumbs made is not looked for
