@@ -79,6 +79,12 @@ export function soldOf(near: { s0?: number; s?: string }): ReadonlyMap<number, n
   return out;
 }
 
+/** The row `soldOf` reads, from the half hour `s0` on: what was counted, and where nothing was, what the files have (`tail`, their last half hours, up to `end`). */
+export function soldRow(s0: number, own: readonly (number | null)[], tail: string, end: number): string {
+  const from = end / HALF - tail.length / 2;
+  return own.map((v, i) => packVol(v ?? (s0 + i >= from ? unpackVol(tail, s0 + i - from) : null))).join("");
+}
+
 /**
  * Hourly candles with each hour's own trade in their bars, where both of its halves are known: the hourly counters are
  * read at blocks that fall some way past the hour (since the chain stood still on Dec 30, 2026), which put a bar under
