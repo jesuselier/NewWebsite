@@ -211,3 +211,43 @@ test("the store counts every command: many answers go in one, and a round is tak
   assert.ok(route.indexOf("if (!(await takeRound())) return") < route.indexOf("await windClock"));
   assert.match(route, /await freeRound\(\);\n {4}return Response\.json\(\{ alerts: "failed" \}, \{ status: 503/);
 });
+
+test("a server that just woke up and can't reach the store never says that there is no news (Jesus, Jan 1, 2027: \"randomly showed me new subnets on news instead of the news\")", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  before = () => {};
+  const key = process.env.X_API_TOKEN;
+  process.env.X_API_TOKEN = "k";
+  try {
+    const { putReady } = await import("../lib/hub/ready.ts");
+    const at = Date.now();
+    await putReady([
+      { name: "faces", at, body: JSON.stringify({ chutes_ai: ["1", "Chutes", "chutes_ai", "", Math.floor(at / 1000)] }) },
+      { name: "news", at, body: JSON.stringify({ at, posts: [{ id: "1", by: "chutes_ai", at, text: "New", ok: Math.floor(at / 1000) }], read: {}, nets: { chutes_ai: [64] } }) },
+    ]);
+    const news = await import("../lib/hub/sources-news.ts?woke");
+    before = NO;
+    assert.equal(await news.getNews(), null, "not known, which is not none");
+    before = () => {};
+    off += 11_000;
+    assert.deepEqual((await news.getNews()).posts.map((p) => p.text), ["New"], "and the next one who asks gets it");
+    before = NO;
+    off += 11_000;
+    assert.equal((await news.getNews()).posts.length, 1, "what is known stays");
+    // the signals and the announcements: with neither the store nor Discord
+    world = NO;
+    const signals = await import("../lib/hub/sources-signals.ts?woke");
+    assert.equal(await signals.getSignals(), null);
+    await assert.rejects(signals.getAnnounced());
+  } finally {
+    before = () => {};
+    world = async () => { throw new Error("nobody there"); };
+    if (key === undefined) delete process.env.X_API_TOKEN;
+    else process.env.X_API_TOKEN = key;
+  }
+  const route = read("app/(swarm)/swarm/api/hub/news/route.ts");
+  assert.match(route, /if \(!view\) return Response\.json\(\{ error: "not now" \}, \{ status: 503, headers: HEAD \}\);/);
+  assert.match(route, /if \(\(!talks \|\| !big\) && began - WOKE < YOUNG_MS && request\.headers\.has\(HAVE\)\) return new Response\(null, \{ status: 204, headers: HEAD \}\);/, "a list with a piece missing takes no whole one's place");
+  assert.match(read("app/(swarm)/swarm/api/hub/signals/route.ts"), /if \(!signals\) return Response\.json\(\{ error: "not now" \}, \{ status: 503, headers: HEAD \}\);/);
+  assert.match(read("app/(swarm)/swarm/terminal/_components/News.tsx"), /if \(!data && show !== "trades"\) items\.length = 0;/, "the new subnets alone are not the news");
+  assert.match(read("app/(swarm)/swarm/terminal/_components/answer.ts"), /last === null && bad === 1 \? SOON_MS/, "nothing on the screen yet: asked again at once");
+});

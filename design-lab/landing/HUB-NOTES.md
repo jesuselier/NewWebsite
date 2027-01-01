@@ -9871,3 +9871,8 @@ Jesus: "continue to optimize the page throughout, look through the cracks, every
   chart on portfolio it adds like an extra layer of text that drags it down a bit". The line over the candles says more with
   one pointed at, and wrapped onto another row. Now it takes as many rows as at rest, by the chart's own width (`.cc` is a
   container): one from 640 px, with O, H, L, C and V for names under 960, and two in a window. Phones had fixed rows already.
+- **Not known is not none (Jan 1, 2027).** Jesus: "randomly showed me new subnets on news instead of the news then i
+  refreshed and news was back". A server that had just woken up and got no answer from the store said that there was no
+  news, and the page put that in place of its list; what was left were the new subnets, which come with the page. Now the
+  News and Signals routes answer 503 while they don't know, and 204 while a piece is missing, so the page keeps its list and
+  asks again (after 3 s with nothing on the screen), and the new subnets are never shown alone.

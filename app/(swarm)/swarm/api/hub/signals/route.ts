@@ -13,5 +13,8 @@ const HEAD = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" }
 
 export async function GET(request: NextRequest): Promise<Response> {
   if (!isMember(request)) return Response.json({ error: "members only" }, { status: 403, headers: HEAD });
-  return answerOnce(request, await getSignals(), HEAD);
+  const signals = await getSignals();
+  // the page keeps the signals it has
+  if (!signals) return Response.json({ error: "not now" }, { status: 503, headers: HEAD });
+  return answerOnce(request, signals, HEAD);
 }

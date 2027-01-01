@@ -252,9 +252,12 @@ export async function newsLooks(): Promise<number> {
 
 /** What is in memory is taken at its word for this long. */
 const HOLD_MS = 10_000;
-/** The news as it is kept, with what the teams wrote on Discord. `at` 0: X has not been asked yet. */
-export async function getNews(): Promise<NewsView> {
+/** The news as it is kept, with what the teams wrote on Discord; null when the store did not say, which is not the same as
+ * none. A server that just woke up said "none" then, and it took the list off a member's screen (Jesus, Jan 1, 2027:
+ * "randomly showed me new subnets on news instead of the news"). `at` 0: there is no key for X. */
+export async function getNews(): Promise<NewsView | null> {
   const now = await latest();
+  if (newsOn() && !now?.faces) return null;
   return { ...(now?.view ?? NOTHING), talks: await talksNow(now) };
 }
 /** The last posts of one subnet's own account, and its team's on Discord; null when the store did not say, which is not the same as none. */

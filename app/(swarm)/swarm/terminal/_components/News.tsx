@@ -146,6 +146,8 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
   }
   if (show !== "posts") for (const a of acts) if (mine(a.n)) items.push({ key: a.key, at: a.at, a });
   if (show === "all") for (const f of fresh) if (now - f.at < NEW_MS && mine(f.n)) items.push({ key: `n${f.n}`, at: f.at, a: { is: "new", key: `n${f.n}`, at: f.at, n: f.n } });
+  // the new subnets alone are not the news: until it is here, the list says so
+  if (!data && show !== "trades") items.length = 0;
   items.sort((a, b) => b.at - a.at);
   const shown = items.slice(0, rows * more);
   return (
