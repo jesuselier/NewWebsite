@@ -47,6 +47,7 @@ export const REVENUE: readonly { d: string; usd: number; over: boolean; href: st
   { d: "2026-08-17", usd: 100e6, over: false, href: "https://x.com/ErikVoorhees/status/2089375845425287610", by: "Erik Voorhees on X" },
   { d: "2026-10-14", usd: 150e6, over: true, href: "https://x.com/ErikVoorhees/status/2110436081581879460", by: "Erik Voorhees on X" },
   { d: "2026-11-24", usd: 200e6, over: false, href: "https://x.com/ErikVoorhees/status/2125059544569274703", by: "Erik Voorhees on X" },
+  { d: "2026-12-31", usd: 300e6, over: false, href: "https://x.com/ErikVoorhees/status/2138675746977837272", by: "Erik Voorhees on X" },
 ];
 
 /**
