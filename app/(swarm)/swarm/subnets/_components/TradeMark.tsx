@@ -51,4 +51,5 @@ export function markAt(plot: Element, e: { clientX: number; clientY: number; poi
 }
 
 /** What the two marks on a chart say. */
-export const TradeKey = () => <p className="td-key"><span><TradeMark buy />You bought</span><span><TradeMark buy={false} />You sold</span></p>;
+/** `off`: only its room, while the trades are still being looked for. */
+export const TradeKey = ({ off }: { off?: boolean }) => <p className="td-key" style={off ? { visibility: "hidden" } : undefined}><span><TradeMark buy />You bought</span><span><TradeMark buy={false} />You sold</span></p>;

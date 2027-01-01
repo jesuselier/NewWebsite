@@ -346,7 +346,7 @@
 .cc-x span { position: absolute; bottom: 4px; translate: -50% 0; white-space: nowrap; }
 .cc-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 260px; text-align: center; }
 .cc-empty p { margin: 0; font: 400 17px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.cc-empty p:first-child { font-weight: 600; color: var(--swarm-text); }
+.cc-empty p:first-child { font-weight: 600; color: var(--swarm-text); } .cc-empty .btn-out { margin-top: 12px; }
 .cc-young { margin: 16px 0 4px; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* a fold: a line one opens for the longer story */
 .hr { margin-top: 12px; border-top: 1px solid var(--line); }

@@ -210,7 +210,7 @@ test("the fetching module is server-only and is never imported by a client compo
 const PURE = [
   "format", "freshness", "hyperliquid", "sale", "joinWhop", "claim", "pixel", "links", "hubParts", "types", "bittensor", "screener",
   "candles", "btHistory", "btcDaily", "bittensorRecent", "bittensorIdentity", "bittensorScreener",
-  "bittensorReader", "subnetLogos", "subnetFacts", "subnetWallets", "poolLiquidity", "holdScore", "revenue", "subnetStories", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
+  "bittensorReader", "blockTime", "newer", "subnetLogos", "subnetFacts", "subnetWallets", "poolLiquidity", "holdScore", "revenue", "subnetStories", "subnetFlows", "viz/scale", "viz/marks", "viz/model", "viz/treemap", "market", "live", "liveReads",
   "monthOpen", "macro", "dca",
   // the quick look card's place (Dec 30, 2026)
   "peek",
@@ -224,7 +224,7 @@ const PURE = [
   "bags",
   "walletBook",
   // the subnets at a glance (Dec 28, 2026): links, lists and warnings; the code feeds' dates; each subnet's X account
-  "glance", "codeFeed", "subnetX", "xPosts", "social", "news", "teamTalk",
+  "glance", "codeFeed", "subnetX", "subnetChannels", "subnetDiscord", "xPosts", "social", "news", "teamTalk",
   // the clarity round (Dec 29, 2026): what each subnet does in two words, its day next to its usual one, what a label means
   "subnetTags", "marketDay", "labelNotes",
   // the Terminal's charts back to the first day (Dec 29, 2026): the packed readings and the window over them

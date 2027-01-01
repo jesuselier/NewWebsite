@@ -1,26 +1,25 @@
-// The Year End Sale CTA at the bottom of the hub. Jesus, December 2, 2026: a Black Friday CTA "that just has the slash 99
-// a month to 49 a month"; December 3: "were gonna extend the black friday sale as more of a year end sale so december
-// 31st itll end". $99/mo struck, $49.99/mo on Whop's early bird plan "through Dec 31"; from Fri Jan 1, 2027, 12:00 AM ET
-// (2027-01-01T05:00:00Z) Swarm Monthly at $99/mo. Launch day (Dec 4) changes nothing here: the hub's words never mention
-// the waitlist. Its Join Swarm button goes straight to Whop (joinWhop.ts, Dec 30, 2026), to the early bird until the
-// instant this CTA's price flips and to Swarm Monthly from then on (once its page takes buyers: MONTHLY_OPEN there), as
-// the checkout on the pitch page, /join, does
-// (tests/hub-sale.test.mjs checks both). The hub itself names no Whop link or plan.
+// What Swarm costs, in the CTA at the foot of the hub, under the front page's button and on the Affiliate page. Jesus,
+// December 2, 2026: a CTA "that just has the slash 99 a month to 49 a month"; it was to end with December 31 and the pages
+// turned to $99 then. January 1, 2027: "And it's still $49 to catch some stragglers". So it is the early bird again, $99/mo
+// struck and $49.99/mo on Whop's early bird plan, and no day is named for its end: he gave none. Once he does, that moment
+// goes into SALE_END_UTC here, END in design-lab/landing/a-core-glow/index.html and in scripts/build-swarm-site.mjs, and
+// every page, open tabs too, turns to Swarm Monthly at $99/mo by itself. Its Join Swarm button goes straight to Whop
+// (joinWhop.ts). The hub itself names no Whop link or plan (tests/hub-sale.test.mjs).
 // One instant drives everything: the server's state at render (html[data-bf-ssr], for readers without JavaScript)
 // and the first script in <head>, which sets html[data-bf] from the visitor's clock before first paint and flips it
 // at the instant in an open tab. CSS shows one state and hides the other (app/(swarm)/swarm.css). No countdown.
 // Pure: no run-time imports (the tests load it with Node's type stripping).
 
-/** Year, month (0-based), day, hour in UTC: Fri Jan 1, 2027, 05:00 UTC = 12:00 AM Eastern (EST, UTC-5). */
-export const SALE_END_UTC = [2027, 0, 1, 5] as const;
+/** When the early bird ends: year, month (0-based), day, hour in UTC. 2100 stands for "no end is set". */
+export const SALE_END_UTC = [2100, 0, 1, 5] as const;
 export const SALE_END_MS = Date.UTC(...SALE_END_UTC);
 export const SALE_END_ISO = new Date(SALE_END_MS).toISOString();
 
 export const SALE_COPY = {
-  pill: "Year End Sale",
+  pill: "Early bird",
   was: "$99/mo",
   now: "$49.99/mo",
-  note: "through Dec 31",
+  note: "early bird",
   button: "Join Swarm",
 } as const;
 

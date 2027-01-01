@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { withCampaign } from "@/lib/hub/links";
+import { carryCampaign } from "../../_member/joinLinks";
 import { startLivePoll } from "../../hub/_components/livePoll";
 
 /**
@@ -25,12 +25,7 @@ export default function SubnetLife({ live }: { live?: boolean }) {
       { rootMargin: "-64px 0px 0px 0px" },
     );
     for (const b of document.querySelectorAll(".cta-btn")) io.observe(b);
-    if (location.search) {
-      for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-join]")) {
-        const href = a.getAttribute("href") || "";
-        if (href.startsWith("/")) a.setAttribute("href", withCampaign(href, location.search));
-      }
-    }
+    carryCampaign();
     return () => io.disconnect();
   }, []);
   return null;

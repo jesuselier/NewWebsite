@@ -133,6 +133,8 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
               {extra.any && wallets.length ? <div><dt><Term label="Staking rewards">Tokens that staking added to each coin since you bought it, at today&rsquo;s prices. What TAO on Root earns waits until you claim it.</Term></dt><dd><Made m={extra} of="coin" seeking={seeking} signed={signed}>{""}</Made></dd></div> : null}
               {ends ? <><div><dt>Best {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.best.by >= 0 ? "up" : "dn"}>{signed(ends.best.by)}</b><small>{dayOf(ends.best.t)}</small></dd></div>
               <div><dt>Worst {range === "1d" ? "hour" : "day"}</dt><dd><b className={ends.worst.by >= 0 ? "up" : "dn"}>{signed(ends.worst.by)}</b><small>{dayOf(ends.worst.t)}</small></dd></div></> : null}
+              {/* room for those still to come, or everything under them jumps */}
+              {sure || !wallets.length ? null : <Nums n={3 + (open.of ? 0 : 1) - (extra.any ? 1 : 0)} />}
             </dl>
           ) : b.none ? null : <div className="wh-nums" aria-hidden="true"><Nums n={5} /></div>}
         </section>

@@ -57,12 +57,19 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 button { font: inherit; color: inherit; }
 ::selection { background: rgb(245 245 247 / .22); }
 :focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 3px; }
+/* a page that broke (swarm/error.tsx): on every page, so here and not in a file of its own */
+.er { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100dvh; padding: 24px; text-align: center; }
+.er h1 { font: 800 34px/1.1 var(--swarm-font-display); letter-spacing: -.03em; text-wrap: balance; }
+.er p { margin-top: 12px; font-size: 17px; color: var(--swarm-text-muted); }
+.er button, .er a { display: flex; align-items: center; justify-content: center; min-width: 200px; min-height: 48px; border-radius: 999px; font: 600 17px/1 var(--swarm-font-body); }
+.er button { margin-top: 32px; border: 0; background: #F5F5F7; color: #0B0B0D; cursor: pointer; }
+.er a { margin-top: 8px; color: var(--swarm-text); text-decoration: none; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .skip { position: absolute; left: 16px; top: -60px; z-index: 100; padding: 10px 14px; border-radius: 10px; background: var(--swarm-ground); border: 1px solid var(--swarm-line); color: var(--swarm-text); text-decoration: none; font: 600 15px/1 var(--swarm-font-body); }
 .skip:focus { top: 12px; }
 .swarm [hidden] { display: none !important; }
 
-/* The Year End Sale switch (lib/hub/sale.ts; Black Friday until December 3, 2026). html[data-bf] comes from the visitor's clock (the head script); without
+/* The early bird's switch (lib/hub/sale.ts). html[data-bf] comes from the visitor's clock (the head script); without
    JavaScript html[data-bf-ssr], the server's state when the page was rendered, decides. The other state is display:none,
    so it is out of the tab order and the accessibility tree. */
 html[data-bf="sale"] [data-bf-show="regular"],

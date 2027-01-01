@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { usdPrice } from "@/lib/hub/format";
+import { etClock, usdPrice } from "@/lib/hub/format";
 import { dayLabel, midnightOf, usd, utcDate } from "@/lib/hub/burns";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { dayTicks } from "@/lib/hub/charts/gammaDays";
@@ -471,8 +471,6 @@ export function Supply({ months }: { months: readonly VeniceMonth[] }) {
   );
 }
 
-const time = (ms: number) => new Date(ms).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", second: "2-digit", timeZone: "America/New_York" });
-
 /** The newest burns as they come in, and every monthly burn, each with its transaction. */
 export function Ledger({ feed, monthly, price }: { feed: readonly Burn[]; monthly: readonly VeniceMonthly[]; price: number }) {
   const [tab, setTab] = useState<"new" | "month">("month");
@@ -507,7 +505,7 @@ export function Ledger({ feed, monthly, price }: { feed: readonly Burn[]; monthl
               ? feed.map((b) => (
                   <li key={b.tx}>
                     <a href={txUrl(b.tx)} target="_blank" rel="noopener">
-                      <span>{time(b.ts)} ET</span>
+                      <span>{etClock(b.ts, true)}</span>
                       <b>{vvvText(b.vvv, b.vvv < 100 ? 3 : 0)} VVV</b>
                       <span>{usd(b.vvv * price)}</span>
                       <span className="sr-only"> (opens in a new tab)</span>

@@ -215,6 +215,7 @@ test("the age note follows the view: TAO's candles in USD, the older of TAO's ca
 
 test("the old anchors are on the page as TAO price's aliases: empty hidden boxes at its top, landed as the panel", () => {
   const shell = load("PanelShell.tsx", {
+    "../../terminal/_components/Safe": { __esModule: true, default: ({ children }) => children },
     "./clock": { pageLoadedAt: () => 0, useNow: () => null },
     // the panel's live gate (Dec 20, 2026): a context with no gate, and no screen to watch on the server
     "./liveStore": { useLiveAsOf: () => null, createPanelGate: () => null, PanelGateContext: React.createContext(null) },

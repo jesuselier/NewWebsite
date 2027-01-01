@@ -766,7 +766,7 @@ export const SUBNET_WINDOWS: { value: SubnetWindow; label: string; key: "h1" | "
 export const SUBNET_DEFAULT_WINDOW: SubnetWindow = "1d";
 
 /** What the subnet heatmap needs of a screener row. */
-export type SubnetHeatItem = Pick<ScreenerItem, "netuid" | "name" | "rank" | "priceTao" | "marketCapTao" | "h1" | "d1" | "w1" | "logo">;
+export type SubnetHeatItem = Pick<ScreenerItem, "netuid" | "name" | "rank" | "priceTao" | "marketCapTao" | "h1" | "d1" | "w1" | "logo"> & { /** false: nobody can trade it yet, so its price is no change of anyone's. */ started?: boolean };
 
 const windowKey = (win: SubnetWindow) => SUBNET_WINDOWS.find((w) => w.value === win)!.key;
 const numOrNull = (x: ScreenerItem["d1"]) => (typeof x === "number" && Number.isFinite(x) ? x : null);
@@ -852,7 +852,7 @@ export const TOP_MOVER_MIN_TAO = 10_000;
  */
 export function subnetStats(items: SubnetHeatItem[], win: SubnetWindow, gone: SubnetWindow[] = []) {
   const s = heatSummary(
-    items.map((it) => ({ key: `SN${it.netuid}`, size: it.marketCapTao ?? 0, change: gone.includes(win) ? null : numOrNull(it[windowKey(win)]) })),
+    items.map((it) => ({ key: `SN${it.netuid}`, size: it.marketCapTao ?? 0, change: gone.includes(win) || it.started === false ? null : numOrNull(it[windowKey(win)]) })),
     TOP_MOVER_MIN_TAO,
   );
   return { up: s.up, known: s.known, capShare: s.upSizeShare, weighted: s.weighted, top: s.top ? { label: s.top.key, change: s.top.change } : null };

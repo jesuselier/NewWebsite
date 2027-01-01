@@ -15,31 +15,38 @@ const { MONTHLY_OPEN, WHOP_PAGE } = await import("../lib/hub/joinWhop.ts");
 const AFTER_URL = MONTHLY_OPEN ? MONTHLY_URL : EARLY_BIRD_URL;
 const PLAN = { earlyBird: "plan_s0q2KX44Mir3X", monthly: "plan_BYjKfLju3VFs1" };
 
-// The Year End Sale's edges in Eastern Time (EST, UTC-5 all December): launch day starts Fri Dec 4, 12:00 AM ET, and the
-// sale ends at the end of Thu Dec 31, so Fri Jan 1, 2027, 12:00 AM ET is the first moment of the regular price.
+// The edges: launch day starts Fri Dec 4, 12:00 AM ET. The early bird was to end with Dec 31, and goes on since: Jesus,
+// Jan 1, 2027: "And it's still $49 to catch some stragglers". 2100 stands for "no end is set"; once there is one, it is
+// put in lib/hub/sale.ts, the pitch's head script and scripts/build-swarm-site.mjs, and `last` and `end` here.
 const ET = {
   dec3Last: "2026-12-04T04:59:59.999Z", // Thu Dec 3, 11:59:59.999 PM ET
   dec4: "2026-12-04T05:00:00.000Z", // Fri Dec 4, 12:00 AM ET (launch day)
-  dec31Last: "2027-01-01T04:59:59.999Z", // Thu Dec 31, 11:59:59.999 PM ET
   jan1: "2027-01-01T05:00:00.000Z", // Fri Jan 1, 2027, 12:00 AM ET
+  last: "2100-01-01T04:59:59.999Z",
+  end: "2100-01-01T05:00:00.000Z",
 };
 
-test("the switch is Fri Jan 1, 2027, 12:00 AM Eastern (05:00 UTC); launch day changes nothing on the hub", () => {
-  assert.equal(SALE_END_ISO, ET.jan1);
-  assert.equal(SALE_END_MS, Date.parse(ET.jan1));
+test("the early bird goes on past Jan 1, 2027, with no day named for its end", () => {
+  assert.equal(SALE_END_ISO, ET.end);
+  assert.equal(SALE_END_MS, Date.parse(ET.end));
   assert.equal(saleState(Date.parse(ET.dec3Last)), "sale");
   assert.equal(saleState(Date.parse(ET.dec4)), "sale");
-  assert.equal(saleState(Date.parse(ET.dec31Last)), "sale");
-  assert.equal(saleState(Date.parse(ET.jan1)), "regular");
+  assert.equal(saleState(Date.parse(ET.jan1)), "sale");
+  assert.equal(saleState(Date.parse(ET.last)), "sale");
+  assert.equal(saleState(Date.parse(ET.end)), "regular");
   assert.equal(saleState(Date.parse("2026-12-02T15:00:00Z")), "sale");
-  assert.equal(saleState(Date.parse("2026-12-10T17:00:00Z")), "sale");
-  assert.equal(saleState(Date.parse("2027-01-02T17:00:00Z")), "regular");
+  assert.equal(saleState(Date.parse("2027-01-02T17:00:00Z")), "sale");
 });
 
 test("copy is exact", () => {
-  assert.deepEqual({ ...SALE_COPY }, { pill: "Year End Sale", was: "$99/mo", now: "$49.99/mo", note: "through Dec 31", button: "Join Swarm" });
+  assert.deepEqual({ ...SALE_COPY }, { pill: "Early bird", was: "$99/mo", now: "$49.99/mo", note: "early bird", button: "Join Swarm" });
   assert.deepEqual({ ...REGULAR_COPY }, { price: "$99/mo", button: "Join Swarm" });
   for (const s of [...Object.values(SALE_COPY), ...Object.values(REGULAR_COPY)]) assert.ok(!/[–—]/.test(s));
+  // no page names a day that is over, or one he never gave
+  const pages = [...["sale.ts"].map((f) => `lib/hub/${f}`), "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/front/page.tsx"].map(read);
+  const pitch = ["index", "terms", "refunds"].map((f) => read(`public/swarm-site/${f}.html`).replace(/<!--[\s\S]*?-->|<script[\s\S]*?<\/script>/g, ""));
+  for (const s of pitch) assert.doesNotMatch(s, /through Dec(?:ember|&nbsp;| )\s*(?:31|&nbsp;31)|from Jan(?:uary|&nbsp;| )/i);
+  for (const s of pages) assert.doesNotMatch(s, /SALE_COPY\.note\.replace|Price from Jan/);
 });
 
 /** Runs the head script against a fake page and clock. */
@@ -67,34 +74,35 @@ test("the head script sets html[data-bf] and data-js from the visitor's clock", 
   assert.equal(run("2026-12-02T15:00:00Z").d.bf, "sale");
   assert.equal(run(ET.dec3Last).d.bf, "sale");
   assert.equal(run(ET.dec4).d.bf, "sale");
-  assert.equal(run(ET.dec31Last).d.bf, "sale");
-  assert.equal(run(ET.jan1).d.bf, "regular");
-  assert.equal(run("2027-01-02T17:00:00Z").d.bf, "regular");
+  assert.equal(run(ET.jan1).d.bf, "sale");
+  assert.equal(run("2027-01-02T17:00:00Z").d.bf, "sale");
+  assert.equal(run(ET.last).d.bf, "sale");
+  assert.equal(run(ET.end).d.bf, "regular");
   assert.equal(run("2026-12-02T15:00:00Z").d.js, "");
 });
 
 test("an open tab flips at the instant, and on return to the tab", () => {
-  const r = run("2027-01-01T04:59:58Z");
+  const r = run("2100-01-01T04:59:58Z");
   assert.equal(r.d.bf, "sale");
   assert.equal(r.timers.length, 1);
   assert.equal(r.timers[0].ms, 2020);
-  r.set("2027-01-01T05:00:00.020Z");
+  r.set("2100-01-01T05:00:00.020Z");
   r.timers[0].fn();
   assert.equal(r.d.bf, "regular");
-  const back = run("2026-12-31T10:00:00Z");
-  back.set("2027-01-01T06:00:00Z");
+  const back = run("2099-12-31T10:00:00Z");
+  back.set("2100-01-01T06:00:00Z");
   back.listeners.visibilitychange[0]();
   assert.equal(back.d.bf, "regular");
-  assert.equal(run("2027-01-02T00:00:00Z").timers.length, 0);
+  assert.equal(run("2100-01-02T00:00:00Z").timers.length, 0);
 });
 
 test("a tab opened more than setTimeout's cap before the instant sets no timer, and flips when it comes back", () => {
-  // Dec 4 to Jan 1 is 28 days; browsers wrap a delay over 2147483647 ms (about 24.8 days) and run it at once.
+  // browsers wrap a delay over 2147483647 ms (about 24.8 days) and run it at once
   for (const at of ["2026-12-03T15:00:00Z", ET.dec4, "2026-12-07T08:00:00Z"]) {
     const r = run(at);
     assert.equal(r.d.bf, "sale");
     assert.equal(r.timers.length, 0, `a tab opened at ${at} sets a timer`);
-    r.set("2027-01-01T05:00:01Z");
+    r.set("2100-01-01T05:00:01Z");
     r.listeners.pageshow[0]();
     assert.equal(r.d.bf, "regular");
   }
@@ -103,16 +111,16 @@ test("a tab opened more than setTimeout's cap before the instant sets no timer, 
     const at = new Date(SALE_END_MS - 2147483647 + back).toISOString();
     for (const t of run(at).timers) assert.ok(t.ms >= 0 && t.ms <= 2147483647, `a hub tab opened at ${at} asks setTimeout for ${t.ms} ms`);
   }
-  const late = run("2026-12-10T17:00:00Z");
+  const late = run("2099-12-10T17:00:00Z");
   assert.equal(late.timers.length, 1);
   assert.ok(late.timers[0].ms > 0 && late.timers[0].ms <= 2147483647);
-  assert.equal(Date.parse("2026-12-10T17:00:00Z") + late.timers[0].ms - 20, SALE_END_MS);
+  assert.equal(Date.parse("2099-12-10T17:00:00Z") + late.timers[0].ms - 20, SALE_END_MS);
 });
 
 test("the script holds one instant and nothing else that sets a time", () => {
   const js = clockScript();
   assert.equal(js.split("Date.UTC(").length - 1, 1);
-  assert.ok(js.includes("Date.UTC(2027,0,1,5)"));
+  assert.ok(js.includes("Date.UTC(2100,0,1,5)"));
   assert.ok(!/new Date\(|Date\.parse/.test(js));
 });
 
@@ -174,10 +182,10 @@ test("the hub and the pitch switch at the same instant, with the same Whop plans
   assert.equal(pick(/^const CHECKOUT_PLANS = \{ sale: "([^"]+)"/m), PLAN.earlyBird);
   assert.equal(pick(/^const CHECKOUT_PLANS = \{[^}]*\bended: "([^"]+)"/m), PLAN.monthly);
   const page = await readFile(new URL("../design-lab/landing/a-core-glow/index.html", import.meta.url), "utf8");
-  assert.ok(page.includes("END=Date.UTC(2027,0,1,5)"), "the pitch head script ends the sale at Date.UTC(2027,0,1,5)");
+  assert.ok(page.includes("END=Date.UTC(2100,0,1,5)"), "the pitch head script ends the early bird at Date.UTC(2100,0,1,5)");
   // Both clocks, run side by side: the hub turns "regular" exactly when the pitch turns "ended", and at no other edge.
   const pitch = pitchClock(page);
-  for (const iso of [ET.dec3Last, ET.dec4, ET.dec31Last, ET.jan1, "2026-12-10T17:00:00Z", "2027-01-02T17:00:00Z"]) {
+  for (const iso of [ET.dec3Last, ET.dec4, ET.jan1, "2026-12-10T17:00:00Z", "2027-01-02T17:00:00Z", ET.last, ET.end]) {
     assert.equal(run(iso).d.bf === "regular", pitch(iso).state === "ended", `at ${iso} the hub says ${run(iso).d.bf}, the pitch ${pitch(iso).state}`);
   }
 });
@@ -214,7 +222,7 @@ function pitchClock(page) {
   };
 }
 
-test("the pitch clock: open through Thu Dec 3, sale from launch day through Thu Dec 31, ended from Fri Jan 1 (ET)", async () => {
+test("the pitch clock: open through Thu Dec 3 (ET), sale from launch day, ended from the end", async () => {
   const { readFile } = await import("node:fs/promises");
   const pitch = pitchClock(await readFile(new URL("../design-lab/landing/a-core-glow/index.html", import.meta.url), "utf8"));
   for (const [iso, state, link] of [
@@ -223,11 +231,12 @@ test("the pitch clock: open through Thu Dec 3, sale from launch day through Thu 
     [ET.dec3Last, "open", EARLY_BIRD_URL],
     [ET.dec4, "sale", EARLY_BIRD_URL],
     ["2026-12-10T17:00:00Z", "sale", EARLY_BIRD_URL],
-    // around setTimeout's cap from the end (Mon Dec 7, about 3:28 AM ET): no delay over 2147483647 ms
+    [ET.jan1, "sale", EARLY_BIRD_URL],
+    ["2027-01-02T17:00:00Z", "sale", EARLY_BIRD_URL],
+    // around setTimeout's cap from the end: no delay over 2147483647 ms
     ...[1, 10, 20, 21, 40].map((back) => [new Date(SALE_END_MS - 2147483647 + back).toISOString(), "sale", EARLY_BIRD_URL]),
-    [ET.dec31Last, "sale", EARLY_BIRD_URL],
-    [ET.jan1, "ended", AFTER_URL],
-    ["2027-01-02T17:00:00Z", "ended", AFTER_URL],
+    [ET.last, "sale", EARLY_BIRD_URL],
+    [ET.end, "ended", AFTER_URL],
   ]) {
     const p = pitch(iso);
     assert.equal(p.state, state, `pitch at ${iso}`);
@@ -242,17 +251,18 @@ test("the pitch clock: open through Thu Dec 3, sale from launch day through Thu 
   a.timers.at(-1).fn();
   assert.equal(a.state, "sale");
   assert.deepEqual(a.links(), [EARLY_BIRD_URL, "#join"]);
-  // a tab opened on launch day is 28 days from the end, past setTimeout's cap: it re-checks at the cap (still "sale"),
-  // then aims at the end; it also turns "ended" with Swarm Monthly on return to the tab
-  const b = pitch(ET.dec4);
+  // a tab opened 28 days from the end, past setTimeout's cap, re-checks at the cap (still "sale"), then aims at the end;
+  // it also turns "ended" with Swarm Monthly on return to the tab
+  const early = new Date(SALE_END_MS - 28 * 86_400_000).toISOString();
+  const b = pitch(early);
   assert.ok(b.timers.length >= 1);
   for (const t of b.timers) assert.equal(t.ms, 2147483647);
-  const capped = pitch(ET.dec4);
-  capped.set(new Date(Date.parse(ET.dec4) + 2147483647).toISOString());
+  const capped = pitch(early);
+  capped.set(new Date(Date.parse(early) + 2147483647).toISOString());
   capped.timers.at(-1).fn();
   assert.equal(capped.state, "sale");
-  assert.equal(capped.timers.at(-1).ms, SALE_END_MS - (Date.parse(ET.dec4) + 2147483647) + 20);
-  b.set("2027-01-01T05:00:01Z");
+  assert.equal(capped.timers.at(-1).ms, SALE_END_MS - (Date.parse(early) + 2147483647) + 20);
+  b.set("2100-01-01T05:00:01Z");
   b.listeners.visibilitychange[0]();
   assert.equal(b.state, "ended");
   assert.deepEqual(b.links(), [AFTER_URL, "#join"]);
@@ -272,7 +282,7 @@ function joinTab(iso) {
 }
 
 test("the pitch's checkout moves to Swarm Monthly at the instant the hub's price flips, and at no other edge", () => {
-  for (const iso of ["2026-11-23T05:00:00.000Z", ET.dec3Last, ET.dec4, "2026-12-10T17:00:00Z", ET.dec31Last, ET.jan1, "2027-01-02T17:00:00Z"]) {
+  for (const iso of ["2026-11-23T05:00:00.000Z", ET.dec3Last, ET.dec4, "2026-12-10T17:00:00Z", ET.jan1, "2027-01-02T17:00:00Z", ET.last, ET.end]) {
     const hub = run(iso).d.bf;
     assert.deepEqual(joinTab(iso).plans(), [hub === "regular" ? PLAN.monthly : PLAN.earlyBird], `at ${iso} the hub says ${hub}`);
   }

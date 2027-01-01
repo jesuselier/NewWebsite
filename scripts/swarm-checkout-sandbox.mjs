@@ -29,9 +29,9 @@ export function headClock(html) {
 /**
  * @param {{ head: string, checkout: string, iso: string, search?: string, hash?: string, intersectionObserver?: boolean }} page
  *   the head clock's code, checkout.js's code, the clock's start time, the page URL's search and hash, and whether the
- *   browser has IntersectionObserver.
+ *   browser has IntersectionObserver; `kept`: what the tab's session storage holds.
  */
-export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", intersectionObserver = true, resizeObserver = false }) {
+export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", intersectionObserver = true, resizeObserver = false, kept = {} }) {
   const c = {
     now: Date.parse(iso),
     timers: new Map(),
@@ -43,6 +43,9 @@ export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", i
     focused: null,
     // set before c.load() to make the fake WhopElements refuse: "constructor" or "create" throws, "mount" throws
     refuse: null,
+    // the "Pay on Whop" link: what a click on it does to its address (the head clock's own turn comes first, in the page)
+    pay: { href: "https://whop.com/swarmai/earlybirdvip/", on: {}, addEventListener(type, fn) { this.on[type] = fn; } },
+    kept,
   };
   let timerId = 0;
   const listeners = {};
@@ -95,6 +98,7 @@ export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", i
     }),
     // the head clock's link flip at END finds no links here; the build's own clock check covers the links
     querySelectorAll: () => [],
+    querySelector: (s) => (s === "#checkout .co-fallback a" ? c.pay : null),
   };
   class MutationObserver {
     constructor(fn) {
@@ -147,6 +151,7 @@ export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", i
     window,
     location: { search, hash },
     URLSearchParams,
+    sessionStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = String(v)) },
     MutationObserver,
     addEventListener: on,
     setTimeout: (fn, ms) => {
@@ -240,7 +245,7 @@ export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", i
   /** Runs the timers due up to `until`, each at its own time, then leaves the clock at `until`. */
   c.wait = (until) => {
     for (let i = 0; ; i++) {
-      if (i > 100) throw new Error("its timers keep rescheduling themselves");
+      if (i > 2000) throw new Error("its timers keep rescheduling themselves");
       const [id, due] = [...c.timers].filter(([, x]) => x.at <= until).sort((x, y) => x[1].at - y[1].at)[0] || [];
       if (!due) break;
       c.timers.delete(id);

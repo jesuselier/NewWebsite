@@ -36,7 +36,7 @@ const { NET_DAY_SEED } = await import("../lib/hub/netDaySeed.ts");
 const { NET_PAUSE_MS, parseNetDaySeed } = await import("../lib/hub/supply.ts");
 const { DAY_RETRY_MS } = await import("../lib/hub/sources.ts");
 const { entryKey } = await import("./hub-node-stubs.mjs");
-const { DAYS_CACHE, DAYS_CACHE_SHORT, burnsDaysOf, daysCache, getBurnsDays } = await import("../lib/hub/sources-burns-days.ts");
+const { DAYS_CACHE, DAYS_CACHE_SHORT, burnsDaysOf, daysCache, daysWhole, getBurnsDays } = await import("../lib/hub/sources-burns-days.ts");
 const { getBurnsHead, getPoolTaxBySubnet, headPoint } = await import("../lib/hub/sources-burns.ts");
 
 const FX = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/hub/burns-2026-12-17.json.gz", import.meta.url))).toString("utf8"));
@@ -245,6 +245,10 @@ test("the day loader: the seed's days with no lookup, a refused read and a held-
   stub.lookups.length = 0;
   // to the seed's newest day: the seed answers, nothing looked up or read
   const seedOnly = await getBurnsDays(D18 - 1);
+  // every day there is has its row; an hour later the next one is missing, and so is any taken out between two
+  assert.equal(daysWhole(seedOnly, D18 - 1), true);
+  assert.equal(daysWhole(seedOnly, D18 + 3_600_000), false);
+  assert.equal(daysWhole({ rows: seedOnly.rows.filter((_, i) => i !== 1) }, D18 - 1), seedOnly.rows.length < 2);
   assert.equal(seedOnly.rows.length, SEED_ROWS);
   assert.equal(dayLookups().length, 0);
   assert.equal(posts.length, 0);

@@ -89,7 +89,7 @@ export default function TierList() {
                 <span className="tier-name">{t.name}</span>
                 <span className="tier-count" data-tier={t.tier} hidden />
               </div>
-              <div className="tier-content empty" data-tier={t.tier} aria-label={`${t.tier} tier coins`} />
+              <div className="tier-content empty" data-tier={t.tier} role="group" aria-label={`${t.tier} tier coins`} />
             </div>
           ))}
           <div className="tl-act">

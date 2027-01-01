@@ -80,6 +80,7 @@
 .wh-cols { display: grid; gap: 0 16px; margin: 24px 44px 0 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .wh-cols span:first-child { grid-column: 1 / 3; }
 .wh-cols span:nth-child(n + 3) { text-align: right; }
+.wh-cols span:nth-child(3) { margin-left: -24px; white-space: nowrap; }
 .wh-n { font: 600 13px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
 /* no place among the biggest: the name stands where the number would */
 .wh-whales .wh-n:empty { display: none; } .wh-whales .wh-n:empty + .wh-who { grid-column: 1 / 3; }
@@ -193,6 +194,7 @@
 .whp .wh-left .sg-all { margin-bottom: 16px; }
 .whp .wp .mw-top h2 { font-size: 20px; }
 .whp .wh-moves .wh-mn { height: var(--ctl-h); }
+@media (max-width: 359px) { .whp.dk .wh-left > .sn-pick button { min-width: 0; padding: 0 2px; font-size: 13px; } }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .whp .lb-do > button:first-child:not(.wh-star) { height: 36px; min-height: 36px; padding: 0 12px; font-size: 13px; } }
 @media (min-width: 1024px) {
   .whp .wh-left, .whp .wh-pane { position: sticky; top: calc(var(--ga-h) + 16px); height: calc(100dvh - var(--ga-h) - 32px); max-height: none; min-height: 480px; }

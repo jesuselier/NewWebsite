@@ -6,6 +6,8 @@ import { readFileSync } from "node:fs";
 import { agoDays, readFeed, repoOf } from "../lib/hub/codeFeed.ts";
 import { FILTERS, FLAGS, flagsOf, LINK_KINDS, linkRow, rankIn, whaleSums } from "../lib/hub/glance.ts";
 import { buildIdentities, discordUrl } from "../lib/hub/bittensorIdentity.ts";
+import { CHANNELS } from "../lib/hub/subnetChannels.ts";
+import { discordOf } from "../lib/hub/subnetDiscord.ts";
 import { SCORE_PARTS } from "../lib/hub/holdScore.ts";
 import { STORIES, storyLinks } from "../lib/hub/subnetPages.ts";
 import { xUrl } from "../lib/hub/subnetX.ts";
@@ -156,4 +158,24 @@ test("a list is found the way it was left: the order, the choice and every row, 
   for (const [f, key] of [["subnets/_components/Glance.tsx", 'useBack("subnets-free", START, isSet)'], ["subnets/_components/NetTable.tsx", 'useBack<TableSet>(first === "score" ? "scores" : "subnets", START[first], isTableSet)']]) {
     assert.ok(read(`${A}${f}`).includes(key), f);
   }
+});
+
+test("a subnet's Discord: the team's own while it works, else its channel in Bittensor's (Jan 1, 2027)", () => {
+  const list = { 5: "1368959417936252998", 9: "1162768567821930597" };
+  const of = (n, since, own) => discordOf(n, since, own, list, ["gone1234"], 1_000);
+  const channel = (id) => `https://discord.com/channels/799672011265015819/${id}`;
+  assert.equal(of(5, 10, undefined), channel(list[5]));
+  assert.equal(of(5, 10, "https://discord.gg/alive123"), "https://discord.gg/alive123");
+  assert.equal(of(9, 10, "https://discord.gg/gone1234"), channel(list[9]));
+  assert.equal(of(9, 10, "https://discord.com/invite/gone1234"), channel(list[9]));
+  // the channel of the number's last subnet
+  assert.equal(of(9, 10, channel("1349122541754515538")), channel(list[9]));
+  assert.equal(of(9, 10, `${channel(list[9])}/1349122541754515538`), `${channel(list[9])}/1349122541754515538`);
+  // a server of its own stays, and a subnet that came after the list was made has only what it names
+  assert.equal(of(9, 10, "https://discord.com/channels/123456789012345678"), "https://discord.com/channels/123456789012345678");
+  assert.equal(of(9, 1_001, undefined), undefined);
+  assert.equal(of(9, 1_001, "https://discord.gg/gone1234"), undefined);
+  assert.equal(of(7, 10, undefined), undefined);
+  for (const [n, id] of Object.entries(CHANNELS)) assert.ok(Number(n) > 0 && /^\d{17,20}$/.test(id), n);
+  assert.equal(new Set(Object.values(CHANNELS)).size, Object.keys(CHANNELS).length);
 });

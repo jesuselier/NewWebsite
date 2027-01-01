@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cached } from "./cached";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, sized } from "./sources";
 import { netDaysBetween } from "./sources-net";
-import { getBurnsDays } from "./sources-burns-days";
+import { getBurnsDaysForPage } from "./sources-burns-days";
 import { readIdentitiesRaw } from "./bittensorReader";
 import { buildIdentities } from "./bittensorIdentity";
 import { logoOf } from "./bittensorScreener";
@@ -128,4 +128,4 @@ export async function getPoolTaxBySubnet(head: BurnsHead): Promise<PoolTaxBySubn
   };
 }
 
-export { getBurnsDays };
+export { getBurnsDaysForPage };

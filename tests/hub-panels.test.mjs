@@ -37,6 +37,7 @@ function shown(id, panel) {
 
 test("the server's page holds the inside of the first panel only; the others are frames with their titles", () => {
   const shell = load("PanelShell.tsx", {
+    "../../terminal/_components/Safe": { __esModule: true, default: ({ children }) => children },
     "./clock": { pageLoadedAt: () => 0, useNow: () => null },
     "./liveStore": { useLiveAsOf: () => null, createPanelGate: () => null, PanelGateContext: React.createContext(null) },
     "./nearScreen": { watchNear: () => () => {} },

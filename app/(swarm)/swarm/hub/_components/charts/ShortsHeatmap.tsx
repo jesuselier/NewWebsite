@@ -7,6 +7,7 @@ import {
   MAP_CAPTION,
   MAP_SIDES,
   MAP_STEPS,
+  inDollarDay,
   mapLabel,
   mapOtherWords,
   mapSides,
@@ -16,6 +17,7 @@ import {
   type MapSide,
   type ShortsMapItem,
 } from "@/lib/hub/charts/shortsMap";
+import { useUnit } from "../../../subnets/_components/unit";
 import { HeatFigure, PHONE_W, openTable, type Mark } from "./Heatmap";
 import Seg from "./Seg";
 
@@ -31,7 +33,9 @@ import Seg from "./Seg";
  * shows its subnets' TAO added up, as every tile shows its own (otherSized), and opens the panel's table view (in
  * Shorts: that table lists the shorted subnets).
  */
-export default function ShortsHeatmap({ items }: { items: ShortsMapItem[] }) {
+export default function ShortsHeatmap({ items: tao, day }: { items: ShortsMapItem[]; /** TAO's own day in dollars: its price now over a day ago's; null: not known, the changes stay in TAO. */ day: number | null }) {
+  const usd = useUnit(day !== null) === "usd";
+  const items = useMemo(() => (usd && day !== null ? inDollarDay(tao, day) : tao), [tao, usd, day]);
   const sides = useMemo(() => mapSides(items), [items]);
   const [picked, setPicked] = useState<MapSide>("shorts");
   const side: MapSide = sides.includes(picked) ? picked : (sides[0] ?? "shorts");

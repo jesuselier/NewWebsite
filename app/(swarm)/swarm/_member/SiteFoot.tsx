@@ -43,7 +43,7 @@ export default function SiteFoot({ links, children }: { links: HubLinks; childre
             </ul>
           </nav>
         ))}
-        <nav aria-label="Swarm">
+        <nav aria-label="About Swarm">
           <h2>Swarm</h2>
           <ul>
             <li className="ftr-join"><a href={links.join} data-join="">Join Swarm</a></li>

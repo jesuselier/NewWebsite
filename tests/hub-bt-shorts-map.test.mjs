@@ -402,8 +402,8 @@ test("7 panel: the heatmap above the table, from the shorts read and the screene
   assert.match(panel, /^import ShortsHeatmap from "\.\/charts\/ShortsHeatmap";$/m);
   // the heatmap comes first, the table and its wallet click-through after it, unchanged
   const at = (s) => panel.indexOf(s);
-  assert.ok(at("<ShortsHeatmap items={mapItems} />") > 0);
-  assert.ok(at("<ShortsHeatmap items={mapItems} />") < at("<ShortsTable"));
+  assert.ok(at("<ShortsHeatmap items={mapItems} day={day} />") > 0);
+  assert.ok(at("<ShortsHeatmap items={mapItems} day={day} />") < at("<ShortsTable"));
   assert.ok(at("<ShortsTable") < at("<Limits l="));
   // the reads: the shorts entry and the screener's items (React's cache, the Subnet heatmap's own computation)
   assert.match(panel, /rows \? screenerData\(rows, histAsOf\) : Promise\.resolve\(null\)/);
@@ -425,7 +425,7 @@ test("7 panel: the heatmap above the table, from the shorts read and the screene
 
 /** ShortsHeatmap.tsx compiled with TypeScript and rendered with react-dom/server, with the real Heatmap.tsx (HeatFigure),
  * ChartFigure, ChartSvg, Seg and lib modules; what the figure never touches on the server is stubbed. */
-function render(items) {
+function render(items, day = null) {
   const require = createRequire(import.meta.url);
   const React = require("react");
   const { renderToStaticMarkup } = require("react-dom/server");
@@ -449,9 +449,21 @@ function render(items) {
   const figure = load("charts/ChartFigure.tsx", { "./ChartSvg": load("charts/ChartSvg.tsx", {}), "./ChartTip": load("charts/ChartTip.tsx", {}), "./useChartWidth": width });
   const seg = load("charts/Seg.tsx", {});
   const heat = load("charts/Heatmap.tsx", { "./ChartFigure": figure, "./Seg": seg, "./useChartWidth": width });
-  const Map_ = load("charts/ShortsHeatmap.tsx", { "./Heatmap": heat, "./Seg": seg }).default;
-  return renderToStaticMarkup(React.createElement(Map_, { items }));
+  const Map_ = load("charts/ShortsHeatmap.tsx", { "./Heatmap": heat, "./Seg": seg, "../../../subnets/_components/unit": { useUnit: (ok) => (ok ? "usd" : "tao") } }).default;
+  return renderToStaticMarkup(React.createElement(Map_, { items, day }));
 }
+
+test("in dollars the day's change is the dollars', as on the Subnet heatmap; in TAO as it was", () => {
+  const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, null);
+  const one = items.find((it) => typeof it.d1 === "number");
+  const usd = shortsMap.inDollarDay(items, 1.25);
+  assert.ok(Math.abs(usd.find((it) => it.netuid === one.netuid).d1 - ((1 + one.d1) * 1.25 - 1)) < 1e-12);
+  assert.deepEqual(shortsMap.inDollarDay([{ ...one, d1: "new" }, { ...one, d1: null }], 1.25).map((it) => it.d1), ["new", null]);
+  // every shorted subnet fell in TAO or rose: with TAO up tenfold they all rose
+  assert.match(render(items, 10), /; 0 of \d+ fell over 1D\./);
+  assert.notEqual(render(items, 10), render(items));
+  assert.match(read(`${HUB}_components/ShortsPanel.tsx`), /const day = scr\?\.then\.d1 && scr\.book\?\.taoUsd \? scr\.book\.taoUsd \/ scr\.then\.d1 : null;/);
+});
 
 test("8 no JavaScript: the server draws the figure at the three design widths, its labels and legend, Shorts chosen", () => {
   const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, null);

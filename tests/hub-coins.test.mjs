@@ -184,6 +184,17 @@ test("the page's data: a row a coin, a year of moods with Bitcoin's candles over
   assert.equal(shib.score.parts[4].w, "100%");
 });
 
+test("seven days ago is the close nearest to it: the one before while the day is not half over", () => {
+  const of = (hour) => view({ at: (END + 1) * DAY + hour * HOUR, reads: COINS.slice(0, 2).map((coin) => ({ coin, days: days(path(565, 1.01, 50)), px: 60, prev: 50, supply: null })) }).rows[0];
+  const c = closesOf(days(path(565, 1.01, 50)), END + 1, 60);
+  const [early, late] = [of(1), of(13)];
+  assert.ok(Math.abs(early.was[1] - c.at(-9)) < 1e-9 && Math.abs(late.was[1] - c.at(-8)) < 1e-9);
+  assert.ok(Math.abs(early.was[2] - c.at(-32)) < 1e-9 && Math.abs(late.was[2] - c.at(-31)) < 1e-9);
+  // the card's "Past 7 days" is the list's
+  for (const r of [early, late]) assert.ok(Math.abs(r.mom[CHECKS.findIndex((k) => k.key === "d7")] - (r.px / r.was[1] - 1)) < 1e-4);
+  assert.match(readFileSync(new URL("../app/(swarm)/swarm/crypto/_components/CoinList.tsx", import.meta.url), "utf8"), /\{rows\.length \? null : <p className="wh-none" role="status">No coin fits that right now\.<\/p>\}/);
+});
+
 test("the rows in the order asked for: the largest, the most checks on, the highest score", () => {
   const v = view();
   assert.deepEqual(sortCoins(v.rows, "size").map((r) => r.s), COINS.slice(0, 12).map((c) => c.s));

@@ -25,6 +25,7 @@
 // Pure: run-time imports from pure hub modules only (by .ts path), so the tests load it with Node's type stripping.
 import type { getDynamicBuilder } from "@polkadot-api/metadata-builders";
 import { bytesToHex, type ReaderRpc } from "./bittensorReader.ts";
+import { blockTime } from "./blockTime.ts";
 
 type Builder = ReturnType<typeof getDynamicBuilder>;
 
@@ -507,7 +508,5 @@ export function shortOwner(ss58: string): string {
   return ss58.length > 11 ? `${ss58.slice(0, 5)}…${ss58.slice(-5)}` : ss58;
 }
 
-/** A block's time, estimated from the read's block and time at BLOCK_MS a block (ms). */
-export function estUtc(block: number, head: number, ts: number): number {
-  return ts + (block - head) * BLOCK_MS;
-}
+/** A block's time, estimated from the read's block and time (ms). */
+export const estUtc = (block: number, head: number, ts: number): number => blockTime(block, head, ts);

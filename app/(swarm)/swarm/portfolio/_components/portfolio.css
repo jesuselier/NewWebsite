@@ -14,7 +14,7 @@
 .pfv .pf-worth .pf-total { font-size: 48px; }
 .pf-worth .pf-chart { margin-left: -16px; } .pf-worth .pf-chart :is(.pf-dates, .td-key) { padding-left: 16px; }
 .pf-worth .wh-nums { grid-template-columns: repeat(5, minmax(0, auto)); gap: 16px 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
-.pf-worth .wh-nums dt { font-size: 13px; } .pf-worth .wh-nums dd { margin-top: 4px; font-size: 17px; }
+.pf-worth .wh-nums > div { min-height: 60px; } .pf-worth .wh-nums dt { font-size: 13px; } .pf-worth .wh-nums dd { margin-top: 4px; font-size: 17px; }
 .pf-worth .wh-nums small { display: block; margin-top: 2px; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .pf-rooms { margin-top: 12px; }
 
@@ -86,7 +86,8 @@
 @media (max-width: 1023px) {
   .pf-two, .hi { grid-template-columns: minmax(0, 1fr); } .hi-add { max-width: 640px; margin: 0 auto; }
   .hi-ex { display: flex; flex-direction: column; }
-  .pfv .pf .tm-title { display: none; }
+  .pfv .pf .tm-title { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .pfv .pf .tm-title > :not(h1) { display: none; }
   /* a long total has the line to itself */
   .pf-worth .pf-sum { flex-wrap: wrap; gap: 8px 12px; }
   .pf-worth .sn-pick { display: flex; margin-top: 16px; } .pf-worth .sn-pick button { flex: 1 1 0; padding: 0 8px; }

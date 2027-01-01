@@ -64,6 +64,7 @@ export default function CoinList({ view, onOpen }: { view: CoinsView; onOpen: (s
       <ul>
         {(short ? rows.slice(0, FIRST) : rows).map((r) => <li key={r.s}><Row r={r} px={price(r)} onOpen={onOpen} /></li>)}
       </ul>
+      {rows.length ? null : <p className="wh-none" role="status">No coin fits that right now.</p>}
       {short ? <button type="button" className="btn-out cy-all" onClick={() => setAll(() => true)}>Show all {rows.length}</button> : null}
     </section>
   );

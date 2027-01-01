@@ -20,7 +20,9 @@
    - A finished checkout sends the tab to https://www.joinswarm.ai/welcome (returnUrl; Whop adds payment and status).
      onComplete is not used: the Whop Pixel must not record a Whop sale a second time, and Whop records the sale itself.
    - Attribution: the page's utm_* parameters (named keys only, at most 10 besides Whop's five, plain values up to 200
-     characters) and ?a= (Whop's affiliate code). The hub's Join Swarm buttons carry both from the hub's own URL.
+     characters) and ?a= (Whop's affiliate code). The hub's Join Swarm buttons carry both from the hub's own URL. A page
+     without any takes the ones this visit came with (the site's other pages keep them in the tab: _member/joinLinks.ts),
+     and "Pay on Whop" takes them along too (Jan 1, 2027).
    Clicking a link to #checkout scrolls there (CSS smooth scroll, none with reduced motion) and focuses the checkout
    heading, so keyboard users continue from the checkout. The focus waits a task: the browser's own jump to #checkout
    runs after the click handlers and moves focus to the page itself (the section is not focusable). A page opened at
@@ -50,11 +52,35 @@
   const set = (p) => { phase = p; box.dataset.co = p; };
   const planNow = () => (html.dataset.eb === 'ended' ? PLAN.ended : PLAN.sale);
 
+  // the page's own codes, or the ones this visit came with
+  const FROM = 'swarm-from';
+  function from() {
+    const own = /[?&](a|utm_[a-z0-9_]{1,40})=/i.test(location.search);
+    try {
+      if (own) sessionStorage.setItem(FROM, location.search);
+      else return sessionStorage.getItem(FROM) || '';
+    } catch (e) { /* a browser that keeps nothing */ }
+    return location.search;
+  }
+  // "Pay on Whop" with the same codes: on the click, once the head clock has had its turn, which knows the link by its
+  // plain address
+  const pay = d.querySelector('#checkout .co-fallback a');
+  function code() {
+    const keep = new URLSearchParams();
+    new URLSearchParams(from()).forEach((v, k) => {
+      v = v.trim().slice(0, 200);
+      if (k === 'a' ? /^[\w.-]{1,64}$/.test(v) : UTM_KEY.test(k) && UTM_VALUE.test(v) && keep.size !== 20) keep.append(k, v);
+    });
+    const q = keep.toString();
+    if (q) pay.href = `${pay.href.split('?')[0]}?${q}`;
+  }
+  if (pay) ['click', 'auxclick'].forEach((t) => pay.addEventListener(t, code));
+
   // Where the buyer came from: the page's utm_* parameters (Whop's attribution) and ?a= (Whop's affiliate code). A
   // crafted link can't send Whop a huge or odd attribution: keys are utm_ plus up to 40 letters, digits or _, at most
   // UTM_MORE keys besides Whop's five, values plain text (letters, digits, spaces, ._~:/+@%,&()!?=-) cut to 200.
   function options(p) {
-    const q = new URLSearchParams(location.search);
+    const q = new URLSearchParams(from());
     const o = { plan: p, returnUrl: RETURN_URL, metadata: { source: 'joinswarm.ai/join' }, appearance: APPEARANCE };
     const at = {}, other = {};
     q.forEach((v, k) => {

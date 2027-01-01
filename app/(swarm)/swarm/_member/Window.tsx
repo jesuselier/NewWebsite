@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type PointerEvent, type ReactNode } from "react";
+import Safe from "../terminal/_components/Safe";
 import "./window.css";
 
 /**
@@ -58,7 +59,7 @@ export default function Window({ open, label, at, wide, onClose, onBack, childre
             {onBack ? <button type="button" className="sp-back" onClick={onBack}>Back</button> : <span />}
             <button type="button" className="mw-x" onClick={onClose}><span className="sr-only">Close</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9l-9 9" /></svg></button>
           </div>
-          {children}
+          <Safe of={at} note="mw-note">{children}</Safe>
         </div>
       ) : null}
     </dialog>

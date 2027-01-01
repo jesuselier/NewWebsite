@@ -561,6 +561,9 @@ test("subnet heatmap: tooltips, table and tiles agree; a missing source reads n/
     subnetAnswer(SUBNETS, "1d"),
     "132 subnets sized by market cap and coloured by their 1D change in TAO: 50 of 132 rose, market cap weighted change -1.41%, largest move of a subnet with 10.0K TAO or more SN28 -14.18%.",
   );
+  // one nobody can trade yet has a price all the same: in dollars it "rose" with TAO (Jan 1, 2027)
+  const shut = subnetStats([...SUBNETS, { ...SUBNETS[0], netuid: 999, started: false, d1: 0.03 }], "1d");
+  assert.deepEqual([shut.up, shut.known], [st.up, st.known]);
   // no reading for the window: no weighted change, no top mover
   const off = subnetStats(SUBNETS, "1d", ["1d"]);
   assert.deepEqual([off.known, off.weighted, off.top], [0, null, null]);

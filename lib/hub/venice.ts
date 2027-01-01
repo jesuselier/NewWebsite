@@ -13,6 +13,7 @@
 // - Before both, on Mar 12, 2025, 33.5 million VVV went there: mostly the launch's giveaway that nobody claimed. The
 //   page's total starts after it (BEFORE).
 import { dayLabel, midnightOf, nextDate, utcDate } from "./burns.ts";
+import { num } from "./format.ts";
 import type { SubCandle } from "./subnetCandles.ts";
 import { joinBars } from "./taoPrice.ts";
 
@@ -373,19 +374,20 @@ export function tokenomics(view: VeniceView): { months: TokenMonth[]; steps: Tok
     burned -= m.vvv;
     if (!began.has(m.m)) began.set(m.m, [made, burned]);
   }
-  const now = utcDate(head.ts).slice(0, 7);
+  const today = utcDate(head.ts);
+  const now = today.slice(0, 7);
   // as far as anything is announced, and this year at least
   const end = `${[now, MINT_STEPS[MINT_STEPS.length - 1].d].sort()[1].slice(0, 4)}-12`;
   const months: TokenMonth[] = [];
   for (let m = EARLY[0][0].slice(0, 7); m <= end; m = nextMonth(m)) {
-    const rate = rateOn(`${m}-15`);
+    // the month still open has today's rate, as "Now" above it says (Jan 1, 2027: it had January 5's four days early)
+    const rate = rateOn(m === now ? today : `${m}-15`);
     if (m > now) months.push({ m, rate, inflation: rate / left, made: 0, burned: 0, next: true });
     else {
       const [a, b] = m === now ? [head.supply, head.zero] : (began.get(nextMonth(m)) ?? [head.supply, head.zero]);
       months.push({ m, rate, inflation: rate / (a - b), made: a, burned: b, next: false, ...(m === now ? { open: true as const } : {}) });
     }
   }
-  const today = utcDate(head.ts);
   const steps = [{ d: today, a: rateOn(today) }, ...MINT_STEPS.filter((s) => s.d > today)].map((s): TokenStep => ({ d: s.d, rate: s.a, inflation: s.a / left, net: (s.a - view.aDay * 365) / left }));
   return { months, steps };
 }
@@ -406,10 +408,6 @@ export function veniceCharts(candles: readonly VeniceCandle[]): VeniceCharts {
 
 // ---------- words
 
-/** One formatter for each number of decimals, kept: making one is the slow part, and the page writes about 900 numbers (Dec 30,
- * 2026: a quarter of a second of the first 2.5 s on a slowed phone). */
-const formats: Intl.NumberFormat[] = [];
-const num = (x: number, d = 0): string => (formats[d] ??= new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d })).format(x);
 /** VVV in full: 501,061.42. */
 export const vvvText = (x: number, d = 0): string => num(x, d);
 /** Short: 1.29K, 22.1K, 2.5M, 81.4M. */

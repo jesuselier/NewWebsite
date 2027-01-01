@@ -17,6 +17,7 @@
 //
 // Pure: no I/O and no run-time imports but the burns page's helpers (the tests load it with Node's type stripping).
 import { datesBetween, dayLabel, midnightOf, utcDate } from "./burns.ts";
+import { num } from "./format.ts";
 
 const PALLET = "0x658faa385070e074c85bf6b568cf0555";
 /** The three maps' prefixes: twox128("SubtensorModule") ++ twox128(item). */
@@ -215,7 +216,7 @@ export function weekStart(days: readonly GammaDay[], headTs: number): GammaDay |
 export function gammaUsd(mills: number): string {
   const d = dollars(mills);
   const decimals = d > 0 && d < 9.995 ? 2 : 0;
-  return `$${d.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals })}`;
+  return `$${num(d, decimals)}`;
 }
 
 /** An axis or tile figure: $1.2K, $608K, $1.2M; whole dollars under a thousand. */

@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { cache } from "react";
 import { blockHashes, bytesToHex, readHead } from "./bittensorReader";
 import { buildBlockPrices, type SubnetRecent } from "./bittensorRecent";
+import { blockTime } from "./blockTime";
 import { afterwards, cached, gaveOld, hurried } from "./cached";
 import { putReady, sureReady, takeReady } from "./ready";
 import { BT_RPC, BT_RPC_FALLBACK, archiveTurn, builderFor, createRpc, getBittensor, getMarks, hlInfo, histRpc, lastGood, latestBuilder, settle, sized } from "./sources";
@@ -342,7 +343,5 @@ export const getCandleBook = cache(async (): Promise<CandleBook> => {
   };
 });
 
-/** A block's time counted back from the snapshot at 12 s a block: for a subnet newer than the seed only (days at most). */
-function regTime(block: number, head: number | null, at: number): number {
-  return head === null ? 0 : at - (head - block) * 12_000;
-}
+/** A block's time counted back from the snapshot: for a subnet newer than the seed only (days at most). */
+const regTime = (block: number, head: number | null, at: number): number => (head === null ? 0 : blockTime(block, head, at));

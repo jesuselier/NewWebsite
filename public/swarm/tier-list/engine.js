@@ -15,6 +15,9 @@ const SITE_LABEL = 'joinswarm.ai/tierlist';
 
 // Where the list is saved in this browser
 const STATE_KEY = 'swarmTierListState';
+// What the visitor does to somebody else's shared list, with the link it came from: never in place of their own
+// (Jan 1, 2027: moving one coin on a friend's list wiped the visitor's own, and a reload lost the coins they had ranked)
+const SHARED_KEY = 'swarmTierListShared';
 
 let coins = [...defaultCoins];
 let viewMode = 'builder'; // 'builder' | 'review' (submission link) | 'verdict' (published link)
@@ -469,6 +472,7 @@ function init() {
 
     // Check for shared link first - if present, load from it instead of localStorage
     const sharedLinkLoaded = loadFromShareableLink();
+    followOtherTabs();
 
     if (!sharedLinkLoaded) {
         loadFromLocalStorage();
@@ -1841,7 +1845,10 @@ function moveCoinTo(coinEl, tier) {
     const target = tier === 'pool' ? coinContainer : tierElementCache[tier]?.content;
     if (!coinEl || !target || coinEl.parentElement === target) return;
     clearInsertionIndicator();
+    const focused = document.activeElement === coinEl;
     placeCoin(coinEl, target);
+    // an element loses the focus where it is put somewhere else
+    if (focused) coinEl.focus({ preventScroll: true });
 }
 
 // Wide screens show the tray as a column beside the board (see style.css)
@@ -2160,23 +2167,26 @@ function setupTierPicker() {
     if (!tierPickerEl) return;
 
     tierPickerEl.querySelectorAll('.pick[data-tier]').forEach(btn => {
-        btn.addEventListener('click', () => {
+        btn.addEventListener('click', (e) => {
             const coinEl = pickerCoin;
-            closeTierPicker();
+            // a click of 0 is the keyboard's: the focus stays with the coin
+            closeTierPicker(e.detail === 0);
             if (coinEl) moveCoinTo(coinEl, btn.dataset.tier);
         });
     });
 
-    document.getElementById('tierPickerPool')?.addEventListener('click', () => {
+    document.getElementById('tierPickerPool')?.addEventListener('click', (e) => {
         const coinEl = pickerCoin;
-        closeTierPicker();
+        closeTierPicker(e.detail === 0);
         if (coinEl) moveCoinTo(coinEl, 'pool');
     });
 
-    document.getElementById('tierPickerRemove')?.addEventListener('click', () => {
+    document.getElementById('tierPickerRemove')?.addEventListener('click', (e) => {
         const coinEl = pickerCoin;
+        const beside = coinEl && [coinEl.nextElementSibling, coinEl.previousElementSibling].find(el => el?.matches('.coin'));
         closeTierPicker();
         if (coinEl) removeCoin(coinEl.dataset.coin);
+        if (e.detail === 0) (beside || coinInput).focus({ preventScroll: true });
     });
 
     document.getElementById('tierPickerClose')?.addEventListener('click', () => closeTierPicker(true));
@@ -3446,48 +3456,40 @@ function actualSaveToLocalStorage() {
         state.tiers[tierName] = tierCoins;
     });
 
+    const keep = (what) => viewMode === 'builder'
+        ? localStorage.setItem(STATE_KEY, JSON.stringify(what))
+        : localStorage.setItem(SHARED_KEY, JSON.stringify({ from: window.location.hash, state: what }));
     try {
-        const stateString = JSON.stringify(state);
-        // Check if data is too large (localStorage limit is typically 5MB)
-        if (stateString.length > 4 * 1024 * 1024) { // 4MB safety threshold
-            console.warn('State too large for localStorage, trimming old data');
-            // Keep only essential data
-            const trimmedState = {
-                coins: coins.slice(-50), // Keep last 50 coins
-                customCoinData: {},
-                isDegenMode: isDegenMode,
-                tiers: state.tiers
-            };
-            // Only keep customCoinData for coins we're keeping
-            trimmedState.coins.forEach(coin => {
-                if (customCoinData[coin]) {
-                    trimmedState.customCoinData[coin] = customCoinData[coin];
-                }
-            });
-            localStorage.setItem(STATE_KEY, JSON.stringify(trimmedState));
-        } else {
-            localStorage.setItem(STATE_KEY, stateString);
-        }
+        keep(state);
     } catch (error) {
-        if (error.name === 'QuotaExceededError' || error.code === 22) {
-            console.error('localStorage quota exceeded, clearing old data');
-            // Try to clear and save minimal state
-            try {
-                localStorage.removeItem(STATE_KEY);
-                const minimalState = {
-                    coins: coins.slice(-20),
-                    customCoinData: {},
-                    isDegenMode: isDegenMode,
-                    tiers: state.tiers
-                };
-                localStorage.setItem(STATE_KEY, JSON.stringify(minimalState));
-            } catch (retryError) {
-                console.error('Failed to save even minimal state:', retryError);
-            }
-        } else {
-            console.error('Failed to save to localStorage:', error);
+        // No room: every coin stays where it is, without the names and logos of the unusual ones (they are looked up
+        // again). What was saved before is only ever replaced, never taken away first.
+        try {
+            keep({ ...state, customCoinData: {} });
+        } catch (retryError) {
+            console.error('Failed to save to localStorage:', retryError);
+            if (!toldUnsaved) showNotification('This browser can\u2019t save your list. Copy the link to keep it.', 'warning');
+            toldUnsaved = true;
         }
     }
+}
+let toldUnsaved = false;
+
+// The list open in two tabs: the last one worked on is the one kept, so the other shows it too. And a shared link
+// pasted into a tab with the page open only changes the address: it is opened like any other.
+function followOtherTabs() {
+    window.addEventListener('storage', (e) => {
+        if (e.key !== STATE_KEY || !e.newValue || viewMode !== 'builder' || saveTimeout || draggedElement) return;
+        closeTierPicker();
+        cancelKeyboardSelection();
+        tierContents.forEach(tier => { tier.innerHTML = ''; });
+        customTierNames = {};
+        loadFromLocalStorage();
+        updateTierLabels();
+    });
+    window.addEventListener('hashchange', () => {
+        if (window.location.hash.startsWith('#share=')) window.location.reload();
+    });
 }
 
 // A list saved at martinezaccess.com/tier-list, the tool's old address, arrives once in the link's fragment
@@ -3506,105 +3508,122 @@ function importMovedList() {
 }
 
 function loadFromLocalStorage() {
-    const savedState = localStorage.getItem(STATE_KEY);
+    let savedState = null;
+    try {
+        savedState = localStorage.getItem(STATE_KEY);
+    } catch (_) {} // a browser that keeps nothing
 
     if (!savedState) return;
 
     try {
-        const state = JSON.parse(savedState);
-
-        // SECURITY: Validate state structure
-        if (typeof state !== 'object' || state === null) {
-            throw new Error('Invalid state structure');
-        }
-
-        // SECURITY: Restore and validate custom coin data
-        if (state.customCoinData && typeof state.customCoinData === 'object') {
-            customCoinData = {};
-            Object.keys(state.customCoinData).forEach(key => {
-                const sanitizedKey = readTicker(key);
-                if (!sanitizedKey) return;
-
-                const data = state.customCoinData[key];
-                if (data && typeof data === 'object') {
-                    customCoinData[sanitizedKey] = {
-                        logo: sanitizeLogoUrl(data.logo || ''),
-                        name: sanitizeCoinName(data.name || ''),
-                        id: sanitizeCoinName(data.id || '')
-                    };
-                }
-            });
-        }
-
-        // Curated coins always show their current logo, including in lists
-        // saved before the logos were last refreshed
-        Object.keys(customCoinData).forEach(symbol => {
-            const curated = findStaticCoin(symbol);
-            const data = customCoinData[symbol];
-            if (curated && (!data.id || data.id === curated.id)) {
-                data.logo = curated.image;
-                data.id = curated.id;
-            }
-        });
-
-        // Restore custom tier names
-        if (state.customTierNames && typeof state.customTierNames === 'object') {
-            customTierNames = {};
-            ['S', 'A', 'B', 'C', 'D', 'F'].forEach(tier => {
-                if (typeof state.customTierNames[tier] === 'string') {
-                    const sanitized = state.customTierNames[tier].replace(/[^A-Z0-9\s\-]/gi, '').toUpperCase().substring(0, 12);
-                    if (sanitized) {
-                        customTierNames[tier] = sanitized;
-                    }
-                }
-            });
-        }
-
-        // SECURITY: Restore and validate degen mode (must be boolean)
-        if (typeof state.isDegenMode === 'boolean') {
-            isDegenMode = state.isDegenMode;
-            updateTierLabels();
-        }
-
-        // SECURITY: Restore and validate coins list
-        if (Array.isArray(state.coins)) {
-            coins = state.coins
-                .filter(coin => typeof coin === 'string')
-                .map(coin => readTicker(coin))
-                .filter((coin, i, list) => coin && list.indexOf(coin) === i); // Drop empties and repeats
-            renderCoins();
-        }
-
-        // SECURITY: Restore tier placements with validation
-        if (state.tiers && typeof state.tiers === 'object') {
-            Object.keys(state.tiers).forEach(tierName => {
-                // Validate tier name against known tiers
-                if (!isValidTierName(tierName)) return;
-
-                const tierContent = document.querySelector(`.tier-content[data-tier="${tierName}"]`);
-                const tierCoins = state.tiers[tierName];
-
-                if (Array.isArray(tierCoins) && tierContent) {
-                    tierCoins.forEach(coinName => {
-                        const sanitizedCoinName = readTicker(coinName);
-                        if (!sanitizedCoinName) return;
-
-                        // Use escaped selector for safety
-                        const coinEl = document.querySelector(`.coin[data-coin="${escapeSelector(sanitizedCoinName)}"]`);
-                        if (coinEl) {
-                            tierContent.appendChild(coinEl);
-                        }
-                    });
-                }
-            });
-        }
-        // Update tier count badges after loading
-        updateTierCounts();
+        restoreState(JSON.parse(savedState));
     } catch (error) {
         console.error('Error loading saved state:', error);
         // SECURITY: Clear potentially corrupted data
         localStorage.removeItem(STATE_KEY);
     }
+}
+
+// What the visitor had already done to the shared list this link opens
+function restoreShared() {
+    try {
+        const kept = JSON.parse(localStorage.getItem(SHARED_KEY));
+        if (!kept || kept.from !== window.location.hash) return;
+        tierContents.forEach(tier => { tier.innerHTML = ''; });
+        restoreState(kept.state);
+    } catch (error) {
+        console.error('Error loading the shared list as it was left:', error);
+    }
+}
+
+function restoreState(state) {
+    // SECURITY: Validate state structure
+    if (typeof state !== 'object' || state === null) {
+        throw new Error('Invalid state structure');
+    }
+
+    // SECURITY: Restore and validate custom coin data
+    if (state.customCoinData && typeof state.customCoinData === 'object') {
+        customCoinData = {};
+        Object.keys(state.customCoinData).forEach(key => {
+            const sanitizedKey = readTicker(key);
+            if (!sanitizedKey) return;
+
+            const data = state.customCoinData[key];
+            if (data && typeof data === 'object') {
+                customCoinData[sanitizedKey] = {
+                    logo: sanitizeLogoUrl(data.logo || ''),
+                    name: sanitizeCoinName(data.name || ''),
+                    id: sanitizeCoinName(data.id || '')
+                };
+            }
+        });
+    }
+
+    // Curated coins always show their current logo, including in lists
+    // saved before the logos were last refreshed
+    Object.keys(customCoinData).forEach(symbol => {
+        const curated = findStaticCoin(symbol);
+        const data = customCoinData[symbol];
+        if (curated && (!data.id || data.id === curated.id)) {
+            data.logo = curated.image;
+            data.id = curated.id;
+        }
+    });
+
+    // Restore custom tier names
+    if (state.customTierNames && typeof state.customTierNames === 'object') {
+        customTierNames = {};
+        ['S', 'A', 'B', 'C', 'D', 'F'].forEach(tier => {
+            if (typeof state.customTierNames[tier] === 'string') {
+                const sanitized = state.customTierNames[tier].replace(/[^A-Z0-9\s\-]/gi, '').toUpperCase().substring(0, 12);
+                if (sanitized) {
+                    customTierNames[tier] = sanitized;
+                }
+            }
+        });
+    }
+
+    // SECURITY: Restore and validate degen mode (must be boolean)
+    if (typeof state.isDegenMode === 'boolean') {
+        isDegenMode = state.isDegenMode;
+        updateTierLabels();
+    }
+
+    // SECURITY: Restore and validate coins list
+    if (Array.isArray(state.coins)) {
+        coins = state.coins
+            .filter(coin => typeof coin === 'string')
+            .map(coin => readTicker(coin))
+            .filter((coin, i, list) => coin && list.indexOf(coin) === i); // Drop empties and repeats
+        renderCoins();
+    }
+
+    // SECURITY: Restore tier placements with validation
+    if (state.tiers && typeof state.tiers === 'object') {
+        Object.keys(state.tiers).forEach(tierName => {
+            // Validate tier name against known tiers
+            if (!isValidTierName(tierName)) return;
+
+            const tierContent = document.querySelector(`.tier-content[data-tier="${tierName}"]`);
+            const tierCoins = state.tiers[tierName];
+
+            if (Array.isArray(tierCoins) && tierContent) {
+                tierCoins.forEach(coinName => {
+                    const sanitizedCoinName = readTicker(coinName);
+                    if (!sanitizedCoinName) return;
+
+                    // Use escaped selector for safety
+                    const coinEl = document.querySelector(`.coin[data-coin="${escapeSelector(sanitizedCoinName)}"]`);
+                    if (coinEl) {
+                        tierContent.appendChild(coinEl);
+                    }
+                });
+            }
+        });
+    }
+    // Update tier count badges after loading
+    updateTierCounts();
 }
 
 // ============================================
@@ -4218,8 +4237,9 @@ function loadFromShareableLink() {
 
         // NOTE: intentionally no saveToLocalStorage() here. opening someone
         // else's link must not clobber the viewer's own saved portfolio.
-        // Their first edit persists it via the regular save calls, and a
-        // refresh re-imports from the hash that is still in the URL.
+        // What they change is kept beside it (SHARED_KEY), and comes back
+        // with the link, which is still in the address.
+        restoreShared();
 
         showNotification(viewMode === 'review'
             ? 'Rank the coins in Unranked.'
