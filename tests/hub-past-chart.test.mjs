@@ -113,38 +113,29 @@ test("the window: it follows the price at the newest candle, stands still in the
   assert.deepEqual(P.windowOf({ n: 900, end: null }, track), { t0: track.first, n: 500, live: true });
 });
 
-const RUNGS = [["1d", HOUR, 500 * HOUR], ["7d", 4 * HOUR, 600 * HOUR], ["90d", DAY, 600 * DAY], ["all", 7 * DAY, 602 * DAY]].map(([key, step, span]) => ({ key, step, first: T0 + 700 * DAY - span, end: T0 + 700 * DAY }));
-test("zooming holds what is under the pointer, goes on with longer candles and comes back to shorter ones", () => {
-  const at = (key, v, x) => { const r = RUNGS.find((k) => k.key === key); const w = P.windowOf(v, r); return w.t0 + x * w.n * r.step; };
-  const start = { n: 60, end: RUNGS[0].end - 100 * HOUR };
-  const near2 = P.zoomed(start, 0.8, 0.25, "1d", RUNGS, 120);
-  assert.equal(near2.key, "1d");
-  near(at("1d", near2.view, 0.25), at("1d", start, 0.25), 1e-9);
-  near(near2.view.n, 48, 1e-9);
-  // out and out again: hours, four hours, days, weeks; never more than fit
-  let cur = { key: "1d", view: { n: 25, end: null } };
-  const seen = [cur.key];
+test("zooming holds what is under the pointer and never changes how long a candle is", () => {
+  const at = (v, x) => { const w = P.windowOf(v, track); return w.t0 + x * w.n * track.step; };
+  const start = { n: 60, end: track.end - 100 * HOUR };
+  const closer = P.zoomed(start, 0.8, 0.25, track, 120);
+  near(at(closer, 0.25), at(start, 0.25), 1e-3);
+  near(closer.n, 48, 1e-9);
+  // out and out again: as many as fit, and there it stops
+  let cur = { n: 25, end: null };
   for (let i = 0; i < 60; i++) {
-    cur = P.zoomed(cur.view, 1.2, 0.5, cur.key, RUNGS, 120);
-    if (seen.at(-1) !== cur.key) seen.push(cur.key);
-    assert.ok(cur.view.n <= 120.01, `${cur.key} ${cur.view.n}`);
+    const next = P.zoomed(cur, 1.2, 0.5, track, 120);
+    assert.ok(next.n >= cur.n && next.n <= 120);
+    cur = next;
   }
-  assert.deepEqual(seen, ["1d", "7d", "90d", "all"]);
-  near(cur.view.n, 86, 0.01);
-  // and in again at the newest candle: back down to a dozen of the shortest
-  const down = [cur.key];
-  for (let i = 0; i < 80; i++) {
-    cur = P.zoomed(cur.view, 0.85, 1, cur.key, RUNGS, 120);
-    if (down.at(-1) !== cur.key) down.push(cur.key);
-    assert.ok(cur.view.n >= P.LEAST);
-  }
-  assert.deepEqual(down, ["all", "90d", "7d", "1d"]);
-  assert.deepEqual(cur.view, { n: P.LEAST, end: null });
-  // a year ago there are no hours: it stays on days
-  let far = { key: "90d", view: { n: 90, end: RUNGS[2].end - 400 * DAY } };
-  for (let i = 0; i < 40; i++) far = P.zoomed(far.view, 0.85, 0.5, far.key, RUNGS, 120);
-  assert.equal(far.key, "90d");
-  near(far.view.n, P.LEAST, 1e-9);
+  assert.deepEqual(cur, { n: 120, end: null });
+  // and in again at the newest candle: a dozen, and it follows the price
+  for (let i = 0; i < 80; i++) cur = P.zoomed(cur, 0.85, 1, track, 120);
+  assert.deepEqual(cur, { n: P.LEAST, end: null });
+  // at its very beginning it stays inside the chart
+  const old = P.zoomed(P.moved({ n: 40, end: null }, 9999, track), 1.5, 0, track, 120);
+  assert.equal(P.windowOf(old, track).t0, track.first);
+  // a narrower screen than the one it opened on: nothing jumps closer by itself; and a short row is all there is
+  assert.equal(P.zoomed({ n: 91, end: null }, 1.1, 0.5, track, 90).n, 91);
+  assert.equal(P.zoomed({ n: 20, end: null }, 3, 0.5, { ...track, end: track.first + 30 * HOUR }, 120).n, 30);
 });
 
 test("the dates under it belong to their own times, so they move with the candles, and there are a few at every width", () => {

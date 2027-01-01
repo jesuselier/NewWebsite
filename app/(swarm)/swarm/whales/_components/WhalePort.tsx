@@ -15,6 +15,7 @@ import "../../portfolio/_components/worth.css";
 import Logo from "../../subnets/_components/Logo";
 import Named from "../../subnets/_components/Named";
 import Pick from "../../subnets/_components/Pick";
+import { useSpan } from "../../subnets/_components/span";
 import Term from "../../subnets/_components/Term";
 import { Change, Star, usePrices } from "./bits";
 import Links from "./Links";
@@ -53,7 +54,7 @@ export default function WhalePort({ w, page, rows, whole, off, onNet, onWallet }
 type BodyProps = { x: Whale; view: PortView; wait: boolean; onNet: (n: number) => void };
 /** With its past: read by the Portfolio's own engine, as long as this is open. */
 function Read({ bags, codes, ...p }: BodyProps & { bags: BagView; codes: TapeCodes }) {
-  const [range, setRange] = useState<BagRange>("30d");
+  const [range, setRange] = useSpan<BagRange>("whale", "30d", RANGES.map((r) => r.key));
   const b = useTheirBags(bags, codes, p.x.w, range, setRange);
   return <Body {...p} b={b} range={range} />;
 }

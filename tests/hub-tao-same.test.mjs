@@ -293,7 +293,7 @@ test("the two panels' markup: tiles, then the key row (key, source line, range t
   order(price, ['<div className="c-top">', '<div className="c-bar tao-bar" data-avg={lines ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoSource(slice, h0)} words={[SOURCE_EARLY, TAO_SOURCE]} />", '<div className="ctrls tao-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tao-ctl-under">{seg}</div>', "<ChartMore", "<TableView"]);
   order(ratio, ['<div className="c-top">', '<div className="c-bar tb-bar" data-avg={avg ? undefined : "off"}>', '<div className="tao-end">', "<SourceLine text={taoBtcSource(points)} words={[SOURCE_EARLY, TAO_BTC_SOURCE]} />", '<div className="ctrls tb-ctl-top">{seg}</div>', "<ChartFigure", '<div className="ctrls tb-ctl-under">{seg}</div>', "<ChartMore", "<TableView"]);
   // one range for the panel's two views since Dec 16, 2026 (charts/TaoView.tsx): each view shows the one it is given
-  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoView.tsx"), /useState<TaoRange>\(TAO_DEFAULT_RANGE\)/);
+  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoView.tsx"), /useSpan<TaoRange>\("hubTao", TAO_DEFAULT_RANGE, TAO_RANGES\)/);
   for (const src of [price, ratio]) {
     assert.ok(!/useState</.test(src), "no range state of its own");
     assert.match(src, /const \{ range, onRange \} = props;/);

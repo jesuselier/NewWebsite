@@ -4,12 +4,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { register } from "node:module";
 import * as F from "../lib/hub/fineCandles.ts";
-import { FIRST_FRAME, frameFor, frameKept, frameOf, FRAMES } from "../lib/hub/frames.ts";
+import { FIRST_FRAME, frameKept, frameOf, FRAMES, opensWith } from "../lib/hub/frames.ts";
 import * as P from "../lib/hub/pastChart.ts";
 import { DAY, foldCandles, HOUR, MINUTE, startOf, WEEK, withLive } from "../lib/hub/subnetCandles.ts";
 import { joinBars, withBars } from "../lib/hub/taoPrice.ts";
-import { parseLayout } from "../lib/hub/terminal.ts";
+import * as T from "../lib/hub/terminal.ts";
+
+const { parseLayout } = T;
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const near = (a, b, part = 0.001) => assert.ok(Math.abs(a - b) <= Math.abs(b) * part + 1e-12, `${a} is not ${b}`);
@@ -40,8 +43,39 @@ test("a range a browser kept from before is the nearest frame, never a chart tha
   assert.equal(parseLayout(JSON.parse(JSON.stringify({ v: 1, tiles: [kept("90d")] }))).tiles[0].range, "1D");
 });
 
-test("a moment to look at: the frame that is up when it goes back that far, else the shortest that does, and never minutes", () => {
-  for (const [up, age, want] of [["4h", 2 * HOUR, "4h"], ["4h", 6 * DAY, "4h"], ["4h", 7 * DAY, "1D"], ["1m", 30 * MINUTE, "1m"], ["1m", 3 * HOUR, "30m"], ["30m", 30 * HOUR, "1h"], ["1h", 5 * DAY, "4h"], ["1D", HOUR, "1D"], ["1m", 29 * DAY, "1D"], ["1W", 29 * DAY, "1W"]]) assert.equal(frameFor(up, age), want, `${up} ${age / HOUR} h`);
+test("a chart stays on the frame its member picked (Jesus, Jan 1, 2027: \"I want it to stick to the 1m if im on it\")", () => {
+  // a signal that was tapped: the same frame, with more candles where its moment is not too far back, else as always
+  for (const f of FRAMES) assert.equal(opensWith(f.key), f.span / f.step + 1);
+  for (const [key, ago, want] of [["1m", 20 * MINUTE, 46], ["1m", HOUR, 63], ["1m", 3 * HOUR, 46], ["4h", 2 * HOUR, 43], ["4h", 9 * DAY, 57], ["4h", 29 * DAY, 43], ["1D", 29 * DAY, 91]]) assert.equal(opensWith(key, ago), want, `${key} ${ago / HOUR} h`);
+  const at = (f) => read(`app/(swarm)/swarm/${f}`);
+  // nothing but the menu of frames sets one, and what is on the screen is what was picked
+  const [travel, tiles, terminal] = ["useTravel.ts", "Tiles.tsx", "Terminal.tsx"].map((f) => at(`terminal/_components/${f}`));
+  assert.equal(travel.match(/onRange\(/g).length, 1);
+  assert.match(travel, /const pick = \(k: FrameKey\) => \{[^}]*onRange\(k\);/);
+  assert.match(travel, /const range = chosen \?\? FIRST_FRAME;/);
+  assert.match(tiles, /range=\{trip\.range\}\n\s*onRange=\{trip\.pick\}/);
+  assert.ok(!/range:/.test(terminal));
+  assert.equal(tiles.match(/\{ range: /g).length, 1);
+  // another subnet: the tile goes there as it is; another chart: on the frame of the one that is there
+  const mine = T.setTile(T.START, T.START.tiles.find((t) => t.kind === "chart").id, { range: "1m" });
+  for (const n of [0, 8, 120]) assert.equal(T.lookAt(mine, n).tiles.find((t) => t.kind === "chart").range, "1m");
+  assert.equal(T.addTile(mine, "chart").tiles.at(-1).range, "1m");
+  assert.ok(!("range" in T.addTile(T.START, "chart").tiles.at(-1)));
+});
+
+test("the other charts open on what was picked last, where they have it, and never write over it", async () => {
+  register("./hub-node-hooks.mjs", import.meta.url);
+  const { spanOf } = await import("../app/(swarm)/swarm/subnets/_components/span.ts");
+  assert.equal(spanOf("1d", "7d", ["1d", "7d", "30d", "90d"]), "1d");
+  assert.equal(spanOf(undefined, "7d", ["1d", "7d"]), "7d");
+  // a young subnet has no 90 days: the first it has, and the choice is still there for the next one
+  assert.equal(spanOf("90d", "7d", ["1d"]), "1d");
+  assert.equal(spanOf("90d", "7d", []), "7d");
+  const at = (f) => read(`app/(swarm)/swarm/${f}`);
+  for (const f of ["subnets/_components/CandleChart.tsx", "whales/_components/SubnetCard.tsx", "whales/_components/WhalePort.tsx", "hub/_components/SubnetDetail.tsx", "hub/_components/charts/TaoView.tsx", "crypto/_components/CoinCard.tsx", "crypto/_components/Market.tsx", "price/_components/TaoChart.tsx", "venice/_components/Panels.tsx"]) {
+    assert.match(at(f), /const \[range, setRange\] = useSpan/, f);
+    assert.ok(!/useState<\w*Range/.test(at(f)), f);
+  }
 });
 
 test("a candle begins on the clock, and a week on its Monday", () => {

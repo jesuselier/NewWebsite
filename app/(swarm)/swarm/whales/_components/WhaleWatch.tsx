@@ -13,6 +13,7 @@ import { setUnit, useUnit } from "../../subnets/_components/unit";
 import { useNarrow } from "../../terminal/_components/store";
 import { Change, usePrices } from "./bits";
 import { useFollowed } from "./follow";
+import Locks from "./Locks";
 import Moves from "./Moves";
 import Sheet, { type Look } from "./Sheet";
 import StarredShifts from "./StarredShifts";
@@ -24,6 +25,7 @@ export const SHOWS = [
   { key: "added", label: "Adding" },
   { key: "sold", label: "Selling" },
   { key: "moves", label: "Moves" },
+  { key: "locks", label: "Locks" },
   { key: "mine", label: "Starred" },
 ] as const;
 type Show = (typeof SHOWS)[number]["key"];
@@ -112,6 +114,8 @@ export default function WhaleWatch({ view, rows, base }: { view: WhaleView; rows
               <h2>Moves over $100,000</h2>
               <Moves view={view} span={span} rows={20} whole on={on} onWallet={onWallet} onNet={onNet} />
             </>
+          ) : !q && show === "locks" ? (
+            <Locks view={view} on={on} onWallet={onWallet} onNet={onNet} />
           ) : !q && show === "mine" ? (
             <>
               <div className="wh-whales"><StarredList view={view} span={span} on={on} onWhale={onWallet} /></div>

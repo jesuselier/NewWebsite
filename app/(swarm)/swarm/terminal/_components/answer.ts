@@ -7,6 +7,8 @@ export type Answer<T> = { data: T | null; failed: boolean };
 /** The first answer is the kept one, handed out at once: what was asked for it is there a moment later. */
 const FIRST_MS = 4_000;
 const AGAIN_MS = 20_000;
+/** With nothing on the screen yet, the second try comes sooner. */
+const SOON_MS = 3_000;
 
 /** What our server has at `url`, asked for again after `every` while a tile shows it and the page is looked at. It says which
  * answer it has, and gets the next one only when there is one (lib/hub/sameAnswer.ts); the last stays up when none comes. */
@@ -36,7 +38,8 @@ export function useAnswer<T>(url: string, on: boolean, every: (data: T) => numbe
         bad = 0;
         due = Date.now() + (first ? FIRST_MS : every(last!));
       } catch {
-        due = Date.now() + AGAIN_MS * Math.min(9, ++bad);
+        bad++;
+        due = Date.now() + (last === null && bad === 1 ? SOON_MS : AGAIN_MS * Math.min(9, bad));
         if (here) setState((was) => ({ data: was.data, failed: true }));
       } finally {
         asking = false;

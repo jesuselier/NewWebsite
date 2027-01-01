@@ -83,7 +83,7 @@ export default function SubnetDesk({ view, links, soon }: { view: MemberSubnetVi
                 </section>
               ) : null}
               {scored ? <SubnetFacts netuid={view.n} score={view.score} scores={`${links.subnets}/scores`} facts={view.facts} server={view.server} /> : null}
-              <LatestNews n={view.n} first={view.news} />
+              <LatestNews n={view.n} first={view.news} locks={view.locks} />
               <Wallets rows={view.wallets} top={view.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={view.unlock} late={view.late} taoUsd={view.server.taoUsd} />
               {told ? (
                 <section className="nd-about" data-room="about" aria-labelledby="nd-about">

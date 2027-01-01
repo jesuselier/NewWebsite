@@ -125,6 +125,8 @@ async function readAll(l: Line, head: Head, all: readonly Need[]): Promise<void>
       while (next < parts.length) {
         const part = parts[next++];
         await readPart(l, url, part).catch((e: unknown) => (url === BURNS_HTTP ? readPart(l, ARCHIVE_HTTP, part) : Promise.reject(e)));
+        // the older ones take seconds: each lot stands on the chart as it comes
+        if (url === ARCHIVE_HTTP) say(l);
       }
     });
   });

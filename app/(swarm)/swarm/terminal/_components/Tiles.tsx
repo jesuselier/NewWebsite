@@ -79,6 +79,8 @@ export type Desk = {
   hold: (by: boolean) => void;
   /** The subnet the charts are on. */
   on: number | undefined;
+  /** The signal that was tapped last: the chart it opened (0: TAO), and how long ago it was posted then (ms). */
+  moment: { n: number; ago: number } | null;
   /** Every subnet a chart on this screen shows. */
   charts: readonly number[];
   /** What happens on the chain has a tile of its own here (Activity). */
@@ -254,7 +256,7 @@ function ChartTile({ t, desk }: Props) {
   const got = typeof data === "object" ? data : null;
   // TAO's price is read apart from the chain's blocks
   const minute = useLiveMinute(n === 0);
-  const trip = useTravel({ n, unit, data: got, chosen: t.range, at: minute ?? at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
+  const trip = useTravel({ n, unit, data: got, chosen: t.range, ago: desk.moment?.n === n ? desk.moment.ago : undefined, at: minute ?? at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
   const p = (v: number) => priceText(v, unit, true);
   useKeepTrades(desk.view, desk.whales.codes, n > 0);
   const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);
@@ -274,7 +276,7 @@ function ChartTile({ t, desk }: Props) {
       key={`${n}${unit}`}
       name={titleOf(t, desk)}
       ranges={FRAMES}
-      range={trip.key}
+      range={trip.range}
       onRange={trip.pick}
       candles={trip.candles}
       open={trip.open}
@@ -289,7 +291,7 @@ function ChartTile({ t, desk }: Props) {
       marks={marks}
       card={(on, x, low) => (on[0] < trades.length ? <MarkCard one on={on.map((i) => trades[i])} x={x} low={low} b={b} /> : <SaidCard on={on.map((i) => said[i - trades.length])} x={x} low={low} />)}
     >
-      {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The prices didn\u2019t load. Trying again." : trip.busy ? "Reading the prices" : `Too new for ${frameOf(trip.key).label} candles.`}</p>}
+      {trip.candles.length ? null : <p className="tm-note tm-soon">{trip.failed ? "The prices didn\u2019t load. Trying again." : trip.busy ? "Reading the prices" : `Too new for ${frameOf(trip.range).label} candles.`}</p>}
     </CandleView>
     </>
   );

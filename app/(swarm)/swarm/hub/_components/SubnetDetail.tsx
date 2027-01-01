@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import type { ScreenerItem } from "@/lib/hub/bittensorScreener";
 import { compact, compactAmount, compactUsd, num, sharePct, signedAmount, usdAmount, usdPrice } from "@/lib/hub/format";
 import { liveTaoUsd } from "@/lib/hub/live";
@@ -12,6 +12,7 @@ import { withLive, type RangeKey } from "@/lib/hub/subnetCandles";
 import { subnetSlug } from "@/lib/hub/subnetNames";
 import { amountText, priceText } from "@/lib/hub/subnetView";
 import CandleView from "../../subnets/_components/CandleView";
+import { useSpan } from "../../subnets/_components/span";
 import { useUnit } from "../../subnets/_components/unit";
 import Finder from "../../subnets/_components/Finder";
 import { useChart } from "../../terminal/_components/live";
@@ -171,9 +172,8 @@ function Candles({ n, name, initial, usd }: { n: number; name: string; initial: 
   const data = useChart(n);
   const chain = useLiveChain();
   const unit = useUnit(usd !== null);
-  const [picked, setPicked] = useState(initial);
   const ranges = typeof data === "object" ? data.ranges : [];
-  const range = ranges.some((r) => r.key === picked) ? picked : (ranges[0]?.key ?? initial);
+  const [range, setRange] = useSpan<string>("net", initial, ranges.map((r) => r.key));
   const step = ranges.find((r) => r.key === range)?.step;
   const set = typeof data === "object" ? data[unit] : null;
   const now = chain?.prices.get(n) ?? null;
@@ -193,7 +193,7 @@ function Candles({ n, name, initial, usd }: { n: number; name: string; initial: 
         name={name}
         ranges={ranges}
         range={range}
-        onRange={(k) => setPicked(k as RangeKey)}
+        onRange={setRange}
         candles={candles}
         open={data.opens[unit][range] ?? null}
         p={(v) => priceText(v, unit, true)}

@@ -17,6 +17,7 @@ import { useLiveChain, useLiveTao } from "../../hub/_components/liveData";
 import CandleView from "../../subnets/_components/CandleView";
 import { RangeBar, Sides } from "../../subnets/_components/DayBars";
 import { ScoreChip } from "../../subnets/_components/Score";
+import { useSpan } from "../../subnets/_components/span";
 import Term from "../../subnets/_components/Term";
 import MarkCard from "../../portfolio/_components/MarkCard";
 import { useMarks } from "../../portfolio/_components/useBags";
@@ -113,10 +114,9 @@ export function Candles({ n, name, now, unit, usd, from, prices, first = "7d", b
   // the member's own trades of it, when this browser knows their wallet
   const chain = useLiveChain();
   const { trades, b } = useMarks(n, useCallback((k: number) => (k === 0 ? 1 : (prices[k] ?? 0)), [prices]), { now: chain?.prices.get(n) ?? prices[n] ?? null, usd: useLiveTao() ?? usd, unit });
-  const [pick, setPick] = useState(first);
   const at = Math.max(chain?.t ?? 0, from);
   const ranges = typeof data === "object" ? data.ranges : [];
-  const range = ranges.some((r) => r.key === pick) ? pick : (ranges[0]?.key ?? pick);
+  const [range, setRange] = useSpan(bare ? "tile" : "net", first, ranges.map((r) => r.key));
   const spec = ranges.find((r) => r.key === range);
   const set = typeof data === "object" ? (unit === "usd" ? data.usd : data.tao) : null;
   const candles = useMemo(() => (set && spec ? withLive(set[range] ?? null, spec.step, at, now) : null), [set, spec, range, at, now]);
@@ -130,7 +130,7 @@ export function Candles({ n, name, now, unit, usd, from, prices, first = "7d", b
           name={name}
           ranges={ranges}
           range={range}
-          onRange={setPick}
+          onRange={setRange}
           candles={candles}
           open={(unit === "usd" ? data.opens.usd : data.opens.tao)[range] ?? null}
           p={(v) => priceText(v, unit, true)}

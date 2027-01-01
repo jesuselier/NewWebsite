@@ -78,7 +78,7 @@
 @media (max-width: 1023px) { .nm { top: 8px; right: 8px; left: 8px; width: auto; max-width: 480px; } .nm:popover-open { max-height: calc(var(--nm-h, 60vh) - 16px); } .nm::backdrop { background: rgb(0 0 0 / .64); } }
 
 /* ---------- a chart fills its tile ---------- */
-.tm-body .cc-top > .sn-pick { margin-right: auto; } .tm-body .cc-top .pk-l { display: none; } .tm-body .cc-top .pk-s { display: inline; }
+.tm-body .cc { container-type: normal; } .tm-body .cc-top > .sn-pick { margin-right: auto; } .tm-body .cc-top .pk-l { display: none; } .tm-body .cc-top .pk-s { display: inline; }
 @media (min-width: 1024px) {
   .tm-body:has(> .tm-strip) { display: flex; flex-direction: column; } .tm-strip { flex: none; } .tm-strip + :is(.cc, .tm-note) { flex: 1 1 auto; min-height: 0; }
   .tm-body > .cc { display: flex; flex-direction: column; height: 100%; margin: 0; }

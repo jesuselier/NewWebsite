@@ -212,7 +212,7 @@ async function tellLevels(names: () => Promise<readonly NameRow[]>): Promise<num
 export type PhonesRun = "off" | { signals: number | "failed"; levels: number | "failed" };
 export async function phoneTick(names: () => Promise<readonly NameRow[]>): Promise<PhonesRun> {
   if (!storeOpen) return "off";
-  const [signals, levels] = await Promise.allSettled([getSignals().then(tellSignals), tellLevels(names)]);
+  const [signals, levels] = await Promise.allSettled([getSignals().then((now) => (now ? tellSignals(now) : 0)), tellLevels(names)]);
   for (const r of [signals, levels]) if (r.status === "rejected") console.warn(`[hub] phones: ${(r.reason as Error)?.message}`);
   const said = (r: PromiseSettledResult<number>) => (r.status === "fulfilled" ? r.value : "failed");
   return { signals: said(signals), levels: said(levels) };

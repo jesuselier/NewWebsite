@@ -38,6 +38,8 @@ async function readNow(): Promise<SignalsBook> {
   ]);
   open = signals.map((r) => r.status === "fulfilled");
   for (const r of [...signals, feed]) if (r.status === "rejected") console.warn(`[hub] signals: ${String((r.reason as Error)?.message).split(key).join("[token]")}`);
+  // a server that just woke up and heard from neither: that is not "none"
+  if (!sure && [...signals, feed].some((r) => r.status === "rejected")) throw new Error("neither the store nor all of Discord answered");
   const book: SignalsBook = {
     at: now,
     signals: together(signals.map((r) => (r.status === "fulfilled" ? r.value : null)), was.signals),
@@ -56,9 +58,16 @@ async function getBook(): Promise<SignalsBook> {
     .finally(() => (reading = null));
   return reading.catch(() => held?.book ?? NONE);
 }
-export const getSignals = async (): Promise<SignalsView> => signalsView(await getBook());
+/** What is known; throws while nothing is, so nobody takes that for "none". Without the bot's token there is none. */
+async function sureBook(): Promise<SignalsBook> {
+  const book = await getBook();
+  if (!book.at && token()) throw new Error("signals: nothing heard yet");
+  return book;
+}
+/** Null: not known now. */
+export const getSignals = async (): Promise<SignalsView | null> => sureBook().then(signalsView, () => null);
 /** Bittensor's announcements, for the News tile: as new as the signals, out of the same reading. */
-export const getAnnounced = async (): Promise<Talk[]> => (await getBook()).talks;
+export const getAnnounced = async (): Promise<Talk[]> => (await sureBook()).talks;
 /** For whoever looks after the site: how many posts of each channel are up, or that there is no token or no way into it. */
 export async function signalsState(): Promise<(number | "refused")[] | "off"> {
   if (!token()) return "off";

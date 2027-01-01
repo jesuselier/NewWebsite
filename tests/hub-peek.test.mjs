@@ -59,3 +59,12 @@ test("quick look: the mouse's only, after a rest, never in the way, and asked fo
   for (const f of ["terminal/_components/Board.tsx", "terminal/_components/News.tsx", "terminal/_components/Feed.tsx", "trending/_components/TrendLists.tsx", "whales/_components/Moves.tsx"]) assert.match(read(`${SW}${f}`), /data-peek=\{/, f);
   for (const f of ["subnets/_components/NetTable.tsx", "subnets/_components/Glance.tsx"]) assert.doesNotMatch(read(`${SW}${f}`), /data-peek/, `${f}: a big table has no place for it`);
 });
+
+test("the line over the candles takes as many rows with one pointed at as without (Jesus, Jan 1, 2027: \"it adds like an extra layer of text that drags it down a bit\")", () => {
+  const css = readFileSync(new URL("../app/(swarm)/swarm/subnets/_components/subnets.css", import.meta.url), "utf8");
+  const view = readFileSync(new URL("../app/(swarm)/swarm/subnets/_components/CandleView.tsx", import.meta.url), "utf8");
+  assert.ok(css.includes(".cc { container: cc / inline-size; }"), "by the chart's own width, not the screen's");
+  assert.ok(css.includes("@container cc (min-width: 640px) { .cc-read { flex-wrap: nowrap; white-space: nowrap; } }"), "one row");
+  assert.match(css, /@container cc \(max-width: 639px\) \{[\s\S]*?\.cc-read::after \{ content: ""; order: 1; flex: 0 0 100%; \}/, "two rows, at rest as well");
+  for (const word of ["Opened", "Highest", "Lowest", "Volume"]) assert.ok(view.includes(`<Word long="${word}" short="${word[0]}" />`), word);
+});
