@@ -18,6 +18,17 @@ import { createContext, runInContext } from "node:vm";
 
 export const WHOP_ELEMENTS_URL = "https://cdn.whop.com/elements/amber/elements.js";
 
+/**
+ * What checkout.js sells from END, as a stand-in. Since January 1, 2027 PLAN.sale and PLAN.ended hold the same plan (no
+ * price after this one is known), and whether a tab left open changes its checkout at END can be seen only with two.
+ */
+export const NEXT_PLAN = "plan_StandIn";
+export function withNextPlan(checkout) {
+  const two = checkout.replace(/(\bended: ')plan_[A-Za-z0-9]+(?=')/, `$1${NEXT_PLAN}`);
+  if (two === checkout) throw new Error("checkout.js names no plan for END");
+  return two;
+}
+
 /** The first <script> in a page's <head>: the sale clock. */
 export function headClock(html) {
   const head = html.slice(0, html.indexOf("</head>"));
@@ -45,6 +56,8 @@ export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", i
     refuse: null,
     // the "Pay on Whop" link: what a click on it does to its address (the head clock's own turn comes first, in the page)
     pay: { href: "https://whop.com/swarmai/earlybirdvip/", on: {}, addEventListener(type, fn) { this.on[type] = fn; } },
+    // the year's link in the price card, the same way
+    year: { href: "https://whop.com/swarmai/earlybirdvip/", on: {}, addEventListener(type, fn) { this.on[type] = fn; } },
     kept,
   };
   let timerId = 0;
@@ -97,8 +110,7 @@ export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", i
       },
     }),
     // the head clock's link flip at END finds no links here; the build's own clock check covers the links
-    querySelectorAll: () => [],
-    querySelector: (s) => (s === "#checkout .co-fallback a" ? c.pay : null),
+    querySelectorAll: (s) => (s === "#checkout .co-fallback a, .uc-year a" ? [c.pay, c.year] : []),
   };
   class MutationObserver {
     constructor(fn) {

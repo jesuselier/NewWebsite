@@ -23,11 +23,12 @@ export function Ring() {
 /**
  * The bottom call to action. Both states are in the HTML; html[data-bf] (the visitor's clock, set before first paint)
  * or, without JavaScript, html[data-bf-ssr] (the server's clock at render) shows one of them (app/(swarm)/swarm.css).
- * Sale: Early bird, $99/mo struck, gold $49.99/mo, until the instant in sale.ts. Regular, from that instant: $99/mo.
+ * Sale: 50% off, $139.98/mo struck, gold $69.99/mo, as on Whop, until the instant in sale.ts. Regular, from that instant:
+ * the price with nothing struck.
  * Both buttons go straight to Whop (`join`, same tab, Dec 30, 2026), through an address of ours that picks the Whop page
  * by the same instant, so the link itself never changes.
  * A page rendered after the instant carries the regular state only, shown whatever the visitor's clock says. Screen readers
- * hear "Regular price $99/mo, now $49.99/mo".
+ * hear "Full price $139.98/mo, now $69.99/mo".
  * `signIn` (Dec 28, 2026): the page a member comes back to, under the button as "Sign in with Whop". One gold button; the
  * sign-in is a plain link beside it.
  */
@@ -42,7 +43,7 @@ export default function SaleCta({ renderedAt, join, signIn }: { renderedAt: numb
         <div className="cta-row" data-bf-show="sale">
           <p className="pill">{SALE_COPY.pill}</p>
           <p className="cta-price">
-            <span className="sr-only">Regular price </span>
+            <span className="sr-only">Full price </span>
             <s className="was">{SALE_COPY.was}</s>
             <span className="sr-only">, now </span>
             <span className="now gold">{SALE_COPY.now}</span>

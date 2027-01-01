@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
-import { WHOP_ELEMENTS_URL, checkoutSandbox } from "./swarm-checkout-sandbox.mjs";
+import { NEXT_PLAN, WHOP_ELEMENTS_URL, checkoutSandbox, withNextPlan } from "./swarm-checkout-sandbox.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const src = `${root}design-lab/landing/a-core-glow/`;
@@ -333,22 +333,22 @@ for (const entry of readdirSync(out, { recursive: true })) {
 // launch day"). On December 3 he extended it: "were gonna extend the black friday sale as more of a year end sale so
 // december 31st itll end". The Year End Sale: the waitlist until launch day (Fri Dec 4, 12:00 AM ET), when Whop charges
 // it $49.99/mo; from launch day new members buy the same plan directly at $49.99/mo through Dec 31, 11:59 PM ET, and
-// everyone who joins by then keeps $49.99/mo as long as they stay subscribed. From Fri Jan 1, 2027, 12:00 AM ET, new
-// members join Swarm Monthly (https://whop.com/swarmai/swarm-monthly/, $99 every 30 days or $850 every 365 days), "just
-// an offer that stands AFTER the early bird deal ends" (November 21).
-// So $49.99, $99 and $850 are the only amounts any built page, script or stylesheet may show, each matched whole: any
-// other "$" amount fails (a near miss such as $99.99, $99.00, $99.98 (Whop's struck-through display price), $9.99, $199,
-// $850.00 or $49.990 included; the old $990 yearly price and the $49 founding offer were never true). "Black Friday" and
-// "Year End Sale" are allowed, since the sale is real; a "locked in" price and a "Coming soon" checkout still fail.
+// everyone who joins by then keeps $49.99/mo as long as they stay subscribed.
+// January 1, 2027: "i just increased whop pricing, can u check and update the site to match all of hte new info on whop?"
+// The same page on Whop then sold Swarm Inner Circle: $69.99 every 30 days ($139.98 struck beside it, "Save 50%"), $670
+// every 365 days, and "1 Year (Crypto)", $670 paid once for 365 days. Who joined at $49.99 keeps it. Swarm Monthly ($99)
+// and the $850 year are no longer named anywhere.
+// So these are the only amounts any built page, script or stylesheet may show, each matched whole: any other "$" amount
+// fails (a near miss such as $69.9, $69, $139, $670.00 or $49.990 included, and the old $99 and $850). "Black Friday" and
+// "Year End Sale" are allowed, since the sale was real; a "locked in" price and a "Coming soon" checkout still fail.
 const EARLY_BIRD_URL = "https://whop.com/swarmai/earlybirdvip/";
 const SWARM_MONTHLY_URL = "https://whop.com/swarmai/swarm-monthly/";
 // Swarm Monthly's page on Whop had no price and no button (Dec 30 and 31, 2026), so from END the page's fallback link stays
 // on the early bird's until it does (Jesus, Dec 31: "Yes do that"). Then turn this and MONTHLY_OPEN in lib/hub/joinWhop.ts
-// true, and M in index.html's head script back to SWARM_MONTHLY_URL. The embedded checkout sells Swarm Monthly from END
-// either way: its plan takes buyers (looked at on Whop's own checkout on Dec 31).
+// true, and M in index.html's head script back to SWARM_MONTHLY_URL.
 const MONTHLY_OPEN = false;
 const ENDED_URL = MONTHLY_OPEN ? SWARM_MONTHLY_URL : EARLY_BIRD_URL;
-const PRICES = ["$49.99", "$99", "$850"];
+const PRICES = ["$49.99", "$69.99", "$139.98", "$670"];
 // The page joins words with &nbsp; to control wraps, so a space here may also be written as an entity, and a hyphen
 // ("locked-in", "coming-soon") counts as a space.
 const SP = String.raw`(?:\s|[-\u2010\u2011]|&nbsp;|&#0*160;|&#x0*a0;)+`;
@@ -377,16 +377,15 @@ for (const name of noPriceFiles) {
 }
 // The checkout (December 3, 2026; Jesus: "yes do the checkout on the site"). index.html embeds Whop's checkout
 // (checkout.js) in #checkout, beside the price card, and every gold button and the nav button link there (#checkout,
-// the same page, no new tab), with their labels. The page's one link to whop.com is the checkout's fallback, the gold
-// "Pay on Whop" in #checkout's .co-fallback (shown without JavaScript and whenever no checkout is mounted), to the early
-// bird in the static HTML (what readers without JavaScript and crawlers get, the sale); from Jan 1, 2027 (END) the head
-// script sends it to Swarm Monthly (checked with the clock below). Besides it, whop.com appears only in the clock script
-// (Swarm Monthly), as Whop's Elements script in checkout.js, and on the legal pages, which may link Whop's own pages but
+// the same page, no new tab), with their labels. The page has two links to whop.com, both to Swarm's page there: the
+// checkout's fallback, the gold "Pay on Whop" in #checkout's .co-fallback (shown without JavaScript and whenever no
+// checkout is mounted), and the year's in the price card (.uc-year), which the checkout here doesn't sell. From END the
+// head script may send them elsewhere (ENDED_URL, checked with the clock below). Besides them, whop.com appears only in
+// the clock script, as Whop's Elements script in checkout.js, and on the legal pages, which may link Whop's own pages but
 // never a Swarm plan (they have no clock to switch it). Whop's script is never in the HTML: checkout.js loads it when the
-// checkout comes near. Plan ids: exactly the early bird and Swarm Monthly, in checkout.js only; the $850 yearly plan is
-// not sold on the site. No page sets a Content Security Policy (Whop's frames, script and API would need one written for
+// checkout comes near. Plan ids: exactly the monthly plan Whop's page sells, in checkout.js only. No page sets a Content Security Policy (Whop's frames, script and API would need one written for
 // them). The Keychain updates sign-up the buttons replaced is gone from the page.
-const CHECKOUT_PLANS = { sale: "plan_s0q2KX44Mir3X", ended: "plan_BYjKfLju3VFs1" };
+const CHECKOUT_PLANS = { sale: "plan_tdbMr6iww3bwi", ended: "plan_tdbMr6iww3bwi" };
 // where the embedded checkout sends the buyer when it finishes (its returnUrl)
 const WELCOME_URL = `${ORIGIN}/welcome`;
 const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
@@ -417,11 +416,14 @@ const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
     if (!tag.includes(">Join Swarm</span>")) problems.push(`index.html: a Join Swarm button lost its label: ${open.slice(0, 120)}`);
   }
   const whopLinks = [...home.matchAll(/<a\b[^>]*\bhref="([^"]*whop\.com[^"]*)"[^>]*>/gi)];
-  if (whopLinks.length !== 1) problems.push(`index.html: ${whopLinks.length} links to whop.com; the only one is the checkout's "Pay on Whop" fallback`);
+  const year = home.match(/<p class="uc-year">(?:(?!<\/p>)[\s\S])*<\/p>/);
+  if (!year || year.index > at || !year[0].includes(`<a href="${EARLY_BIRD_URL}">`)) problems.push(`index.html: the price card needs the year's line (.uc-year) with its link to ${EARLY_BIRD_URL}`);
+  if (whopLinks.length !== 2) problems.push(`index.html: ${whopLinks.length} links to whop.com; the only two are the year's (.uc-year) and the checkout's "Pay on Whop" fallback`);
   for (const m of whopLinks) {
     const inFallback = block && m.index > at && m.index < at + block.length;
-    if (m[1] !== EARLY_BIRD_URL || /\btarget=/.test(m[0]) || !inFallback) {
-      problems.push(`index.html: a Whop link in the static HTML must be the checkout's fallback, ${EARLY_BIRD_URL} in the same tab: ${m[0].slice(0, 120)}`);
+    const inYear = year && m.index > year.index && m.index < year.index + year[0].length;
+    if (m[1] !== EARLY_BIRD_URL || /\btarget=/.test(m[0]) || !(inFallback || inYear)) {
+      problems.push(`index.html: a Whop link in the static HTML must be the checkout's fallback or the year's, ${EARLY_BIRD_URL} in the same tab: ${m[0].slice(0, 120)}`);
     }
   }
   if (!/<script src="\/swarm-site\/checkout\.js"><\/script>/.test(home)) problems.push("index.html: does not load checkout.js");
@@ -439,7 +441,7 @@ const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
     }
     for (const [id] of text.matchAll(/\bplan_[A-Za-z0-9]+/g)) {
       if (name !== "checkout.js") problems.push(`${name}: names the Whop plan ${id}; only checkout.js may`);
-      else if (!Object.values(CHECKOUT_PLANS).includes(id)) problems.push(`checkout.js: names the Whop plan ${id}; the only ones are ${Object.values(CHECKOUT_PLANS).join(" and ")}`);
+      else if (!Object.values(CHECKOUT_PLANS).includes(id)) problems.push(`checkout.js: names the Whop plan ${id}; the only one is ${[...new Set(Object.values(CHECKOUT_PLANS))].join(" or ")}`);
     }
   }
   {
@@ -469,7 +471,7 @@ const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
 // (Mon Nov 23, 12:00 AM ET, past), LAUNCH (launch day, Fri Dec 4, 12:00 AM ET, so all of Thu Dec 3 is still the
 // waitlist) and END (the end of the Year End Sale, Fri Jan 1, 2027, 12:00 AM ET, so all of Thu Dec 31 is still the
 // sale). Four states: "waitlist" before OPEN, "open" (the waitlist at $49.99/mo) until LAUNCH, "sale" (Swarm is open,
-// $49.99/mo direct, the same early bird link) until END, "ended" ($99/mo, every early bird link on Swarm Monthly) from
+// the price with the struck one beside it) until END, "ended" (the price alone, every link to the sale's page on ENDED_URL) from
 // END. A typo in any instant would flip every label on the wrong day, so they are checked here as instants, not as
 // text, and the script is run on the page's own links at every edge and in tabs left open across LAUNCH and END.
 const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", LAUNCH: "2026-12-04T05:00:00.000Z", END: "2100-01-01T05:00:00.000Z" };
@@ -686,21 +688,23 @@ const TIMER_CAP = 2147483647;
       problems.push(`index.html: the sale clock fails in a tab opened at ${early} and still open at END (${error.message})`);
     }
     // The embedded checkout (checkout.js), run with this clock in node:vm (scripts/swarm-checkout-sandbox.mjs). Its plan
-    // follows html[data-eb]: the early bird (CHECKOUT_PLANS.sale) before END, Swarm Monthly from END, to the millisecond
+    // follows html[data-eb]: PLANS.sale before END, PLANS.ended ("Swarm Monthly" below, as it once was) from END, to the millisecond
     // of the clock's own flip. Whop's script is not requested until the checkout comes near the viewport; once loaded,
     // exactly one checkout is mounted, with the welcome page as its returnUrl, the page as its metadata source, the dark
     // amber appearance and no onComplete. A tab left open across END (by its timer, when shown again, when restored from
     // the back-forward cache, and a tab opened on launch day left on screen) destroys the early bird checkout and mounts
     // one on Swarm Monthly, and never has two; a tab whose script arrives after END mounts Swarm Monthly. LAUNCH changes
     // nothing here.
-    const checkoutJs = readFileSync(`${out}checkout.js`, "utf8");
+    // Both plans are the same one since January 1, 2027, so END is looked at with a stand-in for the second.
+    const checkoutJs = withNextPlan(readFileSync(`${out}checkout.js`, "utf8"));
+    const PLANS = { sale: CHECKOUT_PLANS.sale, ended: NEXT_PLAN };
     const page = (iso) => {
       const c = checkoutSandbox({ head: first[1], checkout: checkoutJs, iso });
       c.boot();
       c.fire("DOMContentLoaded");
       return c;
     };
-    const planAt = (ms) => (ms < end ? CHECKOUT_PLANS.sale : CHECKOUT_PLANS.ended);
+    const planAt = (ms) => (ms < end ? PLANS.sale : PLANS.ended);
     const describe = (c) => `${c.live().length} live (${c.plans().join(", ") || "none"}), ${c.handles.length} created, box "${c.box.dataset.co}"`;
     const mountedOn = (c, want) => c.live().length === 1 && c.plans()[0] === want && c.box.dataset.co === "mounted";
     for (const ms of [open, launch - 1, launch, launch + DAY, end - TIMER_CAP + 20, end - 1, end, end + DAY]) {
@@ -738,13 +742,13 @@ const TIMER_CAP = 2147483647;
         c.near();
         c.load();
         c.wait(end - 1);
-        if (!mountedOn(c, CHECKOUT_PLANS.sale) || c.handles.length !== 1) problems.push(`checkout.js: a tab opened at ${before} changes its checkout before END (${describe(c)})`);
+        if (!mountedOn(c, PLANS.sale) || c.handles.length !== 1) problems.push(`checkout.js: a tab opened at ${before} changes its checkout before END (${describe(c)})`);
         if (type) {
           c.timers.clear();
           c.now = end + 60000;
           c.fire(type);
         } else c.wait(end + 60000);
-        if (!mountedOn(c, CHECKOUT_PLANS.ended) || c.handles.length !== 2 || !c.handles[0].destroyed) {
+        if (!mountedOn(c, PLANS.ended) || c.handles.length !== 2 || !c.handles[0].destroyed) {
           problems.push(`checkout.js: a tab opened at ${before} does not replace its checkout with Swarm Monthly at END ${how} (${describe(c)})`);
         }
       } catch (error) {
@@ -756,20 +760,20 @@ const TIMER_CAP = 2147483647;
       c.near();
       c.load();
       c.wait(end - 1);
-      if (!mountedOn(c, CHECKOUT_PLANS.sale) || c.handles.length !== 1) problems.push(`checkout.js: a tab opened at ${early} changes its checkout before END (${describe(c)})`);
+      if (!mountedOn(c, PLANS.sale) || c.handles.length !== 1) problems.push(`checkout.js: a tab opened at ${early} changes its checkout before END (${describe(c)})`);
       c.wait(end + 60000);
-      if (!mountedOn(c, CHECKOUT_PLANS.ended) || c.handles.length !== 2) problems.push(`checkout.js: a tab opened at ${early} and left on screen does not move its checkout to Swarm Monthly at END (${describe(c)})`);
+      if (!mountedOn(c, PLANS.ended) || c.handles.length !== 2) problems.push(`checkout.js: a tab opened at ${early} and left on screen does not move its checkout to Swarm Monthly at END (${describe(c)})`);
       // requested 3 s before END, arriving 5 s after it (inside the 10 s wait)
       const late = page(at(end - 3000));
       late.near();
       late.wait(end + 5000);
       late.load();
-      if (!mountedOn(late, CHECKOUT_PLANS.ended) || late.handles.length !== 1) problems.push(`checkout.js: a tab whose Whop script arrives after END mounts ${describe(late)}, expected Swarm Monthly`);
+      if (!mountedOn(late, PLANS.ended) || late.handles.length !== 1) problems.push(`checkout.js: a tab whose Whop script arrives after END mounts ${describe(late)}, expected Swarm Monthly`);
       const launchTab = page(at(launch - 10000));
       launchTab.near();
       launchTab.load();
       launchTab.wait(launch + 60000);
-      if (launchTab.state() !== "sale" || !mountedOn(launchTab, CHECKOUT_PLANS.sale) || launchTab.handles.length !== 1) {
+      if (launchTab.state() !== "sale" || !mountedOn(launchTab, PLANS.sale) || launchTab.handles.length !== 1) {
         problems.push(`checkout.js: a tab open across LAUNCH changes its checkout (${describe(launchTab)}); LAUNCH changes only the words`);
       }
     } catch (error) {
@@ -877,15 +881,12 @@ if (blockers.length) {
 const bar = "!".repeat(96);
 if (Date.now() >= Date.parse(EARLY_BIRD.END)) {
   console.warn(
-    `\n${bar}\n  THE YEAR END SALE HAS ENDED (${EARLY_BIRD.END}). The page shows $99/mo and its script sends the Whop links to\n` +
-      `  ${ENDED_URL} and its embedded checkout to Swarm Monthly (${CHECKOUT_PLANS.ended}). But readers without\n` +
+    `\n${bar}\n  THE SALE HAS ENDED (${EARLY_BIRD.END}). The page shows the price without it and its script sends the Whop links to\n` +
+      `  ${ENDED_URL} and its embedded checkout to ${CHECKOUT_PLANS.ended}. But readers without\n` +
       `  JavaScript still see the sale words and the checkout's fallback to ${EARLY_BIRD_URL}. So at the next edit,\n` +
       `  hardcode ${ENDED_URL} in the static HTML (and in this script's link guard) and retire the\n` +
-      `  WAITLIST, OPEN and SALE spans (keep the ENDED FAQ line and the Terms: members who joined by Dec 31 keep\n` +
-      `  $49.99/mo). Check on Whop that Swarm Monthly is visible and sells (the checkout's fallback link needs it; don't\n` +
-      `  rely on the embed showing a hidden plan),\n` +
-      `  and that the $49.99 plan no longer sells, by its direct link too: a hidden Whop plan still sells\n` +
-      `  by its direct link (see a-core-glow/NOTES.md, "What Jesus must do").\n${bar}\n`,
+      `  WAITLIST, OPEN and SALE spans (keep the FAQ line and the Terms: members who joined at $49.99/mo keep it).\n` +
+      `  Check on Whop that the plan is visible and sells.\n${bar}\n`,
   );
 } else if (Date.now() >= Date.parse(EARLY_BIRD.LAUNCH) && NO_JS_STATE !== "sale") {
   console.warn(

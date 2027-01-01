@@ -33,8 +33,8 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 .swarm [hidden] { display: none !important; }
 /* the sale states (November 20, 2026; dates moved December 2, the Year End Sale December 3). The head script sets
    html[data-eb] before first paint, from one clock: "waitlist" before Mon Nov 23, 12:00 AM ET (past), "open" (the
-   waitlist at the Year End Sale price) until launch day, Fri Dec 4, 12:00 AM ET, "sale" (Swarm is open, $49.99/mo
-   direct) until Fri Jan 1, 2027, 12:00 AM ET, "ended" ($99/mo) after. Every line that changes is a set of sibling spans,
+   waitlist at the Year End Sale price) until launch day, Fri Dec 4, 12:00 AM ET, "sale" (Swarm is open, the
+   price with the struck one beside it, as on Whop) until END, "ended" (the price alone) after. Every line that changes is a set of sibling spans,
    each marked with the states it belongs to (data-eb-show="waitlist", "open sale", "sale ended"...), and only the
    current state's span is displayed, so screen readers, hero.js's glyph boxes and the ring read the visible words only.
    With no data-eb (no JavaScript) the page reads "sale" (NO_JS_STATE in scripts/build-swarm-site.mjs), since the
@@ -701,8 +701,8 @@ html.js:not(.fonts-ok) .hero h1 { opacity: 0; }
    card #join, so old links land on the card (scroll-padding 76px plus the card's scroll margin); every Join Swarm
    button links #checkout. The card sits on the quiet honeycomb (.field-bg, static): the price and the line, then
    what's inside under a rule. The current state's price is the view's one gold number (JetBrains Mono, the kit's face
-   for prices): in OPEN and SALE (through Dec 31) a struck, muted $99 (.uc-was, the price from Jan 1, never gold) sits
-   before the gold $49.99 on the same baseline; in ENDED $99 is the gold number and nothing is struck. The card has no
+   for prices): in OPEN and SALE a struck, muted $139.98 (.uc-was, never gold) sits before the gold $69.99 on the
+   same baseline, as on Whop since January 1, 2027; in ENDED nothing is struck. The card has no
    button: Whop's pay button in the checkout is the view's one primary button (the page asks Whop for its "amber"
    accent, but on December 3 Whop drew the button near white, #EEEEEE with #111111 text, so the price stays the view's
    only gold). "Pay on Whop" is a small link under "Loading secure checkout" while Whop's script loads, and the gold
@@ -715,8 +715,11 @@ html.js:not(.fonts-ok) .hero h1 { opacity: 0; }
 .uc-price { display: flex; align-items: baseline; gap: 8px; margin-bottom: 14px; }
 .uc-amt { font: 500 56px/1 var(--swarm-font-mono); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--swarm-gold); }
 .uc-unit { font: 500 18px/1 var(--swarm-font-mono); color: var(--swarm-text-muted); }
-.uc-was { margin-right: 4px; font: 500 26px/1 var(--swarm-font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); text-decoration: line-through 2px; }
+.uc-was { font: 500 20px/1 var(--swarm-font-mono); letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); text-decoration: line-through 2px; }
 .uc-lede { font-size: 18px; line-height: 1.55; color: var(--swarm-text); text-wrap: pretty; }
+.uc-year { margin-top: 8px; font-size: 16px; line-height: 1.55; color: var(--swarm-text-muted); }
+.uc-year a { color: var(--swarm-text); text-decoration: underline; text-decoration-color: var(--swarm-line); text-underline-offset: 4px; }
+.uc-year a:hover { text-decoration-color: currentColor; }
 .uc-b { min-width: 0; margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--swarm-line); }
 .uc-label, .co-h { font: 500 12px/1.3 var(--swarm-font-mono); letter-spacing: .2em; text-transform: uppercase; color: var(--swarm-text-muted); }
 .checks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 9px 16px; }
@@ -986,7 +989,7 @@ html.reduce #final-mark, html.frozen #final-mark { opacity: 1; }
   .uc-lede { font-size: 16.5px; }
   .uc-amt { font-size: 48px; }
   .uc-unit { font-size: 16px; }
-  .uc-was { font-size: 22px; }
+  .uc-was { font-size: 18px; }
   .checks { gap: 7px 12px; }
   .checks li { font-size: 14.5px; gap: 8px; }
 
@@ -1007,9 +1010,8 @@ html.reduce #final-mark, html.frozen #final-mark { opacity: 1; }
 @media (max-width: 389px) { .checks { grid-template-columns: 1fr; } }
 /* under 360px the card's button is 250px wide (320 screens): less side padding keeps "Join the early bird waitlist" on one line */
 @media (max-width: 359px) { .btn-gold { padding: 0 20px; } }
-/* at 320 the OPEN price row (struck $99, gold $49.99, /mo) ran 1.3px past its column: the struck price drops its extra
-   4px there and keeps the row's 8px gap */
-@media (max-width: 340px) { .uc-was { margin-right: 0; } }
+/* and the struck price has a line of its own: beside it the row (about 290px) ran past the card */
+@media (max-width: 359px) { .uc-price { flex-wrap: wrap; } .uc-was { flex-basis: 100%; } }
 
 /* short phones: keep the first gold button in the first screen */
 @media (max-width: 640px) and (max-height: 720px) {

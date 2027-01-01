@@ -4,7 +4,7 @@ import vm from "node:vm";
 import { readFileSync } from "node:fs";
 import { REGULAR_COPY, SALE_COPY, SALE_END_ISO, SALE_END_MS, clockScript, saleState } from "../lib/hub/sale.ts";
 import { hubLinks } from "../lib/hub/links.ts";
-import { checkoutSandbox, headClock } from "../scripts/swarm-checkout-sandbox.mjs";
+import { NEXT_PLAN, checkoutSandbox, headClock, withNextPlan } from "../scripts/swarm-checkout-sandbox.mjs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 // The pitch page's Whop links (the checkout's "Pay on Whop" fallback) and the plans its embedded checkout sells.
@@ -13,7 +13,9 @@ const MONTHLY_URL = "https://whop.com/swarmai/swarm-monthly/";
 // where a Join leads once the sale is over: not to Swarm Monthly's page before that has a button (Dec 31, 2026)
 const { MONTHLY_OPEN, WHOP_PAGE } = await import("../lib/hub/joinWhop.ts");
 const AFTER_URL = MONTHLY_OPEN ? MONTHLY_URL : EARLY_BIRD_URL;
-const PLAN = { earlyBird: "plan_s0q2KX44Mir3X", monthly: "plan_BYjKfLju3VFs1" };
+// What Whop's page sells by the month since Jan 1, 2027 (Jesus: "i just increased whop pricing"), and the stand-in for
+// whatever comes after it, which nobody knows yet (scripts/swarm-checkout-sandbox.mjs).
+const PLAN = { now: "plan_tdbMr6iww3bwi", next: NEXT_PLAN };
 
 // The edges: launch day starts Fri Dec 4, 12:00 AM ET. The early bird was to end with Dec 31, and goes on since: Jesus,
 // Jan 1, 2027: "And it's still $49 to catch some stragglers". 2100 stands for "no end is set"; once there is one, it is
@@ -26,7 +28,7 @@ const ET = {
   end: "2100-01-01T05:00:00.000Z",
 };
 
-test("the early bird goes on past Jan 1, 2027, with no day named for its end", () => {
+test("the sale goes on past Jan 1, 2027, with no day named for its end", () => {
   assert.equal(SALE_END_ISO, ET.end);
   assert.equal(SALE_END_MS, Date.parse(ET.end));
   assert.equal(saleState(Date.parse(ET.dec3Last)), "sale");
@@ -39,8 +41,8 @@ test("the early bird goes on past Jan 1, 2027, with no day named for its end", (
 });
 
 test("copy is exact", () => {
-  assert.deepEqual({ ...SALE_COPY }, { pill: "Early bird", was: "$99/mo", now: "$49.99/mo", note: "early bird", button: "Join Swarm" });
-  assert.deepEqual({ ...REGULAR_COPY }, { price: "$99/mo", button: "Join Swarm" });
+  assert.deepEqual({ ...SALE_COPY }, { pill: "50% off", was: "$139.98/mo", now: "$69.99/mo", note: "50% off", button: "Join Swarm" });
+  assert.deepEqual({ ...REGULAR_COPY }, { price: "$69.99/mo", button: "Join Swarm" });
   for (const s of [...Object.values(SALE_COPY), ...Object.values(REGULAR_COPY)]) assert.ok(!/[–—]/.test(s));
   // no page names a day that is over, or one he never gave
   const pages = [...["sale.ts"].map((f) => `lib/hub/${f}`), "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/front/page.tsx"].map(read);
@@ -179,8 +181,8 @@ test("the hub and the pitch switch at the same instant, with the same Whop plans
   assert.equal(pick(/^const MONTHLY_OPEN = (true|false);$/m), String(MONTHLY_OPEN), "both Joins open Swarm Monthly's page together");
   assert.equal(pick(/^const EARLY_BIRD = \{[^}]*\bEND: "([^"]+)"/m), SALE_END_ISO);
   assert.equal(pick(/^const EARLY_BIRD = \{[^}]*\bLAUNCH: "([^"]+)"/m), ET.dec4);
-  assert.equal(pick(/^const CHECKOUT_PLANS = \{ sale: "([^"]+)"/m), PLAN.earlyBird);
-  assert.equal(pick(/^const CHECKOUT_PLANS = \{[^}]*\bended: "([^"]+)"/m), PLAN.monthly);
+  assert.equal(pick(/^const CHECKOUT_PLANS = \{ sale: "([^"]+)"/m), PLAN.now);
+  assert.equal(pick(/^const CHECKOUT_PLANS = \{[^}]*\bended: "([^"]+)"/m), PLAN.now, "no price after this one is known");
   const page = await readFile(new URL("../design-lab/landing/a-core-glow/index.html", import.meta.url), "utf8");
   assert.ok(page.includes("END=Date.UTC(2100,0,1,5)"), "the pitch head script ends the early bird at Date.UTC(2100,0,1,5)");
   // Both clocks, run side by side: the hub turns "regular" exactly when the pitch turns "ended", and at no other edge.
@@ -269,7 +271,7 @@ test("the pitch clock: open through Thu Dec 3 (ET), sale from launch day, ended 
 });
 
 const pitchPage = () => read("design-lab/landing/a-core-glow/index.html");
-const checkoutJs = () => read("design-lab/landing/a-core-glow/checkout.js");
+const checkoutJs = () => withNextPlan(read("design-lab/landing/a-core-glow/checkout.js"));
 
 /** A /join tab at `iso` whose checkout has loaded (the fake Whop script in scripts/swarm-checkout-sandbox.mjs). */
 function joinTab(iso) {
@@ -281,28 +283,28 @@ function joinTab(iso) {
   return c;
 }
 
-test("the pitch's checkout moves to Swarm Monthly at the instant the hub's price flips, and at no other edge", () => {
+test("the pitch's checkout moves to what comes next at the instant the hub's price flips, and at no other edge", () => {
   for (const iso of ["2026-11-23T05:00:00.000Z", ET.dec3Last, ET.dec4, "2026-12-10T17:00:00Z", ET.jan1, "2027-01-02T17:00:00Z", ET.last, ET.end]) {
     const hub = run(iso).d.bf;
-    assert.deepEqual(joinTab(iso).plans(), [hub === "regular" ? PLAN.monthly : PLAN.earlyBird], `at ${iso} the hub says ${hub}`);
+    assert.deepEqual(joinTab(iso).plans(), [hub === "regular" ? PLAN.next : PLAN.now], `at ${iso} the hub says ${hub}`);
   }
   // a hub tab and a /join tab, both left open from 10 s before the end: each flips by its own timer, 20 ms after it
   const at = new Date(SALE_END_MS - 10000).toISOString();
   const hub = run(at);
   const join = joinTab(at);
   assert.equal(hub.d.bf, "sale");
-  assert.deepEqual(join.plans(), [PLAN.earlyBird]);
+  assert.deepEqual(join.plans(), [PLAN.now]);
   const hubDue = Date.parse(at) + hub.timers[0].ms;
   const joinDue = Math.min(...[...join.timers.values()].map((t) => t.at));
   assert.equal(hubDue, SALE_END_MS + 20);
   assert.equal(joinDue, hubDue, "the pitch's clock re-checks when the hub's does");
   join.wait(joinDue - 1);
-  assert.deepEqual(join.plans(), [PLAN.earlyBird], "the checkout keeps the early bird until the end");
+  assert.deepEqual(join.plans(), [PLAN.now], "the checkout keeps the plan until the end");
   join.wait(joinDue);
   hub.set(new Date(hubDue).toISOString());
   hub.timers[0].fn();
   assert.equal(hub.d.bf, "regular");
-  assert.deepEqual(join.plans(), [PLAN.monthly]);
+  assert.deepEqual(join.plans(), [PLAN.next]);
   assert.equal(join.handles.length, 2);
-  assert.ok(join.handles[0].destroyed, "the early bird checkout is destroyed");
+  assert.ok(join.handles[0].destroyed, "the first checkout is destroyed");
 });

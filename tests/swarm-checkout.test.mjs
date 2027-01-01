@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
-import { WHOP_ELEMENTS_URL, checkoutSandbox, headClock } from "../scripts/swarm-checkout-sandbox.mjs";
+import { NEXT_PLAN, WHOP_ELEMENTS_URL, checkoutSandbox, headClock, withNextPlan } from "../scripts/swarm-checkout-sandbox.mjs";
 
 // The embedded Whop checkout on /join (design-lab/landing/a-core-glow/checkout.js), run with the page's head clock in
 // node:vm against the fake page in scripts/swarm-checkout-sandbox.mjs. scripts/build-swarm-site.mjs runs the same
@@ -10,11 +10,12 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const PAGE = read("design-lab/landing/a-core-glow/index.html");
 const HEAD = headClock(PAGE);
 const CHECKOUT = read("design-lab/landing/a-core-glow/checkout.js");
-const PLAN = { earlyBird: "plan_s0q2KX44Mir3X", monthly: "plan_BYjKfLju3VFs1" };
+// the monthly plan on Whop's page since Jan 1, 2027, and a stand-in for what comes after it (the sandbox says why)
+const PLAN = { now: "plan_tdbMr6iww3bwi", next: NEXT_PLAN };
 const END = Date.UTC(2100, 0, 1, 5); // no end is set (lib/hub/sale.ts)
 const SALE_DAY = "2026-12-10T17:00:00Z"; // Thu Dec 10, noon ET
 const OPTIONS = {
-  plan: PLAN.earlyBird,
+  plan: PLAN.now,
   returnUrl: "https://www.joinswarm.ai/welcome",
   metadata: { source: "joinswarm.ai/join" },
   appearance: { theme: { appearance: "dark", accentColor: "amber", grayColor: "gray" }, variables: { "--radius": "14px" } },
@@ -22,7 +23,7 @@ const OPTIONS = {
 
 /** A /join tab at `iso`, parsed (checkout.js run, DOMContentLoaded fired); nothing near the viewport yet. */
 function tab(iso = SALE_DAY, page = {}) {
-  const c = checkoutSandbox({ head: HEAD, checkout: CHECKOUT, iso, ...page });
+  const c = checkoutSandbox({ head: HEAD, checkout: withNextPlan(CHECKOUT), iso, ...page });
   c.boot();
   c.fire("DOMContentLoaded");
   return c;
@@ -60,7 +61,7 @@ test("a Join Swarm click loads the checkout at once and moves focus to its headi
   assert.deepEqual(plain(c.focused), { id: "checkout-h", options: { preventScroll: true } });
   c.load();
   assert.equal(c.box.dataset.co, "mounted");
-  assert.deepEqual(c.plans(), [PLAN.earlyBird]);
+  assert.deepEqual(c.plans(), [PLAN.now]);
 });
 
 test("clicks that open a new tab or window, or that another script handled, load nothing", () => {
@@ -93,7 +94,7 @@ test("a page opened at /join#checkout, or in a browser without IntersectionObser
   const old = tab(SALE_DAY, { intersectionObserver: false });
   assert.equal(old.scripts.length, 1);
   old.load();
-  assert.deepEqual(old.plans(), [PLAN.earlyBird]);
+  assert.deepEqual(old.plans(), [PLAN.now]);
 });
 
 test("the checkout Whop gets: the plan, the welcome page, the source, dark with the amber accent, no onComplete", () => {
@@ -115,7 +116,7 @@ test("Whop's script already on the page: the checkout mounts without loading it 
   c.define();
   c.near();
   assert.equal(c.scripts.length, 0);
-  assert.deepEqual(c.plans(), [PLAN.earlyBird]);
+  assert.deepEqual(c.plans(), [PLAN.now]);
 });
 
 test("utm_* parameters become Whop's attribution and ?a= its affiliate code", () => {
@@ -172,6 +173,9 @@ test("a visit that came with a code keeps it: on the checkout, and on Pay on Who
   assert.equal(later.handles[0].options.affiliateCode, "jm_crypto");
   later.pay.on.click();
   assert.equal(later.pay.href, `${plainPay}?a=jm_crypto`);
+  // the year's link in the price card, which leads to Whop too
+  later.year.on.click();
+  assert.equal(later.year.href, `${plainPay}?a=jm_crypto`);
   // nobody's visit: nothing changes
   const none = tab();
   none.pay.on.click();
@@ -260,7 +264,7 @@ test("'Loading secure checkout' stays until Whop's frame has a height, and comes
   assert.equal(c.box.dataset.coSized, "");
   // at the end the new checkout on Swarm Monthly waits for its own frame
   c.wait(END + 20);
-  assert.deepEqual(c.plans(), [PLAN.monthly]);
+  assert.deepEqual(c.plans(), [PLAN.next]);
   assert.ok(!("coSized" in c.box.dataset));
   c.resize(986);
   assert.equal(c.box.dataset.coSized, "");
@@ -286,23 +290,23 @@ test("an error from the checkout element removes it and brings the fallback back
   assert.equal(c.slot.children, 0);
 });
 
-test("a tab left open across the end replaces the early bird checkout with Swarm Monthly, once", () => {
+test("a tab left open across the end replaces the checkout with the next plan's, once", () => {
   const c = tab(new Date(END - 60000).toISOString());
   c.near();
   c.load();
-  assert.deepEqual(c.plans(), [PLAN.earlyBird]);
+  assert.deepEqual(c.plans(), [PLAN.now]);
   // re-checks before the end (tab shown again, back from the cache) change nothing
   c.fire("visibilitychange");
   c.fire("pageshow");
   assert.equal(c.handles.length, 1);
   c.wait(END - 1);
-  assert.deepEqual(c.plans(), [PLAN.earlyBird]);
+  assert.deepEqual(c.plans(), [PLAN.now]);
   c.wait(END + 20);
   assert.equal(c.state(), "ended");
-  assert.deepEqual(c.plans(), [PLAN.monthly]);
+  assert.deepEqual(c.plans(), [PLAN.next]);
   assert.equal(c.handles.length, 2);
   assert.ok(c.handles[0].destroyed);
-  assert.deepEqual(plain(c.handles[1].options), { ...OPTIONS, plan: PLAN.monthly });
+  assert.deepEqual(plain(c.handles[1].options), { ...OPTIONS, plan: PLAN.next });
   assert.equal(c.slot.children, 1);
   assert.equal(c.box.dataset.co, "mounted");
   // later re-checks write the same state: no new checkout
@@ -312,21 +316,21 @@ test("a tab left open across the end replaces the early bird checkout with Swarm
   assert.equal(c.handles.length, 2);
 });
 
-test("from the end a new tab sells Swarm Monthly; a checkout still loading at the end mounts on Swarm Monthly", () => {
+test("from the end a new tab sells the next plan; a checkout still loading at the end mounts on it", () => {
   const after = tab(new Date(END + 86400000).toISOString());
   after.near();
   after.load();
-  assert.deepEqual(after.plans(), [PLAN.monthly]);
+  assert.deepEqual(after.plans(), [PLAN.next]);
 
   const late = tab(new Date(END - 3000).toISOString());
   late.near();
   late.wait(END + 5000);
   late.load();
-  assert.deepEqual(late.plans(), [PLAN.monthly]);
+  assert.deepEqual(late.plans(), [PLAN.next]);
   assert.equal(late.handles.length, 1);
 });
 
-test("a tab whose checkout failed keeps the fallback across the end (the head clock sends that link to Swarm Monthly)", () => {
+test("a tab whose checkout failed keeps the fallback across the end (the head clock has that link)", () => {
   const c = tab(new Date(END - 5000).toISOString());
   c.near();
   c.fail();
@@ -381,9 +385,25 @@ test("no built page or script fires a Whop Pixel event but the page view (a Whop
   }
 });
 
-test("checkout.js names only the two plans and never records a sale itself", () => {
-  assert.deepEqual([...new Set(CHECKOUT.match(/plan_[A-Za-z0-9]+/g))].sort(), [PLAN.earlyBird, PLAN.monthly].sort());
-  assert.match(CHECKOUT, /sale: 'plan_s0q2KX44Mir3X', ended: 'plan_BYjKfLju3VFs1'/);
+test("checkout.js sells the plan on Whop's page and no older one, and never records a sale itself", () => {
+  assert.deepEqual([...new Set(CHECKOUT.match(/plan_[A-Za-z0-9]+/g))], [PLAN.now]);
+  assert.match(CHECKOUT, /const PLAN = \{ sale: 'plan_tdbMr6iww3bwi', ended: 'plan_tdbMr6iww3bwi' \};/);
   assert.ok(!/onComplete\s*[:(]|whop\.track|window\.whop\b|fbq|gtag/.test(CHECKOUT.replace(/\/\*[\s\S]*?\*\//g, "")));
-  assert.ok(!/plan_Nr25obpwQ1lTz/.test(PAGE + CHECKOUT), "the $850 plan is not sold on the site");
+  // $49.99, $99 a month and $850 a year: plans of before
+  assert.ok(!/plan_s0q2KX44Mir3X|plan_BYjKfLju3VFs1|plan_Nr25obpwQ1lTz/.test(PAGE + CHECKOUT));
+});
+
+test("the page says what Whop's page says: the month, the year, and that who joined at $49.99 keeps it (Jan 1, 2027)", () => {
+  const now = (html) => html.replace(/<!--[\s\S]*?-->|<script[\s\S]*?<\/script>/g, "").replace(/<(span|p)\b[^>]*data-eb-show="(?:waitlist|ended)"[^>]*>[\s\S]*?<\/\1>/g, "").replace(/&nbsp;/g, " ");
+  const seen = now(PAGE);
+  assert.match(seen, /<s class="uc-was">\$139\.98<span class="sr-only">\/mo full price,<\/span><\/s>/);
+  assert.match(seen, /<span class="uc-amt">\$69\.99<\/span><span class="uc-unit">\/mo<\/span>/);
+  assert.match(seen, /<p class="uc-year">Or <a href="https:\/\/whop\.com\/swarmai\/earlybirdvip\/">\$670 a year on Whop<\/a>\.<\/p>/);
+  assert.deepEqual([...seen.matchAll(/[^.>]*\$49\.99[^.<]*/g)].map(([s]) => s.trim()), ["If you joined at the early bird price of $49.99/mo, you keep it as long as you stay subscribed"]);
+  for (const f of ["terms", "refunds"]) {
+    const text = read(`design-lab/landing/a-core-glow/${f}.html`);
+    for (const x of ["$69.99 a month", "$670", "1 Year (Crypto)", "$49.99 a month"]) assert.ok(text.includes(x), `${f}: ${x}`);
+    assert.ok(!/\$99\b|\$850/.test(text), f);
+  }
+  assert.match(read("design-lab/landing/a-core-glow/terms.html"), /pay \$49\.99 a month for as long as their membership stays active/);
 });

@@ -59,14 +59,14 @@ function now() {
   return Date.now();
 }
 
-/** What it costs, right under the button (Dec 30, 2026; it stood at the foot of the page alone): the early bird's price until the
- * instant it ends, then the regular one, by the same switch and in the same words as down there (SaleCta.tsx). */
+/** What it costs, right under the button (Dec 30, 2026; it stood at the foot of the page alone): the price with its 50% off until the
+ * instant that ends, then the one without, by the same switch and in the same words as down there (SaleCta.tsx). */
 function JoinPrice({ ended }: { ended: boolean }) {
   return (
     <>
       {ended ? null : (
         <p className="fp-price" data-bf-show="sale">
-          <span className="sr-only">Regular price </span>
+          <span className="sr-only">Full price </span>
           <s>{SALE_COPY.was}</s>
           <span className="sr-only">, now </span> <b>{SALE_COPY.now}</b> {SALE_COPY.note}
         </p>
