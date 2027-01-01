@@ -10,8 +10,8 @@
 
 /** System.Events' storage key. */
 export const EVENTS_KEY = "0x26aa394eea5630e07c48ae0c9558cef780d41e5e16056765bc8461851072c9d7";
-/** The numbers of SubtensorModule and of its events in the runtime's metadata. `paid`, `sent`: a pallet and an event each, of who paid for a transaction and of TAO that was sent (deeds.ts). */
-export type TapeCodes = { pallet: number; added: number; removed: number; paid?: readonly [number, number]; sent?: readonly [number, number] };
+/** The numbers of SubtensorModule and of its events in the runtime's metadata. `paid`, `sent`: a pallet and an event each, of who paid for a transaction and of TAO that was sent (deeds.ts); `locked`: of stake that was locked (locks.ts). */
+export type TapeCodes = { pallet: number; added: number; removed: number; locked?: number; paid?: readonly [number, number]; sent?: readonly [number, number] };
 export type Trade = { /** The same trade, whoever reports it. */ id: string; block: number; ts: number; /** The wallet's 32 bytes, hex. */ w: string; n: number; buy: boolean; tao: number };
 
 /** The smallest trade a list shows, in dollars. */
@@ -53,10 +53,32 @@ function phaseBefore(b: Uint8Array, at: number): number {
 /** What a block's events say about one stake: `n` 0: staked TAO. `fee`: null in the blocks of before Apr 2025, whose records had none. */
 export type StakeLine = { at: number; w: string; n: number; buy: boolean; tokens: number; tao: number; fee: number | null };
 
+/** Another record starts at `at`, or the list ends there; the one before had no topics. */
+const endsAt = (b: Uint8Array, at: number): boolean => b[at] === 0 && (at + 1 === b.length || b[at + 1] <= 2);
+
+/** Tokens a wallet locked in one block: `w` its 32 bytes, hex. */
+export type Locked = { at: number; w: string; n: number; tokens: number };
+/** Every lock somebody made in one block's events. A team's cut that locks itself is written at the block's start, in nobody's transaction, and is left out. */
+export function locksIn(b: Uint8Array, codes: TapeCodes): Locked[] {
+  const out: Locked[] = [];
+  if (codes.locked === undefined) return out;
+  for (let at = b.indexOf(codes.pallet); at !== -1 && at + 2 < b.length; at = b.indexOf(codes.pallet, at + 1)) {
+    if (b[at + 1] !== codes.locked || phaseBefore(b, at) !== at - 5) continue;
+    // wallet, validator, subnet, tokens
+    const p = at + 2;
+    if (!endsAt(b, p + 74)) continue;
+    const [n, tokens] = [uint(b, p + 64, 2), uint(b, p + 66, 8) / 1e9];
+    if (!n || n >= MAX_SUBNET || !tokens || tokens >= MAX_TAO) continue;
+    out.push({ at, w: hexOf(b, p, 32), n, tokens });
+    at = p + 73;
+  }
+  return out;
+}
+
 /** Every stake that was added or removed in one block's events, in their order. `only`: the 32 bytes of one wallet, hex. */
 export function linesOf(b: Uint8Array, codes: TapeCodes, only?: string): StakeLine[] {
   const out: StakeLine[] = [];
-  const ends = (at: number) => b[at] === 0 && (at + 1 === b.length || b[at + 1] <= 2);
+  const ends = (at: number) => endsAt(b, at);
   for (let at = b.indexOf(codes.pallet); at !== -1 && at + 2 < b.length; at = b.indexOf(codes.pallet, at + 1)) {
     const kind = b[at + 1];
     if (kind !== codes.added && kind !== codes.removed) continue;

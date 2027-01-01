@@ -3,10 +3,13 @@ import { within } from "./cached";
 import { BT_ARCHIVE, createRpc, type Rpc } from "./sources";
 import { TIME_EVERY } from "./deeds";
 import { clerk, type Clerk, type Notes } from "./sources-deeds";
-import { codesNow, readOld } from "./sources-tape";
+import { LOCK_TAO, mergeLocks, type NewLock } from "./locks";
+import { codesNow, readOld, whalesNow } from "./sources-tape";
 import { mergeShifts, shiftsOf, type Shift } from "./rotation";
+import { addressFrom } from "./ss58";
 import { storeOpen, storeRun } from "./store";
-import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, askTill, cover, mergeBig, mergeBook, nextHole, slimOf, type Big, type Book, type Range, type Slim } from "./tradeBook";
+import { locksIn, type Locked } from "./tape";
+import { BIG_TAO, BOOK, BOOK_MIN_TAO, DAY_BLOCKS, LOCKS, askTill, cover, mergeBig, mergeBook, nextHole, slimOf, type Big, type Book, type Range, type Slim } from "./tradeBook";
 
 // Every subnet's trades of the past day (Dec 29, 2026; tradeBook.ts says why). A block is read once, for all members: its
 // trades go to the site's store, one field a subnet, beside the ranges of blocks that were read. The newest blocks are read
@@ -17,8 +20,6 @@ import { BIG_TAO, BOOK_MIN_TAO, DAY_BLOCKS, askTill, cover, mergeBig, mergeBook,
 // From the same answers it is noted which wallets did something in which block (sources-deeds.ts, Dec 31, 2026), and once
 // the day is whole the rest of the past ninety days is read for those notes alone.
 
-/** The fourth: the third had no moves from one subnet to another in it (Dec 31, 2026), so the day is read once more. The lists before go by themselves after three days. */
-const BOOK = "trades-4";
 /** The big trades of every subnet, in a field beside theirs. */
 const BIG = "big";
 /** Every move from one subnet to another (rotation.ts). */
@@ -74,7 +75,11 @@ async function blocksOf(rpc: Rpc, [from, to]: Range, codes: Codes, also: Notes["
 }
 
 async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: Codes, notes: Notes | null, until: number, rests: readonly number[]): Promise<State> {
-  const got = await blocksOf(rpc, [from, to], codes, (events, block, ts) => notes?.see(events, block, ts), until, rests, () => true);
+  const seen: [block: number, ts: number | null, lock: Locked][] = [];
+  const got = await blocksOf(rpc, [from, to], codes, (events, block, ts) => {
+    notes?.see(events, block, ts);
+    for (const lock of locksIn(events, codes)) seen.push([block, ts, lock]);
+  }, until, rests, () => true);
   const by = new Map<number, Slim[]>();
   const big: Big[] = [];
   const shifts = [...got.values()].flatMap((b) => shiftsOf(b.trades));
@@ -88,13 +93,24 @@ async function readPart(rpc: Rpc, [from, to]: Range, was: State | null, codes: C
   const at = newest > (was?.read[0][1] ?? 0) ? (got.get(newest)!.ts ?? Date.now() - (to - newest + SETTLE) * BLOCK_MS) : was!.at;
   const state: State = { read: cover(was?.read ?? [], [[from, to]]).slice(0, 40), at };
   const ns = [...by.keys()];
-  const [had] = (ns.length ? await storeRun([["HMGET", BOOK, ...ns, BIG, SHIFTS]]) : [[]]) as [unknown[]];
+  const locks = await pricedLocks(seen);
+  const [had] = (ns.length || locks.length ? await storeRun([["HMGET", BOOK, ...ns, BIG, SHIFTS, LOCKS]]) : [[]]) as [unknown[]];
   const fields = ns.flatMap((n, i) => [n, JSON.stringify(mergeBook(parse<Slim[]>(had[i]) ?? [], by.get(n)!))]);
   if (big.length) fields.push(BIG, JSON.stringify(mergeBig(parse<Big[]>(had[ns.length]) ?? [], big)));
   if (shifts.length) fields.push(SHIFTS, JSON.stringify(mergeShifts(parse<Shift[]>(had[ns.length + 1]) ?? [], shifts, newest - DAY_BLOCKS)));
+  if (locks.length) fields.push(LOCKS, JSON.stringify(mergeLocks(parse<NewLock[]>(had[ns.length + 2]) ?? [], locks, Date.now())));
   await storeRun([["HSET", BOOK, "state", JSON.stringify(state), ...fields], ["EXPIRE", BOOK, KEEP_S]]);
   await notes?.save(from, to).catch((e) => console.warn(`[hub] deeds: ${(e as Error)?.message}`));
   return state;
+}
+
+/** The locks of a part that are worth writing down, at the price of whale watch's last reading: the blocks are no older than a day, and nearly always minutes. */
+async function pricedLocks(seen: readonly [block: number, ts: number | null, lock: Locked][]): Promise<NewLock[]> {
+  if (!seen.length) return [];
+  const { price } = await whalesNow();
+  return seen
+    .map(([block, ts, { w, n, tokens }]): NewLock => [block, Math.round((ts ?? Date.now()) / 1_000), n, addressFrom(Buffer.from(w, "hex").toString("latin1")), Math.round(tokens), Math.round(tokens * (price[n] ?? 0))])
+    .filter((x) => x[5] >= LOCK_TAO);
 }
 
 /** Reads the blocks nobody read yet, the newest first, until `until` or for so many parts. One server at a time; the others go without. */

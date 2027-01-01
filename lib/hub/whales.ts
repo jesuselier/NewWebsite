@@ -11,6 +11,7 @@
 // were have changed hands and not been sold: they are left out.
 import type { WalletKind } from "./subnetWallets.ts";
 import type { TapeCodes } from "./tape.ts";
+import type { LocksView } from "./locks.ts";
 
 /** A move counts from this much, in dollars. */
 export const MOVE_USD = 100_000;
@@ -270,6 +271,8 @@ export type WhaleView = {
   team: TeamMove[];
   who: Record<string, Who>;
   nets: Record<number, WhaleNet>;
+  /** Who locked tokens; missing when the chain did not say (locks.ts). */
+  locks?: LocksView;
 };
 
 export const KIND_TAG: Record<Who["kind"], string> = { team: "Team", likely: "Likely team", peer: "Team", exchange: "Exchange", foundation: "Foundation", validator: "Validator", miner: "Miner", chain: "Root stakers", whale: "Whale", bridge: "Bridge", contract: "Smart contract" };

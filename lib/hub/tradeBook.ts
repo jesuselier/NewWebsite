@@ -102,3 +102,10 @@ export function joinTrades(book: Book | null, tape: { trades: readonly Trade[]; 
   const from = book.trades.length < BOOK_MOST ? book.at - (book.block - book.from) * BLOCK_MS : book.trades[BOOK_MOST - 1][3] * 1_000;
   return { trades, since: from, apart };
 }
+
+// ---------- where the site's store has them
+
+/** The fourth: the third had no moves from one subnet to another in it (Dec 31, 2026), so the day is read once more. The lists before go by themselves after three days. */
+export const BOOK = "trades-4";
+/** The locks made since the file of them was (sources-locks.ts). They are the only thing here that is older than a day: when `BOOK` gets another name, that file is made again. */
+export const LOCKS = "locks";

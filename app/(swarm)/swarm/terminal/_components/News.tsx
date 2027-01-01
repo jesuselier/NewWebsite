@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { memo, useMemo, useState } from "react";
 import { inRuns, orders, since, type Act } from "@/lib/hub/activity";
+import { MAJOR_USD } from "@/lib/hub/locks";
 import { accountUrl, faceUrl, partsOf, postUrl, type NewsView, type Talk } from "@/lib/hub/news";
 import { rawOfAddress } from "@/lib/hub/tape";
 import { changeOf, noChange, type TermRow, type TermView } from "@/lib/hub/terminal";
@@ -25,6 +26,7 @@ import Icon from "./Icon";
 import { useNows } from "./live";
 
 type Post = NewsView["posts"][number];
+type Lock = Extract<Act, { is: "lock" }>;
 
 export const More = ({ open, onTap }: { open: boolean; onTap: () => void }) => <button type="button" className="tn-more" onClick={onTap}>{open ? "Show less" : "Show more"}</button>;
 
@@ -101,7 +103,7 @@ const SHOW = [
 type Show = (typeof SHOW)[number]["key"];
 /** A trade is news from this much, in dollars; a team's own, or a starred wallet's, from the least our server keeps. */
 const BIG_USD = 20_000;
-/** A subnet is new for this long. */
+/** A subnet is new for this long, and a lock is news. */
 const NEW_MS = 7 * 86_400_000;
 const NONE: readonly NewNet[] = [];
 
@@ -110,7 +112,7 @@ type Item = { key: string; at: number } & ({ p: Post; net: number } | { t: Talk 
 /**
  * The news in one list, the newest on top (Jesus, Dec 29, 2026: "a consistent news feed of x news onto the terminal", then
  * "I'd much rather a news flow than watchlist"): what the teams post on X, what Bittensor announces, what the
- * teams write on its Discord, the big trades and the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
+ * teams write on its Discord, the big trades, the major locks (locks.ts) and the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
  */
 export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
   const starred = useSubnets();
@@ -126,6 +128,16 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
   // whose trades are news whatever their size
   const known = useMemo(() => new Set([...Object.entries(whales.who).flatMap(([w, x]) => (x.kind === "team" ? [w] : [])), ...wallets].map(rawOfAddress)), [whales.who, wallets]);
   const big = data?.big;
+  const desk = whales.locks?.fresh;
+  // the page's own list and what was heard since, each lock once
+  const locks = useMemo(() => {
+    const min = MAJOR_USD / (usd ?? 200);
+    const had = (desk ?? []).map(([block, at, n, w, , tao]): Lock => ({ is: "lock", key: `l${block} ${n} ${rawOfAddress(w)}`, at: at * 1_000, n, tao, w: rawOfAddress(w) }));
+    // one made in several goes is one in the list, at the time of the last
+    const told = new Map([...had].reverse().map((x) => [`${x.n} ${x.w}`, x.at]));
+    const heard = tape.locks.map(({ block, ts, n, w, tokens }): Lock => ({ is: "lock", key: `l${block} ${n} ${w}`, at: ts, n, tao: tokens * (whales.price[n] ?? 0), w }));
+    return [...heard.filter((x) => x.tao >= min && x.at > (told.get(`${x.n} ${x.w}`) ?? 0) + 60_000), ...had];
+  }, [desk, tape.locks, whales.price, usd]);
   const acts = useMemo(() => {
     const heard = new Set(tape.trades.map((t) => t.id));
     const all = [...tape.trades, ...(big ?? []).map(([net, ...t]) => tradeOf(t, net)).filter((t) => !heard.has(t.id))].sort((a, b) => b.ts - a.ts);
@@ -146,6 +158,7 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
   }
   if (show !== "posts") for (const a of acts) if (mine(a.n)) items.push({ key: a.key, at: a.at, a });
   if (show === "all") for (const f of fresh) if (now - f.at < NEW_MS && mine(f.n)) items.push({ key: `n${f.n}`, at: f.at, a: { is: "new", key: `n${f.n}`, at: f.at, n: f.n } });
+  if (show === "all") for (const x of locks) if (now - x.at < NEW_MS && mine(x.n)) items.push({ key: x.key, at: x.at, a: x });
   // the new subnets alone are not the news: until it is here, the list says so
   if (!data && show !== "trades") items.length = 0;
   items.sort((a, b) => b.at - a.at);

@@ -10,6 +10,8 @@ export type Act =
   | { is: "move"; key: string; at: number; n: number; ch: number }
   /** What a wallet added or sold over the past day, however many trades it took: `w` is its address, `at` when that day began. */
   | { is: "whale"; key: string; at: number; n: number; buy: boolean; tao: number; w: string }
+  /** Tokens somebody locked (locks.ts): `w` is the wallet's 32 bytes, hex. */
+  | { is: "lock"; key: string; at: number; n: number; tao: number; w: string }
   | { is: "new"; key: string; at: number; n: number };
 
 /** One wallet's trades of one subnet, one way, this close together are one order. */

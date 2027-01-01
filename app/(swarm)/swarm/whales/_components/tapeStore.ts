@@ -3,7 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { KEY, QUIET_MS, liveNode, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
 import { PRICES_CALL, chainPart } from "@/lib/hub/live";
-import { EVENTS_KEY, bytesOfHex, mergeTrades, timeIn, tradesOf, type TapeCodes, type TapeStart, type Trade } from "@/lib/hub/tape";
+import { EVENTS_KEY, bytesOfHex, locksIn, mergeTrades, timeIn, tradesOf, type Locked, type TapeCodes, type TapeStart, type Trade } from "@/lib/hub/tape";
 import { bringLive } from "../../hub/_components/livePoll";
 
 // The page's one line to the chain (Dec 28, 2026), shared by everything on it that shows trades: the member's own browser
@@ -24,8 +24,10 @@ const KEEP = 1_500;
 const OPEN_WAIT_MS = 6_000;
 const RETRY_MS = [3_000, 10_000, 30_000, 60_000] as const;
 
-export type Tape = { trades: readonly Trade[]; /** The newest block; null while the chain is not heard. */ block: number | null; /** When that block was, ms. */ at: number | null; /** When the list begins, ms. */ since: number | null; on: boolean; /** The blocks before the first one heard are in, or did not come. */ ready: boolean };
-const EMPTY: Tape = { trades: [], block: null, at: null, since: null, on: false, ready: false };
+/** A lock as its block came; the page has the ones before (WhaleView.locks). */
+export type HeardLock = Locked & { block: number; ts: number };
+export type Tape = { trades: readonly Trade[]; locks: readonly HeardLock[]; /** The newest block; null while the chain is not heard. */ block: number | null; /** When that block was, ms. */ at: number | null; /** When the list begins, ms. */ since: number | null; on: boolean; /** The blocks before the first one heard are in, or did not come. */ ready: boolean };
+const EMPTY: Tape = { trades: [], locks: [], block: null, at: null, since: null, on: false, ready: false };
 let tape: Tape = EMPTY;
 let codes: TapeCodes | null = null;
 const listeners = new Set<() => void>();
@@ -60,10 +62,14 @@ const from = (trades: readonly Trade[], since: number): number => (trades.length
 
 function take(raw: string | null | undefined, block: number, ts: number): void {
   let found: Trade[] | null = null;
+  let locks = tape.locks;
   if (codes && raw) {
     seen.add(block);
     try {
-      found = tradesOf(bytesOfHex(raw), codes, block, ts);
+      const bytes = bytesOfHex(raw);
+      found = tradesOf(bytes, codes, block, ts);
+      const made = locksIn(bytes, codes);
+      if (made.length) locks = [...made.map((x) => ({ ...x, block, ts })), ...locks.filter((x) => x.block !== block)].slice(0, 50);
     } catch {
       // not a list of events: the block counts, its trades do not
     }
@@ -71,7 +77,7 @@ function take(raw: string | null | undefined, block: number, ts: number): void {
   const newest = block >= (tape.block ?? 0) ? { block, at: ts } : {};
   if (!found) return put({ on: true, ...newest });
   const trades = mergeTrades(tape.trades, found, block, KEEP);
-  put({ on: true, ...newest, trades, since: from(trades, Math.min(tape.since ?? ts, ts)) });
+  put({ on: true, ...newest, trades, locks, since: from(trades, Math.min(tape.since ?? ts, ts)) });
 }
 
 /** The blocks before the first one heard, and any missed since: their trades, from our server (api/hub/tape). */
@@ -237,10 +243,10 @@ export function followBlocks(): () => void {
 
 /** The live tape; `known`: the server's numbers for telling a trade from the chain's other events. */
 export function useTape(known: TapeCodes): Tape {
-  const { pallet, added, removed } = known;
+  const { pallet, added, removed, locked } = known;
   const follow = useCallback((l: () => void) => {
-    codes = { pallet, added, removed };
+    codes = { pallet, added, removed, locked };
     return listen(l);
-  }, [pallet, added, removed]);
+  }, [pallet, added, removed, locked]);
   return useSyncExternalStore(follow, () => tape, () => EMPTY);
 }

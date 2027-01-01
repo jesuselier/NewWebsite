@@ -13,7 +13,9 @@ import { getRevenue } from "./sources-revenue";
 import { getHolders, getScoreRaw, getSubnetFacts, getTeams } from "./sources-subnet-facts";
 import { trendReadings } from "./sources-trend";
 import { getNetNews } from "./sources-news";
-import { getBigWallets, linkedNote, namedWallets } from "./sources-whales";
+import { pageLocks, type LockLine } from "./locks";
+import { getLocks, majorLocks } from "./sources-locks";
+import { getBigWallets, linkedNote, namedWallets, whoOf } from "./sources-whales";
 import { levelOf, SCORE_PARTS, scoreOf, type Score, type ScoreCard } from "./holdScore";
 import { getShorts, getSubnetIdentities, getSubnetRecent } from "./sources-subnets";
 import { getPrice, getTaoDays, getTaoLead } from "./sources-price";
@@ -24,7 +26,7 @@ import { compareRows, type Moves } from "./subnetCompare";
 import { discordOf } from "./subnetDiscord";
 import { factsOf, type Fact, type HolderRow } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
-import type { WhaleView, Who } from "./whales";
+import { calledAs, type WhaleView, type Who } from "./whales";
 import type { NameRow } from "./subnetNames";
 import type { NetMore, NetTableView } from "./netTable";
 import { HOUR_STEPS, MARKS, STEP_MS, monthsOf, trendOf, type ChartData, type TermView } from "./terminal";
@@ -302,6 +304,8 @@ export type MemberSubnetView = SubnetPageView & {
   unlock: Unlock | null;
   /** Its team's last posts. */
   news: NetNews | null;
+  /** The major locks of its token in the past month. */
+  locks: LockLine[];
   /** The chain has not said yet who holds it: the page has the rest, and is made again in a moment. */
   late: boolean;
 };
@@ -375,7 +379,7 @@ const NEWS_WAIT_MS = 400;
 export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberSubnetView | null> => {
   const base = subnetBase(netuid);
   const asked = base.then((b) => (b?.r.started ? getSubnetFacts(netuid, b.holders) : null));
-  const [got, page, shorts, scored, all, news, raw] = await Promise.all([base, getSubnetPage(netuid), getShorts(), scoring(), getScoreRaw(), within(NEWS_WAIT_MS, getNetNews(netuid).catch(() => null), null), asked]);
+  const [got, page, shorts, scored, all, news, raw, locked] = await Promise.all([base, getSubnetPage(netuid), getShorts(), scoring(), getScoreRaw(), within(NEWS_WAIT_MS, getNetNews(netuid).catch(() => null), null), asked, base.then((b) => within(NEWS_WAIT_MS, majorLocks(b?.book.taoUsd ?? 200), []))]);
   if (!got || !page) return null;
   const { rows, r, flows, holders } = got;
   const score = scored.of(r) ?? undefined;
@@ -393,9 +397,14 @@ export const getMemberSubnetPage = cache(async (netuid: number): Promise<MemberS
       ? factsOf({ raw, holders, pool, price: r.priceTao, cap: r.marketCapTao ?? 0, flow1d: known(flows.flow1d), flow7d: known(flows.flow7d), ahead, protectedDays: r.protectedDaysLeft, line: rows.filter((x) => x.deregRank !== null).length, shared: storyOf(netuid, r.registeredAt)?.shared ?? null, score })
       : [];
   const called = (n: number) => rows.filter((x) => x.netuid === n).map(nameOf)[0] ?? null;
+  const nets = new Map(rows.map((x) => [x.netuid, { name: nameOf(x), slug: "", logo: null }]));
+  const tokens = r.marketCapTao && r.priceTao ? r.marketCapTao / r.priceTao - (r.alphaInTao ?? 0) : undefined;
+  const own = locked.filter((x) => x[2] === netuid);
+  const who = own.length ? whoOf(own.map((x) => x[3]), await getTeams(), nets) : {};
+  const locks = pageLocks(own, netuid, (w) => calledAs(w, who[w], undefined).name, tokens, got.book.taoUsd ?? 200, Date.now());
   const wallets = raw && pool ? walletRows(raw.wallets, raw.held, pool, called) : [];
   const top = raw?.top && pool ? topRows(raw.top, raw.held, pool, called, page.name, linkedNote) : [];
-  return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null, news, late: raw === undefined };
+  return { ...page, tiles, score: cardOf(score), side: r.started ? sidesOf(flows.vol24hTao, known(flows.flow1d), all.get(netuid)?.buys ?? null) : null, facts, wallets, top, unlock: raw?.team ? unlockPlan(raw.team, raw.at, raw.half, r.priceTao ?? 0) : null, news, locks, late: raw === undefined };
 });
 
 export type SubnetPairView = { a: Side; b: Side; moves: Moves; size: ReturnType<typeof compareRows>["size"]; know: ReturnType<typeof compareRows>["know"]; taoUsd: number | null };
@@ -432,7 +441,12 @@ export async function getTopTen(netuid: number): Promise<TopTen | null> {
 export const getWhaleView = cache(async (): Promise<WhaleView | null> => {
   const [names, teams, book] = await Promise.all([getSubnetNames(), getTeams(), getCandleBook()]);
   if (!names.length) return null;
-  return getBigWallets(teams, new Map(names.map(({ n, name, slug, logo, tag }) => [n, { name, slug, logo, ...(tag ? { tag } : {}) }])), book.taoUsd);
+  const nets = new Map(names.map(({ n, name, slug, logo, tag }) => [n, { name, slug, logo, ...(tag ? { tag } : {}) }]));
+  const [view, snap] = await Promise.all([getBigWallets(teams, nets, book.taoUsd), getBittensor()]);
+  if (!view || !snap.ok) return view;
+  const locks = await getLocks((n) => view.price[n] ?? 0, view.taoUsd ?? 200, new Map(snap.data.subnets.flatMap((x): [number, number][] => (x.marketCapTao && x.priceTao ? [[x.netuid, x.marketCapTao / x.priceTao - (x.alphaInTao ?? 0)]] : []))));
+  // the page goes without them when the chain did not say
+  return locks ? { ...view, locks, who: { ...whoOf([...locks.fresh.map((x) => x[3]), ...locks.top.map((x) => x[1])], teams, nets), ...view.who } } : view;
 });
 
 /** Every wallet somebody has put a name to, for members (api/hub/whales/names). */

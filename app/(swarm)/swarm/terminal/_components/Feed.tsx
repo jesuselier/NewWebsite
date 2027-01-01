@@ -34,8 +34,8 @@ export function ActRow({ a, view, name, amount, what, now, fresh, onNet }: { a: 
     <li className="tm-act" data-new={fresh || undefined}>
       <button type="button" data-peek={a.n} onPointerDown={() => warmNet(a.n)} onClick={() => onNet(a.n)}>
         <Logo netuid={a.n} name={net?.name ?? `Subnet ${a.n}`} logo={net?.logo ?? null} size={32} />
-        <span className="tm-what"><b>{net?.name ?? `Subnet ${a.n}`}</b><i>{what ?? (a.is === "trade" ? `${a.both ? "Traded" : a.buy ? "Bought" : "Sold"}${a.times ? ` ${a.times} times` : ""} by ${name(a.w)}` : a.is === "move" ? "Trending" : "New subnet")}</i></span>
-        <span className="tm-by">{a.is === "trade" || a.is === "whale" ? <b className={a.is === "trade" && a.both ? undefined : a.buy ? "up" : "dn"}>{amount(a.tao)}</b> : a.is === "move" ? <Pct by={a.ch} /> : <b>New</b>}<i>{a.is === "whale" ? "Past 24h" : since(now - a.at)}</i></span>
+        <span className="tm-what"><b>{net?.name ?? `Subnet ${a.n}`}</b><i>{what ?? (a.is === "trade" ? `${a.both ? "Traded" : a.buy ? "Bought" : "Sold"}${a.times ? ` ${a.times} times` : ""} by ${name(a.w)}` : a.is === "move" ? "Trending" : a.is === "lock" ? `Locked by ${name(a.w)}` : "New subnet")}</i></span>
+        <span className="tm-by">{a.is === "trade" || a.is === "whale" ? <b className={a.is === "trade" && a.both ? undefined : a.buy ? "up" : "dn"}>{amount(a.tao)}</b> : a.is === "move" ? <Pct by={a.ch} /> : a.is === "lock" ? <b>{amount(a.tao)}</b> : <b>New</b>}<i>{a.is === "whale" ? "Past 24h" : since(now - a.at)}</i></span>
       </button>
     </li>
   );

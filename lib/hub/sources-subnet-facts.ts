@@ -23,7 +23,7 @@ import { ofChain } from "./whales";
 // one inside the other (a cached function called in another skips the Data Cache): the wallets to look up go in by the
 // side, as they are not part of what an entry is.
 
-async function open(ms: number): Promise<{ rpc: ReturnType<typeof createRpc>; b: Builder }> {
+export async function open(ms: number): Promise<{ rpc: ReturnType<typeof createRpc>; b: Builder }> {
   const rpc = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + ms, callTimeoutMs: ms });
   const b = latestBuilder() ?? (await readHead(rpc).then((tip) => builderFor(rpc, tip.specVersion, tip.hash)));
   if (!b) throw new Error("subnet facts: no runtime metadata");

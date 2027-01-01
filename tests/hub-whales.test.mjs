@@ -191,7 +191,7 @@ test("stars (Jesus, Dec 29, 2026): on every row of whale watch, a view of their 
   const w = "app/(swarm)/swarm/whales/_components/", t = "app/(swarm)/swarm/terminal/_components/";
   assert.match(read(`${w}Moves.tsx`), /<Star w=\{r\.w\}/);
   assert.match(read(`${w}WhaleList.tsx`), /<Star w=\{w\}/);
-  assert.match(read(`${w}WhaleWatch.tsx`), /\{ key: "worth", label: "Biggest" \},\n {2}\{ key: "added", label: "Adding" \},\n {2}\{ key: "sold", label: "Selling" \},\n {2}\{ key: "moves", label: "Moves" \},\n {2}\{ key: "mine", label: "Starred" \},/);
+  assert.match(read(`${w}WhaleWatch.tsx`), /\{ key: "worth", label: "Biggest" \},\n {2}\{ key: "added", label: "Adding" \},\n {2}\{ key: "sold", label: "Selling" \},\n {2}\{ key: "moves", label: "Moves" \},\n {2}\{ key: "locks", label: "Locks" \},\n {2}\{ key: "mine", label: "Starred" \},/);
   assert.match(read(`${t}Tiles.tsx`), /\{ key: "nets", label: "Subnets" \},\n {2}\{ key: "wallets", label: "Wallets" \},/);
   assert.match(read(`${t}WatchWallets.tsx`), /<Star w=\{w\}/);
   for (const f of ["Moves", "WhaleList", "WhaleWatch", "bits"]) assert.ok(!/Following|Follow \$/.test(read(`${w}${f}.tsx`)), f);

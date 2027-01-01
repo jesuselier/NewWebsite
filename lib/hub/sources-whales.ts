@@ -177,7 +177,7 @@ const walletsCached = cached(
       return list.length ? [[w, [...new Set(list)]]] : [];
     });
     const code = (event: string, pallet = "SubtensorModule") => b.buildEvent(pallet, event).location;
-    const codes: TapeCodes = { pallet: code("StakeAdded")[0], added: code("StakeAdded")[1], removed: code("StakeRemoved")[1], paid: code("TransactionFeePaid", "TransactionPayment"), sent: code("Transfer", "Balances") };
+    const codes: TapeCodes = { pallet: code("StakeAdded")[0], added: code("StakeAdded")[1], removed: code("StakeRemoved")[1], locked: code("StakeLocked")[1], paid: code("TransactionFeePaid", "TransactionPayment"), sent: code("Transfer", "Balances") };
     const at = Date.now();
     return sized("btwhales", { data: { at, codes, whales, movers, moves, teams: held, team, names, acts }, asOf: at });
   },
@@ -208,6 +208,12 @@ function whoIs(w: string, team: number | undefined, nets: ReadonlyMap<number, Wh
 export function namedWallets(teams: Teams, nets: ReadonlyMap<number, WhaleNet>): Record<string, Who> {
   const by = new Map([...teams].flatMap(([n, set]) => [...set].map((w): [string, number] => [w, n])));
   return Object.fromEntries([...new Set([...by.keys(), ...Object.keys(KNOWN), ...EXCHANGES, ...Object.keys(LIKELY_TEAM), ...LINKED.keys()])].map((w) => [w, whoIs(w, by.get(w), nets) ?? unnamed(w)]));
+}
+
+/** Whose these wallets are, for a list beside whale watch's own (sources-locks.ts). */
+export function whoOf(wallets: Iterable<string>, teams: Teams, nets: ReadonlyMap<number, WhaleNet>): Record<string, Who> {
+  const by = new Map([...teams].flatMap(([n, set]) => [...set].map((w): [string, number] => [w, n])));
+  return Object.fromEntries([...new Set(wallets)].map((w) => [w, whoIs(w, by.get(w), nets) ?? unnamed(w)]));
 }
 
 /** Everything whale watch shows, or null when the chain did not answer. */

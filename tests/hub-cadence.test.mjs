@@ -56,6 +56,8 @@ test("every Data Cache entry the page's render reads is kept 10 minutes or longe
     "lib/hub/sources-candles.ts",
     // and what to know about a subnet (Dec 27, 2026): an hour each
     "lib/hub/sources-subnet-facts.ts",
+    // the locks that stand (Jan 1, 2027), for members only: half an hour
+    "lib/hub/sources-locks.ts",
     // subnet revenue (Dec 28, 2026), read by the same pages: twice a day
     "lib/hub/sources-revenue.ts",
     // crypto's narratives (Dec 28, 2026), read by the price page only: an hour

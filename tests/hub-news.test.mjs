@@ -301,7 +301,7 @@ test("the day's big trades are kept once each, the newest first, and only so man
   // written with the subnets' own lists, in the same trip to the store
   const src = read("lib/hub/sources-trades.ts");
   assert.match(src, /if \(t\.tao >= BIG_TAO\) big\.push\(\[t\.n, \.\.\.slimOf\(t\)\]\);/);
-  assert.match(src, /\["HMGET", BOOK, \.\.\.ns, BIG, SHIFTS\]/);
+  assert.match(src, /\["HMGET", BOOK, \.\.\.ns, BIG, SHIFTS, LOCKS\]/);
 });
 
 test("the news has announcements and trades whether there is a key for X or not, and one that fails leaves the rest", () => {
@@ -337,7 +337,7 @@ test("a subnet's page has its own account's last three posts, and asks X for not
   assert.match(read("lib/hub/sources-news.ts"), /\["SET", `news:likes:\$\{today\}`, 1, "NX", "EX", 90_000\]\]\);\s*if \(first === "OK"\) await storeRun\(\[\["HINCRBY", STATE, month\(\), again\]\]\);/);
   const pages = read("lib/hub/sources-subnet-pages.ts");
   assert.doesNotMatch(pages.slice(pages.indexOf("export const getSubnetPage"), pages.indexOf("export const getMemberSubnetPage")), /getNetNews/, "the free page holds none of it");
-  assert.match(read(`${W}subnets/_views/SubnetDesk.tsx`), /<LatestNews n=\{view\.n\} first=\{view\.news\} \/>/);
+  assert.match(read(`${W}subnets/_views/SubnetDesk.tsx`), /<LatestNews n=\{view\.n\} first=\{view\.news\} locks=\{view\.locks\} \/>/);
   assert.doesNotMatch(read(`${W}subnets/_views/SubnetOne.tsx`), /LatestNews/, "the free page has none");
   assert.doesNotMatch(read(`${W}subnets/_components/LatestNews.tsx`), /<img|<script|dangerously|twimg|api\.x\.com|widgets/);
 });
