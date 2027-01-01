@@ -545,7 +545,7 @@ test("marks: a buy is a B in a green circle under its candle, a sell an S in a r
   assert.match(mark, /<circle cx="10" cy="10" r="10" \/><text[^>]*>\{buy \? "B" : "S"\}<\/text>/);
   const view = read("app/(swarm)/swarm/subnets/_components/CandleView.tsx");
   assert.match(mark, /You bought<\/span>.*You sold<\/span>/);
-  for (const f of ["subnets/_components/CandleView.tsx", "portfolio/_components/WorthChart.tsx"]) assert.match(read(`app/(swarm)/swarm/${f}`), /<TradeKey \/>/, f);
+  for (const f of ["subnets/_components/CandleView.tsx", "portfolio/_components/WorthChart.tsx"]) assert.match(read(`app/(swarm)/swarm/${f}`), /<TradeKey( off=\{!marks\.length\})? \/>/, f);
   // only where a member is: the free pages' charts get none
   for (const f of ["subnets/_components/CandleChart.tsx", "price/_components/TaoChart.tsx"]) assert.ok(!/marks=|walletBook|useMarks/.test(read(`app/(swarm)/swarm/${f}`)), f);
   assert.ok(!/from "@\/lib\/hub\/walletBook"/.test(view));

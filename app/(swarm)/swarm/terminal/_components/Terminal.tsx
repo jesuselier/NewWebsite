@@ -49,7 +49,7 @@ const toTile = (y: number, slow = false) => requestAnimationFrame(() => {
 const spotOf = (t: TileState): string => `tile ${t.id} ${t.n ?? ""}`;
 const isId = (x: unknown): x is string => typeof x === "string";
 /** The phone's tabs, in the order they stand in: what can't be done yet comes last. */
-const inTabs = (tiles: readonly TileState[]): TileState[] => [...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap"));
+export const inTabs = (tiles: readonly TileState[]): TileState[] => [...tiles].sort((a, b) => Number(a.kind === "swap") - Number(b.kind === "swap"));
 type Open = { is: "edit"; id: string } | { is: "add" } | { is: "order" } | { is: "stars" } | { is: "wallets" } | { is: "hold"; by: boolean } | null;
 const OF_TREND: readonly TileKind[] = ["board", "trending", "fresh", "feed", "alerts"];
 const WINDOWS = { add: "Add a tile", order: "Edit", stars: "Watchlist", wallets: "Watchlist", hold: "What you hold", edit: "Change this tile" } as const;

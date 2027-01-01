@@ -7,6 +7,7 @@ import Pick from "../../subnets/_components/Pick";
 import { Pct, Tick } from "../../terminal/_components/bits";
 import { toggleHidden } from "./store";
 import type { Bagful } from "./useBags";
+import Safe from "../../terminal/_components/Safe";
 import Blocks from "./Blocks";
 import WorthChart from "./WorthChart";
 
@@ -34,7 +35,7 @@ export default function WorthNow({ b, side, about = 0 }: { b: Bagful; side?: Rea
           : drawn && !sure ? <><i role="status">{slow ?? (theirs ? "Finding every trade" : "Finding your trades")}</i><s aria-hidden="true"><u style={{ width: `${done}%` }} /></s></>
           : drawn ? <><b className={w.gain >= 0 ? "up" : "dn"}>{signed(w.gain)}</b><Pct by={w.by} none="" /><i>{spec.label}</i>{moved && !theirs ? <i>{money(Math.abs(w.moved))} {w.moved > 0 ? "added" : "taken out"}</i> : null}</> : <i>&nbsp;</i>}
       </p>
-      {drawn ? <WorthChart b={b} up={w.gain >= 0} at={shown ? at : null} onAt={setAt} words={words} /> : b.none ? null : (
+      {drawn ? <Safe><WorthChart b={b} finding={!sure} up={w.gain >= 0} at={shown ? at : null} onAt={setAt} words={words} /></Safe> : b.none ? null : (
         <div className="pf-read"><Blocks part={past.busy ?? 0} /><p role="status">{past.line ? "Reading the prices" : (slow ?? (theirs ? "Reading the wallet" : "Reading your wallet"))}</p><i><u style={{ width: `${past.line ? 90 : 40}%` }} /></i></div>
       )}
       {theirs ? null : <Pick wide label="Range" value={range} options={BAG_RANGES} onPick={(k) => { setAt(null); b.onRange(k); }} />}

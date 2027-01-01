@@ -474,3 +474,15 @@ test("the panels' list is the row under the switch alone: no menu repeats it (De
   assert.doesNotMatch(read(`${HUB.replace(/hub\/$/, "")}_member/MemberNav.tsx`), /PARTS|<details/);
   assert.doesNotMatch(read(`${HUB}hub.css`), /\.nav-(?:list|it|g|p|sub)\b|\.side-nav/);
 });
+
+test("a part that breaks stays in its own place: every chart, every window, every tile and panel (Jan 1, 2027)", () => {
+  const SW = HUB.replace(/hub\/$/, "");
+  const safe = read(`${SW}terminal/_components/Safe.tsx`);
+  // another subnet, coin or wallet in the same place starts anew
+  assert.match(safe, /if \(this\.state\.broken && was\.of !== this\.props\.of\) this\.setState\(\{ broken: false \}\);/);
+  assert.match(read(`${SW}_member/Window.tsx`), /<Safe of=\{at\} note="mw-note">\{children\}<\/Safe>/);
+  assert.match(read(`${SW}subnets/_components/CandleView.tsx`), /return <Safe of=\{props\.name\} box="cc cc-empty"><Chart \{\.\.\.props\} \/><\/Safe>;/);
+  assert.match(read(`${SW}portfolio/_components/WorthNow.tsx`), /<Safe><WorthChart /);
+  assert.match(read(`${SW}terminal/_components/Terminal.tsx`), /<Safe key=/);
+  assert.match(read(`${HUB}_components/PanelShell.tsx`), /<Safe note="p-msg">/);
+});

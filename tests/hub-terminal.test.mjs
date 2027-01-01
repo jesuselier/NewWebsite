@@ -370,6 +370,15 @@ test("the Terminal says a thing once (Jesus, Dec 29, 2026: \"any redundant info,
   assert.match(read(`${dir}_components/TerminalDesk.tsx`), /saved\.layout \?\? START/);
 });
 
+test("the waiting Terminal has the phone's tabs as well, or the whole page hops as they come", () => {
+  const dir = "app/(swarm)/swarm/terminal/";
+  const wait = read(`${dir}_components/TerminalDesk.tsx`);
+  assert.match(wait, /<div className="tm-tabs" aria-hidden="true" inert>\s*<div>\{inTabs\(tiles\)\.map/);
+  assert.ok(wait.indexOf('className="tm-tabs"') < wait.indexOf("tm-grid tm-frame"));
+  // the saved screen is known only in the browser: nobody sees another order first
+  assert.match(read(`${dir}_components/terminal.css`), /\.tm:not\(\[data-on\]\) :is\(\.tm-grid, \.tm-tabs > \*\) \{ visibility: hidden; \}/);
+});
+
 test("a start of before that nobody arranged becomes the one of now, with the subnet and what was chosen; an arranged one stays", () => {
   const was = (chart, more = {}) => ({ v: 1, tiles: [["board", 2, 10], ["chart", 6, 7, chart], ["tape", 2, 7, 64], ["swap", 2, 3], ["moves", 2, 3], ["wallet", 2, 4], ["holders", 2, 3, 64], ["news", 3, 3], ["signals", 3, 3]].map(([kind, w, h, n], i) => ({ id: `t${i + 1}`, kind, w, h, n, ...(kind === "tape" ? { go: true } : {}), ...more[kind] })) });
   const open = (layout) => T.parseSaved(JSON.stringify({ v: 2, layout }));

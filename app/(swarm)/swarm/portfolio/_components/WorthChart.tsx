@@ -14,7 +14,7 @@ const PAD = 16;
 const idOf = (d: Trade): string => `${d.b} ${d.n} ${d.buy}`;
 
 /** What it made or lost over the range, with every purchase (a green B) and sale (a red S) on it. Not what it was worth: money put in is no gain, and a line that shot up with it said so (Jesus, Dec 30, 2026: "the position on teh chart seems to be off too bc if i sold then why did it go up more then"). Slide over it and the page's number becomes that moment's; on one of the circles a card says which coin, at what price, and what it is up or down. */
-export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful, "grid" | "w" | "trades" | "unit" | "signed" | "money">; up: boolean; at: number | null; onAt: (i: number | null) => void; words: string }) {
+export default function WorthChart({ b, finding, up, at, onAt, words }: { b: Pick<Bagful, "grid" | "w" | "trades" | "unit" | "signed" | "money">; /** Its trades are still being looked for: room for their key. */ finding?: boolean; up: boolean; at: number | null; onAt: (i: number | null) => void; words: string }) {
   const { grid, trades } = b;
   const { made } = b.w;
   const plot = useRef<HTMLDivElement>(null);
@@ -91,7 +91,7 @@ export default function WorthChart({ b, up, at, onAt, words }: { b: Pick<Bagful,
         {on ? <MarkCard on={on.trades} x={cx} low={tip!.low} b={b} /> : null}
       </div>
       <p className="pf-dates" aria-hidden="true">{ticks.map((t) => <span key={t}>{day ? etDay(t) : etClock(t).replace(" ET", "")}</span>)}</p>
-      {marks.length ? <TradeKey /> : null}
+      {marks.length || finding ? <TradeKey off={!marks.length} /> : null}
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { DAY, HOUR, MINUTE, type SubCandle } from "@/lib/hub/subnetCandles";
 import { spots, type Geo } from "@/lib/hub/chartTools";
 import { dateMarks } from "@/lib/hub/pastChart";
 import { axisTicks, monthYear } from "@/lib/hub/subnetView";
+import Safe from "../../terminal/_components/Safe";
 import Frames from "./Frames";
 import Pick from "./Pick";
 import { FACE_PX, MARK_PX, markAt, MarkStack, TradeKey, type Tip } from "./TradeMark";
@@ -169,7 +170,7 @@ function Level({ plot, price, y, p }: { plot: RefObject<HTMLDivElement | null>; 
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-export default function CandleView<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks, card, frames, traded = false }: Props<K>) {
+function Chart<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks, card, frames, traded = false }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   /** The trade's circle that is pointed at. */
   const [tip, setTip] = useState<Tip | null>(null);
@@ -335,4 +336,9 @@ export default function CandleView<K extends string>({ name, ranges, range, onRa
       {children}
     </div>
   );
+}
+
+/** A chart that breaks says so in its own place, and the page round it goes on (Jan 1, 2027). */
+export default function CandleView<K extends string>(props: Props<K>) {
+  return <Safe of={props.name} box="cc cc-empty"><Chart {...props} /></Safe>;
 }

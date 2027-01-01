@@ -9834,3 +9834,9 @@ Jesus: "continue to optimize the page throughout, look through the cracks, every
 **Free pages.** The price page left open asks for its newer copy (its day was counted from a day before it was opened). The burns page, drawn while a day was still being read, is made again in ten minutes instead of a day later. Venice's open month has today's rate.
 
 **Phones.** The chart fills a phone held sideways; no room over Trending's first row; the chart's line fits 320 px. Names for screen readers on the unit switch, the tier list and the time frames. Copy works in apps' own browsers (`_member/copy.ts`).
+
+**Nothing moves while it fills** (measured on a phone four times slower, 10 Mbps). Portfolio's chart came up, went back to blocks as a coin sold in between turned up without its prices, and came again, with everything under it jumping 122 px: a line that stood stays (`useBags.ts` `stood`), and the numbers still to come have their room. The Terminal's waiting shape had no row of tabs on phones, so the whole page hopped.
+
+**A part that breaks stays in its own place.** Every chart (`CandleView.tsx`), every window (`Window.tsx`) and the Portfolio's line stand in `Safe`, as the Terminal's tiles and the Hub's panels did: it says so there, with "Try again", and the page goes on.
+
+**Discord on the subnet pages.** 90 pages had no link, and seven led to an invitation that had run out. Now: the team's own while it works, else the subnet's channel in Bittensor's Discord (`subnetDiscord.ts`), where it stands under the subnet's own name. The list is made by `scripts/refresh-discord-links.mjs` (about a minute); do it again once a quarter. A subnet that takes its number later isn't on it and shows only what it names itself.

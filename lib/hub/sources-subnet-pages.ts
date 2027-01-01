@@ -19,6 +19,7 @@ import pastIndex from "./pastIndex.json";
 import { packNear, packSince, type Since } from "./pastChart";
 import { CANDLE_RANGES, closesBefore, DAY, dayShape, HOUR, inUsd, openAt, taoAt, weekShape, type Point, type TaoRate } from "./subnetCandles";
 import { compareRows, type Moves } from "./subnetCompare";
+import { discordOf } from "./subnetDiscord";
 import { factsOf, type Fact, type HolderRow } from "./subnetFacts";
 import { topRows, unlockPlan, walletRows, type TopRow, type TopTen, type Unlock, type WalletRow } from "./subnetWallets";
 import type { WhaleView, Who } from "./whales";
@@ -71,7 +72,7 @@ type Link = { label: string; href: string };
 function linksOf(r: SubnetRow, { ids, names }: Pick<Read, "ids" | "names">): Link[] {
   const id: SubnetIdentity | undefined = ids[r.netuid];
   const x = xUrl(r.netuid, r.registeredAt, names);
-  const chain = [["Website", id?.web], ["Code", id?.gh], ["X", x], ["Discord", id?.dc]].flatMap(([label, href]): Link[] => (label && href ? [{ label, href }] : []));
+  const chain = [["Website", id?.web], ["Code", id?.gh], ["X", x], ["Discord", discordOf(r.netuid, r.registeredAt, id?.dc)]].flatMap(([label, href]): Link[] => (label && href ? [{ label, href }] : []));
   const story = storyOf(r.netuid, r.registeredAt);
   return story ? storyLinks(story, chain) : chain;
 }

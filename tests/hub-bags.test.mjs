@@ -232,3 +232,15 @@ test("a wallet being read puts its chart together out of blocks, and nothing wai
   // it says how far the reading is, and never looks like numbers before there are any
   assert.ok(!/fetch\(|localStorage|setTimeout|setInterval/.test(blocks));
 });
+
+test("a chart that stood is never taken away again while the trades come in, and nothing under it moves", () => {
+  const bags = read(`${DIR}_components/useBags.ts`);
+  // a coin sold in between turns up with the trades, and its prices take a moment
+  assert.match(bags, /if \(line && loaded && stood !== mine\) setStood\(mine\);\n\s*const drawn = line && \(loaded \|\| stood === mine\);/);
+  assert.match(bags, /const mine = `\$\{range\} \$\{unit\} \$\{wallets\.join\(\)\}`;/);
+  // what it made is said only once every price is there
+  assert.match(bags, /const sure = line && loaded && past\.busy === null;/);
+  assert.match(read(`${DIR}_components/Portfolio.tsx`), /\{sure \|\| !wallets\.length \? null : <Nums n=\{3 \+ \(open\.of \? 0 : 1\) - \(extra\.any \? 1 : 0\)\} \/>\}/);
+  assert.match(read(`${DIR}_components/WorthNow.tsx`), /<WorthChart b=\{b\} finding=\{!sure\}/);
+  assert.match(read(`${DIR}_components/WorthChart.tsx`), /\{marks\.length \|\| finding \? <TradeKey off=\{!marks\.length\} \/> : null\}/);
+});

@@ -9,7 +9,7 @@
 .tm-link:hover { color: var(--swarm-text); }
 .tmv :is(button, a, input, select):focus-visible { outline: 2px solid var(--swarm-text); outline-offset: 2px; }
 /* the server can't know whose screens these are: the tiles show once the browser has said */
-@media (scripting: enabled) { .tm:not([data-on]) .tm-grid { visibility: hidden; } }
+@media (scripting: enabled) { .tm:not([data-on]) :is(.tm-grid, .tm-tabs > *) { visibility: hidden; } }
 
 /* a phone's tabs, one for each tile (none where all of them show) */
 .tm-tabs { position: sticky; top: var(--ga-h); z-index: 10; display: flex; gap: 4px; margin: 4px calc(-1 * var(--pad)) 0; padding: 0 12px 0 var(--pad); border-bottom: 1px solid var(--line); background: var(--swarm-ground); }

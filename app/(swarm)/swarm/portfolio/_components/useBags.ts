@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { BAG_RANGES, addUp, crumbsOf, gridOf, heldAt, priceFrom, worthOver, type BagRange, type Holding, type Reading, type Worth } from "@/lib/hub/bags";
 import { num, usdAmount } from "@/lib/hub/format";
 import type { TapeCodes } from "@/lib/hub/tape";
@@ -134,9 +134,14 @@ function useWorth(view: BagView, codes: TapeCodes, { wallets, own, hide, range, 
   }, [story, until, grid, unit, priceAt, theirs, crumbs]);
   const w: Worth = worthOver(grid, held, (n, i) => prices.get(n)?.[i] ?? null, put);
   const total = w.worth[w.worth.length - 1];
-  /** The line can be drawn; `sure`: with every trade in it, so that what it made is known too. */
-  const drawn = loaded && past.line && (total > 0 || w.worth.some((v) => v > 0));
-  const sure = drawn && past.busy === null;
+  /** The line can be drawn; `sure`: with every trade in it, so that what it made is known too. A line that stood stays: a coin
+   * held in between turns up with the trades, and until its prices came the chart was taken away again (Jan 1, 2027). */
+  const line = past.line && (total > 0 || w.worth.some((v) => v > 0));
+  const [stood, setStood] = useState("");
+  const mine = `${range} ${unit} ${wallets.join()}`;
+  if (line && loaded && stood !== mine) setStood(mine);
+  const drawn = line && (loaded || stood === mine);
+  const sure = line && loaded && past.busy === null;
 
   const { money, signed } = wordsOf(unit, hide);
 
