@@ -1,30 +1,23 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { referLink, whopName } from "@/lib/hub/affiliate";
+import { referLink } from "@/lib/hub/affiliate";
+import { useMyName } from "../../_member/myName";
 
 /**
- * The member's own link with Copy. Their Whop username comes from our server (api/member/link), which asks Whop and keeps
- * nothing; when Whop does not say, the end of the link is a field to type it in.
+ * The member's own link with Copy. Their Whop username comes from Whop (_member/myName.ts); when Whop does not say, the
+ * end of the link is a field to type it in.
  */
 export default function MyLink({ join }: { join: string }) {
-  const [whop, setWhop] = useState<string | null | undefined>(undefined);
-  const [typed, setTyped] = useState("");
+  const { whop, name, keep } = useMyName();
+  const [typed, setTyped] = useState<string | null>(null);
   const [said, setSaid] = useState<"" | "Copied" | "Selected">("");
   const box = useRef<HTMLSpanElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    let on = true;
-    fetch("/swarm/api/member/link", { cache: "no-store", signal: AbortSignal.timeout(12_000) })
-      .then((r) => (r.ok ? (r.json() as Promise<{ name?: unknown }>) : null))
-      .then((j) => on && setWhop(whopName(typeof j?.name === "string" ? j.name : null)), () => on && setWhop(null));
-    return () => {
-      on = false;
-      if (timer.current) clearTimeout(timer.current);
-    };
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
   }, []);
-  const name = whop ?? whopName(typed);
   const start = `${join.replace(/^https:\/\/(?:www\.)?/, "")}?a=`;
   const copy = () => {
     if (!name) return field.current?.focus();
@@ -48,7 +41,7 @@ export default function MyLink({ join }: { join: string }) {
         {whop === undefined ? null : whop !== null ? (
           <b>{whop}</b>
         ) : (
-          <input ref={field} value={typed} onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") copy(); }} aria-label="Your Whop username" placeholder="Whop username" maxLength={65} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} />
+          <input ref={field} value={typed ?? name ?? ""} onChange={(e) => { setTyped(e.target.value); keep(e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter") copy(); }} aria-label="Your Whop username" placeholder="Whop username" maxLength={65} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} />
         )}
       </span>
       <button type="button" className="af-copy" onClick={copy} disabled={whop === undefined} data-done={said === "Copied" || undefined}>
