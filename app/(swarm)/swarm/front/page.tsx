@@ -59,7 +59,7 @@ function now() {
   return Date.now();
 }
 
-/** What it costs, right under the button (Dec 30, 2026; it stood at the foot of the page alone): the price with its 50% off until the
+/** What it costs, right under the button (Dec 30, 2026; it stood at the foot of the page alone): the price with its 30% off until the
  * instant that ends, then the one without, by the same switch and in the same words as down there (SaleCta.tsx). */
 function JoinPrice({ ended }: { ended: boolean }) {
   return (

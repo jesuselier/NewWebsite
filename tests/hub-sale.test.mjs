@@ -37,7 +37,11 @@ test("the sale goes on past Jan 1, 2027, with no day named for its end", () => {
 });
 
 test("copy is exact", () => {
-  assert.deepEqual({ ...SALE_COPY }, { pill: "50% off", was: "$139.98/mo", now: "$69.99/mo", note: "50% off", button: "Join Swarm" });
+  assert.deepEqual({ ...SALE_COPY }, { pill: "30% off", was: "$99.99/mo", now: "$69.99/mo", note: "30% off", button: "Join Swarm" });
+  // Jesus, Jan 1, 2027: "its not 50% off base price is $99 so its more like 30%": what is struck is the price it goes back to, and the percent is theirs
+  const dollars = (s) => Number(/\$([\d.]+)/.exec(s)[1]);
+  assert.equal(SALE_COPY.was, REGULAR_COPY.price);
+  assert.equal(SALE_COPY.pill, `${Math.round((1 - dollars(SALE_COPY.now) / dollars(SALE_COPY.was)) * 100)}% off`);
   assert.deepEqual({ ...REGULAR_COPY }, { price: "$99.99/mo", button: "Join Swarm" });
   for (const s of [...Object.values(SALE_COPY), ...Object.values(REGULAR_COPY)]) assert.ok(!/[–—]/.test(s));
   // no page names a day that is over, or one he never gave
