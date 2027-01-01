@@ -38,7 +38,7 @@ test("the sale goes on past Jan 1, 2027, with no day named for its end", () => {
 
 test("copy is exact", () => {
   assert.deepEqual({ ...SALE_COPY }, { pill: "50% off", was: "$139.98/mo", now: "$69.99/mo", note: "50% off", button: "Join Swarm" });
-  assert.deepEqual({ ...REGULAR_COPY }, { price: "$69.99/mo", button: "Join Swarm" });
+  assert.deepEqual({ ...REGULAR_COPY }, { price: "$99.99/mo", button: "Join Swarm" });
   for (const s of [...Object.values(SALE_COPY), ...Object.values(REGULAR_COPY)]) assert.ok(!/[–—]/.test(s));
   // no page names a day that is over, or one he never gave
   const pages = [...["sale.ts"].map((f) => `lib/hub/${f}`), "app/(swarm)/swarm/hub/_components/SaleCta.tsx", "app/(swarm)/swarm/front/page.tsx"].map(read);
@@ -47,13 +47,16 @@ test("copy is exact", () => {
   for (const s of pages) assert.doesNotMatch(s, /SALE_COPY\.note\.replace|Price from Jan/);
 });
 
-test("the terms and the refund page say what Whop sells, and that who joined at $49.99 keeps it", () => {
+test("the terms and the refund page say what Whop sells, and that everybody keeps the price they joined at", () => {
   for (const f of ["terms", "refunds"]) {
     const text = read(`public/swarm-site/${f}.html`);
     for (const x of [SALE_COPY.now.replace("/mo", " a month"), "$670", "1 Year (Crypto)", "$49.99 a month"]) assert.ok(text.includes(x), `${f}: ${x}`);
     assert.ok(!/\$99\b|\$850/.test(text), f);
   }
-  assert.match(read("public/swarm-site/terms.html"), /pay \$49\.99 a month for as long as their membership stays active/);
+  const terms = read("public/swarm-site/terms.html");
+  assert.match(terms, /pay \$49\.99 a month for as long as their membership stays active/);
+  // and so does who joins now, as Whop's page says: "Join at today's price and keep it as long as you stay subscribed"
+  assert.match(terms, /If you join at \$69\.99 a month, you keep that price for as long as your membership stays active\./);
 });
 
 /** Runs the head script against a fake page and clock. */

@@ -28,9 +28,9 @@ test("the link is the front page's with the member's Whop username, and Join tak
 
 test("what it brings: 30% of the price the site shows, with the 50% off and after it", () => {
   assert.equal(REFER_PERCENT, 30);
-  assert.deepEqual([priceCents("sale"), priceCents("regular")], [6999, 6999]);
+  assert.deepEqual([priceCents("sale"), priceCents("regular")], [6999, 9999]);
   assert.deepEqual(PEOPLE.map((n) => earnedIn("sale", n)), ["$21.00", "$104.99", "$209.97"]);
-  assert.deepEqual(PEOPLE.map((n) => earnedIn("regular", n)), ["$21.00", "$104.99", "$209.97"]);
+  assert.deepEqual(PEOPLE.map((n) => earnedIn("regular", n)), ["$30.00", "$149.99", "$299.97"]);
 });
 
 test("Whop is asked for one member's username, and an answer without one is no name", async () => {
