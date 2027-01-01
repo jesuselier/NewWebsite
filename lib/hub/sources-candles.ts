@@ -44,39 +44,37 @@ const WAIT_MS = 9_000;
 const RECENT_WAIT_MS = 14_000;
 const RATE_DAYS = 92;
 
-type HourReading = { t: number; p: [netuid: number, tao: number][]; v: [netuid: number, tao: number][] };
+export type HourReading = { t: number; p: [netuid: number, tao: number][]; v: [netuid: number, tao: number][] };
 
-async function readHour(block: number, head: number): Promise<HourReading> {
-  const near = head - block < PUBLIC_REACH;
-  const read = async (): Promise<HourReading> => {
-    const pub = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 25_000 });
-    const known = latestBuilder();
-    const b = known ?? (await readHead(pub).then((tip) => builderFor(pub, tip.specVersion, tip.hash)));
-    if (!b) throw new Error("candles: no runtime metadata");
-    const [hash] = await blockHashes(pub, [block]);
-    if (!hash) throw new Error(`candles: no hash for block ${block}`);
-    const now = b.buildStorage("Timestamp", "Now");
-    const vol = b.buildStorage("SubtensorModule", "SubnetVolume");
-    const call = b.buildRuntimeCall("SwapRuntimeApi", "current_alpha_price_all");
-    const keys = new Map(Array.from({ length: 256 }, (_, i) => [vol.keys.enc(i + 1), i + 1]));
-    const [t, p, v] = await (near ? pub : histRpc(25_000)).batch([
-      ["state_getStorage", [now.keys.enc(), hash]],
-      ["state_call", ["SwapRuntimeApi_current_alpha_price_all", bytesToHex(call.args.enc([])), hash]],
-      ["state_queryStorageAt", [[...keys.keys()], hash]],
-    ]);
-    const px = buildBlockPrices(block, now.value.dec(t as string), call.value.dec(p as string));
-    const changes = (v as { changes?: [string, string | null][] }[] | null)?.[0]?.changes ?? [];
-    return sized("subhour", {
-      t: px.ts,
-      p: px.prices.map(([n, x]) => [n, Number(x.toPrecision(7))]),
-      v: changes.flatMap(([k, x]): [number, number][] => {
-        const n = keys.get(k);
-        return n !== undefined && x ? [[n, Math.round(Number(vol.value.dec(x)) / 1e6) / 1e3]] : [];
-      }),
-    });
-  };
-  return near ? read() : archiveTurn(`candles block ${block}`, read);
+/** Every subnet's price and traded counter at one block: from a public node while it still has it (`near`), else from the archive. */
+export async function readPrices(block: number, near: boolean): Promise<HourReading> {
+  const pub = createRpc({ urls: [BT_RPC, BT_RPC_FALLBACK], deadline: Date.now() + 25_000 });
+  const known = latestBuilder();
+  const b = known ?? (await readHead(pub).then((tip) => builderFor(pub, tip.specVersion, tip.hash)));
+  if (!b) throw new Error("candles: no runtime metadata");
+  const [hash] = await blockHashes(pub, [block]);
+  if (!hash) throw new Error(`candles: no hash for block ${block}`);
+  const now = b.buildStorage("Timestamp", "Now");
+  const vol = b.buildStorage("SubtensorModule", "SubnetVolume");
+  const call = b.buildRuntimeCall("SwapRuntimeApi", "current_alpha_price_all");
+  const keys = new Map(Array.from({ length: 256 }, (_, i) => [vol.keys.enc(i + 1), i + 1]));
+  const [t, p, v] = await (near ? pub : histRpc(25_000)).batch([
+    ["state_getStorage", [now.keys.enc(), hash]],
+    ["state_call", ["SwapRuntimeApi_current_alpha_price_all", bytesToHex(call.args.enc([])), hash]],
+    ["state_queryStorageAt", [[...keys.keys()], hash]],
+  ]);
+  const px = buildBlockPrices(block, now.value.dec(t as string), call.value.dec(p as string));
+  const changes = (v as { changes?: [string, string | null][] }[] | null)?.[0]?.changes ?? [];
+  return sized("subhour", {
+    t: px.ts,
+    p: px.prices.map(([n, x]) => [n, Number(x.toPrecision(7))]),
+    v: changes.flatMap(([k, x]): [number, number][] => {
+      const n = keys.get(k);
+      return n !== undefined && x ? [[n, Math.round(Number(vol.value.dec(x)) / 1e6) / 1e3]] : [];
+    }),
+  });
 }
+const readHour = (block: number, head: number): Promise<HourReading> => (head - block < PUBLIC_REACH ? readPrices(block, true) : archiveTurn(`candles block ${block}`, () => readPrices(block, false)));
 
 // `head` is not part of what an entry holds, so it must not be part of its key: it goes in by the side
 let headNow = 0;

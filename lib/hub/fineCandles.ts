@@ -7,6 +7,7 @@
 // The chain itself buys a little of most tokens in every block, less than QUIET: a stretch where the counter rose no
 // more than that moved the price by nothing anyone would see, so its minutes are flat because the pool stood still. A
 // minute whose block was not read has no candle: a gap, not a flat one.
+import { STOOD } from "./blockTime.ts";
 import { DAY, foldCandles, MINUTE, startOf, type Point, type SubCandle } from "./subnetCandles.ts";
 import type { Bar } from "./taoPrice.ts";
 
@@ -17,7 +18,7 @@ const QUIET = 0.1;
 const TEN_MINUTES = 50;
 /** The candle still open gets what was traded in it this often. */
 const COUNT_AGAIN = 2 * MINUTE;
-/** How far back each length can be dragged. */
+/** How far back the browser reads blocks itself. Half hours older than that, and nearly all newer ones, are ours (halfHours.ts). */
 export const fineBack = (step: number): number => (step === MINUTE ? DAY : 14 * DAY);
 
 /** One block of one pool: when it was made, the price in TAO, and the TAO traded so far. Null: not read. */
@@ -27,19 +28,36 @@ export type Reads = ReadonlyMap<number, Read>;
 export type Need = { b: number; t: number; v: boolean };
 export type Head = { b: number; t: number };
 
-/** The last block before `t`, counted from one whose time is known: a block is 12 seconds. */
-export const blockBefore = (from: Head, t: number): number => from.b - Math.floor((from.t - t) / BLOCK) - 1;
+/** The last block before `t`, counted from one whose time is known: a block is 12 seconds, and the chain once stood still. */
+export function blockBefore(from: Head, t: number): number {
+  const b = from.b - Math.floor((from.t - t) / BLOCK) - 1;
+  return b >= STOOD.block || from.b < STOOD.block ? b : Math.min(STOOD.block - 1, b + STOOD.ms / BLOCK);
+}
+
+/** Candles the server has read: `some`, two prices or more in it; `whole`, what was traded in it too, so nothing is asked for it. */
+export type Had = { some: ReadonlySet<number>; whole: ReadonlySet<number> };
+export const NONE_HAD: Had = { some: new Set(), whole: new Set() };
+/** From the times of the server's readings, and the half hours whose trade it knows. */
+export function hadOf(times: readonly number[], sold: ReadonlyMap<number, unknown>, step: number): Had {
+  const n = new Map<number, number>();
+  for (const t of times) n.set(startOf(t, step), (n.get(startOf(t, step)) ?? 0) + 1);
+  const some = new Set([...n].flatMap(([t, k]) => (k > 1 ? [t] : [])));
+  return { some, whole: new Set([...some].filter((t) => sold.has(t))) };
+}
 
 /**
  * What is still to be read for the candles from `from` on, the newest first: the block before each candle's start, and
- * once those are there, the ones in between that matter. `near`: when the server read the price itself; a half hour with
- * two of those in it needs no more.
+ * once those are there, the ones in between that matter. `had`: what the server has read already.
  */
-export function needs(reads: Reads, head: Head, step: number, from: number, near: readonly number[]): Need[] {
+export function needs(reads: Reads, head: Head, step: number, from: number, had: Had): Need[] {
   const out: Need[] = [];
+  const asked = new Set<number>();
   const need = (b: number, t: number, v: boolean) => {
     const was = reads.get(b);
-    if (!was || was.p === null || (v && was.v === null)) out.push({ b, t, v });
+    // (the hours the chain stood still all ask for the one block before them)
+    if (asked.has(b) || (was && was.p !== null && (!v || was.v !== null))) return;
+    asked.add(b);
+    out.push({ b, t, v });
   };
   let counted = -Infinity;
   for (const r of reads.values()) if (r.v !== null) counted = Math.max(counted, r.t);
@@ -47,11 +65,13 @@ export function needs(reads: Reads, head: Head, step: number, from: number, near
   let after: { b: number; r: Read } | null = null;
   for (let edge = startOf(head.t, step); edge >= from; edge -= step) {
     const b = blockBefore(head, edge);
-    need(b, head.t - (head.b - b) * BLOCK, true);
+    // it is this one's open and the end of the one before it
+    const whole = had.whole.has(edge);
+    if (!whole || !had.whole.has(edge - step)) need(b, edge - BLOCK, true);
     const r = reads.get(b);
     const by = step === MINUTE ? 1 : TEN_MINUTES;
     // the blocks since the one before the running candle come in as they are made
-    if (r && after && (step === MINUTE ? r.v !== null && after.r.v !== null && after.r.v - r.v > QUIET * (after.b - b) : near.filter((t) => t >= edge && t < edge + step).length < 2))
+    if (!whole && r && after && (step === MINUTE ? r.v !== null && after.r.v !== null && after.r.v - r.v > QUIET * (after.b - b) : !had.some.has(edge)))
       for (let k = after.b - by; k > b; k -= by) need(k, r.t + ((after.r.t - r.t) * (k - b)) / (after.b - b), false);
     after = r ? { b, r } : null;
   }
@@ -77,8 +97,8 @@ export function rateOf(known: readonly (readonly [t: number, usd: number])[]): (
 export const ratesOf = (bars: readonly Bar[], step: number): (readonly [t: number, usd: number])[] => bars.flatMap(([t, o, , , c]) => [[t, o] as const, [t + step - 1, c] as const]);
 
 const s6 = (x: number) => Number(x.toPrecision(6));
-/** Every candle of `step` ms there is in the blocks read and the server's own readings. `rate`: what one TAO cost then (1 for prices in TAO). */
-export function fineCandles(reads: Iterable<Read>, near: readonly { t: number; p: number }[], step: number, rate: (t: number) => number | null): SubCandle[] {
+/** Every candle of `step` ms there is in the blocks read and the server's own readings. `rate`: what one TAO cost then (1 for prices in TAO). `sold`: what the server knows was traded in one, in TAO. */
+export function fineCandles(reads: Iterable<Read>, near: readonly { t: number; p: number }[], step: number, rate: (t: number) => number | null, sold?: ReadonlyMap<number, number>): SubCandle[] {
   const points = [...near.map(({ t, p }) => ({ t, p, v: null })), ...reads].flatMap(({ t, p, v }): Point[] => {
     const r = p === null ? null : rate(t);
     return r === null ? [] : [[t, p! * r, v]];
@@ -86,7 +106,10 @@ export function fineCandles(reads: Iterable<Read>, near: readonly { t: number; p
   if (!points.length) return [];
   // the first reading is what the first whole candle opens at
   const from = startOf(points[0][0], step) + step;
-  return foldCandles(points, step, from, points[points.length - 1][0], rate).map((k) => k.map((x, i) => (x === null || i === 0 ? x : s6(x))) as SubCandle);
+  return foldCandles(points, step, from, points[points.length - 1][0], rate).map((k) => {
+    const [v, r] = [sold?.get(k[0]), rate(k[0] + step / 2)];
+    return [k[0], s6(k[1]), s6(k[2]), s6(k[3]), s6(k[4]), v !== undefined && r !== null ? s6(v * r) : k[5] === null ? null : s6(k[5])];
+  });
 }
 
 // ---------- the node's own words

@@ -3,9 +3,11 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ARCHIVE_HTTP, BURNS_HTTP, KEY, rpcBody, subnetKey, u16le, uintLE } from "@/lib/hub/burnsLive";
 import { taoBarsUrl } from "@/lib/hub/deskAsk";
-import { fineBack, needs, PRICE_CALL, ratesOf, taoOfRao, VOLUME, type Head, type Need, type Read } from "@/lib/hub/fineCandles";
+import { fineBack, needs, NONE_HAD, PRICE_CALL, ratesOf, taoOfRao, VOLUME, type Had, type Head, type Need, type Read } from "@/lib/hub/fineCandles";
+import { HALF } from "@/lib/hub/halfHours";
 import type { LiveData } from "@/lib/hub/live";
 import { MINUTE, startOf } from "@/lib/hub/subnetCandles";
+import { unpackBars } from "@/lib/hub/pastChart";
 import { joinBars, type Bar } from "@/lib/hub/taoPrice";
 import { whileSeen } from "../../_member/whileSeen";
 import { readLive, subscribeLive } from "../../hub/_components/liveStore";
@@ -55,8 +57,8 @@ type Line = {
   first: number;
   /** Read back to here. */
   from: number;
-  /** When the server read the price itself. */
-  near: readonly number[];
+  /** What the server has read itself. */
+  had: Had;
   reads: Map<number, Read>;
   tries: Map<number, number>;
   by: number;
@@ -140,7 +142,7 @@ async function run(l: Line): Promise<void> {
     l.from = Math.max(Math.min(l.from, Math.max(l.first, startOf(head.t, l.step) - l.span)), startOf(head.t, l.step) - fineBack(l.step));
     const asked = new Set<number>();
     for (;;) {
-      const left = needs(l.reads, head, l.step, l.from, l.near).filter((x) => !asked.has(x.b) && (l.tries.get(x.b) ?? 0) < TRIES).slice(0, ROUND);
+      const left = needs(l.reads, head, l.step, l.from, l.had).filter((x) => !asked.has(x.b) && (l.tries.get(x.b) ?? 0) < TRIES).slice(0, ROUND);
       if (!left.length || !l.by) break;
       for (const x of left) asked.add(x.b);
       await readAll(l, head, left);
@@ -175,15 +177,15 @@ function hear(): void {
 }
 let stop: (() => void) | null = null;
 
-function follow(key: string, span: number, first: number, near: readonly number[]): () => void {
+function follow(key: string, span: number, first: number, had: Had): () => void {
   const [n, step] = key.split(" ").map(Number);
   let l = lines.get(key);
   if (!l) {
-    lines.set(key, (l = { n, step, span, first, from: Infinity, near, reads: new Map(), tries: new Map(), by: 0, busy: false, again: 0, waits: 0, snap: NOTHING }));
+    lines.set(key, (l = { n, step, span, first, from: Infinity, had, reads: new Map(), tries: new Map(), by: 0, busy: false, again: 0, waits: 0, snap: NOTHING }));
     for (const [k, x] of lines) if (lines.size > MOST_KEPT && !x.by && k !== key) lines.delete(k);
   }
   const mine = l;
-  mine.near = near;
+  mine.had = had;
   mine.by++;
   stop ??= subscribeLive(hear);
   // what the page heard a moment ago is the newest block already
@@ -206,19 +208,19 @@ const listen = (f: () => void) => {
 export const fineOf = (n: number, step: number): Fine => lines.get(`${n} ${step}`)?.snap ?? NOTHING;
 /**
  * One subnet's blocks for candles of `step` ms (0: none are wanted), the newest `span` of them and none from before
- * `first`; more come with reachBack. `near`: the times of the server's own readings.
+ * `first`; more come with reachBack. `had`: what the server has read itself.
  */
-export function useFine(n: number, step: number, span: number, first: number, near: readonly number[]): Fine {
+export function useFine(n: number, step: number, span: number, first: number, had: Had = NONE_HAD): Fine {
   // where it starts is asked once
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => (step ? follow(`${n} ${step}`, span, first, near) : undefined), [n, step]);
+  useEffect(() => (step ? follow(`${n} ${step}`, span, first, had) : undefined), [n, step]);
   return useSyncExternalStore(listen, () => fineOf(n, step), () => NOTHING);
 }
 /** Further back: a member drags there, or is about to. */
-export function reachBack(n: number, step: number, from: number, near: readonly number[]): void {
+export function reachBack(n: number, step: number, from: number, had: Had): void {
   const l = lines.get(`${n} ${step}`);
   if (!l) return;
-  l.near = near;
+  l.had = had;
   if (from >= l.from) return;
   l.from = from;
   say(l, { whole: false });
@@ -227,14 +229,14 @@ export function reachBack(n: number, step: number, from: number, near: readonly 
 
 // ---------- TAO's own minutes and half hours: Hyperliquid's candles, through our server (a member's browser asks no one new)
 
-type Frame = "1m" | "1m-day" | "30m";
+type Frame = "1m" | "1m-day" | "30m" | "30m-old";
 /** A minute that ended is in the answer after it. */
 const SOON = 40_000;
 const kept = new Map<Frame, { at: number; read: Promise<readonly Bar[]> }>();
 function barsOf(frame: Frame): Promise<readonly Bar[]> {
   const was = kept.get(frame);
-  if (was && Date.now() - was.at < (frame === "1m" ? SOON - 5_000 : 10 * MINUTE)) return was.read;
-  const read = fetch(taoBarsUrl(frame)).then((r) => (r.ok ? (r.json() as Promise<readonly Bar[]>) : Promise.reject(new Error(String(r.status)))));
+  if (was && Date.now() - was.at < (frame === "1m" ? SOON - 5_000 : frame === "30m-old" ? Infinity : 10 * MINUTE)) return was.read;
+  const read = fetch(taoBarsUrl(frame)).then((r) => (r.ok ? (r.json() as Promise<readonly Bar[] | { t0: number; c: string }>).then((x) => ("c" in x ? unpackBars(x, HALF) : x)) : Promise.reject(new Error(String(r.status)))));
   kept.set(frame, { at: Date.now(), read });
   read.catch(() => kept.delete(frame));
   return read;
@@ -278,5 +280,21 @@ export function useTaoBars(step: number, day: boolean): typeof NO_BARS {
       clearTimeout(again);
     };
   }, [step, more]);
+  return got;
+}
+/** TAO's half hours of the last 90 days, once they are wanted (null: not there yet). They come once: the newest two weeks are in the others. */
+export function useOldBars(on: boolean): readonly Bar[] | null {
+  const [got, setGot] = useState<readonly Bar[] | null>(null);
+  useEffect(() => {
+    if (!on || got) return;
+    let here = true;
+    let again = 0;
+    const ask = () => void barsOf("30m-old").then((x) => here && setGot(x), () => here && (again = window.setTimeout(ask, 8_000)));
+    ask();
+    return () => {
+      here = false;
+      clearTimeout(again);
+    };
+  }, [on, got]);
   return got;
 }
