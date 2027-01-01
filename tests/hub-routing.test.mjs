@@ -11,13 +11,12 @@ const isSite = (r) => JSON.stringify(r.has) === JSON.stringify(SITE);
 const redirects = await config.redirects();
 const rewrites = await config.rewrites();
 
-test("joinswarm.ai: / is the front page, /bittensor the free price page, /hub the hub, /join the pitch, the legal pages from their files, /welcome its own page", () => {
+test("joinswarm.ai: / is the front page, /bittensor the free price page, /hub the hub, the legal pages from their files, /welcome its own page", () => {
   const before = rewrites.beforeFiles;
   assert.deepEqual(before.find((r) => r.source === "/" && isSwarm(r)), { source: "/", has: SWARM, destination: "/swarm/front" });
   assert.deepEqual(before.find((r) => r.source === "/bittensor" && isSwarm(r)), { source: "/bittensor", has: SWARM, destination: "/swarm/price" });
   // everyone's /hub is its locked door; proxy.ts shows a member the hub (tests/member.test.mjs)
   assert.deepEqual(before.find((r) => r.source === "/hub" && isSwarm(r)), { source: "/hub", has: SWARM, destination: "/swarm/hub" });
-  assert.deepEqual(before.find((r) => r.source === "/join" && isSwarm(r)), { source: "/join", has: SWARM, destination: "/swarm-site/index.html" });
   assert.deepEqual(before.find((r) => r.source === "/:page(terms|privacy|refunds)"), {
     source: "/:page(terms|privacy|refunds)", has: SWARM, destination: "/swarm-site/:page.html",
   });
@@ -26,11 +25,26 @@ test("joinswarm.ai: / is the front page, /bittensor the free price page, /hub th
   for (const r of before) assert.ok(isSwarm(r), r.source);
 });
 
-test("joinswarm.ai redirects: one public URL for the hub and one for the pitch", () => {
+test("joinswarm.ai/join is gone: its address leads to the front page, with the affiliate's code (Jan 1, 2027)", () => {
+  // Jesus: "I actually don't like the /join page at all. I think the main page joinswarm.ai is fine"
+  const find = (source) => redirects.filter(isSwarm).find((r) => r.source === source);
+  // no query of its own in the destination: Next then passes the one that came (?a=name), and temporary, so no browser keeps it for good
+  assert.deepEqual(find("/join"), { source: "/join", has: SWARM, destination: "/", permanent: false });
+  assert.deepEqual(redirects.filter((r) => /^\/join\b/.test(r.source)), [find("/join")]);
+  assert.ok(!rewrites.beforeFiles.some((r) => r.source === "/join"));
+  for (const f of ["public/swarm-site/index.html", "public/swarm-site/checkout.js"]) assert.ok(!existsSync(new URL(`../${f}`, import.meta.url)), f);
+  // nothing of ours links it any more
+  const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  for (const f of ["app/(funnel)/page.tsx", "app/(swarm)/swarm/affiliate/_views/Affiliate.tsx", "lib/hub/links.ts", "lib/swarm-pages.json"]) assert.doesNotMatch(src(f), /joinswarm\.ai\/join"|\}\/join`|"\/join"/, f);
+  // /join#checkout keeps its hash on the way: not taken for one of the hub's panels
+  assert.match(src("app/(swarm)/swarm/front/_components/OldAnchors.tsx"), /const PITCH = \/\^\(\?:checkout\|join\|/);
+});
+
+test("joinswarm.ai redirects: one public URL for the hub", () => {
   const swarm = redirects.filter(isSwarm);
   const find = (source) => swarm.find((r) => r.source === source);
   assert.deepEqual(find("/swarm/hub"), { source: "/swarm/hub", has: SWARM, destination: "/hub", permanent: false });
-  assert.deepEqual(find("/swarm-site/index.html"), { source: "/swarm-site/index.html", has: SWARM, destination: "/join", permanent: true });
+  assert.deepEqual(find("/swarm-site/index.html"), { source: "/swarm-site/index.html", has: SWARM, destination: "/", permanent: false });
   assert.deepEqual(find("/swarm"), { source: "/swarm", has: SWARM, destination: "/", permanent: true });
   assert.deepEqual(find("/index.html"), { source: "/index.html", has: SWARM, destination: "/", permanent: true });
   assert.deepEqual(find("/swarm-site/:page(terms|privacy|refunds|welcome).html"), {
@@ -77,15 +91,15 @@ test("no page at an address: a real 404 with the subnet search and the main page
   assert.match(page, /<Lost title=\{TITLE\} cookie=\{SHOWN_COOKIE\} \/>/);
 });
 
-test("the Swarm 404 catch-all admits the hub, the pitch and their files, and nothing new", () => {
+test("the Swarm 404 catch-all admits the hub, the legal pages and their files, and nothing new", () => {
   const rule = rewrites.beforeFiles.at(-1);
   assert.equal(rule.destination, "/swarm/page-not-found");
   const inner = rule.source.match(/^\/:path\((.*)\)$/)[1];
   const re = new RegExp(`^${inner}$`);
-  for (const ok of ["join", "hub", "whales", "terminal", "trending", "portfolio", "crypto", "affiliate", "burns", "gamma", "venice", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm-site/index.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
+  for (const ok of ["hub", "whales", "terminal", "trending", "portfolio", "crypto", "affiliate", "burns", "gamma", "venice", "tierlist", "subnets", "subnets/scores", "subnets/64-chutes", "subnets/7", "subnets/135-a--b", "swarm/hub", "swarm/burns", "swarm/gamma", "swarm/venice", "swarm-site/terms.html", "_next/static/x.js", "_vercel/insights/view", "brand/swarm/logo/a.svg", "swarm-analytics.js", "terms", "welcome", "favicon.ico", "sitemap.xml", ".well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(!re.test(ok), `${ok} must not be sent to the 404 page`);
   }
-  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "cryptos", "crypto/x", "affiliates", "affiliate/x", "price", "m", "m/x/hub", "member", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
+  for (const bad of ["hub/x", "hubs", "whale", "whales/x", "terminals", "terminal/x", "trend", "trending/x", "portfolios", "portfolio/x", "cryptos", "crypto/x", "affiliates", "affiliate/x", "price", "m", "m/x/hub", "member", "join", "join/x", "joinx", "burns/x", "burnsx", "burn", "gamma/x", "gammax", "gam", "venice/x", "venices", "venic", "smart/x", "smarts", "tierlist/x", "tierlists", "subnet", "subnets/", "subnets/0", "subnets/score", "subnets/scoresx", "subnets/chutes", "subnets/64-chutes/x", "subnets/64chutes", "subnets/64-Chutes", "subnets/123456", "tier-list", "dashboard", "latest", "about", "index.html.bak", "welcome/x", "welcomes", "checkout", ".well-known/security.txt", ".well-known/apple-developer-merchantid-domain-association.txt", ".well-known/apple-developer-merchantid-domain-association/x", "x/.well-known/apple-developer-merchantid-domain-association"]) {
     assert.ok(re.test(bad), `${bad} must get the Swarm 404 page`);
   }
 });
@@ -109,11 +123,11 @@ test("joinswarm.ai serves Whop's Apple Pay domain file at Apple's path, and only
   assert.ok(build.includes(`const APPLE_PAY_SHA256 = "${SHA}";`));
 });
 
-test("previews: the pitch stays at /swarm (and the hub is its own page at /swarm/hub)", () => {
+test("previews: the front page is at /swarm (and the hub is its own page at /swarm/hub)", () => {
   assert.deepEqual(rewrites.afterFiles, [
     // the tier list's old address sends people to joinswarm.ai/tierlist (Dec 24, 2026)
     { source: "/tier-list", destination: "/tier-list-moved.html" },
-    { source: "/swarm", destination: "/swarm-site/index.html" },
+    { source: "/swarm", destination: "/swarm/front" },
   ]);
   assert.deepEqual(rewrites.fallback, []);
 });

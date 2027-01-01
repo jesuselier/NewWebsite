@@ -7,14 +7,13 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self'">
 <script>
 /* The sale clock (Whop), read before first paint. "waitlist" before Mon Nov 23, 12:00 AM ET, and "open" until launch day,
-   Fri Dec 4, 12:00 AM ET, are past; "sale": new members buy at $49.99/mo on the early bird plan; "ended", from END: they
-   join Swarm Monthly at $99/mo. END was Fri Jan 1, 2027, 12:00 AM ET; that day Jesus kept the early bird
-   going and named no end, which 2100 stands for (lib/hub/sale.ts has the same instant and his words). It sets html[data-eb];
-   core-glow.css shows each state's words (data-eb-show), and checkout.js picks the embedded checkout's plan from it (Swarm
-   Monthly in "ended", else the early bird). A tab left open flips by itself: a timer aimed at the next instant, capped at
+   Fri Dec 4, 12:00 AM ET, are past; "sale": new members buy at $69.99/mo with $139.98 struck, as on Whop since January 1,
+   2027; "ended", from END: the same price with nothing struck. Jesus named no end, which 2100 stands for (lib/hub/sale.ts
+   has the same instant and his words). It sets html[data-eb]; core-glow.css shows each state's words (data-eb-show), and
+   checkout.js picks the embedded checkout's plan from it. A tab left open flips by itself: a timer aimed at the next instant, capped at
    setTimeout's limit of 2147483647 ms (about 24.8 days) and set again there, and a re-check when the page is parsed, when
    the tab is shown again and when it comes back from the back-forward cache (timers are paused there). A tap or click on
-   an early bird link is decided by the clock at that moment. Without JavaScript the page reads "sale".
+   a link to Swarm's page on Whop is decided by the clock at that moment. Without JavaScript the page reads "sale".
    scripts/build-swarm-site.mjs checks the three instants, the links and the checkout's plan, in a fresh tab and in tabs
    left open across LAUNCH and END. */
 (function(){var OPEN=Date.UTC(2026,10,23,5),LAUNCH=Date.UTC(2026,11,4,5),END=Date.UTC(2100,0,1,5),d=document,h=d.documentElement,E='a[href="https://whop.com/swarmai/earlybirdvip/"]',M='https://whop.com/swarmai/earlybirdvip/',k;function f(){var t=Date.now(),n=t<OPEN?OPEN:t<LAUNCH?LAUNCH:END;h.dataset.eb=t<OPEN?'waitlist':t<LAUNCH?'open':t<END?'sale':'ended';clearTimeout(k);if(t>=END)d.querySelectorAll(E).forEach(function(a){a.href=M;});else k=setTimeout(f,Math.min(n-t+20,2147483647));}f();d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest(E);if(a&&Date.now()>=END){a.href=M;f();}},true);d.addEventListener('DOMContentLoaded',f);d.addEventListener('visibilitychange',f);addEventListener('pageshow',f);})();
@@ -87,7 +86,7 @@ if(location.hash){d.style.scrollBehavior='auto';addEventListener('load',function
     <p class="hero-sub" data-avoid="lines">I'm Jesus Martinez of JM Crypto. Swarm is my AI crypto trading community on Discord.</p>
     <div class="cta">
       <a class="btn-gold btn-hero" href="#checkout" data-avoid><span class="ring" aria-hidden="true"><svg focusable="false"><rect class="r-track" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-fill" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t5" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t4" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t3" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t2" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t1" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-head" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/></svg></span><span class="bl"><span data-eb-show="waitlist">Join the early bird waitlist</span><span data-eb-show="open sale ended">Join Swarm</span></span></a>
-      <p class="cancel" data-avoid="lines"><span data-eb-show="waitlist">Early bird opens Monday, Nov&nbsp;23: $49.99/mo through Dec&nbsp;1.</span><span data-eb-show="open sale">Early bird: $49.99/mo. Cancel anytime.</span><span data-eb-show="ended">$99/mo on Whop. Cancel anytime.</span></p>
+      <p class="cancel" data-avoid="lines"><span data-eb-show="waitlist">Early bird opens Monday, Nov&nbsp;23: $49.99/mo through Dec&nbsp;1.</span><span data-eb-show="open sale">50% off: $69.99/mo. Cancel anytime.</span><span data-eb-show="ended">$69.99/mo on Whop. Cancel anytime.</span></p>
     </div>
   </div>
 
@@ -426,19 +425,19 @@ if(location.hash){d.style.scrollBehavior='auto';addEventListener('load',function
   </div>
 </section>
 
-<!-- 8. THE EARLY BIRD (the Black Friday sale of December 2, 2026, then the Year End Sale): Swarm sells on Whop. Jesus asked
-     for "the slash 99 a month to 49 a month"; on January 1, 2027, the day it was to end, he kept it going. New members buy the early bird plan (Whop route earlybirdvip, $49.99 every 30 days, renewal price $49.99)
-     and keep $49.99/mo as long as they stay subscribed; from END (ENDED) they join Swarm Monthly (Whop route
-     swarm-monthly, $99 every 30 days). The card follows the clock in the head script: SALE shows a muted, struck $99
-     before the gold $49.99, ENDED shows $99 in gold with nothing struck. WAITLIST and OPEN are past.
+<!-- 8. THE PRICE: Swarm sells on Whop, and this card says what Whop's page says (Jesus, January 1, 2027: "i just increased
+     whop pricing, can u check and update the site to match all of hte new info on whop?"). There, under the name Swarm
+     Inner Circle (the address still says earlybirdvip): $139.98 struck, $69.99 every 30 days, "Save 50%"; $670 every 365
+     days; and "1 Year (Crypto)", $670 paid once for 365 days. Before, it was the early bird at $49.99, which its members
+     keep as long as they stay subscribed. The card follows the clock in the head script: SALE shows the struck, muted
+     $139.98 before the gold $69.99, ENDED the $69.99 alone. WAITLIST and OPEN are past.
      The checkout (December 3, 2026; Jesus: "yes do the checkout on the site") sits beside the card from 1024px and under
-     it on phones: Whop's embedded checkout (checkout.js), on the early bird plan until END and on Swarm Monthly from END.
+     it on phones: Whop's embedded checkout (checkout.js), on the monthly plan. The year is sold on Whop's page (.uc-year).
      Every Join Swarm button on the page links here (#checkout). Its "Pay on Whop" link is the fallback: it shows without
-     JavaScript and whenever no checkout is mounted, and the head script sends it to Swarm Monthly from END.
+     JavaScript and whenever no checkout is mounted.
      Each state's words are sibling spans or blocks with data-eb-show; core-glow.css shows only the current state's. The
      section keeps #pricing and the card keeps #join, so old links still land here. Static: no canvas and no motion except
-     the fallback button's one ring lap. The current state's price is the view's one gold number ($99 is gold only in
-     ENDED, never struck there). The card has no button: Whop's pay button in the checkout is the view's one primary
+     the fallback button's one ring lap. The current state's price is the view's one gold number. The card has no button: Whop's pay button in the checkout is the view's one primary
      button (Whop drew it near white on December 3, not in the amber accent the page asks for), and "Pay on Whop" is a
      small link under "Loading secure checkout" while Whop's script loads, and the gold button only without JavaScript
      or when the checkout failed. -->
@@ -446,16 +445,17 @@ if(location.hash){d.style.scrollBehavior='auto';addEventListener('load',function
   <div class="field-bg" aria-hidden="true"></div>
   <div class="wrap">
     <div class="sec-head">
-      <p class="pill"><span data-eb-show="waitlist">Early bird waitlist</span><span data-eb-show="open sale">Early bird</span><span data-eb-show="ended">Join Swarm</span></p>
-      <h2 class="h2" id="join-h"><span class="m"><span data-eb-show="waitlist">The early bird opens Monday.</span><span data-eb-show="open sale ended">Swarm is open.</span></span> <span class="b"><span data-eb-show="waitlist">Get on the waitlist.</span><span data-eb-show="open sale">Still $49.99/mo.</span><span data-eb-show="ended">I'll see you inside.</span></span></h2>
+      <p class="pill"><span data-eb-show="waitlist">Early bird waitlist</span><span data-eb-show="open sale ended">Swarm Inner Circle</span></p>
+      <h2 class="h2" id="join-h"><span class="m"><span data-eb-show="waitlist">The early bird opens Monday.</span><span data-eb-show="open sale ended">Swarm is open.</span></span> <span class="b"><span data-eb-show="waitlist">Get on the waitlist.</span><span data-eb-show="open sale">Now 50% off.</span><span data-eb-show="ended">I'll see you inside.</span></span></h2>
     </div>
     <div class="buy">
       <div class="ucard" id="join">
         <div class="uc-a">
           <p class="uc-price" data-eb-show="waitlist"><span class="uc-amt">$49.99</span><span class="uc-unit">/mo</span></p>
-          <p class="uc-price" data-eb-show="open sale"><s class="uc-was">$99<span class="sr-only">/mo regular price,</span></s> <span class="sr-only">now </span><span class="uc-amt">$49.99</span><span class="uc-unit">/mo</span></p>
-          <p class="uc-price" data-eb-show="ended"><span class="uc-amt">$99</span><span class="uc-unit">/mo</span></p>
-          <p class="uc-lede"><span data-eb-show="open sale">Early bird price. Join now and keep&nbsp;$49.99/mo as long as you stay subscribed. You pay on Whop. Cancel anytime.</span><span data-eb-show="waitlist ended">You pay on Whop. Cancel anytime.</span></p>
+          <p class="uc-price" data-eb-show="open sale"><s class="uc-was">$139.98<span class="sr-only">/mo full price,</span></s> <span class="sr-only">now </span><span class="uc-amt">$69.99</span><span class="uc-unit">/mo</span></p>
+          <p class="uc-price" data-eb-show="ended"><span class="uc-amt">$69.99</span><span class="uc-unit">/mo</span></p>
+          <p class="uc-lede"><span data-eb-show="open sale ended">Billed every 30&nbsp;days through Whop. Cancel anytime.</span><span data-eb-show="waitlist">You pay on Whop. Cancel anytime.</span></p>
+          <p class="uc-year">Or <a href="https://whop.com/swarmai/earlybirdvip/">$670 a year on Whop</a>.</p>
         </div>
         <div class="uc-b">
           <p class="uc-label" id="inside-h">What's inside</p>
@@ -502,7 +502,7 @@ if(location.hash){d.style.scrollBehavior='auto';addEventListener('load',function
       </details>
       <details>
         <summary>How do I join, and what does it cost?<span class="pm" aria-hidden="true"></span></summary>
-        <div class="ans"><p><span data-eb-show="waitlist">The early bird opens on Whop on Monday, Nov&nbsp;23, at $49.99/mo through Dec&nbsp;1. Join the waitlist now. You can cancel anytime in Whop.</span><span data-eb-show="open sale">In <a href="#checkout">the checkout</a> on this page, run by Whop, at the early bird price of&nbsp;$49.99/mo. You keep that price as long as you stay subscribed. The regular price is&nbsp;$99/mo. You can cancel anytime in Whop.</span><span data-eb-show="ended">In <a href="#checkout">the checkout</a> on this page, run by Whop, at $99/mo. Members who joined at the early bird price keep&nbsp;$49.99/mo. You can cancel anytime in Whop.</span></p></div>
+        <div class="ans"><p><span data-eb-show="waitlist">The early bird opens on Whop on Monday, Nov&nbsp;23, at $49.99/mo through Dec&nbsp;1. Join the waitlist now. You can cancel anytime in Whop.</span><span data-eb-show="open sale ended">In <a href="#checkout">the checkout</a> on this page, run by Whop, at&nbsp;$69.99/mo. A year is&nbsp;$670, on Swarm's page on Whop. You can cancel anytime in Whop. If you joined at the early bird price of&nbsp;$49.99/mo, you keep it as long as you stay subscribed.</span></p></div>
       </details>
     </div>
   </div>
@@ -519,7 +519,7 @@ if(location.hash){d.style.scrollBehavior='auto';addEventListener('load',function
     <h2 class="h2" id="final-h"><span class="m">Be on the right side of this cycle.</span> <span class="b">I'll see you inside.</span></h2>
     <div class="cta">
       <a class="btn-gold" href="#checkout"><span class="ring" aria-hidden="true"><svg focusable="false"><rect class="r-track" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-fill" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t5" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t4" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t3" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t2" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-t r-t1" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/><rect class="r-head" x="0" y="0" width="100%" height="100%" rx="24" pathLength="100"/></svg></span><span class="bl"><span data-eb-show="waitlist">Join the early bird waitlist</span><span data-eb-show="open sale ended">Join Swarm</span></span></a>
-      <p class="cancel"><span data-eb-show="waitlist">Early bird opens Monday, Nov&nbsp;23.</span><span data-eb-show="open sale">Early bird: $49.99/mo. Cancel anytime.</span><span data-eb-show="ended">$99/mo on Whop. Cancel anytime.</span></p>
+      <p class="cancel"><span data-eb-show="waitlist">Early bird opens Monday, Nov&nbsp;23.</span><span data-eb-show="open sale">50% off: $69.99/mo. Cancel anytime.</span><span data-eb-show="ended">$69.99/mo on Whop. Cancel anytime.</span></p>
     </div>
   </div>
 </section>

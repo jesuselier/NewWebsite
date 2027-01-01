@@ -29,7 +29,7 @@ export default function Affiliate({ links }: { links: HubLinks }) {
           <section className="wh-card af-get" aria-labelledby="af-h">
             <h2 id="af-h">Get {REFER_PERCENT}%</h2>
             <p>Every month, from everyone who joins Swarm with your link.</p>
-            <MyLink join={`${SWARM_ORIGIN}/join`} />
+            <MyLink join={`${SWARM_ORIGIN}/`} />
             <a className="af-paid" href={WHOP_BALANCE}>Paid to your Whop balance</a>
           </section>
           <ul className="af-ex" aria-label="What you earn">

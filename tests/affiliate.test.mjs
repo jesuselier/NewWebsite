@@ -9,19 +9,28 @@ import { usernameOf } from "../lib/member/whop.ts";
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const A = "app/(swarm)/swarm/";
 
-test("the link is the pitch page's with the member's Whop username, one its checkout takes", () => {
-  assert.equal(referLink("https://www.joinswarm.ai/join", "marcus_w"), "https://www.joinswarm.ai/join?a=marcus_w");
+test("the link is the front page's with the member's Whop username, and Join takes it to Whop", async () => {
+  // the front page since Jan 1, 2027 (Jesus: "I actually don't like the /join page at all. I think the main page joinswarm.ai is fine")
+  assert.equal(referLink("https://www.joinswarm.ai/", "marcus_w"), "https://www.joinswarm.ai/?a=marcus_w");
+  assert.match(read(`${A}affiliate/_views/Affiliate.tsx`), /<MyLink join=\{`\$\{SWARM_ORIGIN\}\/`\} \/>/);
   assert.equal(whopName(" @marcus.w-1 "), "marcus.w-1");
   for (const bad of ["", "  ", "@", "a b", "a/b", "a&b=c", "<b>", "x".repeat(65), null, undefined]) assert.equal(whopName(bad), null, String(bad));
-  // the checkout on /join hands ?a= to Whop under the same rule
-  assert.ok(read("public/swarm-site/checkout.js").includes("if (/^[\\w.-]{1,64}$/.test(a)) o.affiliateCode = a;"));
+  // every name the link takes reaches Whop: the page puts it on its Join buttons, and Join on Whop's address
+  const { withCampaign } = await import("../lib/hub/links.ts");
+  const { joinAt } = await import("../lib/hub/joinWhop.ts");
+  for (const name of ["marcus_w", "marcus.w-1", "x".repeat(64)]) {
+    const join = withCampaign("/swarm/api/join", new URL(referLink("https://www.joinswarm.ai/", name)).search);
+    assert.equal(new URL(joinAt(0, new URL(join, "https://www.joinswarm.ai").search)).searchParams.get("a"), name);
+  }
+  assert.match(read(`${A}front/page.tsx`), /<a className="btn-gold cta-btn" href=\{links\.join\} data-join="">[\s\S]*<SubnetLife \/>/);
+  assert.match(read(`${A}subnets/_components/SubnetLife.tsx`), /carryCampaign\(\);/);
 });
 
-test("what it brings: 30% of the price the site shows, early bird and after it", () => {
+test("what it brings: 30% of the price the site shows, with the 50% off and after it", () => {
   assert.equal(REFER_PERCENT, 30);
-  assert.deepEqual([priceCents("sale"), priceCents("regular")], [4999, 9900]);
-  assert.deepEqual(PEOPLE.map((n) => earnedIn("sale", n)), ["$15.00", "$74.99", "$149.97"]);
-  assert.deepEqual(PEOPLE.map((n) => earnedIn("regular", n)), ["$29.70", "$148.50", "$297.00"]);
+  assert.deepEqual([priceCents("sale"), priceCents("regular")], [6999, 9999]);
+  assert.deepEqual(PEOPLE.map((n) => earnedIn("sale", n)), ["$21.00", "$104.99", "$209.97"]);
+  assert.deepEqual(PEOPLE.map((n) => earnedIn("regular", n)), ["$30.00", "$149.99", "$299.97"]);
 });
 
 test("Whop is asked for one member's username, and an answer without one is no name", async () => {

@@ -2,12 +2,13 @@
 
 import type { ReactNode } from "react";
 import type { VeniceCharts, VeniceView } from "@/lib/hub/venice";
-import { Days, Ledger, Months, Price, Revenue, Said, Supply, Tokenomics, Usage } from "./Panels";
+import type { PaidDay } from "@/lib/hub/venicePaid";
+import { Credits, Days, Ledger, Months, Plans, Price, Revenue, Said, Supply, Tokenomics, Usage } from "./Panels";
 import VeniceHero from "./VeniceHero";
 import { useVenice } from "./useVenice";
 
 /** The page's numbers: the server's whole in the HTML, then moved by the chain itself (useVenice.ts), all from one state. */
-export default function VeniceBoard({ view, charts, children }: { view: VeniceView; charts: VeniceCharts; children: ReactNode }) {
+export default function VeniceBoard({ view, charts, paid, children }: { view: VeniceView; charts: VeniceCharts; paid: readonly PaidDay[]; children: ReactNode }) {
   const now = useVenice(view);
   return (
     <>
@@ -19,6 +20,8 @@ export default function VeniceBoard({ view, charts, children }: { view: VeniceVi
           <Days bars={now.bars} />
           <Tokenomics view={view} />
           <Usage />
+          <Plans days={paid} />
+          <Credits days={paid} />
           <Revenue />
           <Months months={view.months} usdNow={now.usd} />
           <Supply months={view.months} />

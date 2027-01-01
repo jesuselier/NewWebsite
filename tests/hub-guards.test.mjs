@@ -74,6 +74,7 @@ const DATA_HOSTS = new Set([
   // Base's nodes for the Venice page (lib/hub/venice.ts, Dec 28, 2026), read by the server and by the open page
   "mainnet.base.org",
   "base-rpc.publicnode.com",
+  "venicestats.com", // new paid plans and credits by day (lib/hub/venicePaid.ts; Jesus, Jan 1, 2027: "Build both panels"), credited with a link
   // api.alternative.me (the Fear & Greed readings) went with that tab (Dec 21, 2026)
   // Bittensor announcements (Dec 15, 2026, approved by Jesus for this feature): the bot reads #bittensor-feed
   // (lib/hub/discord.ts DISCORD_API) and the panel links each post there (postUrl, built in the same module)
@@ -278,7 +279,7 @@ const PURE = [
   // the gamma page (Dec 21, 2026): the reader, decoder and numbers, and the committed days (generated data)
   "gamma", "gammaDaySeed",
   // the Venice page (Dec 28, 2026): the reader and numbers, and the committed days (generated data)
-  "venice", "veniceSeed",
+  "venice", "venicePaid", "veniceSeed",
   // the price page and the members' pages (Dec 28, 2026): TAO's candles, the narratives, whale watch, the live tape, the
   // terminal. The browser runs tape and terminal, so they stay free of everything else (myWallet.ts also takes one hash
   // function from @noble/hashes: hub-terminal.test)

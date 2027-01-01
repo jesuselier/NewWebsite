@@ -98,7 +98,7 @@ export default function FunnelPage() {
       <main id="main">
         <section className="ny-hero" aria-labelledby="ny-h1">
           <NewYearArt />
-          <a className="ny-logo" href="https://www.joinswarm.ai/join">
+          <a className="ny-logo" href="https://www.joinswarm.ai/">
             {/* A small vector file with its size set: next/image would add nothing but a loader. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/swarm/logo/swarm-horizontal-compact-for-dark-bg.svg" alt="Swarm" width={160} height={49} />

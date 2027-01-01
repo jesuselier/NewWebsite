@@ -57,7 +57,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
-/** Site name, organisation and founder from the pitch's own structured data, plus this page. */
+/** Site name, organisation and founder from Swarm's shared structured data, plus this page. */
 function jsonLd(renderedAt: number): string {
   const keep = structuredData["@graph"]
     .filter((n) => n["@type"] === "WebSite" || n["@type"] === "Organization" || n["@type"] === "Person")

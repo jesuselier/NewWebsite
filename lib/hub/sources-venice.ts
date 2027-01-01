@@ -6,13 +6,15 @@ import { DAY_RETRY_MS, DAY_WAIT_MS, hlInfo, sized } from "./sources";
 import { parseCandles } from "./candles";
 import { midnightOf, utcDate } from "./burns";
 import { daysSince, readDay, readHead, readMonthly, veniceView, type Burn, type VeniceCandle, type VeniceDay, type VeniceHead, type VeniceView } from "./venice";
-import { seedBurns, seedCandles, seedDays } from "./veniceSeed";
+import { PAID_DAYS, STATS_90, joinPaid, paidDays, type PaidDay } from "./venicePaid";
+import { seedBurns, seedCandles, seedDays, seedPaid } from "./veniceSeed";
 
 // The Venice page's server data (joinswarm.ai/venice, Dec 28, 2026; design-lab/landing/HUB-NOTES.md "Dec 28, 2026: Venice
 // page"). The page (app/(swarm)/swarm/venice/page.tsx) reads only these entries, all of them small:
 //   hub-venice-head-v1   VVV burned, made and staked, DIEM and the sales burns now, on Base   6 h    one request
 //   hub-venice-day-v1    the same as one UTC day began, and the day before's monthly burn     never  three or four requests
 //   hub-venice-price-v1  VVV's daily candles since the committed ones, Hyperliquid's          6 h    one request
+//   hub-venice-paid-v1   new paid plans and credits by day, VeniceStats' (Jan 1, 2027)        6 h    one request
 // The days up to the committed seed (lib/hub/veniceSeed.ts, scripts/build-venice-seed.mjs) are never looked up. The open
 // page reads Base itself for everything newer (_components/useVenice.ts), at no cost here.
 
@@ -43,6 +45,16 @@ const priceCached = cached(
   { revalidate: 21600, tags: ["hub-venice"] },
 );
 
+const paidCached = cached(
+  async (): Promise<PaidDay[]> => {
+    const res = await fetch(STATS_90, { headers: { accept: "application/json" }, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return sized("venicepaid", paidDays(await res.json(), Date.now()));
+  },
+  ["hub-venice-paid-v1"],
+  { revalidate: 21600, tags: ["hub-venice"] },
+);
+
 /** This instance's days and monthly burns: the seed's, then each read or cache hit. */
 const days = seedDays();
 const burns = seedBurns();
@@ -68,10 +80,11 @@ async function moreDays(now: number): Promise<void> {
 
 let headMemo: VeniceHead | null = null;
 let candleMemo: readonly VeniceCandle[] = [];
+let paid: readonly PaidDay[] = seedPaid();
 
-/** The page's numbers and VVV's daily candles; the newest committed day if Base does not answer. */
-export const getVenice = cache(async (): Promise<{ view: VeniceView; candles: VeniceCandle[] }> => {
-  const [head, fresh] = await Promise.all([
+/** The page's numbers, what people paid for by day, and VVV's daily candles; the newest committed days if nobody answers. */
+export const getVenice = cache(async (): Promise<{ view: VeniceView; candles: VeniceCandle[]; paid: readonly PaidDay[] }> => {
+  const [head, fresh, more] = await Promise.all([
     headCached().catch((error) => {
       console.error(`[hub] venice head: ${(error as Error)?.message}`);
       return headMemo;
@@ -80,7 +93,14 @@ export const getVenice = cache(async (): Promise<{ view: VeniceView; candles: Ve
       console.warn(`[hub] venice price: ${(error as Error)?.message}`);
       return candleMemo;
     }),
+    paidCached()
+      .then((got) => joinPaid(paid, got))
+      .catch((error) => {
+        console.warn(`[hub] venice plans and credits: ${(error as Error)?.message}`);
+        return paid;
+      }),
   ]);
+  paid = more;
   if (head && (!headMemo || head.block > headMemo.block)) headMemo = head;
   candleMemo = fresh;
   const last = days[days.length - 1];
@@ -93,5 +113,5 @@ export const getVenice = cache(async (): Promise<{ view: VeniceView; candles: Ve
   const candles = [...candleSeed.filter((c) => !fresh.length || c[0] < fresh[0][0]), ...fresh].filter((c) => c[0] <= midnightOf(utcDate(Date.now())));
   // a head older than the newest day (an instance that has only the seed) is moved up to it, never back
   const from = days[days.length - 1];
-  return { view: veniceView(now.ts >= from.ts ? now : { ...now, ...from }, days, burns, candles), candles };
+  return { view: veniceView(now.ts >= from.ts ? now : { ...now, ...from }, days, burns, candles), candles, paid: paid.slice(-PAID_DAYS) };
 });

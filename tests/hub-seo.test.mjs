@@ -84,10 +84,8 @@ test("JSON-LD in page.tsx: the WebPage is about Bittensor, published by Swarm, m
   assert.match(page, /n\["@type"\] === "WebSite" \? \{ \.\.\.n, alternateName: \[\.\.\.\(n\.alternateName \?\? \[\]\), "Swarm Data Hub"\] \} : n/);
 });
 
-test("the hub adds its site name in its own copy of the graph; the shared structured data (and so /join) is not touched", () => {
-  // /join is built from the shared file by scripts/build-swarm-site.mjs and changes on its own schedule (the Year End
-  // Sale's end, a footer link Jesus may add), so nothing here pins /join's bytes; this branch's diff leaves it alone
-  // (checked when it was built, HUB-NOTES). What stays true for good: the page never writes into the imported graph.
+test("the hub adds its site name in its own copy of the graph; the shared structured data is not touched", () => {
+  // every Swarm page reads the same file, so none may write into the imported graph
   assert.match(page, /import structuredData from "@\/design-lab\/landing\/swarm-site\/structured-data\.json";/);
   // structuredData is read in jsonLd() only, which copies the WebSite node ({ ...n, alternateName: [...] }, checked
   // above) and assigns, pushes or merges into nothing it imported

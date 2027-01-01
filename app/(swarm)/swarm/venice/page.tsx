@@ -52,7 +52,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", creator: "@JesusMartinez", title: TITLE, description: DESCRIPTION, images: [OG_IMAGE] },
 };
 
-/** Site name, organisation and founder from the pitch's own structured data, plus this page. */
+/** Site name, organisation and founder from Swarm's shared structured data, plus this page. */
 function jsonLd(readAt: number): string {
   const keep = structuredData["@graph"]
     .filter((n) => n["@type"] === "WebSite" || n["@type"] === "Organization" || n["@type"] === "Person")
@@ -79,19 +79,19 @@ function now() {
 
 export default async function VenicePage() {
   const renderedAt = now();
-  const { view, candles } = await getVenice();
+  const { view, candles, paid } = await getVenice();
   const links = hubLinks(process.env.VERCEL_ENV);
   return (
     <div className="gam vn kit">
       <GammaBarTop links={links} here="venice" />
       <main>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd(view.head.ts) }} />
-        <VeniceBoard view={view} charts={veniceCharts(candles)}>
+        <VeniceBoard view={view} charts={veniceCharts(candles)} paid={paid}>
           <SubnetVideos name="VVV" videos={EXPLAINER} />
           <HowVenice />
           <MembersOnly show="short" links={links} back={links.portfolio} renderedAt={renderedAt} />
           <SiteFoot links={links}>
-            Chain data from Base, prices from Hyperliquid. Not affiliated with Venice AI.
+            Chain data from Base, prices from Hyperliquid, paid plans and credits from VeniceStats. Not affiliated with Venice AI.
           </SiteFoot>
         </VeniceBoard>
       </main>

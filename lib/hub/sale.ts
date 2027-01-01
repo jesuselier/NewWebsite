@@ -1,30 +1,31 @@
 // What Swarm costs, in the CTA at the foot of the hub, under the front page's button and on the Affiliate page. Jesus,
-// December 2, 2026: a CTA "that just has the slash 99 a month to 49 a month"; it was to end with December 31 and the pages
-// turned to $99 then. January 1, 2027: "And it's still $49 to catch some stragglers". So it is the early bird again, $99/mo
-// struck and $49.99/mo on Whop's early bird plan, and no day is named for its end: he gave none. Once he does, that moment
-// goes into SALE_END_UTC here, END in design-lab/landing/a-core-glow/index.html and in scripts/build-swarm-site.mjs, and
-// every page, open tabs too, turns to Swarm Monthly at $99/mo by itself. Its Join Swarm button goes straight to Whop
-// (joinWhop.ts). The hub itself names no Whop link or plan (tests/hub-sale.test.mjs).
+// December 2, 2026: a CTA "that just has the slash 99 a month to 49 a month". January 1, 2027: "i just increased whop
+// pricing, can u check and update the site to match all of hte new info on whop?" Whop's page then showed $139.98 struck,
+// $69.99 a month and "Save 50%", so the site says the same. (Who joined at $49.99 keeps it: the Terms.)
+// Whop's own answer there, the same evening: "the price is going up to $99.99/month. Join at today's price and keep it as
+// long as you stay subscribed." So $99.99 is what follows (REGULAR_COPY). It names no day: once Jesus does, the moment
+// goes into SALE_END_UTC here, and every page, open tabs too, turns by itself. Its Join Swarm button goes straight to Whop (joinWhop.ts). The hub itself names no Whop link or plan
+// (tests/hub-sale.test.mjs).
 // One instant drives everything: the server's state at render (html[data-bf-ssr], for readers without JavaScript)
 // and the first script in <head>, which sets html[data-bf] from the visitor's clock before first paint and flips it
 // at the instant in an open tab. CSS shows one state and hides the other (app/(swarm)/swarm.css). No countdown.
 // Pure: no run-time imports (the tests load it with Node's type stripping).
 
-/** When the early bird ends: year, month (0-based), day, hour in UTC. 2100 stands for "no end is set". */
+/** When the 50% off ends: year, month (0-based), day, hour in UTC. 2100 stands for "no end is set". */
 export const SALE_END_UTC = [2100, 0, 1, 5] as const;
 export const SALE_END_MS = Date.UTC(...SALE_END_UTC);
 export const SALE_END_ISO = new Date(SALE_END_MS).toISOString();
 
 export const SALE_COPY = {
-  pill: "Early bird",
-  was: "$99/mo",
-  now: "$49.99/mo",
-  note: "early bird",
+  pill: "50% off",
+  was: "$139.98/mo",
+  now: "$69.99/mo",
+  note: "50% off",
   button: "Join Swarm",
 } as const;
 
 export const REGULAR_COPY = {
-  price: "$99/mo",
+  price: "$99.99/mo",
   button: "Join Swarm",
 } as const;
 

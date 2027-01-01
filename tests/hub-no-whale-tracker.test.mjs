@@ -78,13 +78,13 @@ test("the title, description, share card alt and share card copy no longer name 
   assert.doesNotMatch(card, /whale/i);
 });
 
-test("no Swarm page promises the tracker: /join and the legal pages, their structured data, the hub's layout", () => {
+test("no Swarm page promises the tracker: the legal pages, the shared structured data, the hub's layout", () => {
   const files = [
     ...readdirSync(new URL("public/swarm-site/", root)).filter((f) => f.endsWith(".html")).map((f) => `public/swarm-site/${f}`),
     "design-lab/landing/swarm-site/structured-data.json",
     "app/(swarm)/layout.tsx",
   ];
-  assert.ok(files.includes("public/swarm-site/index.html"), "the pitch at /join is checked");
+  assert.ok(files.includes("public/swarm-site/terms.html"), "the legal pages are checked");
   for (const f of files) assert.doesNotMatch(read(f), /whale/i, f);
 });
 

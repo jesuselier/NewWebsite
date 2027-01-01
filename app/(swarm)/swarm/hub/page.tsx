@@ -18,7 +18,7 @@ const DESCRIPTION =
 // the JSON-LD WebPage's keywords (panel names and the two phrases only)
 const KEYWORDS = "Bittensor analytics, Bittensor subnet analytics, TAO price, subnet screener, subnet heatmap, subnet shorts";
 // The hub's own share card (Jesus, Dec 15, 2026: "Swarm Data Hub would be good"), rendered from
-// design-lab/landing/hub-og/share-og.html by its render.mjs; /join keeps the pitch's card. A new file name, so X and
+// design-lab/landing/hub-og/share-og.html by its render.mjs. A new file name, so X and
 // other platforms that cache a card by its image URL fetch this one fresh.
 const OG_IMAGE = {
   url: "/brand/swarm/social/swarm-hub-share-1200x630.png?v=3",
@@ -41,8 +41,8 @@ export const metadata: Metadata = {
 };
 
 /**
- * Site name, organisation and founder from the pitch's own structured data (one source), plus this page. The hub's copy
- * of the WebSite node adds "Swarm Data Hub" to its alternate names; the file itself, and so /join, stays as it is. The
+ * Site name, organisation and founder from Swarm's shared structured data (one source), plus this page. The hub's copy
+ * of the WebSite node adds "Swarm Data Hub" to its alternate names; the file itself stays as it is. The
  * page is about Bittensor (Dec 16, 2026), published by the organisation; dateModified is when this page was made.
  */
 function jsonLd(renderedAt: number): string {
