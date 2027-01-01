@@ -270,7 +270,7 @@ test("the biggest wallets' past comes with the site: out of the file as it went 
   assert.equal(B.bookOf(new Uint8Array(0), b), null);
   // the file that ships: every book in it can be read and told, and none is there twice
   const ships = new Uint8Array(gunzipSync(readFileSync(new URL("data/books/whales.bin.gz", root))));
-  assert.ok(ships.length < 2_000_000, `${ships.length}`);
+  assert.ok(ships.length < 2_300_000, `${ships.length}`);
   const keys = new Set();
   for (let i = 0; i < new DataView(ships.buffer, ships.byteOffset, ships.length).getUint32(4); i++) {
     const key = Buffer.from(ships.slice(8 + i * 28, 16 + i * 28)).toString("hex");
@@ -280,7 +280,7 @@ test("the biggest wallets' past comes with the site: out of the file as it went 
     assert.ok(k.fulls.length && k.fulls.every((r, i) => r.b >= 4_920_360 && (!i || r.b > k.fulls[i - 1].b)), key);
     assert.equal(typeof W3.wholeStory(k, () => 0.01), "boolean");
   }
-  assert.ok(keys.size >= 119);
+  assert.ok(keys.size >= 143);
   assert.ok(readFileSync(new URL("data/books/whales.bin.gz", root)).length < 5_500 * keys.size, "what a phone fetches: like stands with like in it");
   // which wallet somebody opens is not said: the file is asked for by one address, whole
   const ask = read("app/(swarm)/swarm/_member/whaleBooks.ts");
