@@ -240,29 +240,16 @@ export function moved(v: View, by: number, t: Track): View {
   const end = clamp(w.t0 + (w.n - by) * t.step, Math.min(t.end, t.first + w.n * t.step), t.end);
   return { n: v.n, end: end >= t.end - t.step * 0.05 ? null : end };
 }
-/** The candles of each length: where they begin, and what they are called. */
-export type Rung = Track & { key: string };
 /**
- * Closer (`by` under 1) or wider, around the time at `x` (0 the left side, 1 the right). Past `most` candles it goes to
- * longer ones, and back to shorter ones where those are there for the whole window: `rungs`, shortest first.
+ * Closer (`by` under 1) or wider, around the time at `x` (0 the left side, 1 the right), up to `most` candles. They stay
+ * as long as they are: until Jan 1, 2027 more of them than fit became longer ones, and a chart on 1m was on 30m after a
+ * turn of the wheel (Jesus: "I'm not a fan of it switching to different time frames on my charts").
  */
-export function zoomed(v: View, by: number, x: number, key: string, rungs: readonly Rung[], most: number): { key: string; view: View } {
-  let i = Math.max(0, rungs.findIndex((r) => r.key === key));
-  const w = windowOf(v, rungs[i]);
-  const step = rungs[i].step;
-  const pin = w.t0 + x * w.n * step;
-  let span = Math.max(LEAST * rungs[0].step, w.n * by * step);
-  const widest = Math.max(...rungs.map((r) => r.end - r.first));
-  span = Math.min(span, widest);
-  if (by > 1) while (i < rungs.length - 1 && (span / rungs[i].step > most || across(rungs[i]) * rungs[i].step < span * 0.999) && across(rungs[i + 1]) >= LEAST) i++;
-  const left = (s: number) => pin - x * s;
-  // the way back needs room to spare, or the two lengths would take turns
-  if (by < 1) while (i > 0 && span / rungs[i - 1].step <= most * 0.7 && (left(span) >= rungs[i - 1].first || (w.live && rungs[i - 1].end - span >= rungs[i - 1].first))) i--;
-  const to = rungs[i];
-  const n = clamp(span / to.step, LEAST, Math.max(LEAST, across(to)));
-  const end = left(n * to.step) + n * to.step;
-  const next: View = { n, end: end >= to.end - to.step * 0.05 || (w.live && x > 0.98) ? null : end };
-  return { key: to.key, view: next.end === null ? next : { n, end: clamp(next.end!, Math.min(to.end, to.first + n * to.step), to.end) } };
+export function zoomed(v: View, by: number, x: number, t: Track, most: number): View {
+  const w = windowOf(v, t);
+  const n = clamp(w.n * by, Math.min(LEAST, w.n), Math.max(LEAST, w.n, Math.min(most, across(t))));
+  const end = w.t0 + (x * w.n + (1 - x) * n) * t.step;
+  return { n, end: end >= t.end - t.step * 0.05 || (w.live && x > 0.98) ? null : clamp(end, Math.min(t.end, t.first + n * t.step), t.end) };
 }
 
 // ---------- the dates under it

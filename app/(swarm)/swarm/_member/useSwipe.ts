@@ -57,6 +57,8 @@ export function useSwipe<E extends HTMLElement>(keys: readonly string[], at: str
       if (e.pointerType !== "touch") return;
       // a second finger: it is a pinch
       if (held) return back();
+      // (also when the first one is on a chart, and only this one is beside it, on its prices)
+      if (!e.isPrimary) return;
       const spot = e.target instanceof Element ? e.target : el;
       if (e.clientX < EDGE || e.clientX > innerWidth - EDGE) return;
       if (el.contains(spot) ? taken(spot, el) : !spot.contains(el) || e.clientY < el.getBoundingClientRect().bottom) return;

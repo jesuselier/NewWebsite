@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { TAO_DEFAULT_RANGE, type TaoRange } from "@/lib/hub/candles";
+import { useMemo } from "react";
+import { TAO_DEFAULT_RANGE, TAO_RANGES, type TaoRange } from "@/lib/hub/candles";
 import { taoBtcDown, taoBtcFromDays, type TaoBtcWire } from "@/lib/hub/charts/taoBtc";
 import type { SourceId } from "@/lib/hub/types";
+import { useSpan } from "../../../subnets/_components/span";
 import { BTC_ANCHORS, pickTaoView, useTaoView, type TaoCur } from "../taoViewStore";
 import ChartPanel, { type ChartPanelProps } from "./ChartPanel";
 import Seg from "./Seg";
@@ -66,7 +67,7 @@ export function TaoShell({ btcAge, ...props }: ChartPanelProps & { btcAge: { sou
  */
 export default function TaoView({ usd, btc }: { usd: Own<TaoPriceProps>; btc: (Own<Omit<TaoBtcProps, "series">> & { series: TaoBtcWire }) | null }) {
   const chosen = useTaoView();
-  const [range, setRange] = useState<TaoRange>(TAO_DEFAULT_RANGE);
+  const [range, setRange] = useSpan<TaoRange>("hubTao", TAO_DEFAULT_RANGE, TAO_RANGES);
   const wire = btc ? btc.series : null;
   const series = useMemo(() => (wire ? taoBtcFromDays(wire, usd.t0, usd.days) : null), [wire, usd.t0, usd.days]);
   if (chosen === "btc" && btc && series) {

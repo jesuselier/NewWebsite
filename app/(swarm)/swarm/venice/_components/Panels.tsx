@@ -9,6 +9,7 @@ import HowTo, { ChartMore } from "../../hub/_components/charts/HowTo";
 import Seg from "../../hub/_components/charts/Seg";
 import TableView from "../../hub/_components/charts/TableView";
 import CandleView from "../../subnets/_components/CandleView";
+import { useSpan } from "../../subnets/_components/span";
 import Bars, { Tip, type Col } from "./Bars";
 import type { VeniceNow } from "./useVenice";
 
@@ -604,7 +605,7 @@ export function Ledger({ feed, monthly, price }: { feed: readonly Burn[]; monthl
 
 /** VVV's price in candlesticks, with what exists, what is staked and DIEM. */
 export function Price({ view, now, charts }: { view: VeniceView; now: VeniceNow; charts: VeniceCharts }) {
-  const [range, setRange] = useState<VvvRange>("90d");
+  const [range, setRange] = useSpan<VvvRange>("vvv", "90d", VVV_RANGES.map((r) => r.key));
   const step = VVV_RANGES.find((r) => r.key === range)!.step;
   // the open candle's end: the page's own time until the browser has the price now
   const at = now.on ? Math.max(view.head.ts, now.feed[0]?.ts ?? 0) : view.head.ts;

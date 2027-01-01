@@ -4,7 +4,6 @@ import { useCallback, useDeferredValue, useEffect, useRef, useState, type ReactN
 import { NEWS_URL, NEXT_KEY, SIGNALS_URL, chartUrl, deskUrl, ownersUrl, tradesUrl } from "@/lib/hub/deskAsk";
 import { KINDS, MAX_TILES, START, TABS, TILES, isOne, lookAt, moveTile, setTile, settled, type Layout, type TermView, type Saved, type TileKind, type TileState } from "@/lib/hub/terminal";
 import { addIn, closeUp, dropOn, grow, pack } from "@/lib/hub/tiling";
-import { FIRST_FRAME, frameFor } from "@/lib/hub/frames";
 import { isFresh } from "@/lib/hub/signals";
 import type { TrendPage } from "@/lib/hub/trendPage";
 import type { WhaleView } from "@/lib/hub/whales";
@@ -71,6 +70,8 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const unit = useUnit(view.taoUsd !== null);
   const [open, setOpen] = useState<Open>(null);
   const [look, setLook] = useState<Look | null>(null);
+  /** The signal that was tapped last: on whose chart, and how long ago it was then. */
+  const [moment, setMoment] = useState<Desk["moment"]>(null);
   const [undo, setUndo] = useState<{ was: Saved; words: string } | null>(null);
   /** The tile with the whole window (a computer), and the one that is open (a phone). */
   const [full, setFull] = useState<string | null>(null);
@@ -158,11 +159,11 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
   const lead = layout.tiles.find((t) => isOne(t.kind) && !t.pin);
   // what the tiles call: the same functions all along, so a tile is drawn again for its own numbers only
   const set = useSteady((id: string, next: Partial<TileState>) => change(setTile(layout, id, next)));
-  /** `at`: with that moment in sight on its chart. */
+  /** `at`: with that moment in sight on its chart, where the frame it is on can. The frame stays (Jan 1, 2027). */
   const focus = useSteady((n: number, at?: number) => {
     if (!lead) return setLook({ n });
-    const next = lookAt(layout, n);
-    change(at === undefined || !chart ? next : setTile(next, chart.id, { range: frameFor(chart.range ?? FIRST_FRAME, Date.now() - at) }));
+    setMoment(at === undefined ? null : { n, ago: Date.now() - at });
+    change(lookAt(layout, n));
     go((chart ?? lead).id, true);
   });
   const pick = useSteady((id: string, n: number) => change(layout.tiles.find((t) => t.id === id)?.pin ? setTile(layout, id, { n }) : lookAt(layout, n)));
@@ -206,6 +207,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     focus,
     pick,
     look: setLook,
+    moment,
     net,
     wallet,
     edit,

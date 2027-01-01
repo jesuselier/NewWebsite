@@ -486,7 +486,9 @@ export function parseSaved(text: string | null): Saved {
 export const addTile = (l: Layout, kind: TileKind): Layout => {
   if (l.tiles.length >= MAX_TILES) return l;
   const { w, h } = TILES[kind];
-  return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0 } : kind === "stats" || kind === "holders" ? { n: 64 } : kind === "list" ? { all: false } : {}) }] };
+  // another chart is on the time frame of the one that is there
+  const range = l.tiles.find((t) => t.kind === "chart")?.range;
+  return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0, ...(range ? { range } : {}) } : kind === "stats" || kind === "holders" ? { n: 64 } : kind === "list" ? { all: false } : {}) }] };
 };
 /** `next`: undefined takes an option away. */
 export const setTile = (l: Layout, id: string, next: Partial<TileState>): Layout =>

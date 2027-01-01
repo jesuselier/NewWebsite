@@ -12,6 +12,7 @@ import { whileSeen } from "../../_member/whileSeen";
 import CandleView from "../../subnets/_components/CandleView";
 import { Meter } from "../../subnets/_components/Mark";
 import { Ring } from "../../subnets/_components/Score";
+import { useSpan } from "../../subnets/_components/span";
 import Term from "../../subnets/_components/Term";
 import { CoinLogo, Move, useCoinPrice } from "./bits";
 
@@ -104,7 +105,6 @@ function Tick({ yes }: { yes: boolean }) {
 
 function Candles({ row, now, at }: { row: CoinRow; now: number; at: number }) {
   const [data, setData] = useState<CoinChart | "wait" | "failed">("wait");
-  const [pick, setPick] = useState<CoinRange>("90d");
   useEffect(() => {
     let on = true;
     const stop = whileSeen(() => {
@@ -116,10 +116,10 @@ function Candles({ row, now, at }: { row: CoinRow; now: number; at: number }) {
     };
   }, [row.s]);
   const ranges = useMemo(() => (typeof data === "object" ? COIN_RANGES.filter((r) => data[r.key].length) : []), [data]);
-  const range = ranges.some((r) => r.key === pick) ? pick : (ranges[0]?.key ?? pick);
+  const [range, setRange] = useSpan<CoinRange>("coin", "90d", ranges.map((r) => r.key));
   const spec = ranges.find((r) => r.key === range);
   const candles = useMemo(() => (typeof data === "object" && spec ? withLive(data[range], spec.step, at, now) : null), [data, spec, range, at, now]);
   if (!candles) return <p className="wh-none">{data === "failed" ? "The prices didn\u2019t load. They are asked for again in a minute." : "Reading the prices"}</p>;
   const open = range === "7d" ? row.was[1] : range === "30d" ? row.was[2] : null;
-  return <div className="wh-cc"><CandleView name={row.name} ranges={ranges} range={range} onRange={setPick} candles={candles} open={open} p={usdPrice} full={usdPrice} amount={(v) => amountText(v, "usd")} /></div>;
+  return <div className="wh-cc"><CandleView name={row.name} ranges={ranges} range={range} onRange={setRange} candles={candles} open={open} p={usdPrice} full={usdPrice} amount={(v) => amountText(v, "usd")} /></div>;
 }

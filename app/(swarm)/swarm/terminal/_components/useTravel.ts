@@ -1,16 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { halfDaysUrl } from "@/lib/hub/deskAsk";
 import { fineBack, fineCandles, hadOf, NONE_HAD, rateOf, ratesOf } from "@/lib/hub/fineCandles";
-import { FIRST_FRAME, frameOf, FRAMES, type FrameKey } from "@/lib/hub/frames";
+import { FIRST_FRAME, frameOf, opensWith, type FrameKey } from "@/lib/hub/frames";
 import { HALF, halfFile, joinHalves, joinRows, soldOf, type Halved, type Halves } from "@/lib/hub/halfHours";
 import { joinPast, moved, pastCandles, pastFile, pastRates, TAO_STEPS, taoPast, trackOf, unpackBars, unpackNear, windowOf, withPast, zoomed, type PastNet, type PastTao, type PastTimes, type View } from "@/lib/hub/pastChart";
 import { DAY, HOUR, MINUTE, startOf, WEEK, withLive, type SubCandle } from "@/lib/hub/subnetCandles";
 import { withBars, type Bar } from "@/lib/hub/taoPrice";
 import type { ChartData } from "@/lib/hub/terminal";
 import type { Roam } from "../../subnets/_components/useRoam";
-import { fineOf, reachBack, useFine, useOldBars, useTaoBars } from "./fine";
+import { reachBack, useFine, useOldBars, useTaoBars } from "./fine";
 
 // ---------- the older prices: files that never change (public/swarm/past), read once by a browser that needs them
 
@@ -106,26 +106,28 @@ function once<K>(make: (k: K) => readonly SubCandle[]): (k: K) => readonly SubCa
     return c;
   };
 }
-type Win = { of: string; key: FrameKey; view: View | null };
+type Win = { of: string; view: View };
 /** Fewer candles than this say nothing: a line of words instead. */
 const DRAWN = 2;
+/** The most candles side by side; on a small screen as many as it has room for. */
+const MOST = 360;
+/** And of a subnet's minutes: older ones than 45 are read one by one from a node with little time for each reader. The rest of the day is there to be dragged in. */
+const MOST_READ = 120;
 /** The price a day and a week ago comes with the chart (terminal.ts ChartData.opens). */
 const OPENS: Readonly<Record<number, string>> = { [DAY]: "1d", [WEEK]: "7d" };
-/** How many candles a frame opens with. */
-const opening = (key: FrameKey) => frameOf(key).span / frameOf(key).step + 1;
 
 /**
  * One chart that goes all the way back (Jesus, Dec 29, 2026: "I should be able to move around the chart to different
  * timelines, we should have up to the yearly or when hte subnet was created in data"), in any of seven lengths of candle
  * (Dec 30: "all subnets should have 1m, 30m, 1h, 4h, 1d, 30d, 1w timeframes"). A frame opens on its newest candles;
- * dragging and zooming lay a window over everything there is of that length, and zooming far enough goes on with longer
- * or shorter ones. Where each comes from:
+ * dragging and zooming lay a window over everything there is of that length. Only its member changes the frame (Jan 1,
+ * 2027: "I want it to stick to the 1m if im on it"). Where each comes from:
  *   1h to 30D   the chart's own answer, and the files of older readings
  *   30m         a subnet: ours, 90 days of them (useHalves) and the past day in the chart's own answer, and the blocks
  *               since, read by the browser itself (fine.ts). TAO: Hyperliquid's own
  *   1m          a subnet: the blocks read by the browser. TAO: Hyperliquid's own
  */
-export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: { n: number; unit: "usd" | "tao"; data: ChartData | null; /** The frame the tile keeps. */ chosen: FrameKey | undefined; at: number; price: number | null; bars: readonly Bar[] | null; onRange: (key: FrameKey) => void }) {
+export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange }: { n: number; unit: "usd" | "tao"; data: ChartData | null; /** The frame the tile keeps. */ chosen: FrameKey | undefined; /** A moment to have in sight where the frame can, so long ago (ms). */ ago?: number; at: number; price: number | null; bars: readonly Bar[] | null; onRange: (key: FrameKey) => void }) {
   const [win, setWin] = useState<Win | null>(null);
   const [turn, setTurn] = useState(0);
   const [since, sinceTao] = [data?.since, data?.sinceTao];
@@ -133,11 +135,11 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
   const range = chosen ?? FIRST_FRAME;
   const of = `${n} ${range}`;
   const mine = win?.of === of ? win : null;
-  const key = mine?.key ?? range;
-  const { step, span } = frameOf(key);
-  const made = useCallback((k: FrameKey) => set?.[frameOf(k).set ?? ""] ?? null, [set]);
+  const { step, span, set: own } = frameOf(range);
+  const opening = opensWith(range, ago);
+  const made = set?.[own ?? ""] ?? null;
 
-  const files = useFiles(since?.v ?? sinceTao?.v ?? null, n, mine !== null || (data !== null && (made(range)?.length ?? 0) < opening(range) - 1));
+  const files = useFiles(since?.v ?? sinceTao?.v ?? null, n, mine !== null || (data !== null && (made?.length ?? 0) < opening - 1));
   const older = useMemo((): ((step: number) => readonly SubCandle[]) | null => {
     if (sinceTao) {
       if (typeof files === "string" || !("h" in files)) return null;
@@ -155,58 +157,49 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
   const near = useMemo(() => (data?.near ? unpackNear(data.near) : []), [data]);
   const sold = useMemo(() => soldOf(data?.near ?? {}), [data]);
   const first = since?.first ?? 0;
-  // an hour's chart somebody zooms into goes on with half hours
-  const halfOn = short === HALF || (step === HOUR && mine?.view != null && mine.view.n < opening(key));
+  const halfOn = short === HALF;
   const halves = useHalves(since?.half ?? null, n, first, halfOn && since !== undefined, at);
   const old = typeof halves === "string" ? null : halves;
   const had = useMemo(() => hadOf([...(old?.points ?? []), ...near].map((x) => x.t), new Map([...(old?.sold ?? []), ...sold]), HALF), [near, sold, old]);
   // (of half hours only the newest, until it is known which of the others are ours)
   const fine = useFine(n, since ? short : 0, short === HALF && near.length ? HALF : span, first, short === HALF ? had : undefined);
-  const own = useTaoBars(sinceTao || unit === "usd" ? short : 0, mine !== null);
+  const taos = useTaoBars(sinceTao || unit === "usd" ? short : 0, mine !== null);
   const bars90 = useOldBars(halfOn && (sinceTao !== undefined || unit === "usd"));
   const oldRow = useMemo(() => {
     if (!old?.points.length || (unit === "usd" && !bars90)) return NONE;
     return fineCandles([], old.points, HALF, unit === "tao" ? () => 1 : rateOf(ratesOf(bars90!, HALF)), old.sold);
   }, [old, unit, bars90]);
-  const brief = useCallback(
-    (step: number): SubCandle[] => {
-      const tao = own.sets.get(step);
-      if (sinceTao) {
-        const begins = tao?.bars[0]?.[0] ?? Infinity;
-        return [...(tao && step === HALF ? (bars90 ?? []).filter((b) => b[0] < begins) : []), ...(tao?.bars ?? [])].map(([t, o, h, l, c]): SubCandle => [t, o, h, l, c, null]);
-      }
-      const reads = (step === short ? fine : fineOf(n, step)).reads.values();
-      // a subnet's price is in TAO: in dollars, each at what one TAO cost at that moment
-      const rate = unit === "tao" ? () => 1 : rateOf(tao?.rates ?? near.map((x) => [x.t, x.usd]));
-      if (step === MINUTE) return fineCandles(reads, [], step, rate);
-      return joinRows(oldRow, fineCandles(reads, near, step, rate, sold), near.length ? startOf(near[0].t, step) + step : Infinity);
-    },
-    [n, short, sinceTao, unit, near, sold, oldRow, bars90, fine, own],
-  );
+  const brief = useMemo((): SubCandle[] => {
+    if (!short) return [];
+    const tao = taos.sets.get(short);
+    if (sinceTao) {
+      const begins = tao?.bars[0]?.[0] ?? Infinity;
+      return [...(tao && short === HALF ? (bars90 ?? []).filter((b) => b[0] < begins) : []), ...(tao?.bars ?? [])].map(([t, o, h, l, c]): SubCandle => [t, o, h, l, c, null]);
+    }
+    const reads = fine.reads.values();
+    // a subnet's price is in TAO: in dollars, each at what one TAO cost at that moment
+    const rate = unit === "tao" ? () => 1 : rateOf(tao?.rates ?? near.map((x) => [x.t, x.usd]));
+    if (short === MINUTE) return fineCandles(reads, [], short, rate);
+    return joinRows(oldRow, fineCandles(reads, near, short, rate, sold), near.length ? startOf(near[0].t, short) + short : Infinity);
+  }, [short, sinceTao, unit, near, sold, oldRow, bars90, fine, taos]);
 
-  /** Every candle of one frame there is, the newest one at the price now. */
-  const rowOf = useMemo(
-    () =>
-      once((k: FrameKey) => {
-        const { step } = frameOf(k);
-        const live = (c: readonly SubCandle[] | null) => withLive(withBars(c, step, bars), step, at, price);
-        const now = live(step < HOUR ? brief(step) : made(k));
-        const old = older && step >= HOUR ? older(step) : null;
-        const row = old ? (now ? withPast(old, now) : live(old)) : now;
-        return row && row.length >= DRAWN ? row : NONE;
-      }),
-    [made, older, bars, at, price, brief],
-  );
-  const row = rowOf(key);
+  /** Every candle of the frame there is, the newest one at the price now. */
+  const row = useMemo(() => {
+    const live = (c: readonly SubCandle[] | null) => withLive(withBars(c, step, bars), step, at, price);
+    const now = live(short ? brief : made);
+    const old = older && !short ? older(step) : null;
+    const all = old ? (now ? withPast(old, now) : live(old)) : now;
+    return all && all.length >= DRAWN ? all : NONE;
+  }, [made, older, bars, at, price, brief, short, step]);
   /** What there is to look at: from the first candle, or from where the window opens while the ones in it are still read. */
-  const all = (k: FrameKey) => {
-    const track = trackOf(rowOf(k), frameOf(k).step);
-    const from = Math.max(track.end - opening(k) * track.step, startOf(since?.first ?? sinceTao?.first ?? track.first, track.step));
-    return { ...track, first: Math.min(track.first, from) };
-  };
+  const whole = trackOf(row, step);
+  const begins = since?.first ?? sinceTao?.first ?? whole.first;
+  const from = Math.max(whole.end - opening * step, startOf(begins, step));
+  // minutes and half hours come as they are wanted: half a window of room before the first, so a zoom or a drag never waits for them
+  const room = short && row.length ? Math.max(whole.first - ((mine?.view.n ?? opening) / 2) * step, startOf(begins, step), startOf(at - fineBack(step), step)) : whole.first;
+  const track = { ...whole, first: Math.min(whole.first, from, room) };
 
-  const track = all(key);
-  const w = windowOf(mine?.view ?? { n: opening(range), end: null }, track);
+  const w = windowOf(mine?.view ?? { n: opening, end: null }, track);
   const [start, count] = useMemo(() => {
     const [t1, eps] = [w.t0 + w.n * step, step * 1e-6];
     let i = 0;
@@ -217,8 +210,8 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
   }, [row, step, w.t0, w.n]);
   const candles = useMemo(() => row.slice(start, start + count), [row, start, count]);
 
-  // the ones a drag would bring in are read before it gets there: half a window of them, and a whole one once somebody drags
-  const want = Math.max(first, at - fineBack(step), startOf(w.t0 - w.n * step * (mine ? 1 : 0.5), step));
+  // the ones a drag would bring in are read before it gets there: half a window of them, and a whole one once somebody drags (of minutes never more than half)
+  const want = Math.max(first, at - fineBack(step), startOf(w.t0 - w.n * step * (mine && short !== MINUTE ? 1 : 0.5), step));
   // (half hours that are ours are not asked for, so not before it is known which those are)
   const ahead = since && short && row.length && (short === MINUTE || halves !== "wait") && (mine || fine.whole) ? want : null;
   useEffect(() => {
@@ -226,14 +219,9 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
   }, [n, short, ahead, had]);
 
   /** As it opened, at the newest candle; and with a candle from its very beginning on. */
-  const opened = key === range && w.live && Math.abs(w.n - opening(range)) < 0.5;
+  const opened = w.live && Math.abs(w.n - opensWith(range)) < 0.5;
   const full = opened && row.length > 0 && row[0][0] <= w.t0 + step;
-  const go = (next: (key: FrameKey, view: View) => { key: string; view: View }) =>
-    setWin((was) => {
-      const cur = was?.of === of ? was : { key: range, view: null };
-      const to = next(cur.key, cur.view ?? { n: opening(range), end: null });
-      return { of, key: to.key as FrameKey, view: to.view };
-    });
+  const go = (next: (view: View) => View) => setWin((was) => ({ of, view: next(was?.of === of ? was.view : { n: opening, end: null }) }));
   const roam: Roam | undefined = row.length
     ? {
         t0: w.t0,
@@ -241,9 +229,9 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
         live: w.live,
         shown: full || !candles.length ? null : [Math.max(first, candles[0][0]), Math.min(candles[candles.length - 1][0] + step, w.live ? Math.max(at, candles[candles.length - 1][0]) + MINUTE : Infinity)],
         turn,
-        move: (by) => go((k, view) => ({ key: k, view: moved(view, by, all(k)) })),
-        zoom: (by, x, width) => go((k, view) => zoomed(view, by, x, k, FRAMES.flatMap((f) => (rowOf(f.key).length ? [{ key: f.key, ...all(f.key) }] : [])), Math.min(240, Math.max(90, width / 2.6)))),
-        back: () => go((k, view) => ({ key: k, view: { n: view.n, end: null } })),
+        move: (by) => go((view) => moved(view, by, track)),
+        zoom: (by, x, width) => go((view) => zoomed(view, by, x, track, Math.min(since && short === MINUTE ? MOST_READ : MOST, Math.max(90, width / 2.6)))),
+        back: () => go((view) => ({ n: view.n, end: null })),
       }
     : undefined;
   const pick = (k: FrameKey) => {
@@ -251,17 +239,17 @@ export function useTravel({ n, unit, data, chosen, at, price, bars, onRange }: {
     setTurn((x) => x + 1);
     onRange(k);
   };
-  const failed = short ? fine.failed || own.failed : files === "failed";
-  const busy = !failed && (short ? (since ? !fine.whole || (mine !== null && short === HALF && (halves === "wait" || (unit === "usd" && !bars90))) : !own.sets.has(short)) : older === null);
+  const failed = short ? fine.failed || taos.failed : files === "failed";
+  const busy = !failed && (short ? (since ? !fine.whole || (mine !== null && short === HALF && (halves === "wait" || (unit === "usd" && !bars90))) : !taos.sets.has(short)) : older === null);
   return {
-    key,
+    range,
     row,
     from: start,
     candles,
     roam,
     pick,
     /** The closes before the first candle, while the older ones are not there. */
-    lead: (older === null && !short && data?.lead?.[unit][frameOf(key).set ?? ""]) || null,
+    lead: (older === null && !short && data?.lead?.[unit][own ?? ""]) || null,
     /** Bars of what was traded are drawn, or on their way: their room is kept, so that nothing jumps when they come. */
     traded: short > 0 && n > 0,
     failed,

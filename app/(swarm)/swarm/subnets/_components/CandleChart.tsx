@@ -1,10 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CANDLE_RANGES, DEFAULT_RANGE, withLive, type RangeKey } from "@/lib/hub/subnetCandles";
 import { amountText, priceText, type ChartSet, type Opens, type Unit } from "@/lib/hub/subnetView";
 import CandleView from "./CandleView";
 import Pick from "./Pick";
+import { useSpan } from "./span";
 import { setUnit, useUnit } from "./unit";
 import { useNow } from "./useNow";
 
@@ -24,19 +25,16 @@ export default function CandleChart({ netuid, name, usd, tao, opens, server, sin
   const hasUsd = CANDLE_RANGES.some((r) => usd[r.key]);
   const unit: Unit = useUnit(hasUsd);
   const set = unit === "usd" ? usd : tao;
-  const longest = useMemo(() => {
-    const ok = CANDLE_RANGES.filter((r) => tao[r.key]).map((r) => r.key);
-    return ok.includes(DEFAULT_RANGE) ? DEFAULT_RANGE : (ok.at(-1) ?? DEFAULT_RANGE);
-  }, [tao]);
-  const [range, setRange] = useState<RangeKey>(longest);
+  // only the ranges it has a chart for; the others would be the same few candles, or none
+  const ranges = CANDLE_RANGES.filter((r) => tao[r.key]);
+  const has = ranges.map((r) => r.key);
+  const [range, setRange] = useSpan<RangeKey>("net", has.includes(DEFAULT_RANGE) ? DEFAULT_RANGE : (has.at(-1) ?? DEFAULT_RANGE), has);
   const now = useNow(netuid, server);
   const spec = CANDLE_RANGES.find((r) => r.key === range)!;
   const price = unit === "usd" ? now.usd : now.tao;
 
   const candles = useMemo(() => withLive(set[range], spec.step, now.at, price), [set, range, price, now.at, spec.step]);
 
-  // only the ranges it has a chart for; the others would be the same few candles, or none
-  const ranges = CANDLE_RANGES.filter((r) => tao[r.key]);
   if (!ranges.length) {
     return (
       <div className="cc cc-empty">

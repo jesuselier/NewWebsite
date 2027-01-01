@@ -124,12 +124,13 @@ const propsOf = (html, name) => {
 
 function views({ view, range }) {
   function setRange() {}
-  const react = { ...React, useState: (init) => [range ?? init, setRange] };
+  const react = { ...React };
   const store = { BTC_ANCHORS: ["taobtc", "taoperp"], pickTaoView: function pickTaoView() {}, useTaoView: () => view };
   return load("charts/TaoView.tsx", {
     react,
     "@/lib/hub/candles": candles,
     "@/lib/hub/charts/taoBtc": taoBtc,
+    "../../../subnets/_components/span": { useSpan: (of, first, has) => [range ?? (has.includes(first) ? first : null), setRange] },
     "../taoViewStore": store,
     "./ChartPanel": stub("ChartPanel"),
     "./Seg": stub("Seg"),

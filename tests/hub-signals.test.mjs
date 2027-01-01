@@ -109,7 +109,9 @@ test("a signal opens the chart of what it names, at the moment it was posted, an
   const at = (f) => read(`app/(swarm)/swarm/${f}`);
   const [tile, terminal, tiles, view, mark] = ["terminal/_components/Signals.tsx", "terminal/_components/Terminal.tsx", "terminal/_components/Tiles.tsx", "subnets/_components/CandleView.tsx", "subnets/_components/TradeMark.tsx"].map(at);
   assert.match(tile, /onGo=\{\(\) => onNet\(row\?\.n \?\? 0, s\.at\)\}/);
-  assert.match(terminal, /const next = lookAt\(layout, n\);\n\s*change\(at === undefined \|\| !chart \? next : setTile\(next, chart\.id, \{ range: frameFor\(chart\.range \?\? FIRST_FRAME, Date\.now\(\) - at\) \}\)\);/);
+  // the frame it is on stays; the moment comes in sight where that frame can (frames.ts opensWith)
+  assert.match(terminal, /setMoment\(at === undefined \? null : \{ n, ago: Date\.now\(\) - at \}\);\n\s*change\(lookAt\(layout, n\)\);/);
+  assert.match(tiles, /ago: desk\.moment\?\.n === n \? desk\.moment\.ago : undefined/);
   // a bot's post has no face, and only what names this subnet stands on its chart
   assert.match(tiles, /signals\.filter\(\(s\) => s\.who !== undefined && desk\.named\.get\(s\.id\)\?\.includes\(n\)\)/);
   // who, when and their own words: nothing on what it made or lost since

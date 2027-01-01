@@ -1,12 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { COIN_RANGES, foldBars, LETTER_MOOD, MOODS, SIGNS, signTone, type CoinsView } from "@/lib/hub/coins";
 import type { Geo } from "@/lib/hub/chartTools";
 import { usdPrice, utcDate } from "@/lib/hub/format";
 import { DAY, withLive } from "@/lib/hub/subnetCandles";
 import { amountText } from "@/lib/hub/subnetView";
 import CandleView from "../../subnets/_components/CandleView";
+import { useSpan } from "../../subnets/_components/span";
 import Term from "../../subnets/_components/Term";
 import { useCoinPrice } from "./bits";
 
@@ -38,7 +39,7 @@ export default function Market({ view }: { view: CoinsView }) {
 
 /** Bitcoin's candles over what each day was. */
 export function Bitcoin({ view }: { view: CoinsView }) {
-  const [range, setRange] = useState<Range>("90d");
+  const [range, setRange] = useSpan<Range>("btc", "90d", RANGES.map((r) => r.key));
   const price = useCoinPrice(view.at);
   const btc = view.rows.find((r) => r.s === "BTC")!;
   const now = price(btc);
