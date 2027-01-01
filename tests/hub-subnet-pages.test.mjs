@@ -122,7 +122,7 @@ test("the stories: whole, dated, sourced, plain words, tied to the project that 
     assert.equal(storyOf(Number(id), s.reg), s);
     assert.equal(storyOf(Number(id), s.reg + 1), null, "another project on the same number gets none of it");
     assert.ok(s.line.split(" ").length <= 12, `SN${id}: ${s.line}`);
-    assert.match(s.checked, /^2026-\d\d-\d\d$/);
+    assert.match(s.checked, /^202[67]-\d\d-\d\d$/);
     if (s.quiet) {
       assert.deepEqual([s.from, storyLinks(s, [{ label: "Website", href: "https://a.example" }])], [[], []], `SN${id}: no links to a site for adults`);
       assert.ok(!storyPaths().some((p) => p.startsWith(`/subnets/${id}-`)));
