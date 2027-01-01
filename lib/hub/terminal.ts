@@ -277,7 +277,8 @@ export const TABS: Readonly<Record<TileKind, string>> = {
   movers: "Movers", moves: "Moves", flow: "Flow", whales: "Whales", teams: "Teams", wallet: "Portfolio", alerts: "Alerts", news: "News", signals: "Signals", swap: "Buy/Sell", trend: "TAO trend", months: "Months", season: "Season",
 };
 export const COLUMNS = 12;
-export const MAX_H = 10;
+/** More than the ten rows of one screen: a tile may grow where the others have nothing to give (tiling.ts). */
+export const MAX_H = 16;
 export const MAX_TILES = 24;
 
 /** A list's filters (Jesus, Dec 28, 2026: "Take inspiration from pump fun, other terminals like FOMO"): each names one of CUTS. */
@@ -487,7 +488,6 @@ export const addTile = (l: Layout, kind: TileKind): Layout => {
   const { w, h } = TILES[kind];
   return { v: 1, tiles: [...l.tiles, { id: freeId(new Set(l.tiles.map((t) => t.id))), kind, w, h, ...(kind === "chart" ? { n: 0 } : kind === "stats" || kind === "holders" ? { n: 64 } : kind === "list" ? { all: false } : {}) }] };
 };
-export const dropTile = (l: Layout, id: string): Layout => ({ v: 1, tiles: l.tiles.filter((t) => t.id !== id) });
 /** `next`: undefined takes an option away. */
 export const setTile = (l: Layout, id: string, next: Partial<TileState>): Layout =>
   parseLayout({ v: 1, tiles: l.tiles.map((t) => (t.id === id ? { ...t, ...next, id } : t)) }) ?? l;

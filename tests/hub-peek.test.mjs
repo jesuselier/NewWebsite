@@ -49,6 +49,7 @@ test("quick look: the mouse's only, after a rest, never in the way, and asked fo
   assert.match(src, /if \(e\.pointerType !== "mouse"\) return;/);
   assert.ok(Number(src.match(/REST_MS = (\d+)/)[1]) >= 250);
   for (const ev of ["pointerdown", "keydown", "scroll"]) assert.match(src, new RegExp(`addEventListener\\("${ev}", hide, `));
+  assert.match(src, /if \(still === `\$\{e\.clientX\} \$\{e\.clientY\}`\) \{\s*on = null;\s*return;/, "not for one that came under a mouse that stood still (a tile was let go over it)");
   assert.match(src, /el\.closest\("\[aria-current\]"\)/, "not of the subnet that is on the chart");
   assert.match(src, /lazy\(\(\) => import\("\.\/PeekCard"\)/, "its code comes with the first subnet touched");
   assert.match(read(`${SW}_member/peek.css`), /\.qk \{[^}]*pointer-events: none;/);

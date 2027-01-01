@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { findNames } from "@/lib/hub/subnetNames";
 import { VERDICTS } from "@/lib/hub/holdScore";
-import { COLS, COLUMNS, CUTS, CUTTABLE, CUT_SCORES, MAX_H, TILES, WATCH_COLS, isOne, type ColKey, type Cut, type TermRow, type TileState } from "@/lib/hub/terminal";
+import { COLS, COLUMNS, CUTS, CUTTABLE, CUT_SCORES, TILES, WATCH_COLS, isOne, type ColKey, type Cut, type TermRow, type TileState } from "@/lib/hub/terminal";
 import Pick from "../../subnets/_components/Pick";
 import { toggleSubnet, useSubnets } from "../../whales/_components/follow";
 import { Mark } from "./bits";
@@ -15,7 +15,7 @@ import { WalletStars } from "./WatchWallets";
 const ZERO: Partial<Record<TileState["kind"], string>> = { tape: "All subnets", moves: "All subnets", news: "All subnets" };
 
 /** One tile's window: which subnet (a chart and a rating have that under their own name, NetMenu.tsx), which numbers, how big, where (a phone has the Edit list for that). */
-export default function EditTile({ t, desk, title, place, count, onMove, onDrop }: { t: TileState; desk: Desk; title: string; place: number; count: number; onMove: (to: number) => void; onDrop: () => void }) {
+export default function EditTile({ t, desk, title, place, count, moved, sized, onDrop }: { t: TileState; desk: Desk; title: string; place: number; count: number; /** What puts it where another one is, and what makes it so many columns and rows bigger; null: there is no room. */ moved: (to: number) => (() => void) | null; sized: (columns: number, rows: number) => (() => void) | null; onDrop: () => void }) {
   const { narrow } = desk;
   const spec = TILES[t.kind];
   const set = (next: Partial<TileState>) => desk.set(t.id, next);
@@ -38,9 +38,9 @@ export default function EditTile({ t, desk, title, place, count, onMove, onDrop 
         <>
           <h3>Place and size</h3>
           <div className="tm-steps">
-            <Step label="Place" value={`${place + 1} of ${count}`} less={place > 0 ? () => onMove(place - 1) : null} more={place < count - 1 ? () => onMove(place + 1) : null} words={["Earlier", "Later"]} />
-            <Step label="Width" value={`${t.w} of ${COLUMNS}`} less={t.w > spec.minW ? () => set({ w: t.w - 1 }) : null} more={t.w < COLUMNS ? () => set({ w: t.w + 1 }) : null} words={["Narrower", "Wider"]} />
-            <Step label="Height" value={`${t.h}`} less={t.h > spec.minH ? () => set({ h: t.h - 1 }) : null} more={t.h < MAX_H ? () => set({ h: t.h + 1 }) : null} words={["Shorter", "Taller"]} />
+            <Step label="Place" value={`${place + 1} of ${count}`} less={moved(place - 1)} more={moved(place + 1)} words={["Earlier", "Later"]} />
+            <Step label="Width" value={`${t.w} of ${COLUMNS}`} less={sized(-1, 0)} more={sized(1, 0)} words={["Narrower", "Wider"]} />
+            <Step label="Height" value={`${t.h}`} less={sized(0, -1)} more={sized(0, 1)} words={["Shorter", "Taller"]} />
           </div>
         </>
       )}

@@ -23,7 +23,11 @@
 .tm-grid { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-flow: dense; gap: 8px; margin-top: 8px; }
 .tm-grid[data-busy] { user-select: none; -webkit-user-select: none; }
 .tm-tile { position: relative; display: flex; flex-direction: column; grid-column: span var(--w); grid-row: span var(--h); min-width: 0; min-height: 0; overflow: hidden; border-radius: 16px; background: var(--card); container: tile / inline-size; }
-.tm-tile[data-lift] { z-index: 5; box-shadow: 0 16px 48px rgb(0 0 0 / .64); }
+.tm-tile[data-lift], .tm-grid[data-edit] .tm-tile[data-lift] { z-index: 5; scale: var(--lift, 1); box-shadow: 0 16px 48px rgb(0 0 0 / .64); }
+/* where the tile in the hand lands: the one thing that moves on the board until it is let go */
+.tm-land { position: absolute; top: 0; left: 0; z-index: 4; display: none; border: 2px solid var(--on); border-radius: 12px; background: rgb(255 255 255 / .12); pointer-events: none; }
+.tm-grid[data-busy] > .tm-land { display: block; }
+@media (prefers-reduced-motion: no-preference) { .tm-tile[data-lift] { transition: scale .16s ease; } .tm-land { transition: transform .16s ease, width .16s ease, height .16s ease; } }
 .tm-head { display: flex; flex: none; align-items: center; gap: 4px; min-height: 56px; padding: 0 4px 0 16px; cursor: grab; }
 .tm-tile[data-lift] .tm-head { cursor: grabbing; }
 .wh .tm-head h2:not(:where(dialog h2)) { display: flex; flex: 1 1 auto; align-items: center; gap: 12px; min-width: 0; overflow: hidden; margin: 0; font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; text-overflow: ellipsis; white-space: nowrap; }
@@ -50,6 +54,8 @@
 .tm-size { position: absolute; right: 0; bottom: 0; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: nwse-resize; touch-action: none; }
 .tm-size::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border: solid var(--swarm-text-muted); border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; opacity: 0; transition: opacity .16s ease; }
 .tm-tile:hover .tm-size::after, .tm-size:focus-visible::after { opacity: 1; }
+/* at the board's own edge it is the other corner: what lies there can give way */
+.tm-size[data-at$="left"] { right: auto; left: 0; cursor: nesw-resize; transform: scaleX(-1); } .tm-size[data-at^="top"] { top: 0; bottom: auto; cursor: nesw-resize; transform: scaleY(-1); } .tm-size[data-at="top left"] { cursor: nwse-resize; transform: scale(-1); }
 .tm-note { margin: 24px 0; font: 400 15px/1.5 var(--swarm-font-body); color: var(--swarm-text-muted); }
 .tm-count { margin: 0; font: 400 15px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); font-variant-numeric: tabular-nums; }
 .tm-toned { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
@@ -363,8 +369,9 @@
 .tm-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--ctl); font: 600 15px/1 var(--swarm-font-body); color: var(--swarm-text); white-space: nowrap; cursor: pointer; transition: background-color .16s ease; }
 .tm-tools .tm-done { background: var(--on); color: var(--ink); }
 @media (hover: hover) { .tm-tools button:not(.tm-done):hover { background: var(--card-2); color: var(--swarm-text); } }
-.tm-veil { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; background: color-mix(in srgb, var(--card) 95%, transparent); text-align: center; color: var(--swarm-text); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.tm-tile[data-lift] .tm-veil { cursor: grabbing; }
+.tm-veil { position: absolute; inset: 0; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; background: var(--card); text-align: center; color: var(--swarm-text); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* in the hand: its name alone, as big as it was */
+.tm-tile[data-lift] .tm-veil { background: var(--card-2); cursor: grabbing; } .tm-tile[data-lift] :is(.tm-veil div, .tm-size) { display: none; } .tm-tile[data-lift] .tm-veil b { font-size: calc(15px / var(--lift, 1)); } .tm-tile[data-lift] .tm-veil > svg { width: calc(24px / var(--lift, 1)); height: calc(24px / var(--lift, 1)); }
 .tm-veil b { max-width: 100%; overflow: hidden; font: 600 17px/1.3 var(--swarm-font-body); text-overflow: ellipsis; white-space: nowrap; }
 .tm-veil div { display: flex; gap: 8px; margin-top: 8px; }
 .tm-veil button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--swarm-text); cursor: pointer; }

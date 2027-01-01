@@ -99,8 +99,11 @@ const onWidth = (query: string) => (l: () => void): (() => void) => {
   m.addEventListener("change", l);
   return () => m.removeEventListener("change", l);
 };
-const [onNarrow, onPhone] = [onWidth(NARROW), onWidth(PHONE)];
+const SMALL = "(min-width: 1024px) and (max-width: 1279px)";
+const [onNarrow, onPhone, onSmall] = [onWidth(NARROW), onWidth(PHONE), onWidth(SMALL)];
 /** One tile under the other: a phone, or a narrow window. */
 export const useNarrow = (): boolean => useSyncExternalStore(onNarrow, () => matchMedia(NARROW).matches, () => false);
+/** A small window on a computer: some tiles are wider there (terminal.css). */
+export const useSmall = (): boolean => useSyncExternalStore(onSmall, () => matchMedia(SMALL).matches, () => false);
 /** So narrow that a table shows a name and one number, whatever is beside it. */
 export const usePhone = (): boolean => useSyncExternalStore(onPhone, () => matchMedia(PHONE).matches, () => false);

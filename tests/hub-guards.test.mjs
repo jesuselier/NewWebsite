@@ -215,6 +215,8 @@ const PURE = [
   "monthOpen", "macro", "dca",
   // the quick look card's place (Dec 30, 2026)
   "peek",
+  // how the Terminal's tiles lie, and what moving one makes of them (Jan 1, 2027)
+  "tiling",
   // the subnets a signal names (Dec 31, 2026)
   "named",
   // trending subnets (Dec 21, 2026): the rule for a move, the blocks to read, the cache entry's shape

@@ -221,7 +221,6 @@ test("add, move, size, take away, and a tapped subnet goes to every chart that i
   assert.equal(T.moveTile(l, ids[0], 999).tiles.at(-1).id, ids[0]);
   assert.deepEqual([T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].w, T.setTile(l, ids[0], { w: 1, h: 99 }).tiles[0].h], [T.TILES.chart.minW, T.MAX_H]);
   assert.ok(!("range" in T.setTile(T.setTile(l, ids[0], { range: "4h" }), ids[0], { range: undefined }).tiles[0]));
-  assert.equal(T.dropTile(l, ids[2]).tiles.length, T.KINDS.length - 1);
   const pinned = T.setTile(l, l.tiles.find((t) => t.kind === "stats").id, { pin: true });
   const look = T.lookAt(pinned, 51).tiles;
   assert.deepEqual([look.find((t) => t.kind === "chart").n, look.find((t) => t.kind === "stats").n, look.find((t) => t.kind === "tape").n], [51, 64, undefined]);
