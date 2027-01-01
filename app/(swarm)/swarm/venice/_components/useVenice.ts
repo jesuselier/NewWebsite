@@ -83,7 +83,19 @@ export function useVenice(view: VeniceView): VeniceNow {
     let day = view.mid;
     let dayBusy = false;
     const seenIn = (): boolean => document.visibilityState === "visible" && !ctl.signal.aborted;
-    const limit = () => AbortSignal.any([ctl.signal, AbortSignal.timeout(8_000)]);
+    /** Eight seconds, or until the page is left. (AbortSignal.any says it in one line, but no iPhone before iOS 17.4 has it.) */
+    const limit = (): AbortSignal => {
+      const own = new AbortController();
+      const end = () => {
+        clearTimeout(t);
+        ctl.signal.removeEventListener("abort", end);
+        own.abort();
+      };
+      const t = setTimeout(end, 8_000);
+      if (ctl.signal.aborted) end();
+      else ctl.signal.addEventListener("abort", end);
+      return own.signal;
+    };
 
     /** The first blocks of the days begun since the page was made. */
     const midnights = async () => {

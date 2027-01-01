@@ -374,7 +374,8 @@ export function tokenomics(view: VeniceView): { months: TokenMonth[]; steps: Tok
     if (!began.has(m.m)) began.set(m.m, [made, burned]);
   }
   const now = utcDate(head.ts).slice(0, 7);
-  const end = `${Number(now.slice(0, 4)) + 1}-12`;
+  // as far as anything is announced, and this year at least
+  const end = `${[now, MINT_STEPS[MINT_STEPS.length - 1].d].sort()[1].slice(0, 4)}-12`;
   const months: TokenMonth[] = [];
   for (let m = EARLY[0][0].slice(0, 7); m <= end; m = nextMonth(m)) {
     const rate = rateOn(`${m}-15`);

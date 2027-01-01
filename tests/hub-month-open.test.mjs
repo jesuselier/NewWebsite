@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { parseCandles } from "../lib/hub/candles.ts";
-import { changeFrom, isMonthStart, monthOpenAt, monthOpens, monthStartDay } from "../lib/hub/monthOpen.ts";
+import { changeFrom, isMonthStart, monthOpenAt, monthOpenNow, monthOpens, monthStartDay } from "../lib/hub/monthOpen.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const gz = (name) => JSON.parse(gunzipSync(readFileSync(fx(name))).toString("utf8"));
@@ -129,4 +129,17 @@ test("the BTC daily read is keyed by UTC day and falls back to yesterday's entry
   const now = new Date("2027-01-01T00:00:20Z");
   assert.equal(now.toISOString().slice(0, 10), "2027-01-01");
   assert.equal(new Date(now.getTime() - 86_400_000).toISOString().slice(0, 10), "2026-12-31");
+});
+
+test("monthOpenNow: in a month's first day, before its candle is read, the last day's close; never later, never over a gap", () => {
+  const december = [candle("2026-12-01", 200), candle("2026-12-30", 230), candle("2026-12-31", 240)];
+  const close = december[2][4];
+  const now = (candles, iso) => monthOpenNow(candles, monthOpens(candles), at(iso));
+  assert.deepEqual(now(december, "2026-12-31T23:59:00Z"), [day("2026-12-01"), 200]);
+  assert.deepEqual(now(december, "2027-01-01T00:05:00Z"), [day("2027-01-01"), close]);
+  // its own candle is there: that one's open
+  assert.deepEqual(now([...december, candle("2027-01-01", 251)], "2027-01-01T00:15:00Z"), [day("2027-01-01"), 251]);
+  assert.equal(now(december, "2027-01-02T00:05:00Z"), null);
+  assert.equal(now(december.slice(0, 2), "2027-01-01T00:05:00Z"), null);
+  assert.equal(now([], "2027-01-01T00:05:00Z"), null);
 });

@@ -46,7 +46,7 @@ export function BagsTile(props: OfBags) {
 function Bags({ view, codes, onCoin, onHold }: OfBags) {
   const b = useBags(view, codes);
   const [face, setFace] = useState<Face>("holds");
-  if (b.waiting) return <p className="tm-note">{b.lost ? <>The chain didn&rsquo;t answer. It is asked again in two minutes.</> : "Reading your wallet"}</p>;
+  if (b.waiting) return <p className="tm-note">{b.lost ? <>The chain didn&rsquo;t answer. Trying again.</> : "Reading your wallet"}</p>;
   return (
     <div className="pf-tile">
       <WorthNow b={b} side={<span className="pf-do"><Hide on={b.hide} /><button type="button" className="btn-out" onClick={() => onHold(false)}>{walletsWord(b.wallets.length)}</button></span>} />

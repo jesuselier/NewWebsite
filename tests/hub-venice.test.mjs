@@ -166,6 +166,10 @@ test("tokenomics: the chain's own months since the launch, then only what Venice
   const { months, steps } = V.tokenomics(v);
   assert.deepEqual([months[0].m, months.at(-1).m], ["2025-02", "2027-12"]);
   assert.equal(new Set(months.map((m) => m.m)).size, 35);
+  // a new year adds no months nobody announced anything for (Jan 1, 2027): 2028 came up by itself
+  for (const [d, end] of [["2026-12-31T23:00:00Z", "2027-12"], ["2027-01-01T01:00:00Z", "2027-12"], ["2027-12-31T23:00:00Z", "2027-12"], ["2028-01-01T01:00:00Z", "2028-12"]]) {
+    assert.equal(V.tokenomics({ ...v, head: { ...v.head, ts: Date.parse(d) / (v.head.ts > 1e11 ? 1 : 1000) } }).months.at(-1).m, end, d);
+  }
   // what there was as December 2025 ended is the committed day that began January 2026
   const jan = seedDays().find((x) => x.d === "2026-01-01");
   const dec = months.find((m) => m.m === "2025-12");

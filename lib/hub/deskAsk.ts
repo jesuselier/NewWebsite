@@ -33,10 +33,14 @@ declare global {
 /** Portfolio's: html[data-bags] says that this browser keeps a wallet or coins of its owner's (portfolio/_components/store.ts), so that the page is drawn right before its code is there. */
 const BAGS = `try{["swarm-bags","swarm-bags-own"].forEach(function(k){if((localStorage.getItem(k)||"").length>2)document.documentElement.dataset.bags=""})}catch(e){}`;
 
-/** The page's first script: it asks while the code is still on its way. Only addresses of the shapes above are asked for. */
+/**
+ * The page's first script: it asks while the code is still on its way, and no longer than the page itself would (useDesk.ts,
+ * answer.ts): a phone that changed its network on the way left the page at "Reading". Only addresses of the shapes
+ * above are asked for.
+ */
 export function firstScript(page: DeskPage, next = false): string {
   const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|news|signals|(chart|whales|trades)\\/\\d{1,4})$/.test(u))a(u)})}catch(e){}` : page === "terminal" ? BAGS : "";
-  return `(function(){var f=window.swarmFirst=window.swarmFirst||{};function a(u){(f[u]=fetch(u)).catch(function(){})}a("${deskUrl(page)}");${more}})()`;
+  return `(function(){var f=window.swarmFirst=window.swarmFirst||{};function a(u){(f[u]=fetch(u,{signal:AbortSignal.timeout(u.indexOf("/desk/")<0?2e4:65e3)})).catch(function(){})}a("${deskUrl(page)}");${more}})()`;
 }
 
 /** Where a browser writes when it last saw the chain stand still (_member/Still.tsx). */

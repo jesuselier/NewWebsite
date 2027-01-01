@@ -22,7 +22,25 @@ export const useWallets = (): readonly string[] => wallets.use() ?? NO_WALLETS;
 export const useOwn = (): readonly Holding[] => own.use() ?? NOTHING;
 /** The same, outside a component: what this browser may keep of a wallet's past is only that of these (past.ts). */
 export const myWallets = wallets.get;
-export const toggleWallet = wallets.toggle;
+/** What this browser keeps of the member's wallets, each under its address: what they hold now, and all they did (past.ts). */
+export const NOW_KEY = "swarm-bags-now";
+export const BOOK_KEY = "swarm-bags-acts";
+/** One taken out leaves nothing behind in the browser: neither its address nor its trades (Dec 31, 2026). */
+export function toggleWallet(w: string): void {
+  wallets.toggle(w);
+  if (wallets.get().includes(w)) return;
+  for (const key of [NOW_KEY, BOOK_KEY]) {
+    try {
+      const all: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+      if (!all || typeof all !== "object" || !(w in all)) continue;
+      const rest = Object.entries(all).filter(([x]) => x !== w);
+      if (rest.length) localStorage.setItem(key, JSON.stringify(Object.fromEntries(rest)));
+      else localStorage.removeItem(key);
+    } catch {
+      // nothing was kept
+    }
+  }
+}
 export const addWallets = wallets.add;
 export const putOwn = own.put;
 /** Null: this browser has never shown any news. */

@@ -42,6 +42,18 @@ export function monthOpenAt(opens: readonly MonthOpen[], ms: number): MonthOpen 
   return null;
 }
 
+/**
+ * The same with the candles themselves: in a month's first minutes its first candle is not read yet, and TAO, which never
+ * stops trading, opens where the last day closed (Dec 31, 2026: the tile stood empty until the next read).
+ */
+export function monthOpenNow(candles: readonly Candle[], opens: readonly MonthOpen[], ms: number): MonthOpen | null {
+  const had = monthOpenAt(opens, ms);
+  const last = candles.at(-1);
+  if (had || !last) return had;
+  const day = monthStartDay(ms);
+  return last[0] === (day - 1) * DAY_MS && ms < (day + 1) * DAY_MS && last[4] > 0 ? [day, last[4]] : null;
+}
+
 /** A change, a fraction: `px` against `from` (0.0123 = +1.23%); null when either is not a positive price. */
 export function changeFrom(px: number | null | undefined, from: number | null | undefined): number | null {
   if (typeof px !== "number" || typeof from !== "number" || !(px > 0) || !(from > 0)) return null;

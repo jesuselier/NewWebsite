@@ -30,7 +30,8 @@ function chart(n: number): Promise<ChartData> {
   const read = ask(chartUrl(n)).then((r) => (r.ok ? (r.json() as Promise<ChartData>) : Promise.reject(new Error(String(r.status)))));
   const now = { at: Date.now(), read, data: was?.data };
   got.set(n, now);
-  read.then((data) => (now.data = data), () => got.delete(n));
+  // one that fails is asked again the next time, and what was there before it stays
+  read.then((data) => (now.data = data), () => (was?.data ? got.set(n, { ...was, at: 0 }) : got.delete(n)));
   return read;
 }
 /** On its way before it is needed. */

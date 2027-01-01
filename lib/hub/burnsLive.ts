@@ -12,6 +12,12 @@
 /** The node the browser subscribes to, and the one it asks over HTTP (both answer CORS *; lib/hub/chain.ts's hosts). */
 export const BURNS_WSS = "wss://entrypoint-finney.opentensor.ai:443";
 export const BURNS_HTTP = "https://lite.chain.opentensor.ai:443";
+/** The two that send blocks as they come: a line one of them refuses or lets go is tried at the other (Dec 31, 2026). */
+export const LIVE_WSS = [BURNS_WSS, "wss://lite.chain.opentensor.ai:443"] as const;
+/** The node for this try, of a line that has failed so many times in a row. */
+export const liveNode = (failed: number): string => LIVE_WSS[failed % LIVE_WSS.length];
+/** No block for this long (one comes every 12 s) and a line is dead, whatever it says: a phone that went from wifi to its own network is never told. */
+export const QUIET_MS = 40_000;
 /** The node that remembers every block, for a wallet's past (portfolio/_components/past.ts). */
 export const ARCHIVE_HTTP = "https://archive.chain.opentensor.ai:443";
 

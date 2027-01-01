@@ -15,10 +15,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const flow = readFlow(key, request.cookies.get(FLOW_COOKIE)?.value, nowS());
   const code = request.nextUrl.searchParams.get("code");
   const state = request.nextUrl.searchParams.get("state");
+  // two tabs may sign in at once: the older one's answer fits no cookie any more, and the newer one's stays, or neither would get in
+  const older = !!flow && !!state && !same(state, flow.s);
+  // the subnets' free pages have no place for a reason
+  const tells = !!flow?.a && !/\/subnets(?:\/|$)/.test(flow.t);
   // no yes: the reason, on the locked page, or on the page proxy.ts sent them from. An older cookie goes with it, or that page would send them to Whop again, and so on
   const keep = fresh(readSession(key, request.cookies.get(MEMBER_COOKIE)?.value, nowS()), nowS());
   const no = (why: string, out = !keep) => {
-    const res = go(request, `${flow?.a ? flow.t : lockedPage()}#${why}`);
+    const res = go(request, `${flow && tells ? flow.t : lockedPage()}#${why}`, !older);
     if (out) for (const c of goneCookies()) res.cookies.set(c);
     return res;
   };
@@ -40,9 +44,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   return res;
 }
 
-function go(request: NextRequest, path: string): NextResponse {
+function go(request: NextRequest, path: string, done = true): NextResponse {
   const res = NextResponse.redirect(new URL(path, siteOrigin(request)), 302);
-  res.cookies.set(goneFlow());
+  if (done) res.cookies.set(goneFlow());
   res.headers.set("Cache-Control", "no-store");
   return res;
 }

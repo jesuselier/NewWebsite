@@ -212,7 +212,6 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     on: lead?.n,
     charts: layout.tiles.flatMap((t) => (t.kind === "chart" ? [t.n ?? 0] : [])),
     told: layout.tiles.some((t) => t.kind === "feed"),
-    posted: layout.tiles.some((t) => t.kind === "signals"),
   };
   const zone = useSwipe<HTMLDivElement>(inTabs(layout.tiles).map((t) => t.id), tab?.id ?? "", go, narrow && layout.tiles.length > 0);
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;

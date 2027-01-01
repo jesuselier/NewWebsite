@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BURNS_WSS, KEY, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
+import { KEY, QUIET_MS, liveNode, rpcBody, storageOfMessage, uintLE } from "@/lib/hub/burnsLive";
 
 // The chain's newest block, for the pill over the gamma page's number (Jesus, Dec 22, 2026: "with the live block on the
 // top"): the burns page's own subscription (burnsStore.ts) to one key, System.Number, read by the browser from the
 // public node at no server cost. A hidden tab closes the socket; visible again, it reopens. One that does not open in
-// OPEN_WAIT_MS or closes is tried again after RETRY_MS, and until it is back the answer is null.
+// OPEN_WAIT_MS, closes or goes quiet is tried again after RETRY_MS, at the other node, and until it is back the answer is
+// null.
 
 const OPEN_WAIT_MS = 5_000;
 const RETRY_MS = [5_000, 15_000, 60_000] as const;
@@ -18,9 +19,15 @@ export function useLiveBlock(): number | null {
     let ws: WebSocket | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let tries = 0;
+    let quiet: ReturnType<typeof setTimeout> | undefined;
+    const hear = () => {
+      clearTimeout(quiet);
+      quiet = setTimeout(again, QUIET_MS);
+    };
     const visible = () => document.visibilityState === "visible";
     const drop = () => {
       clearTimeout(timer);
+      clearTimeout(quiet);
       const s = ws;
       ws = null;
       if (!s) return;
@@ -38,7 +45,7 @@ export function useLiveBlock(): number | null {
       drop();
       let s: WebSocket;
       try {
-        s = new WebSocket(BURNS_WSS);
+        s = new WebSocket(liveNode(tries));
       } catch {
         again();
         return;
@@ -47,7 +54,7 @@ export function useLiveBlock(): number | null {
       timer = setTimeout(again, OPEN_WAIT_MS);
       s.onopen = () => {
         clearTimeout(timer);
-        tries = 0;
+        hear();
         s.send(rpcBody(1, "state_subscribeStorage", [[KEY.number]]));
       };
       s.onmessage = (e: MessageEvent) => {
@@ -58,8 +65,11 @@ export function useLiveBlock(): number | null {
           return;
         }
         const n = Number(uintLE(set?.changes[0]?.[1]) ?? 0);
+        if (!(n > 0)) return;
+        tries = 0;
+        hear();
         // a fork's block can come after a higher one: the pill never counts back
-        if (n > 0) setBlock((b) => (b === null ? n : Math.max(b, n)));
+        setBlock((b) => (b === null ? n : Math.max(b, n)));
       };
       s.onclose = again;
     }

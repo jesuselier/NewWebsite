@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { cache } from "react";
 import { cached } from "./cached";
 import { readFaces, renamedIn, type Faces, type NewsBook } from "./news";
-import { putReady, takeReady } from "./ready";
+import { putReady, sureReady, takeReady } from "./ready";
 import type { Writers } from "./social";
 import { storeOpen, storeRun } from "./store";
 import type { Account } from "./subnetX";
@@ -54,7 +54,7 @@ export async function postTick(accounts: readonly Account[], until: number): Pro
   const idOf = new Map(accounts.map(([h, id]) => [h.toLowerCase(), id]));
   const handles = [...idOf.keys()];
   try {
-    const [was, known, news] = await takeReady(["posts", "faces", "news"]);
+    const [was, known, news] = await sureReady(["posts", "faces", "news"]);
     const faces = (known ? JSON.parse(known.body) : {}) as Faces;
     const kept = (was ? JSON.parse(was.body) : {}) as PostBook;
     const book = newerPosts(kept, news ? (JSON.parse(news.body) as NewsBook).posts : [], Date.now());

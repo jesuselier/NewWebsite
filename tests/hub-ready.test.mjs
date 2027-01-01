@@ -65,8 +65,9 @@ test("the live tape starts from the server's read: no block's events are asked f
   // the prices come over the same line, for the block just heard; the events only where trades are shown
   assert.match(store, /send\("state_call", \[PRICES_CALL, "0x", set\.block\]\)/);
   assert.match(store, /events = listeners\.size > 0;\n {2}send\("state_subscribeStorage", \[events \? \[KEY\.number, KEY\.now, EVENTS_KEY\] : \[KEY\.number, KEY\.now\]\]\);/);
-  // a line that has gone quiet is opened again, and so is one that was lost with the network
-  assert.match(store, /quiet = setTimeout\(open, QUIET_MS\);/);
+  // a line that has gone quiet is opened again, at the other node until a block comes, and so is one that was lost with the network
+  assert.match(store, /quiet = setTimeout\(again, QUIET_MS\);/);
+  assert.match(store, /if \(!\(block > 0\)\) return;\n {4}tries = 0;/);
   assert.match(store, /addEventListener\("online", onOnline\);/);
   assert.match(read("app/(swarm)/swarm/terminal/_components/Terminal.tsx"), /useEffect\(\(\) => followBlocks\(\), \[\]\);/);
   const route = read("app/(swarm)/swarm/api/hub/tape/route.ts");

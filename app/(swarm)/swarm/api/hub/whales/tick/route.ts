@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { windClock } from "@/lib/hub/clock";
+import { freeRound, takeRound, windClock } from "@/lib/hub/clock";
 import { codeTick } from "@/lib/hub/sources-code";
 import { daysNoted } from "@/lib/hub/sources-deeds";
 import { deskTick } from "@/lib/hub/sources-desk";
@@ -18,7 +18,8 @@ import { growBook, growState } from "@/lib/hub/sources-trades";
 // code (lib/hub/sources-code.ts) and posted on X (lib/hub/sources-posts.ts), and each time what they posted (sources-news.ts). Then
 // the subnets' own trades (sources-trades.ts), and with the time that is left the notes on who did something when
 // (sources-deeds.ts): a month of them takes some thirty turns, and from then on they come with the trades.
-// Anyone may call it: it takes nothing, says nothing but how it went, and a second call finds nothing left to do.
+// Anyone may call it: it takes nothing and says nothing but how it went. A second call within eight minutes only says how
+// things stand (lib/hub/clock.ts, takeRound).
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -27,6 +28,7 @@ const HEAD = { "Cache-Control": "no-store", "X-Robots-Tag": "noindex" };
 
 export async function GET(): Promise<Response> {
   const until = Date.now() + 100_000;
+  if (!(await takeRound())) return Response.json({ soon: true, noted: await daysNoted().catch(() => null), trades: await growState().catch(() => null), feed: feedState() }, { headers: HEAD });
   try {
     const last = await windClock("whales/tick");
     const desk = await deskTick();
@@ -41,6 +43,7 @@ export async function GET(): Promise<Response> {
     return Response.json({ last, alerts: desk.alerts, bags: desk.bags, desks: desk.desks, subnets: await factsTick(until), noted: await daysNoted().catch(() => null), trades: await growState().catch(() => null), code: await code, ...(newsOn() ? { posts: await posts, news: await news } : { posts: "off", news: "off" }), feed: feedState(), signals: await signalsState() }, { headers: HEAD });
   } catch (e) {
     console.warn(`[hub] tick: ${(e as Error)?.message}`);
+    await freeRound();
     return Response.json({ alerts: "failed" }, { status: 503, headers: HEAD });
   }
 }

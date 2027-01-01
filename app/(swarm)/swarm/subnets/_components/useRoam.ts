@@ -107,6 +107,13 @@ export function useRoam(plot: RefObject<HTMLDivElement | null>, roam: Roam | und
     const h = mine();
     const was = h.at.get(e.pointerId);
     if (!was) return e.pointerType === "mouse" ? find(e) : undefined;
+    // let go outside the chart, or over the browser's own menu, before it was held: nobody told us
+    if (e.pointerType === "mouse" && !e.buttons) {
+      h.at.delete(e.pointerId);
+      h.mode = "none";
+      setGrab(false);
+      return find(e);
+    }
     h.at.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (h.mode === "pinch" && h.at.size === 2) {
       const r = plot.current!.getBoundingClientRect();

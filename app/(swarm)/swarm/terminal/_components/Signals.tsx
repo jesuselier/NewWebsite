@@ -14,7 +14,7 @@ import Icon from "./Icon";
 import jesus from "./jesus.webp";
 import shizzy from "./shizzy.webp";
 import { useNows } from "./live";
-import { More, NetGo, TalkRow } from "./News";
+import { More, NetGo } from "./News";
 import type { Named, Signals as State } from "./signals";
 
 export type Signal = SignalsView["signals"][number];
@@ -59,17 +59,16 @@ const SignalRow = memo(function SignalRow({ s, age, fresh, just, nets, view, onN
   );
 });
 
-/** What is posted in the Swarm Discord's signals channels, and Bittensor's own announcements, the newest on top. */
+/** What is posted in the Swarm Discord's signals channels, the newest on top. */
 export default function Signals({ data, failed, rows, named, view, tao, onNet }: State & { rows: number; named: Named; view: TermView; /** There is a chart for TAO to open on. */ tao: boolean; onNet: (n: number, at: number) => void }) {
   const [opened] = useState(() => Date.now());
   const now = useNow() ?? opened;
   if (!data) return <p className="tm-note">{failed ? "Discord didn\u2019t answer. Trying again." : "Reading Discord"}</p>;
-  const all = [...data.signals.map((s) => ({ at: s.at, s, t: null })), ...data.talks.map((t) => ({ at: t.at, s: null, t }))].sort((a, b) => b.at - a.at).slice(0, rows);
-  if (!all.length) return <div className="tm-none-yet"><Icon of="signals" size={32} /><p>The next signal shows up here</p></div>;
+  if (!data.signals.length) return <div className="tm-none-yet"><Icon of="signals" size={32} /><p>The next signal shows up here</p></div>;
   const netsOf = (s: Signal) => (named.get(s.id) ?? []).flatMap((n) => (n ? (view.rows.find((r) => r.n === n) ?? []) : tao ? [null] : []));
   return (
     <ul className="tm-feed tn ts">
-      {all.map(({ at, s, t }) => (s ? <SignalRow key={s.id} s={s} age={since(now - at)} fresh={isFresh(at, now)} just={at > opened} nets={netsOf(s)} view={view} onNet={onNet} /> : <TalkRow key={t!.id} t={t!} age={since(now - at)} fresh={at > opened} />))}
+      {data.signals.slice(0, rows).map((s) => <SignalRow key={s.id} s={s} age={since(now - s.at)} fresh={isFresh(s.at, now)} just={s.at > opened} nets={netsOf(s)} view={view} onNet={onNet} />)}
     </ul>
   );
 }

@@ -144,7 +144,12 @@ test("a server that just started never puts less in the kept candles than was th
   assert.equal(withKnown(hours, make([[50 * H + 10 * M, 9], [50 * H + 30 * M, 9]]), now), hours);
   // a subnet the new readings do not know yet keeps its own
   assert.equal(Math.round(unpackPrice(withKnown({ t: [99 * H], p: {}, v: {} }, was, now).p[8], 0)), 2);
-  assert.match(read("lib/hub/sources-candles.ts"), /const since = was \? withKnown\(read, was, Date\.now\(\)\) : read;\n {6}stash = \{ slot, since \};/);
+  const candles = read("lib/hub/sources-candles.ts");
+  assert.match(candles, /const since = was \? withKnown\(read, was, Date\.now\(\)\) : read;/);
+  // what was known did not come: that is not "nothing was", so nothing is put in its place (Dec 31, 2026)
+  assert.match(candles, /known\(\)\.catch\(\(\) => undefined\)/);
+  assert.match(candles, /if \(was === undefined\) \{\n {8}stash = \{ slot, since, short: true \};\n {8}return since;\n {6}\}\n {6}stash = \{ slot, since \};/);
+  assert.match(candles, /if \(stash && !stash\.short\) return stash\.since;\n {2}const \[kept\] = await sureReady\(\[LAST\]\);/);
 });
 
 test("a subnet nobody has opened: the page does not wait for the chain, says so, and asks again soon", () => {

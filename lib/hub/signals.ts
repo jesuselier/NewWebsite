@@ -1,9 +1,10 @@
 // The signals posted in the Swarm Discord, for the Terminal's Signals tile (Jesus, Dec 30, 2026: "there should be a spot
 // there where they can get alerts from my signals tab on discord automatically sent there once I publish them" / "it should
-// publish bittensor feed too there"). The bot that reads #bittensor-feed (discord.ts) reads his channel too: everything
+// publish bittensor feed too there", which News does since Jan 1, 2027: "Bittensor announcement went onto signals tab" /
+// "Should be on news"). The bot that reads #bittensor-feed (discord.ts) reads his channel too: everything
 // posted in it shows, the newest on top, and what is changed or deleted there is changed or gone here. So is the
 // second trader's channel, Shizzy's (Jesus, the same day). Members only. Pure; the reading is in sources-signals.ts.
-import { BadData, channelName, namesFrom, snowflakeTime, userName } from "./discord.ts";
+import { BadData, announcementOf, channelName, namesFrom, snowflakeTime, userName } from "./discord.ts";
 import { blocksLines, parseBlocks } from "./discordText.ts";
 import type { Talk } from "./news.ts";
 
@@ -17,11 +18,11 @@ export const channelOf = (link: string | null): string | null => /^https:\/\/dis
 export type Pic = { id: string; w: number; h: number; url: string };
 /** `by`: who posted it. `who`: which of TRADERS that is; not there for a bot's, which keeps the bot's name. `ch`: which of SIGNAL_LINKS it is in, when not the first. `pics`: Discord's own signed links, which end after a day and never leave our server. */
 export type Signal = { id: string; at: number; by: string; who?: number; ch?: number; text: string; pics: Pic[] };
-/** What is kept: when Discord was last asked, the posts, and Bittensor's announcements. */
+/** What is kept: when Discord was last asked, the posts, and Bittensor's announcements, which the News tile shows. */
 export type SignalsBook = { at: number; signals: Signal[]; talks: Talk[] };
 /** What a member's browser gets: `url` is the post on Discord; a picture is its number and its size, asked for from our own route. */
-export type SignalsView = { at: number; signals: (Omit<Signal, "pics" | "ch"> & { url: string; pics: [id: string, w: number, h: number][] })[]; talks: Talk[] };
-export const signalsView = (b: SignalsBook, links = SIGNAL_LINKS): SignalsView => ({ at: b.at, signals: b.signals.map(({ pics, ch = 0, ...s }) => ({ ...s, url: `${links[ch]}/${s.id}`, pics: pics.map((x) => [x.id, x.w, x.h]) })), talks: b.talks });
+export type SignalsView = { at: number; signals: (Omit<Signal, "pics" | "ch"> & { url: string; pics: [id: string, w: number, h: number][] })[] };
+export const signalsView = (b: SignalsBook, links = SIGNAL_LINKS): SignalsView => ({ at: b.at, signals: b.signals.map(({ pics, ch = 0, ...s }) => ({ ...s, url: `${links[ch]}/${s.id}`, pics: pics.map((x) => [x.id, x.w, x.h]) })) });
 /** What is up now: every channel's own posts as it gave them just now, or as they were when it did not answer (null); the newest first. */
 export const together = (now: readonly (Signal[] | null)[], was: readonly Signal[]): Signal[] => now.flatMap((x, ch) => x ?? was.filter((s) => (s.ch ?? 0) === ch)).sort((a, b) => b.at - a.at);
 
@@ -68,10 +69,10 @@ const cardText = (e: Obj): string => [str(e.title) && `**${str(e.title)}**`, str
 /** Every line he wrote stays a line of its own (an entry, a stop, a target); code as it is. */
 const linesApart = (raw: string): string => raw.split(/(```[\s\S]*?```)/).map((x, i) => (i % 2 ? x : x.replace(/\n/g, "\n\n"))).join("");
 
-/** One message as a signal; null: a notice of Discord's own, or nothing to show. A post forwarded there counts as one. */
+/** One message as a signal; null: a notice of Discord's own, what Bittensor announced (that is news), or nothing to show. A post forwarded there counts as one. */
 export function signalOf(m: Obj, ch = 0): Signal | null {
   const [id, at] = [str(m.id), snowflakeTime(m.id)];
-  if (at === null || (m.type !== 0 && m.type !== 19)) return null;
+  if (at === null || (m.type !== 0 && m.type !== 19) || announcementOf(m)) return null;
   const forward = obj(m.message_reference)?.type === 1 ? obj(list(m.message_snapshots)[0]?.message) : null;
   const src = forward ?? m;
   const users = namesFrom(src.mentions, userName);

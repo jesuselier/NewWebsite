@@ -275,6 +275,9 @@ test("the dates under them: minutes under minutes, the day at midnight, months u
 
 test("the blocks are read by the member's browser from Bittensor's own nodes, only for the two short frames and while they are looked at", () => {
   const f = read("app/(swarm)/swarm/terminal/_components/fine.ts");
+  // a node with no room, or an archive that wants a rest, failed: it did not say that the block has no price
+  assert.match(f, /const NO_ROOM = new Set\(\[-32004, -32005\]\);/);
+  assert.match(f, /if \(all\.some\(\(x\) => NO_ROOM\.has\(x\.error\?\.code \?\? 0\)\)\) throw/);
   assert.ok(!/https?:|wss?:|sendBeacon|localStorage/.test(f), "the nodes' names are burnsLive.ts's");
   assert.match(f, /document\.visibilityState !== "visible"/);
   assert.match(f, /import \{ ARCHIVE_HTTP, BURNS_HTTP,/);

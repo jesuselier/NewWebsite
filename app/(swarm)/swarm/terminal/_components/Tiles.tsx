@@ -83,8 +83,6 @@ export type Desk = {
   charts: readonly number[];
   /** What happens on the chain has a tile of its own here (Activity). */
   told: boolean;
-  /** So do the posts on Discord (Signals). */
-  posted: boolean;
 };
 type Props = { t: TileState; desk: Desk };
 
@@ -200,7 +198,7 @@ export function TileBody({ t, desk }: Props) {
   if (t.kind === "stats") return <StatsTile t={t} desk={desk} />;
   if (t.kind === "holders") return !t.n ? <p className="tm-note">Tap a subnet to see who owns it.</p> : rowOf(desk, t.n) ? <Holders n={t.n} desk={desk} /> : <p className="tm-note">{NOT_THERE}</p>;
   if (t.kind === "feed") return <Feed view={whales} page={desk.trend.data} rows={narrow ? 12 : 60} onNet={desk.focus} />;
-  if (t.kind === "news") return <News key={t.n ?? 0} view={view} whales={whales} fresh={desk.trend.data?.fresh} {...desk.news} n={t.n} stars={t.stars} posts={desk.told} quiet={desk.posted} rows={narrow ? 15 : 40} onNet={desk.focus} onStars={desk.stars} />;
+  if (t.kind === "news") return <News key={t.n ?? 0} view={view} whales={whales} fresh={desk.trend.data?.fresh} {...desk.news} n={t.n} stars={t.stars} posts={desk.told} rows={narrow ? 15 : 40} onNet={desk.focus} onStars={desk.stars} />;
   if (t.kind === "trending" || t.kind === "fresh") return <PairsTile t={t} desk={desk} />;
   if (t.kind === "movers") return <MoversTile t={t} desk={desk} />;
   if (t.kind === "tape") return t.n ? <NetTrades view={whales} n={t.n} min={t.min} rows={narrow ? 30 : 60} onWallet={desk.wallet} /> : <Tape view={whales} rows={narrow ? 12 : 60} onNet={desk.focus} />;

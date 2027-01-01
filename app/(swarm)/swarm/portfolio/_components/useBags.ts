@@ -5,7 +5,7 @@ import { BAG_RANGES, addUp, crumbsOf, gridOf, heldAt, priceFrom, worthOver, type
 import { num, usdAmount } from "@/lib/hub/format";
 import type { TapeCodes } from "@/lib/hub/tape";
 import type { TermRow, TermView } from "@/lib/hub/terminal";
-import { beganWith, claimedOf, earnedOf, heldAt as heldIn, lotsOf, pointsOf, putsOf, storyOf, upToDate, type Deed, type Fate, type Kept, type Story } from "@/lib/hub/walletBook";
+import { beganWith, claimedOf, earnedOf, lotsOf, pointsOf, putsOf, storyOf, tokensAt, upToDate, type Deed, type Fate, type Kept, type Story } from "@/lib/hub/walletBook";
 import { useCharts, useNows } from "../../terminal/_components/live";
 import { useBooks, useHeldKnown, useHeldNow, usePast } from "./past";
 import { usePriceAt } from "./prices";
@@ -28,7 +28,7 @@ type PriceAt = (n: number, t: number) => number | null;
 type Unit = "usd" | "tao";
 /** What was paid for what is still held, and what every sale made; each found by its trade. */
 function bookOf(story: Story, mine: readonly Kept[], priceAt: PriceAt) {
-  const all = lotsOf(story, beganWith(mine), (n, b) => mine.reduce((s, k) => s + (heldIn(k, b - 1).get(n) ?? 0), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
+  const all = lotsOf(story, beganWith(mine), (n, b) => mine.reduce((s, k) => s + tokensAt(k, n, b - 1), 0), (t) => priceAt(0, t), (n, t) => priceAt(n, t));
   return { ...all, sold: new Map(all.closed.map((c) => [`${c.b} ${c.n}`, c])), bought: new Map(all.buys.map((f) => [`${f.b} ${f.n}`, f])) };
 }
 /** A trade with what it came to and at which price, what a sale made, and what a buy is up or down: what its tokens were

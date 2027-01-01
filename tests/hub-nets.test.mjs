@@ -126,3 +126,18 @@ test("a phone's row draws a name and one number, not the laptop's columns hidden
   assert.match(read(`${W}terminal/_components/store.ts`), /const PHONE = "\(max-width: 679px\)";/);
   assert.match(read(`${W}subnets/_components/nets.css`), /@container nb \(max-width: 679px\) \{\s*\.nb-top, \.nb \.nb-r > :is\(\.wh-star, \.nb-c\[data-k\]:not\(\[data-k="wk"\]\)\)/);
 });
+
+test("small things that went wrong in the browser (Dec 31, 2026)", () => {
+  const of = (p) => readFileSync(new URL(`../app/(swarm)/swarm/${p}`, import.meta.url), "utf8");
+  // the clock stands still while nobody reads it, and is right at once when somebody does again
+  assert.match(of("hub/_components/clock.ts"), /if \(listeners\.size === 1\) \{\n[^\n]*\n {4}if \(now\) now = Date\.now\(\) \+ skew;/);
+  // a mouse let go outside the chart does not go on dragging it
+  assert.match(of("subnets/_components/useRoam.ts"), /if \(e\.pointerType === "mouse" && !e\.buttons\) \{/);
+  // a subnet picked in Money flow that has no moves any more is not looked for: every row stood faint
+  assert.match(of("hub/_components/charts/MoneyFlow.tsx"), /const lit = over \?\? picked\?\.n \?\? null;/);
+  // a chart whose refresh fails keeps the candles it had
+  assert.match(of("terminal/_components/live.ts"), /was\?\.data \? got\.set\(n, \{ \.\.\.was, at: 0 \}\) : got\.delete\(n\)/);
+  // a row of the table is not drawn again for the seconds of a block, nor its week for a price
+  assert.match(of("subnets/_components/NetTable.tsx"), /const minute = Math\.floor\(\(chain\?\.t \?\? 0\) \/ 60_000\) \* 60_000;/);
+  assert.match(of("subnets/_components/NetTable.tsx"), /const Week = memo\(Shape\);/);
+});

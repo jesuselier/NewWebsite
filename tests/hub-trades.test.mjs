@@ -136,6 +136,74 @@ test("rewards on tokens that were all sold are not said of the ones bought after
   assert.deepEqual([has.get(sold - 1), has.get(sold), has.get(bought - 1), has.get(bought), has.get(7 * day)], [1_003, 0, 0, 500, 501]);
 });
 
+test("sold as many as were bought and kept the rewards, then bought again: that sale was not of all, and what it made stays (Dec 31, 2026)", () => {
+  const day = 7_200;
+  const T = (b) => b * 12_000;
+  const full = (b, x, f, h) => ({ b, t: T(b), x, f, h });
+  // 1,000 bought for 100; 202 more earned by day 46, when 1,021.7 of the 1,202 go for 102.17; day 48: 500 more for 50
+  const grow = 1.004 ** 46;
+  const [first, sold, rest, bought, now] = [10, 46 * day, 47 * day, 48 * day, 50 * day];
+  const had = 1_000 * grow;
+  const left = had - 1_021.7;
+  const book = (all) => {
+    const deeds = [[first, 1_000, 100], [sold, -1_021.7, 102.17], ...(all ? [[rest, -left * 1.004, 18]] : []), [bought, 500, 50]];
+    let f = 300;
+    const looks = [[first - 1, 1, f]];
+    deeds.forEach(([b, by, tao], i) => looks.push([b - 1, i + 1, f], [b, i + 2, (f += by > 0 ? -tao : tao)]));
+    const end = (all ? 0 : left * 1.004 ** 4) + 500 * 1.004 ** 2;
+    return { end, k: { looks, fulls: [full(1, 1, 300, [[0, 300]]), full(now, deeds.length + 1, f, [[0, f], [64, end]])], acts: deeds.map(([b, by, tao]) => ({ b, t: T(b), m: [[64, by, tao]] })) } };
+  };
+  const told = (k) => W.lotsOf(W.storyOf([k], px), W.beganWith([k]), (n, b) => W.tokensAt(k, n, b - 1), () => 1, px);
+  const some = book(false);
+  const { closed, lots } = told(some.k);
+  // what those tokens had cost: their part of 100, so what was earned on the way is in the sale's gain
+  near(closed[0].tao, 102.17 - (100 * 1_021.7) / had, 0.4);
+  near(lots.get(64).tao, (100 * left) / had + 50, 0.4);
+  near(W.tokensAt(some.k, 64, bought - 1), left * 1.004 ** 2, 2);
+  // the rest sold too, and then bought again: both sales count, and the new ones cost what was paid for them
+  const none = book(true);
+  const two = told(none.k);
+  assert.equal(two.closed.length, 2);
+  near(two.closed[0].tao + two.closed[1].tao, 102.17 + 18 - 100, 0.4);
+  near(two.lots.get(64).tao, 50, 1e-6);
+  assert.ok(W.tokensAt(none.k, 64, bought - 1) < 2, "nothing between");
+  // one number is the same looked up alone
+  for (const { k } of [some, none]) for (let b = 1; b <= now; b += 1_777) for (const n of [0, 64, 5]) near(W.tokensAt(k, n, b), W.heldAt(k, b).get(n) ?? 0, 1e-9);
+});
+
+test("what it sold before it had bought as many was there where its known time begins: the buy after it keeps its size (Dec 31, 2026)", () => {
+  const day = 7_200;
+  const T = (b) => b * 12_000;
+  // nobody read what it held at the start; it sells 5,000, buys 5,800 and 5,700, and is out of it four months later
+  const deeds = [[10 * day, -5_000, 50], [10 * day + 500, 5_800, 60], [10 * day + 600, 5_700, 60], [11 * day, -11_500, 105]];
+  let f = 100;
+  const looks = [[1, 1, f]];
+  deeds.forEach(([b, by, tao], i) => looks.push([b - 1, i + 1, f], [b, i + 2, (f += by > 0 ? -tao : tao)]));
+  const k = { looks, fulls: [{ b: 130 * day, t: T(130 * day), x: 5, f, h: [[0, f]] }], acts: deeds.map(([b, by, tao]) => ({ b, t: T(b), m: [[64, by, tao]] })) };
+  const story = W.storyOf([k], px);
+  assert.deepEqual(story.deeds.map((d) => [d.b, d.buy, Math.round(d.tokens)]), deeds.map(([b, by]) => [b, by > 0, Math.abs(by)]).reverse());
+  near(W.beganWith([k]).get(64), 5_000, 1);
+  // bought first, and rewards of months sold with it: those were not there before
+  const earned = [[10 * day, 1_000, 100], [100 * day, -1_450, 200]];
+  const e = { looks: [[1, 1, 200], [10 * day - 1, 1, 200], [10 * day, 2, 100], [100 * day - 1, 2, 100], [100 * day, 3, 300]], fulls: [{ b: 130 * day, t: T(130 * day), x: 3, f: 300, h: [[0, 300]] }], acts: earned.map(([b, by, tao]) => ({ b, t: T(b), m: [[64, by, tao]] })) };
+  assert.equal(W.beganWith([e]).get(64) ?? 0, 0);
+  assert.deepEqual(W.storyOf([e], px).deeds.map((d) => [d.buy, Math.round(d.tokens)]), [[false, 1_450], [true, 1_000]]);
+});
+
+test("tokens sent in are found, however few trades say of them: only what was held earned, and only while it was (Jan 1, 2027)", () => {
+  // 700 bought near the end of 90 days, and 240 sent in two days later: rewards of 90 days on 940 would have been enough to explain them
+  const late = chain([{ b: 860_000, tao: -70, h: { 64: 700 } }, { b: 874_444, x: 0, h: { 64: 240 } }], { x: 3, f: 2_000, h: {} }, 2e-7);
+  // 1,760 held all along, a little sent in on top of what they may earn, and the price of it two times what it was since
+  const more = chain([{ b: 820_000, x: 0, h: { 64: 232 } }, { b: 990_000, tao: -9, h: { 64: 90 } }], { x: 3, f: 2_000, h: { 64: 1_760 } }, 5.5e-7);
+  for (const [c, from, b, by] of [[late, 352_000, 874_444, 240], [more, 784_000, 820_000, 232]]) {
+    const s = W.storyOf([find(c, from, undefined, undefined, "all").k], px);
+    const sent = s.flows.filter((f) => f.n === 64);
+    assert.equal(sent.length, 1, String(b));
+    assert.equal(sent[0].b, b);
+    near(sent[0].tokens, by, by * 0.01);
+  }
+});
+
 test("what is being asked is not asked twice, and an answer that never came is asked again", () => {
   const c = chain([{ b: 960_000, tao: -1, h: { 64: 10 } }, { b: 980_000, tao: -1, h: { 64: 10 } }], { x: 1, f: 50, h: {} });
   let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);

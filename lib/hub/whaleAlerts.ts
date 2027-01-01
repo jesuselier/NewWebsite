@@ -45,6 +45,7 @@ export async function whaleAlerts(view: WhaleView): Promise<AlertsRun> {
   const res = await fetch(hook, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(8_000) });
   // told only once Discord has it: what it refused is tried again at the next turn
   if (!res.ok) throw new Error(`discord ${res.status}`);
-  await storeRun([["SET", TOLD, JSON.stringify(next), "EX", KEEP_S]]);
+  const note = () => storeRun([["SET", TOLD, JSON.stringify(next), "EX", KEEP_S]]);
+  await note().catch(note);
   return told === null ? "first" : `sent ${alerts.length}`;
 }
