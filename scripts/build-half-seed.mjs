@@ -95,7 +95,7 @@ async function read() {
           const b = blockAt(at);
           // read, and the last block of its half hour (or as near to it as the chain made one); the two before it within a
           // minute of where they belong: the first guess counts back over hours the chain may have stood still
-          if (was && (j < 3 ? Math.abs(was.b - b) <= 5 : was.b === b || (was.sure && was.t >= end - HALF && was.t < end))) continue;
+          if (was && (j < 3 ? was.sure || Math.abs(was.b - b) <= 5 : was.b === b || (was.sure && was.t >= end - HALF && was.t < end))) continue;
           want.push({ s, j, b, again: !!was });
         }
       }
@@ -142,7 +142,7 @@ function write() {
   // whole half hours only, and none after a hole of a day: the row ends there
   const from = Math.ceil(slots[0] / 3) * 3;
   const to = Math.floor((slots[slots.length - 1] + 1) / 3) * 3;
-  const astray = slots.filter((s, i) => i && has.get(s).b < has.get(slots[i - 1]).b);
+  const astray = slots.filter((s, i) => i && has.get(s).b < has.get(slots[i - 1]).b - 5);
   if (astray.length) throw new Error(`${astray.length} readings are of an earlier block than the one before them: read again`);
   const v = `${Math.max(...[...has.values()].map((x) => x.b))}-${(to - from) / 3}`;
   const OUT = join(ROOT, "public/swarm/half");
