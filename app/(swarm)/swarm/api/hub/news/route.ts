@@ -1,8 +1,9 @@
 import { after, type NextRequest } from "next/server";
 import type { NewsView, Talk } from "@/lib/hub/news";
+import { within } from "@/lib/hub/cached";
 import { HAVE, answerOnce } from "@/lib/hub/sameAnswer";
-import { getTalks } from "@/lib/hub/sources-discord";
 import { getNews, newsDue, newsLooks, newsOn, newsTick } from "@/lib/hub/sources-news";
+import { getAnnounced } from "@/lib/hub/sources-signals";
 import { accountsNow } from "@/lib/hub/sources-subnet-pages";
 import { bigTrades, growBook } from "@/lib/hub/sources-trades";
 import type { Big } from "@/lib/hub/tradeBook";
@@ -21,12 +22,22 @@ const HEAD = { "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" }
 const WAIT_MS = 2_500;
 
 /** What moves more slowly than X is read once a minute. */
-let rest: { at: number; talks: Talk[]; big: Big[]; late: boolean } | null = null;
-async function getRest(now: number): Promise<{ talks: Talk[]; big: Big[]; late: boolean }> {
+let rest: { at: number; big: Big[]; late: boolean } | null = null;
+async function getRest(now: number): Promise<{ big: Big[]; late: boolean }> {
   if (rest && now - rest.at < 60_000) return { ...rest, late: false };
-  const [talks, { big, late }] = await Promise.all([getTalks().catch(() => []), bigTrades().catch(() => ({ big: rest?.big ?? [], late: false }))]);
-  rest = { at: now, talks, big, late };
+  const { big, late } = await bigTrades().catch(() => ({ big: rest?.big ?? [], late: false }));
+  rest = { at: now, big, late };
   return rest;
+}
+
+/** What Bittensor announced, as Discord has it now (Jesus, Jan 1, 2027: "Bittensor announcement went onto signals tab" /
+ * "Should be on news"); while Discord takes long, what it said before. */
+let told: Talk[] = [];
+const DISCORD_MS = 1_000;
+function announced(): Promise<Talk[]> {
+  const asked = getAnnounced().then((now) => (told = now)).catch(() => told);
+  after(() => asked);
+  return within(DISCORD_MS, asked, told);
 }
 
 export async function GET(request: NextRequest): Promise<Response> {
@@ -37,7 +48,7 @@ export async function GET(request: NextRequest): Promise<Response> {
     after(() => asked);
     if (request.headers.has(HAVE)) await Promise.race([asked, new Promise((done) => setTimeout(done, WAIT_MS))]);
   }
-  const [view, { talks, big, late }] = await Promise.all([getNews(), getRest(began)]);
+  const [view, talks, { big, late }] = await Promise.all([getNews(), announced(), getRest(began)]);
   after(() => newsLooks());
   if (late) after(() => growBook(began + 50_000));
   return answerOnce(request, { ...view, talks: [...talks, ...(view.talks ?? [])], big, ...(newsOn() ? {} : { off: true }) } satisfies NewsView, HEAD);

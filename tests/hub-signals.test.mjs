@@ -125,3 +125,12 @@ test("a signal opens the chart of what it names, at the moment it was posted, an
   assert.ok(!/signals|jesus|shizzy/i.test((view + mark).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "")));
   assert.match(mark, /className="td-face" data-mark=\{s\.id\}/);
 });
+
+test("what Bittensor announces is news and no signal, in whichever channel it arrives (Jesus, Jan 1, 2027)", () => {
+  const [forward] = JSON.parse(read("tests/fixtures/discord/feed-2026-12-15.json"));
+  const followed = { type: 0, id: forward.id, webhook_id: "1582461724911600000", author: { id: "1582461724911600000", username: "Bittensor", bot: true }, content: "Release 505 goes live tomorrow", flags: 2, message_reference: { ...forward.message_reference, type: 0 } };
+  assert.deepEqual([S.signalOf(forward), S.signalOf(followed)], [null, null], "sent on by hand, or by following its channel");
+  assert.equal(S.signalOf({ ...followed, message_reference: undefined }).by, "Bittensor", "another bot's post there still is one");
+  const view = S.signalsView({ at: 1, signals: [], talks: [{ id: "1", at: 1, text: "x", url: "u" }] });
+  assert.deepEqual(Object.keys(view), ["at", "signals"], "a browser's signals hold none");
+});

@@ -81,3 +81,9 @@ test("the page: its own address, card and credit, and no data read", () => {
   assert.match(page, /<SiteFoot links=\{links\}>\s+Coin logos and search from CoinGecko\./);
   assert.ok(!/fetch\(/.test(page + html));
 });
+
+test("posting on X: a tab the browser would not let open any more asks for one more click (Jan 1, 2027)", () => {
+  const post = engine.slice(engine.indexOf("async function shareToX()"), engine.indexOf("// Get tier summary for sharing"));
+  assert.match(post, /if \(navigator\.userActivation && !navigator\.userActivation\.isActive\) \{\s*resetButtonLoading\(shareBtn, SHARE_LABEL\);\s*showConfirmModal\('Your picture is ready\.', openX, \{ confirmLabel: 'Open X' \}\);\s*\} else openX\(\);/);
+  assert.match(post, /'_blank', 'noopener,noreferrer'\)/);
+});

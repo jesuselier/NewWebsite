@@ -306,11 +306,15 @@ test("the day's big trades are kept once each, the newest first, and only so man
 
 test("the news has announcements and trades whether there is a key for X or not, and one that fails leaves the rest", () => {
   const route = read(`${W}api/hub/news/route.ts`);
-  assert.match(route, /getTalks\(\)\.catch\(\(\) => \[\]\)/);
+  assert.match(route, /getAnnounced\(\)\.then\(\(now\) => \(told = now\)\)\.catch\(\(\) => told\)/, "as new as the signals, and what was there when Discord does not answer");
+  assert.match(route, /return within\(DISCORD_MS, asked, told\);/, "nobody waits long for Discord");
   assert.match(route, /bigTrades\(\)\.catch\(/);
   assert.match(read("lib/hub/sources-news.ts"), /newsDue = \(\): boolean => newsOn\(\) && /, "without a key X is never asked");
   const tile = read(`${W}terminal/_components/News.tsx`);
   assert.match(tile, /View on Discord/);
+  // Jesus, Jan 1, 2027: "Bittensor announcement went onto signals tab" / "Should be on news"
+  assert.match(tile, /for \(const t of data\?\.talks \?\? \[\]\) if \(t\.n \? mine\(t\.n\) && view\.rows\.some\(\(r\) => r\.n === t\.n\) : !n && !stars\) items\.push/, "whatever else is on the screen");
+  assert.doesNotMatch(read(`${W}terminal/_components/Signals.tsx`), /talks|TalkRow/);
   assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && known\.has\(o\.w\)\)/);
 });
 

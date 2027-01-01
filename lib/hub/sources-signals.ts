@@ -1,5 +1,6 @@
 import "server-only";
 import { readChannel, readFeed } from "./discord";
+import type { Talk } from "./news";
 import { putReady, sureReady } from "./ready";
 import { ASK_MS, PIC_MOST, SIGNAL_LINKS, channelOf, isPic, selectSignals, signalsView, together, type SignalsBook, type SignalsView } from "./signals";
 import { getTalks, token } from "./sources-discord";
@@ -56,6 +57,8 @@ async function getBook(): Promise<SignalsBook> {
   return reading.catch(() => held?.book ?? NONE);
 }
 export const getSignals = async (): Promise<SignalsView> => signalsView(await getBook());
+/** Bittensor's announcements, for the News tile: as new as the signals, out of the same reading. */
+export const getAnnounced = async (): Promise<Talk[]> => (await getBook()).talks;
 /** For whoever looks after the site: how many posts of each channel are up, or that there is no token or no way into it. */
 export async function signalsState(): Promise<(number | "refused")[] | "off"> {
   if (!token()) return "off";

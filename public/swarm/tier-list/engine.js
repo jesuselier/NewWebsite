@@ -3016,8 +3016,15 @@ async function shareToX() {
         }
         await new Promise(resolve => setTimeout(resolve, 300));
         // SECURITY: noopener, so the new tab can't reach this one
-        window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
-        setButtonSuccess(shareBtn, 'Opened X', SHARE_LABEL);
+        const openX = () => {
+            window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+            setButtonSuccess(shareBtn, 'Opened X', SHARE_LABEL);
+        };
+        // A browser lets a page open a tab only soon after a click: when the picture took longer, one more does it
+        if (navigator.userActivation && !navigator.userActivation.isActive) {
+            resetButtonLoading(shareBtn, SHARE_LABEL);
+            showConfirmModal('Your picture is ready.', openX, { confirmLabel: 'Open X' });
+        } else openX();
     } catch (error) {
         console.error('Share failed:', error);
         showNotification('Could not make the picture. Please try again.', 'error');

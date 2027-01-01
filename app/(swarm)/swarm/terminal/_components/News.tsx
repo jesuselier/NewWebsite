@@ -71,7 +71,7 @@ const Row = memo(function Row({ p, who, row, by, age, fresh, one, onNet }: { p: 
 /** Longer than this a first line is no title. */
 const TITLE = 90;
 /** What Bittensor announced on its Discord, or a subnet's team wrote there (`row`): its first line, then the rest. */
-export const TalkRow = memo(function TalkRow({ t, age, fresh, row, by = null, onNet }: { t: Talk; age: string; fresh: boolean; row?: TermRow; /** The subnet's change over the day. */ by?: number | null; /** Left out where the subnet is open already. */ onNet?: (n: number) => void }) {
+const TalkRow = memo(function TalkRow({ t, age, fresh, row, by = null, onNet }: { t: Talk; age: string; fresh: boolean; row?: TermRow; /** The subnet's change over the day. */ by?: number | null; /** Left out where the subnet is open already. */ onNet?: (n: number) => void }) {
   const [open, setOpen] = useState(false);
   const [text, cut] = useCut(open);
   const [head, ...rest] = t.text.split("\n");
@@ -112,7 +112,7 @@ type Item = { key: string; at: number } & ({ p: Post; net: number } | { t: Talk 
  * "I'd much rather a news flow than watchlist"): what the teams post on X, what Bittensor announces, what the
  * teams write on its Discord, the big trades and the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
  */
-export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, quiet, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; /** Bittensor's announcements stand in a tile of their own (Signals). */ quiet: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
+export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
   const starred = useSubnets();
   const wallets = useFollowed();
   const { live } = useNows(view);
@@ -142,7 +142,7 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
       if (net !== undefined) items.push({ key: p.id, at: p.at, p, net });
     }
     // Bittensor's own are about no one subnet
-    for (const t of data?.talks ?? []) if (t.n ? mine(t.n) && view.rows.some((r) => r.n === t.n) : !n && !stars && !quiet) items.push({ key: `d${t.id}`, at: t.at, t });
+    for (const t of data?.talks ?? []) if (t.n ? mine(t.n) && view.rows.some((r) => r.n === t.n) : !n && !stars) items.push({ key: `d${t.id}`, at: t.at, t });
   }
   if (show !== "posts") for (const a of acts) if (mine(a.n)) items.push({ key: a.key, at: a.at, a });
   if (show === "all") for (const f of fresh) if (now - f.at < NEW_MS && mine(f.n)) items.push({ key: `n${f.n}`, at: f.at, a: { is: "new", key: `n${f.n}`, at: f.at, n: f.n } });
