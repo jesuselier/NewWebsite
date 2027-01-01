@@ -3,6 +3,7 @@
 import { Activity, useEffect, useRef, useState, type ReactNode } from "react";
 import { ageNote, showAgeNote } from "@/lib/hub/freshness";
 import type { SourceId } from "@/lib/hub/types";
+import Safe from "../../terminal/_components/Safe";
 import { pageLoadedAt, useNow } from "./clock";
 import { PanelGateContext, createPanelGate, useLiveAsOf } from "./liveStore";
 import { watchNear } from "./nearScreen";
@@ -97,7 +98,7 @@ export default function PanelShell(props: Props) {
           ) : null}
         </div>
         <div className="p-body" aria-hidden={state === "unavailable" ? true : undefined}>
-          <Activity mode={open ? "visible" : "hidden"}>{props.children}</Activity>
+          <Safe note="p-msg"><Activity mode={open ? "visible" : "hidden"}>{props.children}</Activity></Safe>
         </div>
         {state === "unavailable" ? (
           <p className="p-msg" role="status">

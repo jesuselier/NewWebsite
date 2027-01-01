@@ -24,6 +24,12 @@ test("trending is one list, the newest move on top: the past hour's change while
   assert.deepEqual(moving([{ netuid: 9, at: NOW - 5 * HOUR, ch: 0.2, on: false }], () => 0.09).map((x) => x.ch), [0.2], "one that is over keeps its own");
 });
 
+test("a new subnet's change is in the page's own money: its dollars then, not its TAO then (Jan 1, 2027)", () => {
+  const lists = read("app/(swarm)/swarm/trending/_components/TrendLists.tsx");
+  assert.ok(lists.includes("const was = tao ? (r.was.tao[0] ?? f.from) : (r.was.usd[0] ?? f.usd);"));
+  assert.match(read("lib/hub/trendPage.ts"), /usd: number \| null/);
+});
+
 test("the browser dates a move by the hour's own prices, as the server does", () => {
   const STEP = 600_000;
   // an hour before the page was read the price was 0.9, and 1 from the third reading on

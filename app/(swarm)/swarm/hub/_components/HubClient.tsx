@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { RECENT_COPY_MS, REGEN_WAIT_MS, catchingUp, clockSkew as clockSkewOf, nextAskIn, regenerating, sameCopy } from "@/lib/hub/freshness";
-import { withCampaign } from "@/lib/hub/links";
+import { carryCampaign } from "../../_member/joinLinks";
 import { clockSkew, setClockSkew } from "./clock";
 
 /** A refresh not on screen after this long no longer holds the loop back (a request that never ends). */
@@ -198,12 +198,7 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     cleanups.push(() => parts.disconnect());
 
     // Campaign and affiliate parameters on the way to the pitch and its checkout.
-    if (location.search) {
-      for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-join]")) {
-        const href = a.getAttribute("href") || "";
-        if (href.startsWith("/")) a.setAttribute("href", withCampaign(href, location.search));
-      }
-    }
+    carryCampaign();
 
     return () => cleanups.forEach((f) => f());
   }, []);

@@ -48,7 +48,7 @@ test("the address stays in the browser: the chain's own public nodes are asked, 
   const finder = read(`${A}subnets/_components/Finder.tsx`);
   assert.match(finder, /if \(!bar \|\| !isWallet\(value\) \|\| !signedIn\(\)\) return;/);
   assert.match(finder, /<b>See what it holds<\/b><span>For members<\/span>/);
-  assert.match(ask, /dynamic\(load, \{ ssr: false \}\)/, "loaded when it is needed");
+  assert.match(ask, /dynamic\(\(\) => part\(load\), \{ ssr: false \}\)/, "loaded when it is needed; its file gone with an older version, the page comes again (newer.ts)");
 });
 
 test("one search on a page: the bar's", () => {

@@ -37,6 +37,8 @@ export const metadata: Metadata = {
 // face with font-display swap, so it loads when the screener needs it).
 const FONTS = ["bricolage-grotesque-latin.woff2", "host-grotesk-latin.woff2"];
 
+/** Which version of the site this page is (lib/hub/newer.ts). Next names it on <html> and takes the name off again as soon as its own code runs. */
+const VERSION_JS = "window.swarmSite=document.documentElement.dataset.dplId";
 const SIGNED_IN_JS = `if(/(?:^|; )${SHOWN_COOKIE}=1/.test(document.cookie))document.documentElement.dataset.in=""`;
 
 /** The sale state when this HTML was rendered, for readers without JavaScript (the head script corrects everyone else). */
@@ -51,6 +53,7 @@ export default function SwarmLayout({ children }: Readonly<{ children: React.Rea
     <html lang="en" data-scroll-behavior="smooth" data-bf-ssr={renderedSaleState()} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: clockScript() }} />
+        <script dangerouslySetInnerHTML={{ __html: VERSION_JS }} />
         {/* signed in with Whop (lib/member/session.ts SHOWN_COOKIE): the locks and Join Swarm go before the first paint.
             Only the look; the members' pages are opened by proxy.ts */}
         <script dangerouslySetInnerHTML={{ __html: SIGNED_IN_JS }} />

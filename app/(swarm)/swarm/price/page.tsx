@@ -24,6 +24,7 @@ import PriceHero from "./_components/PriceHero";
 import SubnetPrices from "./_components/SubnetPrices";
 import TaoChart from "./_components/TaoChart";
 import "./_components/price.css";
+import KeepFresh from "../_member/KeepFresh";
 import SiteFoot from "../_member/SiteFoot";
 
 // The free price page: joinswarm.ai/bittensor (a host rewrite in next.config.ts; the front page until Dec 30, 2026), /swarm/price on Vercel preview deployments
@@ -31,7 +32,8 @@ import SiteFoot from "../_member/SiteFoot";
 // gated into the swarm subscription / So people can check burns gamma and Bittensor price which are general things";
 // "I'd want the Bittensor price watch to look like the gamma, burn pages / Design wise"; "Track AI Crypto market cap as a
 // whole / Against other narratives maybe"; design-lab/landing/HUB-NOTES.md "Dec 28, 2026"). Nothing here is a member's.
-// ISR at ten minutes, the shortest of the entries it reads; the browser follows the price from the hub's live feed.
+// ISR at ten minutes, the shortest of the entries it reads; the browser follows the price from the hub's live feed, and
+// a page left open asks for its newer copy: "past 24 hours" counted from the day before it was opened (Jan 1, 2027).
 export const revalidate = 600;
 export const maxDuration = 60;
 
@@ -159,6 +161,7 @@ export default async function PricePage() {
         </div>
       </main>
       <SubnetLife live />
+      {view ? <KeepFresh at={view.at} /> : null}
     </div>
   );
 }

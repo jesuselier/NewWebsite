@@ -230,4 +230,5 @@
   .nf .nd-g { display: grid; gap: 12px; }
   .nf-wide:has(+ .nf-fold) { display: none; }
 }
+@media (max-width: 359px) { .nd-go .lk a { width: 32px; } .nd-go .btn-out { padding: 0 8px; font-size: 13px; } }
 @media (max-width: 359px) { .nf .nd-top { gap: 0 8px; } .nf .nd-id p { font-size: 13px; } }

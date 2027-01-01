@@ -6,5 +6,5 @@ import { setUnit, useUnit } from "../subnets/_components/unit";
 export default function UnitNow() {
   const unit = useUnit();
   const other = unit === "usd" ? "TAO" : "USD";
-  return <button type="button" className="ga-unit" aria-label={`Show amounts in ${other}`} onClick={() => setUnit(unit === "usd" ? "tao" : "usd")}>{unit === "usd" ? "USD" : "TAO"}</button>;
+  return <button type="button" className="ga-unit" aria-label={`${unit === "usd" ? "USD" : "TAO"}, show amounts in ${other}`} onClick={() => setUnit(unit === "usd" ? "tao" : "usd")}>{unit === "usd" ? "USD" : "TAO"}</button>;
 }

@@ -372,7 +372,10 @@ test("the burns page's entries: the head at a day, each UTC day kept for good, n
   assert.equal((head.match(/= cached\(/g) || []).length, 1);
   const days = read("lib/hub/sources-burns-days.ts");
   assert.match(days, /\["hub-burns-day-v1"\],\s*\{ revalidate: false, tags: \["hub-burns-day"\] \}/);
-  assert.equal((days.match(/= cached\(/g) || []).length, 1);
+  // and one that only says "again in ten minutes", read by a page that is still missing a day (Jan 1, 2027)
+  assert.equal((days.match(/= cached\(/g) || []).length, 2);
+  assert.match(days, /\["hub-burns-soon-v1"\], \{ revalidate: 600, tags: \["hub-burns-soon"\] \}/);
+  assert.match(days, /if \(!daysWhole\(days, upTo\)\) await soonCached\(\)/);
   // a held-back read (Deferred) throws inside the cached function, so it is never kept: the memo skips it too
   assert.match(days, /e\?\.name !== "Deferred"/);
   // what the page and its server modules import from lib/hub: never the hub's short entries or their modules

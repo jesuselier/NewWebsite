@@ -191,6 +191,11 @@ test("the page: free, at /bittensor since Dec 30, 2026, ISR at 600 s, one h1, on
   assert.match(field, /IntersectionObserver/);
 });
 
+test("a page left open asks for its newer copy: its day is counted from a day ago, not from when it was opened (Jan 1, 2027)", () => {
+  const page = readFileSync(new URL("../app/(swarm)/swarm/price/page.tsx", import.meta.url), "utf8");
+  assert.ok(page.includes("{view ? <KeepFresh at={view.at} /> : null}"));
+});
+
 test("the built page (when present): the price, the chart and the narratives are in the server's HTML", (t) => {
   const file = new URL("../.next/server/app/swarm/price.html", import.meta.url);
   if (!existsSync(file)) {

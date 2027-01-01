@@ -47,6 +47,12 @@ export const MAP_STEPS = SUBNET_STEPS["1d"];
 /** The legend's caption (1 or 2 words), as the Subnet heatmap's. */
 export const MAP_CAPTION = `${MAP_WINDOW} change`;
 
+/**
+ * The same subnets with their day's change in dollars, as the Subnet heatmap and every list show it (Jan 1, 2027: this
+ * map alone stayed in TAO, and one subnet was red here and green there). `day`: TAO's price now over its price a day ago.
+ */
+export const inDollarDay = (items: readonly ShortsMapItem[], day: number): ShortsMapItem[] => items.map((it) => (typeof it.d1 === "number" ? { ...it, d1: (1 + it.d1) * day - 1 } : it));
+
 const RAO = 1e9;
 const rao = (tao: number) => Math.round(tao * RAO);
 

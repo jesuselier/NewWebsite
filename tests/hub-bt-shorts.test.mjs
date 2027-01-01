@@ -644,6 +644,14 @@ test("9 Subnet limits states the read's parameters, never the launch's figures",
   }
   assert.equal(BLOCK_MS, 12_000);
   assert.equal(estUtc(9731929, 9731928, 1000), 13_000);
+  // across the hours Bittensor stood still (Dec 30, 2026, 06:22:48 to 09:50:36 UTC, then slow for 300 blocks): the chain's
+  // own clock said block 9,848,088 was made on Jan 1 at 09:18:12 and block 9,833,943 on Dec 30 at 06:22:48
+  const head = Date.UTC(2027, 0, 1, 9, 18, 12);
+  assert.ok(Math.abs(estUtc(9833943, 9848088, head) - Date.UTC(2026, 11, 30, 6, 22, 48)) < 60_000);
+  assert.ok(Math.abs(estUtc(9834244, 9848088, head) - Date.UTC(2026, 11, 30, 11, 9, 24)) < 60_000);
+  assert.equal(estUtc(9848088 + 7200, 9848088, head), head + 86_400_000, "what is still to come: twelve seconds a block");
+  assert.ok(Math.abs(estUtc(9848088, 9833943, Date.UTC(2026, 11, 30, 6, 22, 48)) - head) < 60_000);
+  assert.match(read("lib/hub/sources-candles.ts"), /const regTime = .* blockTime\(block, head, at\)\);/);
 });
 
 // ---------- 10. Words: no dashes, no banned phrases, no gold, no cadence
@@ -844,7 +852,7 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   assert.match(panel, /<dl>\s*\{l\.items\.map\(\(it\) => \(\s*<div key=\{it\.term\}>\s*<dt>\{it\.term\}<\/dt>\s*<dd>\s*<span className="sh-lim-v">\{it\.lead\}<\/span> \{it\.text\}\s*<\/dd>/);
   assert.ok(!/<details[^>]*\bopen\b/.test(panel), "closed by default");
   // the shorts heatmap (Dec 17, 2026) comes first, then the table, then this footnote
-  assert.match(panel, /\{data \? \(\s*<>\s*\{mapOn \? <ShortsHeatmap items=\{mapItems\} \/> : null\}\s*\{any \? \([\s\S]*?<div className="sh-none">No open shorts<\/div>\s*\)\}\s*<Limits l=\{shortsLimits\(data, names\)\} \/>\s*<\/>\s*\) : \(\s*<div className="bt-empty"/);
+  assert.match(panel, /\{data \? \(\s*<>\s*\{mapOn \? <ShortsHeatmap items=\{mapItems\} day=\{day\} \/> : null\}\s*\{any \? \([\s\S]*?<div className="sh-none">No open shorts<\/div>\s*\)\}\s*<Limits l=\{shortsLimits\(data, names\)\} \/>\s*<\/>\s*\) : \(\s*<div className="bt-empty"/);
   assert.equal((panel.match(/<Limits /g) || []).length, 1);
   assert.ok(!/onClick|useState|"use client"/.test(panel), "no script: the browser's own disclosure");
   const icons = read("app/(swarm)/swarm/hub/_components/charts/Icons.tsx");

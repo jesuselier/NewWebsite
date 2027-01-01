@@ -156,7 +156,7 @@ test("the Terminal's first script asks at once for what its open screen reads, a
   const run = (page, next, kept) => {
     const asked = [];
     const window = {};
-    new Function("window", "localStorage", "fetch", D.firstScript(page, next))(window, { getItem: () => kept }, (u) => (asked.push(u), Promise.resolve(u)));
+    new Function("window", "localStorage", "fetch", D.firstScript(page, next))(window, { getItem: () => kept }, (u) => (asked.push(u), Promise.resolve({ u, headers: new Headers() })));
     return { asked, window };
   };
   assert.deepEqual(run("whales", false, null).asked, ["/swarm/api/hub/desk/whales"]);
@@ -166,10 +166,10 @@ test("the Terminal's first script asks at once for what its open screen reads, a
   const { window } = run("terminal", true, null);
   globalThis.window = window;
   const was = globalThis.fetch;
-  globalThis.fetch = async (u) => `new ${u}`;
+  globalThis.fetch = async (u) => ({ u: `new ${u}`, headers: new Headers() });
   try {
-    assert.equal(await D.ask(D.chartUrl(64)), "/swarm/api/hub/chart/64");
-    assert.equal(await D.ask(D.chartUrl(64)), "new /swarm/api/hub/chart/64");
+    assert.equal((await D.ask(D.chartUrl(64))).u, "/swarm/api/hub/chart/64");
+    assert.equal((await D.ask(D.chartUrl(64))).u, "new /swarm/api/hub/chart/64");
   } finally {
     globalThis.fetch = was;
     delete globalThis.window;

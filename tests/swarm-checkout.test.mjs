@@ -155,6 +155,33 @@ test("utm_* parameters become Whop's attribution and ?a= its affiliate code", ()
   }
 });
 
+test("a visit that came with a code keeps it: on the checkout, and on Pay on Whop (Jan 1, 2027)", () => {
+  const plainPay = "https://whop.com/swarmai/earlybirdvip/";
+  // the code on the page's own address: kept for the visit, and on the fallback once it is pressed
+  const own = tab(SALE_DAY, { search: "?a=jm_crypto&utm_source=youtube&ref=x" });
+  assert.equal(own.pay.href, plainPay, "the head clock knows the link by its plain address until then");
+  own.pay.on.click();
+  assert.equal(own.pay.href, `${plainPay}?a=jm_crypto&utm_source=youtube`);
+  own.pay.on.auxclick();
+  assert.equal(own.pay.href, `${plainPay}?a=jm_crypto&utm_source=youtube`, "once, however often");
+  assert.equal(own.kept["swarm-from"], "?a=jm_crypto&utm_source=youtube&ref=x");
+  // none on the address: the one another page of the site kept
+  const later = tab(SALE_DAY, { kept: { "swarm-from": "?a=jm_crypto" } });
+  later.near();
+  later.load();
+  assert.equal(later.handles[0].options.affiliateCode, "jm_crypto");
+  later.pay.on.click();
+  assert.equal(later.pay.href, `${plainPay}?a=jm_crypto`);
+  // nobody's visit: nothing changes
+  const none = tab();
+  none.pay.on.click();
+  assert.equal(none.pay.href, plainPay);
+  // and every free page puts the same code on its Join buttons
+  const carry = read("app/(swarm)/swarm/_member/joinLinks.ts");
+  assert.ok(carry.includes('const KEY = "swarm-from";') && CHECKOUT.includes("const FROM = 'swarm-from';"));
+  for (const f of ["subnets/_components/SubnetLife.tsx", "gamma/_components/GammaPageLife.tsx", "burns/_components/BurnsClient.tsx", "hub/_components/HubClient.tsx"]) assert.match(read(`app/(swarm)/swarm/${f}`), /^ {4}carryCampaign\(\);$/m);
+});
+
 test("a crafted link can't send Whop a huge or odd attribution", () => {
   const options = (search) => {
     const t = tab(SALE_DAY, { search });

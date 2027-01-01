@@ -170,6 +170,9 @@ test("tokenomics: the chain's own months since the launch, then only what Venice
   for (const [d, end] of [["2026-12-31T23:00:00Z", "2027-12"], ["2027-01-01T01:00:00Z", "2027-12"], ["2027-12-31T23:00:00Z", "2027-12"], ["2028-01-01T01:00:00Z", "2028-12"]]) {
     assert.equal(V.tokenomics({ ...v, head: { ...v.head, ts: Date.parse(d) / (v.head.ts > 1e11 ? 1 : 1000) } }).months.at(-1).m, end, d);
   }
+  // the open month has the rate of its day, not the one that starts in it (Jan 1, 2027)
+  const on = (d) => V.tokenomics({ ...v, head: { ...v.head, ts: Date.parse(d) / (v.head.ts > 1e11 ? 1 : 1000) } });
+  for (const [d, rate] of [["2027-01-02T12:00:00Z", 2e6], ["2027-01-05T12:00:00Z", 1.8e6]]) assert.deepEqual([on(d).months.find((m) => m.open).rate, on(d).steps[0].rate], [rate, rate], d);
   // what there was as December 2025 ended is the committed day that began January 2026
   const jan = seedDays().find((x) => x.d === "2026-01-01");
   const dec = months.find((m) => m.m === "2025-12");

@@ -1,4 +1,5 @@
 import { LIVE_PATH, LIVE_TIMEOUT_MS, STILL_MS } from "./live.ts";
+import { SITE_HEADER, sawVersion } from "./newer.ts";
 
 // What a members' page asks for the moment it opens, and the last answers a browser keeps (Jesus, Dec 29, 2026: "fast
 // sleek"). Pure but for the browser's own store; used by _member/DeskFirst.tsx, _member/useDesk.ts and the Terminal.
@@ -55,12 +56,14 @@ export function liveScript(): string {
   return `(function(){var d=document.documentElement.dataset,f=window.swarmFirst=window.swarmFirst||{};try{if(Date.now()-localStorage.getItem("${STILL_KEY}")<864e5)d.still=""}catch(e){}(f["${LIVE_PATH}"]=fetch("${LIVE_PATH}",{cache:"reload",headers:{accept:"application/json"},signal:AbortSignal.timeout(${LIVE_TIMEOUT_MS})})).then(function(r){return r.clone().json()}).then(function(j){if(j.hl&&j.bt&&j.hl.t-j.bt.t>${STILL_MS})d.still=""}).catch(function(){})})()`;
 }
 
-/** The answer already on its way, taken once; or a new request. */
+/** The answer already on its way, taken once; or a new request. It says too which version of the site gave it (newer.ts). */
 export function ask(url: string, init?: RequestInit): Promise<Response> {
   const first = typeof window === "undefined" ? undefined : window.swarmFirst?.[url];
-  if (!first) return fetch(url, init);
-  delete window.swarmFirst![url];
-  return first;
+  if (first) delete window.swarmFirst![url];
+  return (first ?? fetch(url, init)).then((res) => {
+    sawVersion(res.headers.get(SITE_HEADER));
+    return res;
+  });
 }
 
 /** An answer kept longer than this is not shown again: its prices would be too old to look at. */

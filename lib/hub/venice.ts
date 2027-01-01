@@ -373,19 +373,20 @@ export function tokenomics(view: VeniceView): { months: TokenMonth[]; steps: Tok
     burned -= m.vvv;
     if (!began.has(m.m)) began.set(m.m, [made, burned]);
   }
-  const now = utcDate(head.ts).slice(0, 7);
+  const today = utcDate(head.ts);
+  const now = today.slice(0, 7);
   // as far as anything is announced, and this year at least
   const end = `${[now, MINT_STEPS[MINT_STEPS.length - 1].d].sort()[1].slice(0, 4)}-12`;
   const months: TokenMonth[] = [];
   for (let m = EARLY[0][0].slice(0, 7); m <= end; m = nextMonth(m)) {
-    const rate = rateOn(`${m}-15`);
+    // the month still open has today's rate, as "Now" above it says (Jan 1, 2027: it had January 5's four days early)
+    const rate = rateOn(m === now ? today : `${m}-15`);
     if (m > now) months.push({ m, rate, inflation: rate / left, made: 0, burned: 0, next: true });
     else {
       const [a, b] = m === now ? [head.supply, head.zero] : (began.get(nextMonth(m)) ?? [head.supply, head.zero]);
       months.push({ m, rate, inflation: rate / (a - b), made: a, burned: b, next: false, ...(m === now ? { open: true as const } : {}) });
     }
   }
-  const today = utcDate(head.ts);
   const steps = [{ d: today, a: rateOn(today) }, ...MINT_STEPS.filter((s) => s.d > today)].map((s): TokenStep => ({ d: s.d, rate: s.a, inflation: s.a / left, net: (s.a - view.aDay * 365) / left }));
   return { months, steps };
 }

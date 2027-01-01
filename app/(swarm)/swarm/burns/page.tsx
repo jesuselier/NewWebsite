@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import structuredData from "@/design-lab/landing/swarm-site/structured-data.json";
 import type { BurnsDays, BurnsHead, HeadFrom, PoolTaxBySubnet } from "@/lib/hub/burns";
 import { hubLinks, type HubLinks } from "@/lib/hub/links";
-import { getBurnsDays, getBurnsHead, getPoolTaxBySubnet } from "@/lib/hub/sources-burns";
+import { getBurnsDaysForPage, getBurnsHead, getPoolTaxBySubnet } from "@/lib/hub/sources-burns";
 import { SWARM_ORIGIN } from "@/lib/swarm";
 import MembersOnly from "../_member/MembersOnly";
 import "../hub/hub.css";
@@ -102,7 +102,7 @@ function now() {
 async function loadBurnsPage(): Promise<BurnsPageData> {
   const renderedAt = now();
   const { head, from } = await getBurnsHead();
-  const [days, poolTax] = await Promise.all([getBurnsDays(head.ts), getPoolTaxBySubnet(head)]);
+  const [days, poolTax] = await Promise.all([getBurnsDaysForPage(head.ts), getPoolTaxBySubnet(head)]);
   return { head, from, days, poolTax, renderedAt, links: hubLinks(process.env.VERCEL_ENV) };
 }
 

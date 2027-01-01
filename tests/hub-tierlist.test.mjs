@@ -87,3 +87,17 @@ test("posting on X: a tab the browser would not let open any more asks for one m
   assert.match(post, /if \(navigator\.userActivation && !navigator\.userActivation\.isActive\) \{\s*resetButtonLoading\(shareBtn, SHARE_LABEL\);\s*showConfirmModal\('Your picture is ready\.', openX, \{ confirmLabel: 'Open X' \}\);\s*\} else openX\(\);/);
   assert.match(post, /'_blank', 'noopener,noreferrer'\)/);
 });
+
+test("a friend's list never takes the place of your own, and keeps what you do to it (Jan 1, 2027)", () => {
+  const code = read("public/swarm/tier-list/engine.js");
+  assert.match(code, /const SHARED_KEY = 'swarmTierListShared';/);
+  const save = code.slice(code.indexOf("function actualSaveToLocalStorage"));
+  const body = save.slice(0, save.indexOf("\n}\n"));
+  assert.ok(body.includes("SHARED_KEY") && body.includes("STATE_KEY") && body.includes("viewMode === 'builder'"), "which of the two it is follows what is on the screen");
+  // the shared one goes with its link: another link starts from its own list
+  assert.ok(body.includes("from: window.location.hash"));
+  assert.match(code, /addEventListener\('hashchange'/);
+  assert.match(code, /addEventListener\('storage'/);
+  // a browser with no room says so once
+  assert.ok(code.includes("This browser can\\u2019t save your list. Copy the link to keep it."));
+});

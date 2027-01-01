@@ -27,6 +27,7 @@ function useLine({ page, base, onLook }: Props) {
   return {
     price,
     usd,
+    unit,
     line: (r: TrendRow, when: string, ch: number | null, key: string, isNew = false) => (
       <li key={key} data-new={isNew || undefined}>
         <Line r={r} when={when} ch={ch} px={at(r.n)} cap={r.cap === null ? null : amount(r.px ? (r.cap * price(r.n)) / r.px : r.cap)} vol={r.vol === null ? null : amount(r.vol)} low={lowVolume(r.vol, usd)} base={base} onLook={onLook} />
@@ -57,7 +58,9 @@ export function HotList({ keep, ...props }: Props & { keep?: (r: TrendRow, live:
 /** The newest subnets, the last registered on top; one registered since the page was made first of all. */
 export function NewList(props: Props) {
   const { page } = props;
-  const { price, line } = useLine(props);
+  const { price, usd, unit, line } = useLine(props);
+  // in the page's own money, as the price under it (Jan 1, 2027: it was always TAO's, and a subnet up 3% in dollars said 1%)
+  const tao = unit === "usd" ? null : 1;
   const chain = useLiveChain();
   const clock = useNow() ?? page.at;
   const just = chain && chain.t > page.at ? justIn(chain.prices.keys(), page) : [];
@@ -66,8 +69,8 @@ export function NewList(props: Props) {
       {just.map((n) => <li key={n} data-new=""><div className="tr-row tr-shut"><Logo netuid={n} name={`Subnet ${n}`} logo={null} size={44} /><span className="tr-who"><b>Subnet {n}</b><i>Just registered</i></span></div></li>)}
       {page.fresh.map((f) => {
         const r = page.rows.find((x) => x.n === f.n)!;
-        const was = r.was.tao[0] ?? f.from;
-        return line(r, ageOf(f.at, clock), was && r.px ? price(f.n) / was - 1 : null, String(f.n));
+        const was = tao ? (r.was.tao[0] ?? f.from) : (r.was.usd[0] ?? f.usd);
+        return line(r, ageOf(f.at, clock), was && r.px ? (price(f.n) * (tao ?? usd!)) / was - 1 : null, String(f.n));
       })}
     </ul>
   );

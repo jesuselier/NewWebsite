@@ -186,3 +186,20 @@ export async function getBurnsDays(upTo: number, waitMs: number = DAY_WAIT_MS): 
     return burnsDaysOf([...dayMemo.values()]);
   }
 }
+
+/** Every UTC day up to the date of `upTo` has its row. */
+export function daysWhole(days: Pick<BurnsDays, "rows">, upTo: number): boolean {
+  const has = new Set(days.rows.map((r) => r[0]));
+  return datesBetween(utcDate(COUNTER_START.ts), utcDate(upTo)).every((d) => midnightOf(d) > upTo || has.has(d));
+}
+const soonCached = cached(async (): Promise<number> => Date.now(), ["hub-burns-soon-v1"], { revalidate: 600, tags: ["hub-burns-soon"] });
+/**
+ * The days for the page, which is kept for a day. Drawn while one was still being read, it is made again in ten minutes:
+ * a page lives no longer than the shortest entry it read (Jan 1, 2027: the HTML said "Since Dec 28" for a day, where
+ * it should have said what burned that day; the browser put it right a second later).
+ */
+export async function getBurnsDaysForPage(upTo: number): Promise<BurnsDays> {
+  const days = await getBurnsDays(upTo);
+  if (!daysWhole(days, upTo)) await soonCached().catch(() => 0);
+  return days;
+}

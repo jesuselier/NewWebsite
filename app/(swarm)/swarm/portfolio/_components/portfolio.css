@@ -86,7 +86,8 @@
 @media (max-width: 1023px) {
   .pf-two, .hi { grid-template-columns: minmax(0, 1fr); } .hi-add { max-width: 640px; margin: 0 auto; }
   .hi-ex { display: flex; flex-direction: column; }
-  .pfv .pf .tm-title { display: none; }
+  .pfv .pf .tm-title { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .pfv .pf .tm-title > :not(h1) { display: none; }
   /* a long total has the line to itself */
   .pf-worth .pf-sum { flex-wrap: wrap; gap: 8px 12px; }
   .pf-worth .sn-pick { display: flex; margin-top: 16px; } .pf-worth .sn-pick button { flex: 1 1 0; padding: 0 8px; }

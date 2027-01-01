@@ -9812,3 +9812,25 @@ Measured with a processor four times slower than a fast phone's.
 - **Tier List, Post on X:** a browser lets a page open a tab only soon after a click. When the picture took longer, "Opened X" was said and nothing opened; now one more click does it, as on phones.
 - **Bittensor's announcements are news (Jan 1, 2027, Jesus: "Bittensor announcement went onto signals tab" / "Should be on news"):** the News tile left them out whenever a Signals tile was on the screen, which showed them instead. Now News always has them under All and Posts, as soon as the signals come (one reading, `sources-signals.ts` getAnnounced), and Signals holds the traders' posts alone; an announcement sent on into a signals channel is no signal either (`signalOf`).
 - **The prices a day, 7, 30 and 90 days ago held against the chain (139 subnets, 656 prices):** all but a handful within 0.1%; the three far off (SN57, SN108, SN116) began trading just after that moment, and the page starts at their first trade.
+
+## The whole site looked over again (Jan 1, 2027, overnight)
+
+Jesus: "continue to optimize the page throughout, look through the cracks, everything".
+
+**A new version goes out while a page is open.** The files of the older one are gone by then: the quick look never came again, and a wallet pasted into the search took the page down.
+- Every answer under `/swarm/api/hub` says which version gave it (`next.config.ts`, header `X-Site`), and the page knows its own (`app/(swarm)/layout.tsx` `VERSION_JS`, kept in `window.swarmSite` before Next takes the name off `<html>`). A page that sees another one loads itself again when nobody is using it: hidden for two minutes, or not touched for ten, and no window open and nothing half typed (`lib/hub/newer.ts`).
+- A page that breaks loads itself again, the second time without what it kept to be quicker (`QUICK`: never wallets, stars, names or layout), and only then says so (`swarm/error.tsx`). Each panel of the Hub stands in its own `Safe`, so one of them can't take the rest along.
+
+**Numbers on members' pages.**
+- The chain stood still on Dec 30 for 3 h 46 min (the last block before it 9,833,943 at 06:22:48 UTC; the next at 09:50:36, then 19 minutes of slow ones). Times worked out from block numbers at 12 s each were that much late for everything before it: shorts' opening times, a subnet's start. `lib/hub/blockTime.ts` knows the stop.
+- New subnets and the shorts map showed the change in TAO while the page was in dollars.
+- Crypto: before noon UTC the "7 days" began at a close little more than six days back.
+- The subnet heatmap counted subnets that don't trade yet.
+
+**Tier List** (`engine.js?v=4`). Moving one coin on a friend's list wiped your own saved one. The friend's is kept under its own name now (`swarmTierListShared`, with its link), two open tabs follow each other, a link pasted into an open page opens, and a browser with no room says so once.
+
+**The code a visit came with** (`?a=` and `utm_*`) was only on the page it came to: one click inside the site and the affiliate lost the sale. It stays for the visit (`_member/joinLinks.ts`, session storage `swarm-from`), on every Join button, in the checkout on `/join` and on its "Pay on Whop".
+
+**Free pages.** The price page left open asks for its newer copy (its day was counted from a day before it was opened). The burns page, drawn while a day was still being read, is made again in ten minutes instead of a day later. Venice's open month has today's rate.
+
+**Phones.** The chart fills a phone held sideways; no room over Trending's first row; the chart's line fits 320 px. Names for screen readers on the unit switch, the tier list and the time frames. Copy works in apps' own browsers (`_member/copy.ts`).

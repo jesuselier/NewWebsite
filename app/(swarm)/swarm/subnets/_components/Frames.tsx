@@ -22,7 +22,7 @@ export default function Frames<K extends string>({ value, options, onPick }: { v
   const off = () => box.current?.matches(":popover-open") && box.current.hidePopover();
   return (
     <>
-      <button ref={button} type="button" className="fr-on" popoverTarget={id} aria-haspopup="menu" aria-expanded={open} aria-label={`Time frame: a candle for every ${on.each}`} onClick={place}>
+      <button ref={button} type="button" className="fr-on" popoverTarget={id} aria-haspopup="menu" aria-expanded={open} aria-label={`${on.label}, a candle for every ${on.each}`} onClick={place}>
         {on.label}
         <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </button>

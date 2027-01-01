@@ -534,7 +534,10 @@ export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
     rows: [...open, ...closed],
     shut: rows.flatMap((r) => (has.has(r.netuid) || closed.some((c) => c.n === r.netuid) ? [] : [r.netuid])),
     moves,
-    fresh: fresh.map((f) => ({ ...f, from: book.points(f.n)[0]?.[1] ?? null })),
+    fresh: fresh.map((f) => {
+      const points = book.points(f.n).slice(0, 1);
+      return { ...f, from: points[0]?.[1] ?? null, usd: inUsd(points, book.rate)[0]?.[1] ?? null };
+    }),
   };
 });
 

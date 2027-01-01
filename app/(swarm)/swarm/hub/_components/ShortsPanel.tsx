@@ -131,6 +131,7 @@ export default async function ShortsPanel({
         longs ? longs.rows : null,
       )
     : [];
+  const day = scr?.then.d1 && scr.book?.taoUsd ? scr.book.taoUsd / scr.then.d1 : null;
   // the heatmap is the shorts': only while a short is open, Longs a switch beside it
   const mapOn = mapSides(mapItems).includes("shorts");
   return (
@@ -153,7 +154,7 @@ export default async function ShortsPanel({
     >
       {data ? (
         <>
-          {mapOn ? <ShortsHeatmap items={mapItems} /> : null}
+          {mapOn ? <ShortsHeatmap items={mapItems} day={day} /> : null}
           {any ? (
             <ShortsTable
               rows={shortsRows(data, names)}

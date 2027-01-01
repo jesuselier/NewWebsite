@@ -6,6 +6,7 @@ import type { TapeCodes } from "@/lib/hub/tape";
 import type { NetRow } from "@/lib/hub/terminal";
 import { KIND_TAG, SPANS, calledAs, flowOf, shortWallet, totalOf, type SpanKey, type Whale } from "@/lib/hub/whales";
 import LabelForm from "../../_member/LabelForm";
+import { copied } from "../../_member/copy";
 import { useLabels } from "../../_member/labels";
 import Trades, { Faces, priceWords, type Face } from "../../portfolio/_components/Trades";
 import { useTheirBags, wordsOf, type BagView, type Bagful } from "../../portfolio/_components/useBags";
@@ -172,7 +173,7 @@ function Title({ w, view, sure }: { w: string; view: PortView; sure: boolean }) 
 function Address({ w, said }: { w: string; said: boolean }) {
   const [done, setDone] = useState(false);
   return (
-    <button type="button" className="wp-copy" aria-label={`Copy the address ${w}`} onClick={() => { void navigator.clipboard?.writeText(w).then(() => { setDone(true); setTimeout(() => setDone(false), 1_500); }); }}>
+    <button type="button" className="wp-copy" onClick={() => void copied(w).then((ok) => { setDone(ok); if (ok) setTimeout(() => setDone(false), 1_500); })}>
       {said ? null : <span>{shortWallet(w)}</span>}<b>{done ? "Copied" : said ? "Copy address" : "Copy"}</b>
     </button>
   );

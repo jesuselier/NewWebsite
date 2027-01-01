@@ -79,8 +79,9 @@ const from = (l: Line, i: number, n: number): number | null => {
   const a = avg(l, i, n);
   return a === null ? null : l.c[i] / a - 1;
 };
-/** The change over `n` days up to day `i`, a fraction. */
-const change = ({ c }: Line, i: number, n: number): number | null => (i < n || i >= c.length ? null : c[i] / c[i - n] - 1);
+/** The change over `n` days up to day `i`, a fraction. `part`: day `i` is not half over, so the close before is nearer to
+ * `n` days ago (Jan 1, 2027: just after midnight UTC "7 days" was hardly more than six). */
+const change = ({ c }: Line, i: number, n: number, part = false): number | null => (i < n + Number(part) || i >= c.length ? null : c[i] / c[i - n - Number(part)] - 1);
 
 // ---------- momentum: six checks
 
@@ -92,9 +93,9 @@ export const CHECKS = [
   { key: "d30", label: "Past 30 days", days: 30 },
   { key: "d90", label: "Past 90 days", days: 90 },
 ] as const;
-/** Each check's number, a fraction: over nothing is on. In the order of CHECKS. */
-export function checksOf(l: Line, i = l.c.length - 1): number[] | null {
-  const v = CHECKS.map((k) => (k.key[0] === "a" ? from(l, i, k.days) : change(l, i, k.days)));
+/** Each check's number, a fraction: over nothing is on. In the order of CHECKS. `part`: as change()'s. */
+export function checksOf(l: Line, i = l.c.length - 1, part = false): number[] | null {
+  const v = CHECKS.map((k) => (k.key[0] === "a" ? from(l, i, k.days) : change(l, i, k.days, part)));
   return v.some((x) => x === null) ? null : (v as number[]);
 }
 /** The verdicts in a word, for a row. */
@@ -284,6 +285,8 @@ export const MOOD_DAYS = 365;
 /** Everything the page shows, from every coin's finished days and the prices now. */
 export function coinsView({ at, reads, stocks, gold }: { at: number; reads: readonly CoinRead[]; stocks: Days | null; gold: Days | null }): CoinsView | null {
   const today = Math.floor(at / DAY);
+  // the day is not half over: what was so many days ago is nearer to the close before
+  const early = at - today * DAY < DAY / 2;
   const lines = reads.map((r) => lineOf(closesOf(r.days, today, r.px)));
   const of = (s: string) => lines[reads.findIndex((r) => r.coin.s === s)];
   const [btc, eth] = [of("BTC"), of("ETH")];
@@ -304,7 +307,7 @@ export function coinsView({ at, reads, stocks, gold }: { at: number; reads: read
   const rows = reads.map(({ coin: c, days, px, prev, supply }, i): CoinRow => {
     const l = lines[i];
     const k = unitOf(c.perp);
-    const ago = (d: number) => (l.c.length > d ? l.c[l.c.length - 1 - d] / k : null);
+    const ago = (d: number) => (l.c.length > d + Number(early) ? l.c[l.c.length - 1 - d - Number(early)] / k : null);
     const week = checksOf(l, l.c.length - 8);
     // a perp's candles are of 1,000 coins where its name says so
     const own = supply && { ...supply, out: supply.out / k, all: supply.all && supply.all / k };
@@ -313,7 +316,7 @@ export function coinsView({ at, reads, stocks, gold }: { at: number; reads: read
       px: px / k,
       was: [prev === null ? null : prev / k, ago(7), ago(30)],
       shape: packShape(upTo(days, 29, px), DAY, 30, at),
-      mom: checksOf(l)?.map((x) => Number(x.toFixed(4))) ?? null,
+      mom: checksOf(l, undefined, early)?.map((x) => Number(x.toFixed(4))) ?? null,
       before: week && onOf(week),
       score: coinScore(l, own, AGAINST[c.s] ?? null),
       out: supply?.out ?? null,

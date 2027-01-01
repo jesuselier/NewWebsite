@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { withCampaign } from "@/lib/hub/links";
+import { carryCampaign } from "../../_member/joinLinks";
 import { growIn } from "../../hub/_components/growIn";
 import BurnRate from "./BurnRate";
 import { BurnsCtx, BurnsStore, startChain, type BurnsInit } from "./burnsStore";
@@ -91,12 +91,7 @@ export default function BurnsClient({ init }: { init: BurnsInit }) {
       });
     }
     cleanups.push(() => io.disconnect());
-    if (location.search) {
-      for (const a of document.querySelectorAll<HTMLAnchorElement>("a[data-join]")) {
-        const href = a.getAttribute("href") || "";
-        if (href.startsWith("/")) a.setAttribute("href", withCampaign(href, location.search));
-      }
-    }
+    carryCampaign();
     return () => cleanups.forEach((f) => f());
   }, []);
 

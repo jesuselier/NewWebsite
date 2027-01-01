@@ -73,6 +73,7 @@ div.tr-row { cursor: default; }
   .tr-two[data-side="hot"] > :not(.tr-hot), .tr-two[data-side="tape"] > :not(.tr-tape), .tr-two[data-side="new"] > :not(.tr-new) { display: none; }
   /* the lit choice over it has said which list this is */
   .tr-two .tr-head, .tr-tape > h2 { position: absolute; overflow: hidden; width: 1px; height: 1px; clip-path: inset(50%); }
+  .tr-two .tr-head + .tr-list { margin-top: 0; }
 }
 @media (max-width: 767px) {
   /* no box round the list: its rows are as wide as the phone */

@@ -7,11 +7,17 @@ import type { NextConfig } from "next";
 const SWARM_HOST = [{ type: "host" as const, value: "(?:www\\.)?joinswarm\\.ai" }];
 const SITE_HOST = [{ type: "host" as const, value: "(?:www\\.)?martinezaccess\\.com" }];
 
+/** The same name that Next writes on <html> (data-dpl-id). */
+const VERSION = process.env.NEXT_DEPLOYMENT_ID || process.env.VERCEL_DEPLOYMENT_ID;
+
 const nextConfig: NextConfig = {
   // the days of notes that came with the site (lib/hub/sources-deeds.ts), and the biggest wallets' past (lib/hub/whaleBooks.ts), are files their functions open by name
   outputFileTracingIncludes: { "/swarm/api/hub/deeds/*": ["./data/deeds/*"], "/swarm/api/hub/whales/books": ["./data/books/*"] },
   async headers() {
     return [
+      // Which version of the site an answer comes from: a page left open while a newer one goes out loads itself again when
+      // nobody is using it (lib/hub/newer.ts). Vercel names each version while it builds.
+      ...(VERSION ? [{ source: "/swarm/api/hub/:path*", headers: [{ key: "X-Site", value: VERSION }] }] : []),
       // The hub's coin logos (public/swarm/coins/<version>/<NAME>.webp) and the BTCC ad's (public/swarm/coins/btcc-v1): a
       // file never changes under its version folder (a changed file gets a new folder instead), so browsers and the CDN
       // keep it a year. Next serves public files with max-age=0 otherwise. Never on martinezaccess.com, which redirects

@@ -48,7 +48,7 @@
   --viz-long: #30D158;             /* green 9.32:1 */
   --viz-short: #FF4245;            /* red   5.49:1 */
   --viz-long-wash: rgb(48 209 88 / 0.10);   /* area under a long series, 10% wash, never a solid block */
-  --viz-short-wash: rgb(255 66 69 / 0.10);
+  --viz-short-wash: rgb(255 66 69 / 0.08);
 
   /* ---------- 2. up / down change ----------
      Single marks (a daily-change bar, a candle, a delta tick) use the polarity pair: up is the long side, down is
