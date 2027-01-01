@@ -64,6 +64,10 @@
 .catalog-coin img { width: 44px; height: 44px; border-radius: 50%; object-fit: contain; transition: opacity .16s ease; }
 .cc-name { max-width: 100%; overflow: hidden; font: 500 13px/1.2 var(--swarm-font-body); color: #CFCABF; white-space: nowrap; text-overflow: ellipsis; }
 .catalog-coin.is-added img, .catalog-coin.is-added .cc-name { opacity: .38; }
+/* the last tile of a long list (Subnets) opens the rest of it: on a big screen in a window of its own, so the board stays near */
+.catalog-more b { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--swarm-chip, #2A2A30); font: 600 14px/1 var(--swarm-font-body); color: var(--swarm-text); }
+.catalog-note { grid-column: 1 / -1; align-self: center; margin: 0; font: 400 15px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); text-align: center; }
+@media (min-width: 761px) { .catalog-grid[data-all] { max-height: 410px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #4A4A52 transparent; } }
 .catalog-coin.is-added::after {
   content: ""; position: absolute; top: 21px; left: 50%; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%;
   background: var(--t-s) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='m6.5 11.3 3 3 6-6.4' fill='none' stroke='%230B0B0D' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -71,7 +75,8 @@
 /* our own logos fill their round to the edge (scripts/refresh-tier-logos.mjs): no ground under them, which would shine out
    as a ring; the picture of a coin only a live search found can be see-through */
 .catalog-coin img, .coin-logo, .search-logo, .tp-logo { background: none; }
-:is(.catalog-coin img, .coin-logo, .search-logo, .tp-logo):not([src^="/swarm/coins/"], .is-monogram) { background: #2A2A30; }
+:is(.catalog-coin img, .coin-logo, .search-logo, .tp-logo):not([src^="/swarm/coins/"], [src^="/swarm/api/hub/logo/"], .is-monogram) { background: #2A2A30; }
+:is(.catalog-coin img, .coin-logo, .search-logo, .tp-logo).on-light { background: #EEEBE4; } /* a black logo on nothing (engine.js needsLight) */
 
 /* ---------- the board ---------- */
 .tl-board { display: grid; gap: 8px; outline: 0; }
@@ -240,8 +245,9 @@ img[src^="data:image/gif;base64,R0lGOD"] { display: inline !important; }
   .search-wrapper { margin-top: 18px; }
   .tl-chips { flex-wrap: nowrap; justify-content: flex-start; gap: 2px; margin: 12px calc(-1 * var(--pad)) 0; padding: 0 calc(var(--pad) - 4px); overflow-x: auto; scrollbar-width: none; }
   .tl-chips::-webkit-scrollbar { display: none; }
-  .tl-chips button { flex: none; padding: 0 clamp(8px, 2.5vw, 11px); }
+  .tl-chips button { flex: none; padding: 0 clamp(7px, 1.75vw, 11px); }
   .tl-chips .tl-all { min-width: 0; margin-left: auto; padding-right: 4px; }
+  .tl-all span { display: none; }
   .tl-board { gap: 6px; }
   .tier-row { grid-template-columns: 96px minmax(0, 1fr); border-radius: 16px; }
   .tier-label { gap: 5px; padding: 8px 4px; }

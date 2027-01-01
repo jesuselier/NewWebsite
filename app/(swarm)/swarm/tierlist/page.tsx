@@ -20,8 +20,8 @@ import SiteFoot from "../_member/SiteFoot";
 export const revalidate = 86400;
 
 const TITLE = "Crypto Tier List Maker | Swarm";
-const DESCRIPTION = "Make a crypto tier list. Pick your coins, rank them from S to F, then save the picture or share a link. Free, no sign-up.";
-const KEYWORDS = "crypto tier list, crypto tier list maker, coin rankings, rank crypto coins, altcoin tier list";
+const DESCRIPTION = "Make a crypto tier list. Pick coins or Bittensor subnets, rank them from S to F, then save the picture or share a link. Free, no sign-up.";
+const KEYWORDS = "crypto tier list, crypto tier list maker, coin rankings, rank crypto coins, altcoin tier list, bittensor subnet tier list";
 // The page's share card, drawn in code (design-lab/landing/tierlist-og)
 const OG_IMAGE = {
   url: "/brand/swarm/social/swarm-tierlist-og-1200x630.png",
