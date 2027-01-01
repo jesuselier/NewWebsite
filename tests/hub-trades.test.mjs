@@ -190,6 +190,20 @@ test("what it sold before it had bought as many was there where its known time b
   assert.deepEqual(W.storyOf([e], px).deeds.map((d) => [d.buy, Math.round(d.tokens)]), [[false, 1_450], [true, 1_000]]);
 });
 
+test("tokens sent in are found, however few trades say of them: only what was held earned, and only while it was (Jan 1, 2027)", () => {
+  // 700 bought near the end of 90 days, and 240 sent in two days later: rewards of 90 days on 940 would have been enough to explain them
+  const late = chain([{ b: 860_000, tao: -70, h: { 64: 700 } }, { b: 874_444, x: 0, h: { 64: 240 } }], { x: 3, f: 2_000, h: {} }, 2e-7);
+  // 1,760 held all along, a little sent in on top of what they may earn, and the price of it two times what it was since
+  const more = chain([{ b: 820_000, x: 0, h: { 64: 232 } }, { b: 990_000, tao: -9, h: { 64: 90 } }], { x: 3, f: 2_000, h: { 64: 1_760 } }, 5.5e-7);
+  for (const [c, from, b, by] of [[late, 352_000, 874_444, 240], [more, 784_000, 820_000, 232]]) {
+    const s = W.storyOf([find(c, from, undefined, undefined, "all").k], px);
+    const sent = s.flows.filter((f) => f.n === 64);
+    assert.equal(sent.length, 1, String(b));
+    assert.equal(sent[0].b, b);
+    near(sent[0].tokens, by, by * 0.01);
+  }
+});
+
 test("what is being asked is not asked twice, and an answer that never came is asked again", () => {
   const c = chain([{ b: 960_000, tao: -1, h: { 64: 10 } }, { b: 980_000, tao: -1, h: { 64: 10 } }], { x: 1, f: 50, h: {} });
   let k = W.withRead(W.NO_BOOK, [], [c.full(HEAD)]);

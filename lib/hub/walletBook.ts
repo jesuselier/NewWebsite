@@ -300,6 +300,8 @@ const GROWS = 0.006;
 const DAY_BLOCKS = 7_200;
 /** More than rewards, and none of the wallet's own doing: tokens somebody sent, or a subnet that went. As a share of the wallet. */
 const SENT = 0.03;
+/** As a share of one token: when this much more than its rewards came, it is looked for, as its price may have doubled since; less is said of the later reading. */
+const SOMEOF = 0.06;
 /** Of what is held of a token: more than its rewards by this much, and it came from elsewhere. */
 const FEW = 0.01;
 /** Less than before is never a reward: somebody who may trade for the wallet did, without its own signature. One trade in ten is of that kind (measured, Dec 29, 2026). */
@@ -406,7 +408,9 @@ export function nextHeld(k: Kept, from: number, px: (n: number) => number, rough
     const long = !rough && c.b - a.b > (APART * 4) / 3 && [a, c].some((r) => r.h.some(([n, x]) => n !== 0 && x > 0));
     const few = Math.max(LEAST_FLOW, part / 500);
     // a good part of one of its tokens, and more than crumbs, is looked for as well, or that one's entry would never be known
-    const more = odd(1) > SENT * part || left.some((l) => l.by > l.may + PART * l.most && l.by * px(l.n) > few);
+    // and so is what would be said of the later reading, when it's worth a hundredth of the wallet: what it cost depends on the day
+    const late = (l: { n: number; by: number; may: number; most: number }) => l.by > l.may + FEW * l.most && l.by * px(l.n) > part / 100 && (times.get(l.n) ?? 0) < OFTEN;
+    const more = odd(1) > SENT * part || left.some((l) => (l.by > l.may + SOMEOF * l.most && l.by * px(l.n) > few) || late(l));
     // what came and was gone again between the two shows right before it went
     const short = paid.size ? shortAt(a, c.b, k.acts).filter((s) => s.by * px(s.n) > few && (paid.get(s.n) ?? 0) <= OFTEN && !near(s.b - 1, 0)) : [];
     for (const s of short) pairs.add(s.b - 1);
@@ -462,7 +466,8 @@ function shortAt(a: Full, to: number, acts: readonly Act[]): { n: number; b: num
 }
 /** What changed between two readings that the wallet's trades don't explain, in tokens, and how much of that may be rewards. */
 function leftOf(a: Full, c: Full, acts: readonly Act[]): { n: number; by: number; may: number; most: number }[] {
-  const did = acts.filter((x) => x.b > a.b && x.b <= c.b).flatMap((x) => x.m);
+  const mine = acts.filter((x) => x.b > a.b && x.b <= c.b);
+  const did = mine.flatMap((x) => x.m);
   const [was, is] = [new Map(a.h), new Map(c.h)];
   // the account's own TAO is known at every block: only what is staked can hide something
   was.set(0, taoOf(a.h) - a.f);
@@ -474,7 +479,20 @@ function leftOf(a: Full, c: Full, acts: readonly Act[]): { n: number; by: number
     for (const l of did) if (l[0] === n) most = Math.max(most, (x += l[1]));
     const by = (is.get(n) ?? 0) - x;
     most = Math.max(most, is.get(n) ?? 0);
-    return { n, by, may: most * (by > 0 ? GROWS * days + 0.004 : 0.004), most };
+    // only what was held earns, and only while it was: ten tokens bought a day before the later reading did not earn for three months
+    let [y, at, earned] = [was.get(n) ?? 0, a.b, 0];
+    const grow = (b: number) => {
+      const more = Math.max(0, y) * (atMost(b - at) - 1);
+      [y, at, earned] = [y + more, b, earned + more];
+    };
+    for (const x of mine)
+      for (const l of x.m)
+        if (l[0] === n) {
+          grow(x.b);
+          y += l[1];
+        }
+    grow(c.b);
+    return { n, by, may: most * 0.004 + (by > 0 ? Math.min(earned, most * GROWS * days) : 0), most };
   });
 }
 /** The most that rewards make of one token in so many blocks: they earn too. */
@@ -484,12 +502,12 @@ const nearAt = (ago: number): number => Math.max(DAY_BLOCKS, ago / 30);
 /**
  * Tokens that came or went between two readings, by nobody's trade: it is said of the later one. `now`: the newest block.
  * Only of readings that are close enough; a few tokens of the many that were there are not looked for any closer (a payout
- * every day makes much of them in a month), so those are said of any two.
+ * every day makes much of them in a month), so those are said of any two: up to SOMEOF them, where the looking begins.
  */
 const cameOf = (a: Full, c: Full, acts: readonly Act[], now: number): Map<number, number> => {
   if (acts.some((x) => x.b === c.b)) return new Map();
   const near = c.b - a.b <= nearAt(now - a.b);
-  return new Map(leftOf(a, c, acts).filter((l) => Math.abs(l.by) > l.may + FEW * l.most && (near || (l.by > 0 && l.by < l.may + 2 * SENT * l.most))).map((l) => [l.n, l.by]));
+  return new Map(leftOf(a, c, acts).filter((l) => Math.abs(l.by) > l.may + FEW * l.most && (near || (l.by > 0 && l.by <= l.may + SOMEOF * l.most))).map((l) => [l.n, l.by]));
 };
 /** What is known of a moment between two others at which nothing had changed: only what was staked is left to ask. */
 export function standing(k: Kept, b: number): { t: number; x: number; f: number } | null {

@@ -283,6 +283,10 @@ test("the sign-in's routes: nothing cached, sign out by a form only, the reasons
   assert.match(read(`${R}out/route.ts`), /export function POST\(/);
   assert.doesNotMatch(read(`${R}out/route.ts`), /export (?:async )?function GET/);
   assert.match(read(`${R}back/route.ts`), /!same\(state, flow\.s\)\) return no\("try-again"\);/);
+  // two tabs at once (Jan 1, 2027): the older one's answer leaves the newer one's cookie alone; and a reason is only given where it can be read
+  assert.match(read(`${R}back/route.ts`), /const older = !!flow && !!state && !same\(state, flow\.s\);/);
+  assert.match(read(`${R}back/route.ts`), /\$\{flow && tells \? flow\.t : lockedPage\(\)\}#\$\{why\}`, !older\);/);
+  assert.match(read(`${R}back/route.ts`), /if \(done\) res\.cookies\.set\(goneFlow\(\)\);/);
   assert.match(read("app/(swarm)/swarm/_member/MemberNav.tsx"), /<form action=\{SIGN_OUT\} method="post"><button type="submit">Sign out<\/button><\/form>/);
   const locked = read("app/(swarm)/swarm/_member/MembersPage.tsx");
   for (const id of ["no-swarm", "try-again", "error-1", "error-2", "error-3", "error-4", "error-5"]) assert.ok(locked.includes(`  "${id}": "`), id);

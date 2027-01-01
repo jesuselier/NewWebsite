@@ -57,6 +57,7 @@
 
 /* ---------- a name's own list: every subnet to go to (NetMenu.tsx) ---------- */
 .nm { position: fixed; inset: auto; width: 320px; margin: 0; padding: 8px; border: 0; border-radius: 16px; background: var(--card-2); box-shadow: 0 16px 48px rgb(0 0 0 / .64); color: var(--swarm-text); }
+@supports not selector(:popover-open) { .nm { display: none; } }
 .nm:popover-open { display: flex; flex-direction: column; gap: 8px; max-height: 440px; }
 .nm input { flex: none; width: 100%; height: 44px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--fill); font: 400 17px/1 var(--swarm-font-body); color: var(--swarm-text); }
 .nm input::placeholder { color: var(--swarm-text-muted); opacity: 1; } .nm input:focus-visible { outline: 0; }

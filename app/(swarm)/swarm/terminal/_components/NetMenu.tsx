@@ -48,9 +48,11 @@ export default function NetMenu({ view, n, title, zero, onPick, children }: Prop
   };
   const close = () => box.current?.matches(":popover-open") && box.current.hidePopover();
   const tap = () => {
-    if (box.current?.matches(":popover-open")) return close();
+    // iPhones before iOS 17 have no such windows: the Subnets list does it there
+    if (typeof box.current?.showPopover !== "function") return;
+    if (box.current.matches(":popover-open")) return close();
     place();
-    box.current?.showPopover();
+    box.current.showPopover();
     // in the tap itself, so a phone brings its keyboard
     field.current?.focus({ preventScroll: true });
     setText("");

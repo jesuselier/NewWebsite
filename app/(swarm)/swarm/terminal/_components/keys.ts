@@ -24,7 +24,7 @@ export function useKeys(on: boolean, chart: string | undefined): void {
       if (document.querySelector("dialog[open], :popover-open")) return;
       if (e.key === "/") {
         const name = chart === undefined ? null : document.querySelector<HTMLElement>(`.tm-tile[data-id="${chart}"] .tm-name`);
-        if (!name?.checkVisibility()) return;
+        if (!name?.getClientRects().length) return;
         e.preventDefault();
         return name.click();
       }
