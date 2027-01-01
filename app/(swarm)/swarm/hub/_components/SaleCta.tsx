@@ -23,11 +23,11 @@ export function Ring() {
 /**
  * The bottom call to action. Both states are in the HTML; html[data-bf] (the visitor's clock, set before first paint)
  * or, without JavaScript, html[data-bf-ssr] (the server's clock at render) shows one of them (app/(swarm)/swarm.css).
- * Sale, before 2027-01-01T05:00:00Z: Year End Sale, $99/mo struck, gold $49.99/mo, "through Dec 31". Regular, from that
- * instant: $99/mo. Both buttons go straight to Whop (`join`, same tab, Dec 30, 2026), through an address of ours that
- * picks the Whop page by the same instant, so the link itself never changes.
- * A page rendered after the instant carries the regular state only, shown whatever the visitor's clock says. Screen readers hear "Price from Jan 1: $99/mo, now $49.99/mo": Swarm has never
- * been sold at $99/mo, so the struck price is not announced as a former ("was") price.
+ * Sale: Early bird, $99/mo struck, gold $49.99/mo, until the instant in sale.ts. Regular, from that instant: $99/mo.
+ * Both buttons go straight to Whop (`join`, same tab, Dec 30, 2026), through an address of ours that picks the Whop page
+ * by the same instant, so the link itself never changes.
+ * A page rendered after the instant carries the regular state only, shown whatever the visitor's clock says. Screen readers
+ * hear "Regular price $99/mo, now $49.99/mo".
  * `signIn` (Dec 28, 2026): the page a member comes back to, under the button as "Sign in with Whop". One gold button; the
  * sign-in is a plain link beside it.
  */
@@ -42,13 +42,11 @@ export default function SaleCta({ renderedAt, join, signIn }: { renderedAt: numb
         <div className="cta-row" data-bf-show="sale">
           <p className="pill">{SALE_COPY.pill}</p>
           <p className="cta-price">
-            <span className="sr-only">Price from Jan 1: </span>
+            <span className="sr-only">Regular price </span>
             <s className="was">{SALE_COPY.was}</s>
             <span className="sr-only">, now </span>
             <span className="now gold">{SALE_COPY.now}</span>
           </p>
-          {/* "Dec 31" never breaks across lines */}
-          <p className="cta-note">{SALE_COPY.note.replace("Dec 31", "Dec 31")}</p>
           <a className="btn-gold cta-btn" href={join} data-join="">
             <Ring />
             <span className="bl">{SALE_COPY.button}</span>

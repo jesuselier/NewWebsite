@@ -245,7 +245,7 @@ export function checkoutSandbox({ head, checkout, iso, search = "", hash = "", i
   /** Runs the timers due up to `until`, each at its own time, then leaves the clock at `until`. */
   c.wait = (until) => {
     for (let i = 0; ; i++) {
-      if (i > 100) throw new Error("its timers keep rescheduling themselves");
+      if (i > 2000) throw new Error("its timers keep rescheduling themselves");
       const [id, due] = [...c.timers].filter(([, x]) => x.at <= until).sort((x, y) => x[1].at - y[1].at)[0] || [];
       if (!due) break;
       c.timers.delete(id);

@@ -59,16 +59,16 @@ function now() {
   return Date.now();
 }
 
-/** What it costs, right under the button (Dec 30, 2026; it stood at the foot of the page alone): the sale's price and its last
- * day until the instant it ends, then the regular one, by the same switch and in the same words as down there (SaleCta.tsx). */
+/** What it costs, right under the button (Dec 30, 2026; it stood at the foot of the page alone): the early bird's price until the
+ * instant it ends, then the regular one, by the same switch and in the same words as down there (SaleCta.tsx). */
 function JoinPrice({ ended }: { ended: boolean }) {
   return (
     <>
       {ended ? null : (
         <p className="fp-price" data-bf-show="sale">
-          <span className="sr-only">Price from Jan 1: </span>
+          <span className="sr-only">Regular price </span>
           <s>{SALE_COPY.was}</s>
-          <span className="sr-only">, now </span> <b>{SALE_COPY.now}</b> {SALE_COPY.note.replace("Dec 31", "Dec\u00a031")}
+          <span className="sr-only">, now </span> <b>{SALE_COPY.now}</b> {SALE_COPY.note}
         </p>
       )}
       <p className="fp-price" data-bf-show={ended ? undefined : "regular"}>

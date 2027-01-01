@@ -11,7 +11,7 @@ const PAGE = read("design-lab/landing/a-core-glow/index.html");
 const HEAD = headClock(PAGE);
 const CHECKOUT = read("design-lab/landing/a-core-glow/checkout.js");
 const PLAN = { earlyBird: "plan_s0q2KX44Mir3X", monthly: "plan_BYjKfLju3VFs1" };
-const END = Date.UTC(2027, 0, 1, 5);
+const END = Date.UTC(2100, 0, 1, 5); // no end is set (lib/hub/sale.ts)
 const SALE_DAY = "2026-12-10T17:00:00Z"; // Thu Dec 10, noon ET
 const OPTIONS = {
   plan: PLAN.earlyBird,
@@ -313,7 +313,7 @@ test("a tab left open across the end replaces the early bird checkout with Swarm
 });
 
 test("from the end a new tab sells Swarm Monthly; a checkout still loading at the end mounts on Swarm Monthly", () => {
-  const after = tab("2027-01-02T17:00:00Z");
+  const after = tab(new Date(END + 86400000).toISOString());
   after.near();
   after.load();
   assert.deepEqual(after.plans(), [PLAN.monthly]);

@@ -472,7 +472,7 @@ const LEGAL = ["terms.html", "privacy.html", "refunds.html"];
 // $49.99/mo direct, the same early bird link) until END, "ended" ($99/mo, every early bird link on Swarm Monthly) from
 // END. A typo in any instant would flip every label on the wrong day, so they are checked here as instants, not as
 // text, and the script is run on the page's own links at every edge and in tabs left open across LAUNCH and END.
-const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", LAUNCH: "2026-12-04T05:00:00.000Z", END: "2027-01-01T05:00:00.000Z" };
+const EARLY_BIRD = { OPEN: "2026-11-23T05:00:00.000Z", LAUNCH: "2026-12-04T05:00:00.000Z", END: "2100-01-01T05:00:00.000Z" };
 const SALE_STATES = ["waitlist", "open", "sale", "ended"];
 // The state readers without JavaScript (and link previews) see: core-glow.css's first hide rule shows it when there is
 // no data-eb. It read "open" until launch day and turned "sale" with that rule on Fri Dec 4, after 12:00 AM ET
@@ -554,7 +554,7 @@ const TIMER_CAP = 2147483647;
       // runs the timers due up to `until`, each at its own time, then leaves the clock at `until`
       c.wait = (until) => {
         for (let i = 0; ; i++) {
-          if (i > 100) throw new Error("its timers keep rescheduling themselves");
+          if (i > 2000) throw new Error("its timers keep rescheduling themselves");
           const [id, due] = [...c.timers].filter(([, x]) => x.at <= until).sort((x, y) => x[1].at - y[1].at)[0] || [];
           if (!due) break;
           c.timers.delete(id);
