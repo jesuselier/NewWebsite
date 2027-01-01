@@ -9,7 +9,7 @@ export const TAGS_AT = 9_818_000;
 
 const TAGS: Record<number, string> = {
   1: "Algorithm contests", 2: "AI inference", 3: "Model training", 4: "Private GPUs", 6: "AI forecasting", 7: "Trading signals",
-  8: "Prop trading", 9: "Model training", 10: "Inference tuning", 11: "AI agents", 12: "Shared computing", 13: "Social data",
+  8: "Prop trading", 9: "Model training", 10: "Inference tuning", 11: "Agent cloud", 12: "Shared computing", 13: "Social data",
   14: "Faster inference", 15: "Shopping agents", 16: "Online marketing", 17: "3D models", 18: "Weather forecasts", 19: "RPC provider",
   20: "Video AI", 21: "Ad forecasting", 22: "AI web search", 23: "AI safety", 24: "Computer rental", 25: "VPN",
   26: "AI agents", 27: "Private messaging", 28: "AI inference", 29: "Inference tuning", 30: "Lending risk", 31: "AI memory",

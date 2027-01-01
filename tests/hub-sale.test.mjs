@@ -59,6 +59,16 @@ test("the terms and the refund page say what Whop sells, and that everybody keep
   assert.match(terms, /If you join at \$69\.99 a month, you keep that price for as long as your membership stays active\./);
 });
 
+test("a year that has started is not refunded, as Whop's page says (Jesus, Jan 1, 2027: \"Drop the 7 days\")", () => {
+  const text = read("public/swarm-site/refunds.html");
+  assert.doesNotMatch(text, /\b7 days|seven days/i);
+  assert.match(text, /We don't refund a month or a year that has already started, except in the cases below\./);
+  assert.match(text, /We don't give refunds or partial refunds for a year that has already started\./);
+  // what stays: charged by mistake, and what the law gives
+  assert.match(text, /within 14 days of the charge/);
+  assert.match(text, /We always give any refund the law requires\./);
+});
+
 /** Runs the head script against a fake page and clock. */
 function run(nowIso) {
   let now = Date.parse(nowIso);
