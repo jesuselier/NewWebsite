@@ -7,7 +7,8 @@ import { datesBetween, midnightOf, utcDate } from "../lib/hub/burns.ts";
 import * as A from "../lib/hub/charts/veniceShader.ts";
 import { FIRE_LEVELS } from "../lib/hub/charts/fireGovernor.ts";
 import * as V from "../lib/hub/venice.ts";
-import { seedBurns, seedCandles, seedDays } from "../lib/hub/veniceSeed.ts";
+import { CREDITS_SINCE, CREDIT_USD, PAID_DAYS, PLANS_SINCE, joinPaid, pace, paidDays } from "../lib/hub/venicePaid.ts";
+import { seedBurns, seedCandles, seedDays, seedPaid } from "../lib/hub/veniceSeed.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -223,6 +224,59 @@ test("the revenue is said to be Venice's own, each number with where it was said
   const src = read(`${COMP}Panels.tsx`);
   assert.match(src, /<span>As Venice says<\/span>/);
   assert.match(src, /REVENUE\.map\(\(r\) => \[dateText\(r\.d\), [^\]]*\{ text: r\.by, href: r\.href \}\]\)/);
+});
+
+test("plans and credits: the committed days are whole, and add up to what the chain itself counts", () => {
+  const paid = seedPaid();
+  assert.deepEqual(paid.map((x) => x.d), datesBetween(PLANS_SINCE, paid.at(-1).d));
+  assert.ok(paid.length >= 264);
+  assert.ok(paid.every((x) => x.plans > 300 && (x.d < CREDITS_SINCE ? x.credits === 0 : x.credits > 100)));
+  // our own count of the same burns: how many each day's first block had against the next day's
+  const days = seedDays();
+  const chain = new Map(days.slice(1).map((x, i) => [days[i].d, x.sales - days[i].sales]));
+  let [theirs, ours] = [0, 0];
+  for (const x of paid.filter((y) => y.d >= CREDITS_SINCE && chain.has(y.d))) {
+    near((x.plans + x.credits) / chain.get(x.d), 1, 0.08, x.d);
+    theirs += x.plans + x.credits;
+    ours += chain.get(x.d);
+  }
+  near(theirs / ours, 1, 0.01, "all of them");
+  const last = paid.find((x) => x.d === "2026-12-31");
+  assert.deepEqual([last.plans, last.credits * CREDIT_USD], [3543, 665_500]);
+});
+
+test("plans and credits: only whole UTC days are taken, and an answer that means something else never is", () => {
+  const t0 = midnightOf("2026-12-28");
+  const row = (i, p, c) => ({ t: t0 + i * DAY, proSubCount: p, creditsCount: c });
+  // the first row is the day their 90 days start in the middle of (Jan 1, 2027: Oct 3 came in as 612 plans, not 2,348)
+  const json = { buckets: [row(-1, 612, 700), row(0, 4152, 6838), row(1, 3896, 6658), row(2, 10, 20)] };
+  const two = [{ d: "2026-12-28", plans: 4152, credits: 6838 }, { d: "2026-12-29", plans: 3896, credits: 6658 }];
+  assert.deepEqual(paidDays(json, t0 + 2.5 * DAY), two);
+  assert.equal(paidDays(json, t0 + 3 * DAY + 60_000).length, 2, "a day just over waits for their reading");
+  assert.equal(paidDays(json, t0 + 3 * DAY + 900_000).length, 3);
+  for (const bad of [null, {}, { buckets: [] }, { buckets: [row(0, 1, 1)] }, ...[[row(0, "9", 1)], [row(0, 1.5, 1)], [row(0, -1, 1)], [{ ...row(0, 1, 1), t: t0 + 5 }], [row(0, 1, 1), row(2, 1, 1)]].map((x) => ({ buckets: [row(-1, 1, 1), ...x] }))]) {
+    assert.throws(() => paidDays(bad, t0 + 9 * DAY), JSON.stringify(bad));
+  }
+  const known = [{ d: "2026-12-27", plans: 3725, credits: 6175 }, { d: "2026-12-28", plans: 4150, credits: 6838 }];
+  assert.deepEqual(joinPaid(known, two), [known[0], ...two]);
+  assert.throws(() => joinPaid(known, [{ ...two[0], credits: 68 }]), /2026-12-28, credits: 68 where 6838 was known/);
+  // one day cut in half is caught however many others are right
+  const many = datesBetween("2026-10-01", "2026-12-29").map((d) => ({ d, plans: 3000, credits: 3000 }));
+  assert.throws(() => joinPaid(many, many.map((x, i) => (i ? x : { ...x, plans: 612 }))), /2026-10-01, plans/);
+  assert.throws(() => joinPaid(many, many.map((x) => ({ ...x, plans: 3400 }))), /plans: \d+ where/);
+  assert.deepEqual(joinPaid([{ d: "2026-09-01", plans: 1, credits: 1 }], two), two, "a hole: the newer ones alone");
+  assert.deepEqual([pace(Array(14).fill(0).map((_, i) => (i < 7 ? 10 : 25))), pace([...Array(7).fill(100), ...Array(7).fill(136)]), pace([...Array(7).fill(100), ...Array(7).fill(80)])].map((x) => x.change), ["up 2.5x", "up 36%", "down 20%"]);
+});
+
+test("plans and credits on the page: asked by the server alone, VeniceStats named with a link", () => {
+  const src = read(`${COMP}Panels.tsx`);
+  assert.match(src, /<a href=\{STATS_PAGE\} target="_blank" rel="noopener">\s*From VeniceStats/);
+  assert.match(read(`${PAGE}page.tsx`), /paid plans and credits from VeniceStats\./);
+  const server = read("lib/hub/sources-venice.ts");
+  assert.match(server, /\["hub-venice-paid-v1"\],\s*\{ revalidate: 21600,/);
+  assert.match(server, /fetch\(STATS_90, \{[^}]*\}, redirect: "error", signal:/);
+  for (const f of readdirSync(new URL(COMP, root))) assert.doesNotMatch(read(`${COMP}${f}`), /STATS_90|STATS_ALL|venicestats\.com/, f);
+  assert.equal(PAID_DAYS, V.BARS, "as many days as the burns by day");
 });
 
 test("the price: four ranges from the same days, the longest whole", () => {

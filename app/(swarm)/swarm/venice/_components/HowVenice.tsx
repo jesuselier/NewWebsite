@@ -29,7 +29,7 @@ export const HOW: { term: string; text: string }[] = [
   },
   {
     term: "Where do the numbers come from?",
-    text: "The burns, new VVV and staking are read straight from Base, the chain VVV lives on. The price is Hyperliquid's.",
+    text: "The burns, new VVV and staking are read straight from Base, the chain VVV lives on. The price is Hyperliquid's. VeniceStats, a community site, counts the plans and credits from the same burns.",
   },
 ];
 

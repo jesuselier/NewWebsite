@@ -4,6 +4,7 @@ import { dayLabel, midnightOf, usd, utcDate } from "@/lib/hub/burns";
 import { withLive } from "@/lib/hub/subnetCandles";
 import { dayTicks } from "@/lib/hub/charts/gammaDays";
 import { AI_TOKENS, BEFORE, MINT_POST, MINT_STEPS, REVENUE, SAID, VVV_RANGES, dateText, monthText, pct, short, tokenomics, txUrl, usdShort, vvvText, type Burn, type TokenMonth, type VeniceBar, type VeniceCharts, type VeniceMonth, type VeniceMonthly, type VeniceView, type VvvRange } from "@/lib/hub/venice";
+import { CREDIT_USD, STATS_PAGE, pace, type PaidDay } from "@/lib/hub/venicePaid";
 import HowTo, { ChartMore } from "../../hub/_components/charts/HowTo";
 import Seg from "../../hub/_components/charts/Seg";
 import TableView from "../../hub/_components/charts/TableView";
@@ -28,7 +29,7 @@ export function Days({ bars }: { bars: readonly VeniceBar[] }) {
   const value = (b: VeniceBar) => (unit === "vvv" ? b.vvv : unit === "usd" ? b.usd : b.n);
   const text = (v: number) => (unit === "usd" ? usdShort(v) : short(v));
   const wide = dayTicks(n, 8);
-  const phone = dayTicks(Math.min(n, PHONE), 4).map((i) => i + Math.max(0, n - PHONE));
+  const phone = dayTicks(Math.min(n, PHONE), 3).map((i) => i + Math.max(0, n - PHONE));
   const cols = bars.map((b, i): Col => {
     const day = dayLabel(midnightOf(b.d));
     return {
@@ -413,6 +414,78 @@ export function Usage() {
     </section>
   );
 }
+
+/** New paid plans, or credits, a whole UTC day a bar: the last week's pace over it, and where the count comes from. */
+function Paid({ id, title, days, of, big, tick, text, unit, how, caption }: { id: string; title: string; days: readonly PaidDay[]; of: (x: PaidDay) => number; big: (v: number) => string; tick: (v: number) => string; text: (v: number) => string; unit: string; how: { term: string; text: string }[]; caption: string }) {
+  const n = days.length;
+  const { now, change } = pace(days.map(of));
+  const wide = dayTicks(n, 5);
+  const phone = dayTicks(Math.min(n, PHONE), 3).map((i) => i + Math.max(0, n - PHONE));
+  const cols = days.map((x, i): Col => {
+    const day = dayLabel(midnightOf(x.d));
+    return { key: x.d, parts: [{ v: of(x), tone: "hi" }], x: wide.includes(i) ? day : undefined, xPhone: phone.includes(i) ? day : undefined, far: i < n - PHONE, tip: <Tip v={`${text(of(x))} ${unit}`} n={day} /> };
+  });
+  return (
+    <section className="panel" aria-labelledby={id}>
+      <header className="p-head">
+        <h2 className="p-title" id={id}>
+          {title}
+        </h2>
+        <p className="p-meta">
+          <a href={STATS_PAGE} target="_blank" rel="noopener">
+            From VeniceStats
+            <span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </p>
+      </header>
+      <div className="p-body">
+        <div className="c-body">
+          <p className="vp-big">
+            <b>{big(now)}</b>
+            <span>
+              a day this week, {change} in {n} days
+            </span>
+          </p>
+          <Bars cols={cols} tick={tick} className="vb-months vb-paid" />
+          <ChartMore
+            how={<HowTo items={[...how, { term: "The big number", text: `The average of the last 7 days. The change compares it with the first 7 of these ${n} days.` }, { term: "VeniceStats", text: "A community site, not run by Venice. It counts these from the burns on Base, and our own count of those burns matches." }]} />}
+            table={<TableView caption={caption} columns={[{ label: "UTC day" }, { label: title.replace(" a day", ""), numeric: true }]} rows={[...days].reverse().map((x) => [dateText(x.d), text(of(x))])} />}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export const Plans = ({ days }: { days: readonly PaidDay[] }) => (
+  <Paid
+    id="ve-plans"
+    title="New paid plans a day"
+    days={days}
+    of={(x) => x.plans}
+    big={vvvText}
+    tick={short}
+    text={vvvText}
+    unit="new plans"
+    how={[{ term: "A new paid plan", text: "Somebody starts Pro, Pro+ or Max. Each one burns some VVV, which is how it can be counted. Renewals are not in here." }]}
+    caption="New paid plans by UTC day"
+  />
+);
+
+export const Credits = ({ days }: { days: readonly PaidDay[] }) => (
+  <Paid
+    id="ve-credits"
+    title="AI credits bought a day"
+    days={days}
+    of={(x) => x.credits * CREDIT_USD}
+    big={usdShort}
+    tick={usdShort}
+    text={usd}
+    unit="of credits"
+    how={[{ term: "AI credits", text: "Money paid up front to use Venice's AI models. Every $100 burns $5 of VVV, so they are counted in steps of $100." }]}
+    caption="AI credits bought by UTC day"
+  />
+);
 
 /** New VVV against burned VVV, month by month. */
 export function Supply({ months }: { months: readonly VeniceMonth[] }) {
