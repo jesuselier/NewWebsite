@@ -113,12 +113,12 @@
 .cf .up .cf-b { fill: var(--up); } .cf .dn .cf-b { fill: var(--dn); }
 .cf-in > g { transition: opacity .14s ease; }
 .cf-in > g.off { opacity: .32; }
-/* they rise into place once, from the biggest on */
+/* they are uncovered once, from the biggest on. In one sweep: an animation of its own for each was 139 layers to sort in every picture, and a phone stood still for it */
 @media (prefers-reduced-motion: no-preference) {
-  .cf-in > g { animation: cf-grow .7s cubic-bezier(.2, .85, .25, 1) calc(var(--i) * 5ms) backwards; }
+  .cf-in { animation: cf-sweep 1.1s cubic-bezier(.3, .2, .3, 1) backwards; }
   .cf-name { animation: grow-in .5s ease .8s backwards; }
 }
-@keyframes cf-grow { from { opacity: 0; translate: 0 10px; } }
+@keyframes cf-sweep { from { clip-path: inset(-10% 100% -10% 0); } to { clip-path: inset(-10% 0 -10% 0); } }
 .cf-name {
   position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; translate: -50% calc(-100% - 8px); pointer-events: none;
   font: 600 15px/1.1 var(--swarm-font-body); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--up);

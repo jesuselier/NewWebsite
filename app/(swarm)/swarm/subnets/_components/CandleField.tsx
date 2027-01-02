@@ -129,7 +129,7 @@ export default function CandleField({ items, base, hasUsd, taoUsd, asOf }: { ite
                   const a = y(Math.max(0, c[2]));
                   const b = y(Math.min(0, c[2]));
                   return (
-                    <g key={it.n} className={`${u ? "up" : "dn"}${at !== null && at !== i ? " off" : ""}`} style={{ "--i": i } as React.CSSProperties}>
+                    <g key={it.n} className={`${u ? "up" : "dn"}${at !== null && at !== i ? " off" : ""}`}>
                       <line className="cf-w" x1={`${x(i)}%`} x2={`${x(i)}%`} y1={`${y(c[0])}%`} y2={`${y(c[1])}%`} />
                       <rect className="cf-b" x={`${x(i) - w / 2}%`} width={`${w}%`} y={`${a}%`} height={`${Math.max(0.35, b - a)}%`} />
                       {c[2] > hi ? <rect x={`${x(i) - w / 2}%`} width={`${w}%`} y="-6%" height="6.05%" fill="url(#cf-upo)" /> : c[2] < lo ? <rect x={`${x(i) - w / 2}%`} width={`${w}%`} y="99.95%" height="6%" fill="url(#cf-dno)" /> : null}
