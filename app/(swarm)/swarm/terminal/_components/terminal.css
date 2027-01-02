@@ -178,7 +178,7 @@
 .tm-body .wh-none { margin: 16px 0; font-size: 15px; }
 .tm-body > .tt { margin-top: 0; }
 /* a wallet on two lines, so all ten are on a phone's screen: whose and how much, then how much of it is locked */
-.tm-body .tt li > :is(div, button) { grid-template-columns: 16px minmax(0, 1fr) 100px; gap: 4px 8px; padding: 8px 12px; }
+.tm-body .tt li > :is(div, button) { grid-template-columns: 20px minmax(0, 1fr) 100px; gap: 4px 8px; padding: 8px 12px; }
 .tm-body .tt :is(.tt-l, .tt-v) { display: flex; align-items: baseline; gap: 8px; }
 .tm-body .tt-l > * { overflow: hidden; flex-wrap: nowrap; min-width: 0; text-overflow: ellipsis; white-space: nowrap; } .tm-body .tt-l b { flex: none; max-width: 100%; }
 .tm-body .tt-v { flex-direction: row-reverse; justify-content: space-between; } .tm-body .tt-k { text-align: right; } .tm-body .tt-v i > span { display: none; }
@@ -287,7 +287,12 @@
 .pf-tile .pf-deals .pf-name u { display: inline; } .pf-tile .pf-deals :is(.pf-name i, .pf-gain) { font-size: 13px; } .pf-tile .pf-deals strong { grid-area: 1 / 3; align-self: end; font-size: 15px; }
 .pf-tile .pf-deals .pf-gain { grid-area: 2 / 3; gap: 0 8px; } .pf-tile .pf-deals :is(.sn-logo, .pf-name) { grid-row: 1 / 3; }
 .pf-rows i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); }
-.pf-rows li > * > :last-child { min-width: 56px; text-align: right; }
+.pf-rows li > :is(button, div) > :last-child { min-width: 56px; text-align: right; }
+/* a phone's rows stand as Recent trades does: what was paid under the name, the percent under the worth, and room for the card's button */
+@media (max-width: 1023px) {
+  .tm-body .pf-rows li > :is(button, div) { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 0 12px; padding-right: 44px; } .tm-body .pf-rows .pf-pic { right: -12px; }
+  .tm-body .pf-rows .sn-logo { grid-row: 1 / 3; } .tm-body .pf-rows li > * > i { grid-area: 2 / 2; font-size: 13px; } .tm-body .pf-rows li > * > strong { grid-area: 1 / 3; text-align: right; } .tm-body .pf-rows li > :is(button, div) > :last-child { grid-area: 2 / 3; font-size: 13px; }
+}
 .tm-body .pf-news .tm-rows { margin-top: 0; } .tm-body .pf-news .tm-rows li > :is(button, div) { min-height: 48px; }
 .tm-body .pf-news :is(.tm-what b, .tm-by > b) { font-size: 15px; } .tm-body .pf-news .tm-what i { font-size: 13px; }
 
@@ -591,14 +596,14 @@
     .tm-body .wh-moves .wh-list li:nth-child(n) { grid-template: "w v" auto "n a" auto / minmax(0, 1fr) auto; gap: 4px 8px; min-height: 0; padding: 8px 0; }
     .tm-body .wh-moves .wh-list li > .wh-mw:first-child { min-height: 0; } .tm-body .wh-moves .wh-mw .wh-who i { display: none; }
     .tm-body .wh-moves .wh-list li > :is(.wh-mn, .wh-tops) { justify-self: start; min-width: 0; height: 24px; min-height: 0; padding: 0; background: none; } .tm-body .wh-moves .wh-net b, .tm-body .wh-moves .wh-tops i { font-size: 13px; } .tm-body .wh-moves .wh-list .sn-logo { width: 20px !important; height: 20px !important; } .tm-body .wh-act { text-align: right; } .tm-body .wh-act b { font-size: 13px; white-space: nowrap; }
-    .tm-body .tt li > :is(div, button) { grid-template-columns: 16px minmax(0, 1fr) auto; }
+    .tm-body .tt li > :is(div, button) { grid-template-columns: 20px minmax(0, 1fr) auto; }
     .pf-tile .pk-l { display: none; } .pf-tile .pk-s { display: inline; } .tm-body .pf-rows u { color: var(--swarm-text-muted); text-decoration: none; }
   }
   @container tile (max-width: 399px) and (max-height: 479px) {
     .tm-body .pf-tile > :is(.pf-chart, .pf-read, :is(.pf-chart, .pf-read) + .sn-pick), .tm-body .pf-tile .pf-do .btn-out { display: none; } .tm-body .pf-tile > .sn-pick { margin-top: 8px; }
   }
   @container tile (max-width: 399px) {
-    .tm-body .pf-rows li > * { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px; } .tm-body .pf-rows .sn-logo { grid-row: 1 / 3; width: 24px !important; height: 24px !important; } .tm-body .pf-rows li > * > i { grid-area: 2 / 2; font-size: 13px; } .tm-body .pf-rows li > * > strong { grid-area: 1 / 3; text-align: right; } .tm-body .pf-rows li > * > :last-child { grid-area: 2 / 3; font-size: 13px; }
+    .tm-body .pf-rows li > * { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 0 8px; } .tm-body .pf-rows .sn-logo { grid-row: 1 / 3; width: 24px !important; height: 24px !important; } .tm-body .pf-rows li > * > i { grid-area: 2 / 2; font-size: 13px; } .tm-body .pf-rows li > * > strong { grid-area: 1 / 3; text-align: right; } .tm-body .pf-rows li > :is(button, div) > :last-child { grid-area: 2 / 3; font-size: 13px; }
   }
   @container tile (max-width: 239px) { .tm-body .tt-v i { display: none; } }
   .tsw-way button { min-height: 36px; } .tsw li button { min-height: 28px; }
