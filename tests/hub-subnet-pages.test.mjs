@@ -172,7 +172,7 @@ test("what the pages draw from the readings, and how numbers read", () => {
   const o = overviewUnit(pts, now);
   assert.equal(o.sp.length, 3);
   assert.ok(o.sp.every((c) => c[0] >= 0 && c[1] <= 0 && c[2] <= c[0] && c[2] >= c[1]));
-  assert.equal(o.shape.length, 120);
+  assert.equal(o.shape.length, 124);
   // counted to the price shown beside it, then carried on by the live one: the same change a subnet's own page gives
   const px = pts.at(-1)[1] * 1.02;
   const shown = overviewUnit(pts, now, px).sp;

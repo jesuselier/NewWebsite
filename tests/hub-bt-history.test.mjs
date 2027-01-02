@@ -124,11 +124,11 @@ test("the ten cards: real daily candles with the live price, each a link to its 
   assert.doesNotMatch(src, /ChartFigure|linePath|<svg|useChartWidth/);
   const tsx = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
   assert.match(tsx, /monthShape\(book\.points\(s\.netuid\), book\.at\)/);
-  // thirty daily candles, the last one today's; nothing drawn from too few readings
+  // thirty days of daily candles, what was left of the first day first and today's last; nothing drawn from too few readings
   const now = Date.parse("2026-12-30T09:00:00Z");
   const points = Array.from({ length: 24 * 40 }, (_, i) => [now - (24 * 40 - 1 - i) * 3_600_000, 0.1 + Math.sin(i / 50) / 100, null]);
   const shape = unpackShape(monthShape(points, now));
-  assert.equal(shape.length, 30);
+  assert.equal(shape.length, 31);
   assert.ok(shape.every((k) => k && k[1] >= Math.max(k[0], k[3]) && k[2] <= Math.min(k[0], k[3])));
   assert.equal(monthShape(points.slice(-30), now), "");
 });

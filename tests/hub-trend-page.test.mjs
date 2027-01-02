@@ -59,16 +59,20 @@ test("new subnets: the last registered first, a month of them, never fewer than 
   assert.deepEqual(justIn([0, 5, 109, 145, 146, 147], { rows: [{ n: 5 }, { n: 145 }], shut: [109] }), [147, 146]);
 });
 
-test("a row's candles: 24 of an hour each, the open one last; nothing drawn from too few", () => {
+test("a row's candles: a day of an hour each, begun where its percent is counted from, the open one last; nothing drawn from too few", () => {
   const points = Array.from({ length: 200 }, (_, i) => [NOW - (199 - i) * 600_000, 1 + Math.sin(i / 9) / 10, null]);
   const c = unpackShape(dayShape(points, NOW));
-  assert.equal(c.length, 24);
+  assert.equal(c.length, 25);
   assert.ok(c.at(-1) && c.every((k) => !k || (k[1] >= Math.max(k[0], k[3]) && k[2] <= Math.min(k[0], k[3]))));
   assert.equal(dayShape(points.slice(-2), NOW), "");
-  // in candles of three hours the day is the same one: eight of them, and the last one still open
-  const eight = unpackShape(dayShape(points, NOW, 3));
-  assert.equal(eight.length, 8);
-  assert.ok(eight.at(-1));
+  // in candles of three hours the day is the same one: what was left of the first, seven whole ones, and the one still open
+  const wide = unpackShape(dayShape(points, NOW, 3));
+  assert.equal(wide.length, 9);
+  assert.ok(wide.at(-1));
+  // a fall in the first hour counted is in the candles as it is in the percent: 1.00 a day ago, 0.50 an hour later, 0.60 now
+  const fell = Array.from({ length: 24 * 6 + 1 }, (_, i) => [NOW - DAY + i * 600_000, i < 3 ? 1 : 0.5 + (i / 144) * 0.1, null]);
+  const f = unpackShape(dayShape(fell, NOW)).filter(Boolean);
+  assert.ok(f[0][0] === 63 && f.at(-1)[3] < 20, "begins at the price a day ago");
 });
 
 test("candles are in the money of the change beside them: TAO with a move, dollars with a day's change in dollars", () => {

@@ -89,7 +89,7 @@
   .pf-cols { display: none; }
   .pf-hold li > :is(button, div) { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .pf-hold :is(.pf-px, .pf-part, .pf-score) { display: none; }
-  .pf-hold strong { grid-area: 1 / 3; align-self: end; } .pf-gain { grid-area: 2 / 3; gap: 0 8px; font-size: 13px; }
+  .pf-hold strong { grid-area: 1 / 3; align-self: end; } .pf-gain { grid-area: 2 / 3; gap: 0 8px; font-size: 13px; } .pf-gain small { flex: 0 0 auto; }
   .pf-deals li > :is(button, div) { grid-template-columns: 36px minmax(0, 1fr) auto; } .pf-deals .pf-when { display: none; } .pf-deals .pf-name u { display: inline; } .pf-deals .pf-name i { gap: 0 4px; }
   .pf-hold > .sn-pick { display: flex; } .pf-hold > .sn-pick button { flex: 1 1 0; }
   .pf-hold .sn-logo, .pf-hold .pf-name { grid-row: 1 / 3; }

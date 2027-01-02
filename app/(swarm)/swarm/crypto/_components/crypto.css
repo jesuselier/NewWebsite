@@ -110,7 +110,9 @@
   /* no box round the list: its rows are as wide as the phone */
   .cyp .cy-coins { margin-top: 32px; padding: 0; border-radius: 0; background: none; }
   .cy-chips { --pad: 16px; position: sticky; top: var(--ga-h); z-index: 4; margin-top: 8px; background: var(--swarm-ground); }
+  .cy-row .cy-so { gap: 8px; }
   .cy-head .sn-pick { width: 100%; } .cy-head .sn-pick button { flex: 1 1 auto; }
   .cy-checks { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; }
 }
+@media (min-width: 420px) and (max-width: 879px) { .cy-row { grid-template-columns: 40px minmax(0, 1fr) 104px 112px; } }
 @media (max-width: 399px) { .cy-signs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 8px; } .cy-row { grid-template-columns: 40px minmax(0, 1fr) 48px 112px; } }
