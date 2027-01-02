@@ -479,7 +479,7 @@
 }
 /* A narrow list: the candles stand on the price's line, so that the name keeps the whole first one. */
 @container tile (max-width: 299px) { .bd-row { grid-template-columns: 32px minmax(0, 1fr) minmax(56px, auto); } .bd-row > span:last-child { grid-area: 1 / 3; } .bd-row > span:nth-of-type(2) { grid-area: 1 / 2; } .bd-sh { grid-area: 1 / 2; place-self: end; width: 40px; height: 16px; padding: 0; } }
-@container tile (max-width: 299px) { .bd-row .u-tao { display: none; } } @container tile (max-width: 239px) { .tm-body .tt-v .u-tao { display: none; } }
+@container tile (max-width: 299px) { .bd-row .u-tao { display: none; } } @container tile (max-width: 259px) { .tm-body .tt-v .u-tao { display: none; } }
 /* tiles as small as they go (22 kinds, each at its least): a word gives way, a number never does */
 .tm-pc { display: none; }
 @container tile (max-width: 619px) { .tm-heat td span { display: none; } .tm-pc { display: inline; } .tm-heat { border-spacing: 2px; } .tm-heat :is(th, td) { padding: 4px 0; } }
@@ -537,7 +537,7 @@
   .tm-body .wh-trades button { min-height: 36px; padding: 0 8px; }
   .pf-tile .pf-eye { width: 36px; height: 36px; } .tm .tm-body .pf-do .btn-out { height: 36px; padding: 0 12px; }
   .tm-body .tm-rows li > :is(button, div), .tm-body .tm-act > button { min-height: 36px; padding: 4px 8px; }
-  .tm-body .pf-pics > li > :is(button, div) { padding-right: 32px; } .tm-body .pf-pic button { width: 32px; min-width: 32px; height: 36px; } .tm-body .pf-pic { right: -8px; }
+  .tm-body .pf-pics > li > :is(button, div) { padding-right: 44px; } .tm-body .pf-pic button { width: 32px; min-width: 32px; height: 36px; } .tm-body .pf-pic { right: -8px; }
   .tn-by > *, .tn-do button { min-height: 32px; } .tn-text { line-height: 1.4; } .tn-text[data-shut] { -webkit-line-clamp: 4; line-clamp: 4; }
   .tm-scroll { margin: 0 -12px; }
   .tm-table thead button { min-width: 0; min-height: 32px; }

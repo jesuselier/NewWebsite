@@ -45,7 +45,7 @@ function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick
               <button type="button" onClick={() => onWallet(addressOf(t.w))}>
                 <span className="wh-t">{since((still ?? now) - t.ts)}</span>
                 <b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b>
-                <strong>{amount(t.tao)}</strong>
+                <strong><Amount says={amount(t.tao)} /></strong>
                 <s aria-hidden="true" data-buy={t.buy || undefined} style={{ width: `${(Math.sqrt(t.tao / most) * 100).toFixed(1)}%` }} />
                 <i>{name(t.w)}</i>
               </button>

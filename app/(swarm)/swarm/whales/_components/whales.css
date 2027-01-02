@@ -224,7 +224,7 @@
 /* a narrow card, on a phone or in a small tile of the terminal: a row is two lines */
 .wh-card, .tm-body { container: wh / inline-size; }
 /* on a laptop the tile beside the chart: when it was stays, whose it was goes first (Dec 30, 2026; it was the other way round) */
-@container wh (max-width: 319px) { .wh-flow p > i, .wh-flow .u-tao { display: none; } }
+@container wh (max-width: 319px) { .wh-flow p > i, .wh-flow .u-tao, .wh-own .wh-trades .u-tao { display: none; } }
 @container wh (max-width: 239px) { .wh-flow p { gap: 8px; font-size: 13px; } .wh-trades button { grid-template-columns: 32px 52px minmax(0, 1fr) auto; } .wh-t { font-size: 13px; } }
 @container wh (max-width: 211px) { .wh-own .wh-trades button > i { display: none; } }
 @container wh (max-width: 620px) {
