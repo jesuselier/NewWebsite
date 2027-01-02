@@ -7,8 +7,9 @@ import "./window.css";
 /**
  * The window over a members' page (Jesus, Dec 28, 2026: "I should be able to see top 10 wallets by clicking on it"). A
  * native dialog: Escape, the focus and the page behind it are the browser's. `at`: what it shows; a new one starts at
- * its top. `onBack`: where the back button goes; none, no button. On a phone it comes up from the foot of the screen, and a
- * pull on its top takes it away.
+ * its top. `onBack`: where the back button goes; none, no button, and then the title (`.mw-top`, the first thing in it)
+ * stands on the close button's line and stays in view while the rest is read. On a phone it comes up from the foot of the
+ * screen, and a pull on its top takes it away.
  */
 export default function Window({ open, label, at, wide, onClose, onBack, children }: { open: boolean; /** A wallet's portfolio: more room, and as tall while it is read as after. */ wide?: boolean; label: string; at: string; onClose: () => void; onBack?: () => void; children: ReactNode }) {
   const box = useRef<HTMLDialogElement>(null);
@@ -48,14 +49,15 @@ export default function Window({ open, label, at, wide, onClose, onBack, childre
   return (
     <dialog ref={box} tabIndex={-1} className="mw-sheet" data-wide={wide || undefined} aria-label={label} onClose={onClose} onClick={(e) => e.target === box.current && onClose()}>
       {open ? (
-        <div className="mw-in">
-          <div
-            className="mw-head"
-            onPointerDown={(e) => { if (e.pointerType !== "mouse" && matchMedia("(max-width: 767px)").matches) from.current = { y: e.clientY, t: e.timeStamp }; }}
-            onPointerMove={pull}
-            onPointerUp={drop}
-            onPointerCancel={(e) => drop(e, true)}
-          >
+        <div
+          className="mw-in"
+          data-back={onBack ? "" : undefined}
+          onPointerDown={(e) => { if (e.pointerType !== "mouse" && matchMedia("(max-width: 767px)").matches && (e.target as Element).closest(".mw-head, .mw-top")) from.current = { y: e.clientY, t: e.timeStamp }; }}
+          onPointerMove={pull}
+          onPointerUp={drop}
+          onPointerCancel={(e) => drop(e, true)}
+        >
+          <div className="mw-head">
             {onBack ? <button type="button" className="sp-back" onClick={onBack}>Back</button> : <span />}
             <button type="button" className="mw-x" onClick={onClose}><span className="sr-only">Close</span><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5l9 9m0-9l-9 9" /></svg></button>
           </div>

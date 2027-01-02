@@ -145,12 +145,12 @@
 
 /* ---------- a whale, like a portfolio (WhalePort.tsx): in the window, and beside whale watch's list ---------- */
 .wp { container: wp / inline-size; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); column-gap: 32px; } .wp > * { grid-column: 1 / -1; min-width: 0; } .wh-pane .mw-top { margin-top: 0; }
-.wp-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .wp .mw-top .wp-who { margin: 0; font-size: 15px; }
+.wp-who { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; } .mw-top .wp-who { margin: 0; font-size: 15px; }
 .wp-copy { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -8px 0; padding: 0; border: 0; background: none; color: var(--swarm-text-muted); font: 400 15px/1.3 var(--swarm-font-body); cursor: pointer; } .wp-copy b { font-weight: 600; color: var(--swarm-text); }
 .wp > :is(.wp-in, .pf-sum, .pf-total, .pf-by) { grid-column: 1; } .wp > :is(.pf-sum, .pf-total) { margin-top: 0; }
 .wp-in { margin: 16px 0 0; font: 400 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .wp .pf-total { font-size: 34px; } .wp .pf-by { margin-top: 4px; }
 /* the line beside what it says */
-.wp > :is(.pf-chart, .pf-read) { grid-area: 2 / 2 / 6 / 3; } .wp .pf-chart { margin: 16px 0 0 -16px; } .wp .pf-dates { padding: 0 0 0 16px; } .wp .td-key { display: none; }
+.wp > :is(.pf-chart, .pf-read) { grid-area: 1 / 2 / 5 / 3; } .wp .pf-chart { margin: 16px 0 0 -16px; } .wp .pf-dates { padding: 0 0 0 16px; } .wp .td-key { display: none; }
 .wp .pf-plot { height: 184px; } .wp .pf-read { height: 209px; --low: 25px; --out: 16px; }
 .wp-bar { display: flex; justify-content: space-between; gap: 8px; margin-top: 16px; }
 .wp > .wh-nums { grid-column: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-self: start; gap: 12px 16px; margin-top: 16px; } .wp .wh-nums :is(dt, .tl) { font-size: 13px; } .wp .wh-nums dd { margin-top: 2px; font-size: 17px; }
@@ -197,7 +197,7 @@
 .whp .wh-whales strong { font: 600 15px/1.3 var(--swarm-font-body); } .whp .wh-whales .wh-by { font-size: 13px; }
 .whp .wh-left .wh-whales .wh-list li > button:first-child { gap: 4px 8px; padding: 8px; }
 .whp .wh-left .sg-all { margin-bottom: 16px; }
-.whp .wp .mw-top h2 { font-size: 20px; }
+.whp .wh-pane .mw-top h2 { font-size: 20px; }
 .whp .wh-moves .wh-mn { height: var(--ctl-h); }
 @media (max-width: 359px) { .whp.dk .wh-left > .sn-pick button { min-width: 0; padding: 0 2px; font-size: 13px; } }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) { .whp .lb-do > button:first-child:not(.wh-star) { height: 36px; min-height: 36px; padding: 0 12px; font-size: 13px; } }

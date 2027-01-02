@@ -256,7 +256,7 @@ function ChartTile({ t, desk }: Props) {
   const got = typeof data === "object" ? data : null;
   // TAO's price is read apart from the chain's blocks
   const minute = useLiveMinute(n === 0);
-  const trip = useTravel({ n, unit, data: got, chosen: t.range, ago: desk.moment?.n === n ? desk.moment.ago : undefined, at: minute ?? at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
+  const trip = useTravel({ n, unit, data: got, chosen: t.range, ago: desk.moment?.n === n ? desk.moment.ago : undefined, big: desk.big === t.id, at: minute ?? at, price, bars, onRange: (key) => desk.set(t.id, { range: key }) });
   const p = (v: number) => priceText(v, unit, true);
   useKeepTrades(desk.view, desk.whales.codes, n > 0);
   const about = useCallback((k: number) => (k === 0 ? 1 : (desk.whales.price[k] ?? 0)), [desk.whales]);

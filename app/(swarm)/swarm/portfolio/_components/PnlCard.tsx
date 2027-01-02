@@ -42,6 +42,7 @@ export default function PnlCard({ b, of, onClose }: { b: Bagful; of: string; onC
   return createPortal(
     <div className="sn wh">
       <Window open label="PnL card" at={of} onClose={onClose}>
+        <header className="mw-top"><h2>PnL card</h2></header>
         {d ? <Card d={d} /> : <p className="mw-note">This trade has no known entry.</p>}
       </Window>
     </div>,

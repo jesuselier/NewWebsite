@@ -89,7 +89,7 @@ button.pf-t { cursor: pointer; } .pf-t > * { flex: none; max-width: 100%; }
 .pf-go { width: 100%; height: 52px; margin-top: 12px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--on); color: var(--ink); font: 600 17px/1 var(--swarm-font-body); cursor: pointer; }
 .pf-ask p { text-align: center; } .pf-ask p[role="alert"] { color: var(--dn); }
 .pf-hand { width: 100%; margin-top: 16px; }
-.pf-mine .tm-order .sn-logo { margin-left: 8px; }
+.pf-mine .tm-ask { max-width: none; } .pf-mine .tm-order .sn-logo { margin-left: 8px; }
 .pf-much { width: 120px; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--ctl); font: 600 17px/1 var(--swarm-font-body); color: var(--swarm-text); text-align: right; }
 .pf-add { width: 100%; margin-top: 12px; }
 

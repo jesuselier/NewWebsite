@@ -41,13 +41,15 @@ export default function WhalePort({ w, page, rows, whole, off, onNet, onWallet }
   const { x, view, bags, codes, sure, wait, not } = useWhale({ page, rows, w, whole });
   if (not === "typo") return <><header className="mw-top"><h2>Not a wallet</h2></header><p className="wh-none">No Bittensor wallet has this address. Please copy it again.</p></>;
   return (
-    <div className="wp">
+    <>
       <Title w={w} view={view} sure={sure && x !== undefined} />
-      {!x ? <p className="wh-none" role="status">{not === "failed" || off ? <>The chain didn&rsquo;t answer. Please try again in a minute.</> : "Reading the chain"}</p>
-        : codes ? <Read x={x} view={view} bags={bags} codes={codes} wait={wait} onNet={onNet} />
-        : <Body x={x} view={view} range="30d" wait={wait} onNet={onNet} />}
-      {x ? <Links w={w} view={view} onWallet={onWallet} /> : null}
-    </div>
+      <div className="wp">
+        {!x ? <p className="wh-none" role="status">{not === "failed" || off ? <>The chain didn&rsquo;t answer. Please try again in a minute.</> : "Reading the chain"}</p>
+          : codes ? <Read x={x} view={view} bags={bags} codes={codes} wait={wait} onNet={onNet} />
+          : <Body x={x} view={view} range="30d" wait={wait} onNet={onNet} />}
+        {x ? <Links w={w} view={view} onWallet={onWallet} /> : null}
+      </div>
+    </>
   );
 }
 
@@ -150,7 +152,7 @@ function Title({ w, view, sure }: { w: string; view: PortView; sure: boolean }) 
   const about = label ? known : !known ? (who?.note ?? (sure ? "Owner not known" : null)) : who?.name && who.kind !== "team" && who.kind !== "likely" ? (who.note ?? KIND_TAG[who.kind]) : null;
   const { name } = calledAs(w, who, label);
   return (
-    <div>
+    <>
       <header className="mw-top">
         <div>
           <h2>{name}</h2>
@@ -166,7 +168,7 @@ function Title({ w, view, sure }: { w: string; view: PortView; sure: boolean }) 
         </span>
       </header>
       {edit ? <LabelForm w={w} onDone={() => setEdit(false)} /> : null}
-    </div>
+    </>
   );
 }
 

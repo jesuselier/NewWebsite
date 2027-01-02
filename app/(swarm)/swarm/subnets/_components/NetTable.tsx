@@ -58,7 +58,7 @@ function Cell({ c, x: { r, m }, s, filter, top }: { c: Col; x: Net; s: Shown; fi
     const hot = silent(c.part, cell.tone);
     const words = say(cell.w);
     const won = !hot && top !== null && cell.x !== null && words === top;
-    return <><b data-hot={hot || undefined} data-won={won || undefined}>{won ? <Ahead /> : null}{words}</b><Meter tone={cell.tone} level={cell.level} /></>;
+    return <><b data-hot={hot || undefined} data-won={won || undefined}>{won ? <Ahead /> : null}{words.replace(/^under /, "<")}</b><Meter tone={cell.tone} level={cell.level} /></>;
   }
   switch (c.key) {
     case "px": return <b>{live.px === null ? "" : priceText(live.unit === "usd" ? live.px * live.usd! : live.px, live.unit, true)}</b>;
