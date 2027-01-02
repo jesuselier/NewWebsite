@@ -2,9 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { REFER_PERCENT } from "@/lib/hub/affiliate";
 import { artSrc, lineOf, lookOf, LOOKS, type Deal, type Mark } from "@/lib/hub/pnl";
-import { useMyName } from "../../_member/myName";
+import { useMyName, usePercent } from "../../_member/myName";
 import Window from "../../_member/Window";
 import { useCharts } from "../../terminal/_components/live";
 import { dealWords, drawDeal, H, W } from "./pnlArt";
@@ -68,6 +67,7 @@ function Card({ d }: { d: Deal }) {
   const picked = useLook();
   const look = picked ?? lookOf(d);
   const { whop, name, keep } = useMyName();
+  const percent = usePercent();
   const [typed, setTyped] = useState<string | null>(null);
   // what it says is its key: the page's prices move with every block, and the picture is drawn when its words change
   const key = `${words} ${d.from} ${d.marks.length} ${look} ${name}`;
@@ -141,7 +141,7 @@ function Card({ d }: { d: Deal }) {
           <input value={typed ?? name ?? ""} onChange={(e) => { setTyped(e.target.value); keep(e.target.value); }} placeholder="Whop username" maxLength={65} autoCapitalize="none" autoComplete="off" autoCorrect="off" spellCheck={false} />
         </label>
       ) : (
-        <p className="pn-own">You get {REFER_PERCENT}% from everyone who joins with the QR code.</p>
+        <p className="pn-own">You get {percent}% from everyone who joins with the QR code.</p>
       )}
       <div className="pn-do">
         {how === "save" ? null : <button type="button" className="pf-go" disabled={!ready} onClick={() => go(how)}>{how === "share" ? "Share" : did === "copy" ? "Copied" : "Copy picture"}</button>}
