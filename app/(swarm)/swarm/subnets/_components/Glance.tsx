@@ -73,8 +73,8 @@ function Row({ x, href, unit, taoUsd, at }: RowProps) {
       <span className="gl-px"><b>{px === null ? "" : priceText(px, unit, true)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}</i>}</span>
       <span className="gl-sh"><Shape shape={x[unit].shape} label={`${x.name}, 30 days`} /></span>
       <span className="gl-mid">
-        <span className="gl-m7"><small>7 days</small>{x.open ? <Pct x={w} /> : null}</span>
-        <span className="gl-m30"><small>30 days</small>{x.open ? <Pct x={m} /> : null}</span>
+        <span className="gl-m7"><small>7D</small>{x.open ? <Pct x={w} /> : null}</span>
+        <span className="gl-m30"><small>30D</small>{x.open ? <Pct x={m} /> : null}</span>
         <span className="gl-cap">{cap}</span>
         <span className="gl-code">{x.code ? agoDays(x.code[0], at) : ""}</span>
       </span>

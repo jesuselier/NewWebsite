@@ -647,6 +647,9 @@
   /* what it did, in one line; under a finger a second one, over the room above the candles, so nothing moves */
   .tm-body .cc-read:not([data-on]) { display: flex; flex-wrap: nowrap; justify-content: space-between; gap: 8px; height: 24px; min-height: 0; margin-top: 8px; overflow: hidden; white-space: nowrap; }
   .tm-body .cc-read:not([data-on]) > div, .tm-body .cc-read:not([data-on]) .cc-when { flex-direction: row; gap: 4px; width: auto; padding: 0; } .tm-body .cc-read:not([data-on]) dd { font-size: 13px; }
+  /* the numbers are never cut: where there is no room for the words in front of them, those go to a line that isn't shown */
+  .tm-body .cc-read:not([data-on]) > div { flex: none; } .tm-body .cc-read:not([data-on]) > .cc-when { flex: 0 1 auto; flex-wrap: wrap; align-content: flex-end; height: 20px; min-width: 0; overflow: hidden; } .tm-body .cc-read:not([data-on]) .cc-when > * { flex: none; }
+  .tm-body .cc-yr { display: none; } @media (max-width: 399px) { .tm-body .cc-wl { display: none; } }
   .tm-body .cc-read[data-on] { position: relative; z-index: 1; height: 32px; min-height: 0; margin: 8px 0 -8px; overflow: hidden; background: var(--card); pointer-events: none; } .tm-body .cc-read[data-on] :is(dt, dd) { line-height: 16px; }
 }
 /* as tall as --plot says: on a phone, and on one held sideways */
@@ -688,4 +691,4 @@
 }
 /* a small phone: the price's change stays whole beside the links, and the bar keeps its menu */
 @media (max-width: 399px) { .tm-head .lk { grid-template-columns: repeat(4, 36px); } .tm-head:has(.lk) .tm-px { gap: 4px; } .tm-head:has(.lk) .tm-px > * { font-size: 13px; } }
-@media (max-width: 339px) { .tmv .ga-logo { display: none; } .tm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tm-head .lk { grid-template-columns: repeat(2, 36px); } .tm-head .lk > :nth-child(n + 3) { display: none; } .tm-body .cc-read:not([data-on]) .cc-when dt { display: none; } }
+@media (max-width: 339px) { .tmv .ga-logo { display: none; } .tm-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tm-head .lk { grid-template-columns: repeat(2, 36px); } .tm-head .lk > :nth-child(n + 3) { display: none; } }

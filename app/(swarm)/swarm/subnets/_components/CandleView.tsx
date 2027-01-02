@@ -81,6 +81,11 @@ type Props<K extends string> = {
 };
 
 /** A candle's number by its name, or by its letter where the chart is narrow (subnets.css .cc-s). */
+/** What a stretch is called; a phone leaves out "Last" and the one year. */
+const Said = ({ words }: { words: string }) => {
+  const [, last, line, year] = words.match(/^(Last )?(.*?)(, \d{4})?$/)!;
+  return <>{last ? <span className="cc-wl">{last}</span> : null}{line}{year && !/, \d{4} /.test(line) ? <span className="cc-yr">{year}</span> : year}</>;
+};
 const Word = ({ long, short }: { long: string; short: string }) => <><span className="cc-l">{long}</span><span className="cc-s">{short}</span></>;
 
 const NONE: readonly SubCandle[] = [];
@@ -201,6 +206,7 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
   /** The newest candle is in sight: its price is the one now. */
   const now = !roam || roam.live ? last : undefined;
   const words = roam?.shown ? stretch(...roam.shown, spec.step) : null;
+  const said = words ?? spec.words.replace("the last", "Last").replace("since", "Since");
 
   const geo = useMemo((): Geo | null => (c.length ? { n: m.n, step: spec.step, x: m.at, y: m.y, time: m.time, price: m.price } : null), [c, m, spec.step]);
   // what lies over the candles does not change while one is pointed at
@@ -275,7 +281,7 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
             ) : (
               <>
                 <div className="cc-when">
-                  <dt>{words ?? spec.words.replace("the last", "Last").replace("since", "Since")}</dt>
+                  <dt><Said words={said} /></dt>
                   <dd className={dir(change ?? 0)}>{signedPct(change)}</dd>
                 </div>
                 <div><dt>{frames ? "High" : "Highest"}</dt><dd>{p(hi)}</dd></div>

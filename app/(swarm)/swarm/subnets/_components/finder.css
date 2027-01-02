@@ -42,7 +42,7 @@
 .fd-list a { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px; border-radius: 12px; color: var(--swarm-text); text-decoration: none; }
 .fd-list a > b { flex: 1 1 auto; min-width: 0; font: 600 17px/1.3 var(--swarm-font-body); overflow-wrap: anywhere; }
 .fd .fd-list .nt { display: flex; flex: 1 1 0; flex-wrap: wrap; align-items: baseline; gap: 0 8px; min-width: 0; height: 1.3em; overflow: hidden; font: 600 17px/1.3 var(--swarm-font-body); }
-.fd .fd-list .nt > b { max-width: 100%; font: inherit; } .fd .fd-list .nt > small { margin: 0; font: 400 13px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text-muted); white-space: nowrap; }
+.fd .fd-list .nt > b { overflow: hidden; max-width: 100%; font: inherit; text-overflow: ellipsis; white-space: nowrap; } .fd .fd-list .nt > small { margin: 0; font: 400 13px/1.3 var(--swarm-font-body); letter-spacing: 0; color: var(--swarm-text-muted); white-space: nowrap; }
 .fd-list a > span:last-child { flex: none; font: 400 15px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .fd-list[data-typed]:not(:has(a:focus-visible)) li:first-child a { background: #2C2C2E; }
 .fd-list a:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; background: #2C2C2E; }

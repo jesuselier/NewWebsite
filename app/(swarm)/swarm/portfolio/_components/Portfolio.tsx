@@ -183,7 +183,7 @@ function Row({ r, day, price, unit, total, span, money, signed, hide, seeking, o
   const inside = (
     <>
       <Mark row={r.row} size={36} />
-      <span className="pf-name"><Named name={r.row?.name ?? "TAO"} tag={r.row?.tag} /><i>{hide ? "\u2022\u2022\u2022\u2022\u2022" : num(r.tokens, r.tokens < 100 ? 2 : 0)}{r.entry === null ? " tokens" : ` at ${priceWords(r.entry, unit)}`}</i></span>
+      <span className="pf-name"><Named name={r.row?.name ?? "TAO"} tag={r.row?.tag} /><i>{hide ? "\u2022\u2022\u2022\u2022\u2022" : num(r.tokens, r.tokens < 100 ? 2 : 0)}{r.entry === null ? " tokens" : ` at\u00a0${priceWords(r.entry, unit)}`}</i></span>
       <span className="pf-px">{priceWords(price, unit)}</span>
       <span className="pf-day">{day ? <u>24H</u> : null}{day}</span>
       <span className="pf-part"><i><u style={{ width: `${Math.max(1, part * 100)}%` }} /></i>{part > 0 && part < 0.01 ? "Under 1%" : `${Math.round(part * 100)}%`}</span>

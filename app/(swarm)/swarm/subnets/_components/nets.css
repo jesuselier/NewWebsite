@@ -79,9 +79,9 @@
 /* ---------- a laptop: the room beside the menu ---------- */
 .nb[data-view="prices"] { --cols: 36px minmax(0, 1fr) 84px 60px 60px 60px 64px 80px 84px 64px 96px 48px 44px; }
 .nb[data-view="whales"] { --cols: 36px minmax(0, 1fr) 84px 60px 88px 128px 88px 88px 168px 132px 44px; }
-.nb[data-view="score"] { --cols: 36px minmax(0, 1fr) 104px repeat(var(--n), minmax(0, 64px)) 44px; }
+.nb[data-view="score"] { --cols: 36px minmax(144px, 1fr) 104px repeat(var(--n), minmax(0, 64px)) 44px; }
 /* the best ones carry a check mark */
-.nb[data-alone] { --cols: 36px minmax(0, 1fr) 104px repeat(var(--n), minmax(0, 72px)) 44px; }
+.nb[data-alone] { --cols: 36px minmax(144px, 1fr) 104px repeat(var(--n), minmax(0, 72px)) 44px; }
 @container nb (max-width: 1239px) {
   .nb[data-view="whales"] > * { --cols: 36px minmax(0, 1fr) 84px 60px 88px 128px 88px 88px 168px 44px; }
   .nb[data-view="whales"] [data-k="note"] { display: none; }
@@ -89,7 +89,7 @@
 @container nb (max-width: 1119px) {
   .nb[data-view="prices"] > * { --cols: 36px minmax(0, 1fr) 84px 60px 60px 60px 64px 88px 84px 96px 52px 44px; }
   .nb[data-view="prices"] [data-k="es"] { display: none; }
-  .nb[data-view="score"] > * { --cols: 36px minmax(0, 1fr) 104px repeat(7, minmax(0, 80px)) 44px; }
+  .nb[data-view="score"] > * { --cols: 36px minmax(144px, 1fr) 104px repeat(7, minmax(0, 80px)) 44px; }
   .nb[data-view="score"] :is([data-k="code"], [data-k="flow"], [data-k="pool"]) { display: none; }
   .nb[data-alone] :is(.nb-top, .nb-list) { display: none; } .nb[data-alone] .nb-side { display: block; }
 }
@@ -104,7 +104,7 @@
   .nb[data-view="prices"] [data-k="wk"] { display: none; }
   .nb[data-view="whales"] > * { --cols: 36px minmax(0, 1fr) 60px 88px 128px 88px 44px; }
   .nb[data-view="whales"] [data-k="side"] { display: none; }
-  .nb[data-view="score"] > * { --cols: 36px minmax(0, 1fr) 104px repeat(5, minmax(0, 80px)) 44px; }
+  .nb[data-view="score"] > * { --cols: 36px minmax(144px, 1fr) 104px repeat(5, minmax(0, 80px)) 44px; }
   .nb[data-view="score"] :is([data-k="posts"], [data-k="removal"]) { display: none; }
 }
 /* ---------- a phone: a name and one number ---------- */
