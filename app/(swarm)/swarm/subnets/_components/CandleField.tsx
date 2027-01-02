@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { signedPct } from "@/lib/hub/format";
 import { axisTicks, changeNow, priceText, SPANS, type OverviewItem, type SpanKey } from "@/lib/hub/subnetView";
+import { hasLine } from "../../_member/line";
 import Logo from "./Logo";
 import { OPENING } from "./Opening";
 import Pick from "./Pick";
@@ -105,10 +106,10 @@ export default function CandleField({ items, base, hasUsd, taoUsd, asOf }: { ite
             onPointerMove={(e) => e.pointerType === "mouse" && n && show(e.clientX)}
             onPointerLeave={(e) => e.pointerType === "mouse" && setAt(null)}
             onClick={(e) => {
-              if (!n || !navigator.onLine) return;
+              if (!n) return;
               const again = at;
               const i = show(e.clientX);
-              if (again !== i && !matchMedia("(hover: hover)").matches) return;
+              if ((again !== i && !matchMedia("(hover: hover)").matches) || !hasLine()) return;
               const href = `${base}/${list[i].it.slug}`;
               dispatchEvent(new CustomEvent(OPENING, { detail: [href, list[i].it.name] }));
               location.href = href;

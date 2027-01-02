@@ -351,3 +351,20 @@ test("a subnet's page has its own account's last three posts, and asks X for not
   assert.doesNotMatch(read(`${W}subnets/_views/SubnetOne.tsx`), /LatestNews/, "the free page has none");
   assert.doesNotMatch(read(`${W}subnets/_components/LatestNews.tsx`), /<img|<script|dangerously|twimg|api\.x\.com|widgets/);
 });
+
+test("an older iPhone can read every file it gets, and a post's words come out as they went in", async () => {
+  // before iOS 16.4 a pattern with a lookbehind is a syntax error: the whole file is thrown away, not only that line
+  const { readdirSync } = await import("node:fs");
+  const all = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true }).map((f) => `${dir}/${f}`).filter((f) => /\.tsx?$/.test(f));
+  for (const f of [...all("app/(swarm)"), ...all("lib/hub")]) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /\(\?<[=!](?! in it)/, f);
+  const { partsOf } = await import("../lib/hub/news.ts");
+  const text = "gm @a/b me@site.com x@https://t.co/ab #TAO a#b $TAO US$TAO &#x @@c (@d)";
+  const parts = partsOf(text);
+  assert.deepEqual(parts.filter((x) => typeof x !== "string").map((x) => x[0]), ["@a", "t.co/ab", "#TAO", "$TAO", "@d"]);
+  assert.equal(parts.map((x) => (typeof x === "string" ? x : x[0].startsWith("t.co/") ? `https://${x[0]}` : x[0])).join(""), text);
+});
+
+test("a subnet whose news is all on Discord keeps the switch that shows it", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/subnets/_components/LatestNews.tsx", import.meta.url), "utf8");
+  assert.match(src, /const talks = !!news\?\.talks\?\.length;\s*useHas\("news", talks \|\| shown\.length > 0\);\s*if \(!talks && !shown\.length\) return null;/);
+});

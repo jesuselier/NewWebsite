@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { startTransition, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { monogram } from "@/lib/hub/bittensorScreener";
+import { hasLine } from "../../_member/line";
 import { forget, holdPlace, leave, placeOf, regainPlace, toPlace } from "../../_member/place";
 import "./opening.css";
 
@@ -86,7 +87,7 @@ export default function Opening() {
       (location.hash ? forget : leave)(location.pathname);
       const a = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>("a[href]") : null;
       // a new tab, or a tap the page answers itself
-      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self")) return;
+      if (!a || !hasLine() || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || (a.target && a.target !== "_self")) return;
       const nav = a.closest(TABS);
       const to = new URL(a.href);
       const here = to.origin === location.origin && to.pathname === location.pathname;

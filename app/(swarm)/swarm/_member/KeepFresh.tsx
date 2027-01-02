@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { hasLine } from "./line";
 
 const EVERY_MS = 10 * 60_000;
 /** A copy older than this was due already: the visit that got it is what has the next one made. */
@@ -20,7 +21,7 @@ export default function KeepFresh({ at, soon = false }: { at: number; soon?: boo
   const router = useRouter();
   useEffect(() => {
     let last = Date.now();
-    const here = () => document.visibilityState === "visible" && navigator.onLine;
+    const here = () => document.visibilityState === "visible" && hasLine();
     const due = () => here() && Date.now() - last >= EVERY_MS;
     const ask = () => {
       if (!due()) return;

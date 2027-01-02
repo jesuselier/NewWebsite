@@ -113,7 +113,8 @@ export async function deskTick(): Promise<{ desks: number; alerts: AlertsRun | "
   const desk = term ? (JSON.parse(term) as TerminalDesk) : null;
   const [bags, alerts] = await Promise.allSettled([
     desk ? bagAlerts(desk, trend ? (JSON.parse(trend) as TrendPage) : null) : ("off" as const),
-    view ? whaleAlerts(view, new Map(desk?.view.rows.map((r) => [r.n, r.pool]))) : ("no answer from the chain" as const),
+    // without the pools nobody knows what is big for a subnet: told next time
+    view && desk ? whaleAlerts(view, new Map(desk.view.rows.map((r) => [r.n, r.pool]))) : ("no answer from the chain" as const),
   ]);
   if (bags.status === "rejected") console.warn(`[hub] bags: ${(bags.reason as Error)?.message} ${String((bags.reason as Error)?.cause ?? "")}`);
   // nor may it stop what comes after (the teams' posts, their code, the trades): the move is told next time, for only what Discord took counts as told

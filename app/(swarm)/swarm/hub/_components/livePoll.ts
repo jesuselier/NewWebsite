@@ -1,6 +1,7 @@
 import { ask as askFirst } from "@/lib/hub/deskAsk";
 import { SITE_HEADER, sawVersion } from "@/lib/hub/newer";
 import { LIVE_PATH, LIVE_TIMEOUT_MS, liveAsOf, mergeLive, nextPollIn, parseLiveWire, type LiveData } from "@/lib/hub/live";
+import { hasLine } from "../../_member/line";
 import { publishLive, readLive } from "./liveStore";
 
 /** Newer numbers into the store, part by part (the newer mids, the newer block); whether anything in them was newer. */
@@ -16,7 +17,7 @@ export function bringLive(next: LiveData): boolean {
 /**
  * The live poller (HubClient.tsx starts it once, after hydration; returns its stop function). It asks our own live
  * endpoint (LIVE_PATH; no other host) at once, then LIVE_POLL_MS after each answer with newer mids in it, sooner after one
- * without (nextPollIn: the CDN's new copy is on its way), while the tab is visible and the browser online, one request at
+ * without (nextPollIn: the CDN's new copy is on its way), while the tab is visible and there is a line (line.ts), one request at
  * a time, each given up after LIVE_TIMEOUT_MS. A failure (no answer, an error status, an answer that does not parse)
  * keeps the numbers on screen and waits longer before the next ask (10, 20, 40, then 60 s: lib/hub/live.ts
  * nextPollIn). Hidden: no timer and the request on its way is dropped; back: at once when the next ask was due
@@ -30,7 +31,7 @@ export function startLivePoll(): () => void {
   let errors = 0;
   let same = 0;
   let lastAsk = 0;
-  const canAsk = () => alive && document.visibilityState === "visible" && navigator.onLine;
+  const canAsk = () => alive && document.visibilityState === "visible" && hasLine();
 
   const plan = (ms: number) => {
     clearTimeout(timer);
@@ -77,17 +78,12 @@ export function startLivePoll(): () => void {
     plan(lastAsk + nextPollIn(errors, same) - Date.now());
   };
   const onOnline = () => plan(0);
-  const onOffline = () => {
-    clearTimeout(timer);
-    timer = undefined;
-  };
   // back from the browser's back-forward cache
   const onPageShow = (e: PageTransitionEvent) => {
     if (e.persisted) plan(0);
   };
   document.addEventListener("visibilitychange", onVisible);
   addEventListener("online", onOnline);
-  addEventListener("offline", onOffline);
   addEventListener("pageshow", onPageShow);
   plan(0);
   return () => {
@@ -96,7 +92,6 @@ export function startLivePoll(): () => void {
     if (busy) busy.abort();
     document.removeEventListener("visibilitychange", onVisible);
     removeEventListener("online", onOnline);
-    removeEventListener("offline", onOffline);
     removeEventListener("pageshow", onPageShow);
   };
 }

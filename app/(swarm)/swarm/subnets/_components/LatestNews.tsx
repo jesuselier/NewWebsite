@@ -50,20 +50,22 @@ export default function LatestNews({ n, first, locks }: { n: number; first: NetN
   const news = data ?? first;
   const discord = useDiscord();
   const shown = [...(news ? pageNews(discord ? news : { ...news, talks: [] }) : []), ...locks].sort((a, b) => b.at - a.at);
-  useHas("news", shown.length > 0);
-  if (!shown.length) return null;
+  // all of it on Discord: the switch that shows it still stands there
+  const talks = !!news?.talks?.length;
+  useHas("news", talks || shown.length > 0);
+  if (!talks && !shown.length) return null;
   return (
     <section className="nn" data-room="news" aria-labelledby="nn-h">
       <header>
         <h2 id="nn-h">Latest news</h2>
         {news?.handle ? <a href={accountUrl(news.handle)} target="_blank" rel="noopener noreferrer">@{news.handle}</a> : null}
-        {news?.talks?.length ? <DiscordSwitch /> : null}
+        {talks ? <DiscordSwitch /> : null}
       </header>
-      <ol>
+      {shown.length ? <ol>
         {shown.map((p) => (p.id.startsWith("l") ? (
           <li key={p.id}><span className="nn-at"><time dateTime={new Date(p.at).toISOString()}>{age(p.at, now)}</time>{LOCK}</span><p>{p.text}</p></li>
         ) : <Post key={p.id} p={p as PostOf} handle={news!.handle} now={now} />))}
-      </ol>
+      </ol> : null}
     </section>
   );
 }

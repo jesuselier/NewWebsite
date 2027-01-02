@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import type { TrendDeskPage } from "@/lib/hub/trendPage";
 import { useBack } from "../../_member/back";
+import { hasLine } from "../../_member/line";
 import Peek from "../../_member/Peek";
 import Title from "../../_member/Title";
 import { useSwipe } from "../../_member/useSwipe";
@@ -41,7 +42,7 @@ export default function TrendBoard({ page, base, terminal }: { page: TrendDeskPa
   // every row leads there: its page is here before the tap
   useEffect(() => router.prefetch(terminal), [router, terminal]);
   // without a signal the page stays, and says what it knows
-  const go = (n: number) => (navigator.onLine && openOn(n) ? router.push(terminal) : setLook({ n }));
+  const go = (n: number) => (hasLine() && openOn(n) ? router.push(terminal) : setLook({ n }));
   const view = useMemo((): NetView => ({
     ...pagePrices(page),
     nets: Object.fromEntries(page.rows.map((r) => [r.n, { name: r.name, slug: r.slug, logo: r.logo, tag: r.tag }])),

@@ -63,7 +63,7 @@ export default function Wallets({ rows, top, net, unlock, server, late }: { rows
         {unlock ? (
           <div className="sw-u" data-tone={unlock.endless ? "good" : "mid"}>
             <h3>Team unlock schedule</h3>
-            <p><strong>{unlock.endless ? "No unlock date" : `Half every ${unlock.half} days`}</strong><i>{say([{ tao: unlock.worth }, " locked"])}</i></p>
+            <p><strong>{unlock.endless ? "No unlock date" : `Half every ${unlock.half} days`}</strong><i>{say([{ tao: unlock.worth * (price !== null && server.tao ? price / server.tao : 1) }, " locked"])}</i></p>
             <p className="sw-cap" id="sw-cap">Still locked</p>
             <ol aria-labelledby="sw-cap">
               {unlock.steps.map((s) => (
