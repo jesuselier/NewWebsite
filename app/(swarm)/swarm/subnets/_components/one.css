@@ -18,6 +18,7 @@
 /* (at the far end, with or without a price before it: a subnet that is not open for trading has none) */
 .nd-go { display: flex; grid-column: -2 / -1; align-items: center; justify-content: flex-end; gap: 8px; }
 .nd-go .btn-out { text-decoration: none; }
+.nd-go:empty { display: none; }
 /* the one way on that is lit: its chart on the Terminal, with every tool */
 .nd .nd-go .nd-term { background: var(--on); color: var(--ink); }
 @media (hover: hover) { .nd .nd-go .nd-term:hover { background: #C7C7CC; } }

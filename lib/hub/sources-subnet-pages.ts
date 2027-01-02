@@ -133,7 +133,7 @@ function dayOf(r: SubnetRow, f: Flows, points: Parameters<typeof usualDay>[0], a
   return { busy: timesUsual(f.vol24hTao, usualDay(points, at)), side: s && [Math.round(s.bought), Math.round(s.sold)] };
 }
 
-const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 /** A subnet has a price history to judge from this many days on. */
 const YOUNG_DAYS = 14;
@@ -347,7 +347,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   }
   const opens = { usd: opensOf(inUsd(points, book.rate), book.at), tao: opensOf(points, book.at) };
   const was = opens.usd["1d"] !== null && usd !== null ? opens.usd["1d"] / usd : opens.tao["1d"];
-  const near = [i - 1, i + 1].flatMap((k) => (rows[k] ? [{ row: rows[k], place: k === 0 ? "Biggest" : `${ordinal(k + 1)} biggest` }] : []));
+  const near = [i - 1, i + 1].flatMap((k) => (rows[k] ? [{ row: rows[k], place: !rows[k].started ? "Not trading yet" : k === 0 ? "Biggest" : `${ordinal(k + 1)} biggest` }] : []));
   return {
     n: netuid,
     name,

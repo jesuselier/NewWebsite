@@ -12,7 +12,7 @@
    for a wallet's address. */
 
 /* One column under the Terminal's bar, as wide as the bar's own, capped and centred on a very wide screen. */
-.hub { --pad: 32px; --main-max: calc(1560px + 2 * var(--pad)); display: grid; grid-template-columns: minmax(0, var(--main-max)); justify-content: center; align-content: start; min-height: calc(100svh - var(--ga-h, 0px) - var(--tabbar, 0px)); }
+.hub { --pad: 32px; --main-max: calc(1560px + 2 * var(--pad)); display: grid; grid-template-columns: minmax(0, var(--main-max)); justify-content: center; min-height: calc(100svh - var(--ga-h, 0px) - var(--tabbar, 0px)); }
 @media (max-width: 640px) { .hub { --pad: 16px; } }
 
 .num, .lab, .cta-price, .p-meta, .legend, .tv table {

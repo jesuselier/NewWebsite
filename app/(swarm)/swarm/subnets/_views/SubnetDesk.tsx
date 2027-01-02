@@ -66,8 +66,9 @@ export default function SubnetDesk({ view, links, soon }: { view: MemberSubnetVi
             <PriceNow netuid={view.n} server={view.server} opens={view.opens} />
             <div className="nd-go">
               {view.links.length ? <LinkIcons links={linkRow(view.links)} name={view.name} /> : null}
-              <Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" />
-              <OpenOn n={view.n} name={view.name} base={links.subnets} className="btn-out nd-term">Terminal</OpenOn>
+              {/* one that doesn't trade yet has nothing to compare, and no chart there */}
+              {view.server.tao !== null ? <Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" /> : null}
+              {view.server.tao !== null ? <OpenOn n={view.n} name={view.name} base={links.subnets} className="btn-out nd-term">Terminal</OpenOn> : null}
             </div>
             {story ? <p className="nd-line">{story.line}</p> : view.about ? <p className="nd-line">&ldquo;{view.about}&rdquo;</p> : null}
           </header>

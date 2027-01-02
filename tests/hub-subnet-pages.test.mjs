@@ -499,3 +499,10 @@ test("what a page's bar draws is styled for everybody, and a subnet without numb
   // no price of the scale under the one now, however low the chart is
   assert.match(at("subnets/_components/subnets.css"), /\.cc-y \{ position: relative; container-type: size;/);
 });
+
+test("a subnet that does not trade yet has no way to a chart or a comparison that isn't there, and no size", () => {
+  const desk = read("app/(swarm)/swarm/subnets/_views/SubnetDesk.tsx");
+  assert.match(desk, /\{view\.server\.tao !== null \? <Finder [^\n]*label="Compare" \/> : null\}/);
+  assert.match(desk, /\{view\.server\.tao !== null \? <OpenOn /);
+  assert.match(read("lib/hub/sources-subnet-pages.ts"), /place: !rows\[k\]\.started \? "Not trading yet" : /);
+});

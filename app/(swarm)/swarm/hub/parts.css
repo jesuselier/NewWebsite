@@ -84,7 +84,8 @@ html:not([data-seg]) .pb { position: static; }
   .hub.kit .panel:has(.p-body .p-tool) > .p-head { padding-right: 60px; }
 }
 @media (min-width: 1024px) and (pointer: fine) { .hub.kit .seg { padding: 0; } .hub.kit .seg button { padding: 0 12px; border: 2px solid transparent; background-clip: padding-box; font-size: 13px; } }
-.hub .foot { margin-top: 32px; padding: 16px 0; }
+/* at the end of the page, and no higher than the end of the screen: it stood under the tabs until the panel was there, then jumped */
+.hub .foot { position: sticky; top: 100vh; margin-top: 32px; padding: 16px 0; }
 .hub .foot :is(.foot-dis, .foot-links) { margin: 0; font: 400 13px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); } .hub .foot-links a { color: inherit; }
 
 /* ---------- a phone: a panel is a screen (Jesus, Dec 28, 2026: "I need the site as a whole to be more mobile friendly") ----------
