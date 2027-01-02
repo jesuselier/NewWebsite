@@ -9,6 +9,7 @@ import { moving, trendLists, type TrendPage } from "@/lib/hub/trendPage";
 import { calledAs, totalOf } from "@/lib/hub/whales";
 import { useLabels } from "../../_member/labels";
 import { useNow } from "../../hub/_components/clock";
+import Shape from "../../subnets/_components/Shape";
 import { useTrend } from "../../trending/_components/useTrend";
 import { usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
@@ -40,13 +41,15 @@ export function BoardHead({ t, desk }: Props) {
   );
 }
 
-type RowProps = { r: TermRow; /** Its price, as it is written, and in TAO: what lights up when it moves. */ px: string; tao: number | null; on: boolean; onNet: (n: number) => void; head: ReactNode; foot: ReactNode };
-/** A subnet in the list: its name over its price, and on the right what the list goes by over how the day went. */
-function Row({ r, px, tao, on, onNet, head, foot }: RowProps) {
+type RowProps = { r: TermRow; /** Its price, as it is written, and in TAO: what lights up when it moves. */ px: string; tao: number | null; /** Its past 24 hours in candles, in the money of the change beside it (trendPage.ts). */ day: string; on: boolean; onNet: (n: number) => void; head: ReactNode; foot: ReactNode };
+const Day = memo(Shape);
+/** A subnet in the list: its name over its price, its day in candles, and on the right what the list goes by over how the day went. */
+function Row({ r, px, tao, day, on, onNet, head, foot }: RowProps) {
   return (
     <button type="button" className="bd-row" data-peek={r.n} aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => onNet(r.n)}>
       <Mark row={r} size={32} />
       <span><b>{r.name}</b><i><Tick value={tao}>{px}</Tick></i></span>
+      <span className="bd-sh" aria-hidden="true">{day ? <Day shape={day} by={day.length > 32 ? 3 : 1} label="" /> : null}</span>
       <span>{head}<i>{foot}</i></span>
     </button>
   );
@@ -61,8 +64,11 @@ const MoveLine = memo(function MoveLine({ ch, when, ...row }: Omit<RowProps, "he
 });
 
 /** What every row says of its subnet, at the prices now. */
-function useLine(desk: Desk) {
+function useLine(desk: Desk, /** What its changes are in, whatever the prices are in. */ of?: "tao") {
   const { live, usd, unit, at } = useNows(desk.view);
+  const trend = desk.trend.data;
+  const dollars = (of ?? unit) === "usd";
+  const days = useMemo(() => new Map(trend?.rows.map((r) => [r.n, (dollars ? r.dayUsd : r.day) ?? ""])), [trend, dollars]);
   return {
     unit,
     usd,
@@ -70,7 +76,7 @@ function useLine(desk: Desk) {
       const tao = live(r).px;
       const px = tao === null ? null : unit === "usd" ? tao * usd! : tao;
       const cap = r.cap === null || tao === null || !r.px ? r.cap : (r.cap * tao) / r.px;
-      return { r, tao, px: px === null ? "" : priceText(px, unit), cap, by: changeOf(r, "d1", { px: tao, usd, unit, at }, desk.view), on: desk.on === r.n, onNet: desk.focus };
+      return { r, tao, day: days.get(r.n) ?? "", px: px === null ? "" : priceText(px, unit), cap, by: changeOf(r, "d1", { px: tao, usd, unit, at }, desk.view), on: desk.on === r.n, onNet: desk.focus };
     },
     money: (tao: number) => amountText(unit === "usd" ? tao * usd! : tao, unit).replace(" TAO", ""),
   };
@@ -91,13 +97,13 @@ export default function Board({ t, desk }: Props) {
 function Trending({ page, desk }: { page: TrendPage; desk: Desk }) {
   const { t, hour, moves } = useTrend(page);
   const clock = useNow() ?? t;
-  const { line } = useLine(desk);
+  const { line } = useLine(desk, "tao");
   const rows = useMemo(() => new Map(desk.view.rows.map((r) => [r.n, r])), [desk.view]);
   const { traded, thin } = trendLists(page, moves.filter((m) => rows.has(m.netuid)));
   if (!traded.length && !thin.length) return <p className="tm-note">Nothing trending today.</p>;
   const lines = (list: typeof moves) => moving(list, (n) => hour.get(n) ?? null).map(({ m, ch }) => {
-    const { r, tao, px, on, onNet } = line(rows.get(m.netuid)!);
-    return <li key={`${m.netuid}:${m.at}`} data-new={(m.at > page.readAt && m.from === undefined) || undefined}><MoveLine r={r} tao={tao} px={px} on={on} onNet={onNet} ch={ch} when={moveAge(m.at, clock, m.from)} /></li>;
+    const { r, tao, px, day, on, onNet } = line(rows.get(m.netuid)!);
+    return <li key={`${m.netuid}:${m.at}`} data-new={(m.at > page.readAt && m.from === undefined) || undefined}><MoveLine r={r} tao={tao} px={px} day={day} on={on} onNet={onNet} ch={ch} when={moveAge(m.at, clock, m.from)} /></li>;
   });
   return (
     <ul className="bd">
@@ -129,7 +135,7 @@ function Most({ by, desk }: { by: "holders" | "top"; desk: Desk }) {
   if (!rows.some((r) => r.v !== null)) return <p className="tm-note">The chain didn&rsquo;t say. Please try again later.</p>;
   return (
     <ul className="bd">
-      {(all ? rows : rows.slice(0, FIRST)).map(({ x, v }) => <li key={x.r.n}><NumLine r={x.r} tao={x.tao} px={x.px} on={x.on} onNet={x.onNet} by={x.by} num={v === null ? "Not known" : by === "holders" ? num(v) : money(v)} /></li>)}
+      {(all ? rows : rows.slice(0, FIRST)).map(({ x, v }) => <li key={x.r.n}><NumLine r={x.r} tao={x.tao} px={x.px} day={x.day} on={x.on} onNet={x.onNet} by={x.by} num={v === null ? "Not known" : by === "holders" ? num(v) : money(v)} /></li>)}
       {all ? null : <li ref={end} aria-hidden="true" />}
     </ul>
   );
@@ -150,11 +156,11 @@ function Mine({ desk }: { desk: Desk }) {
       <ul className="bd">
         {nets.map((r) => {
           const x = line(r);
-          return <li key={r.n}><NumLine r={r} tao={x.tao} px={x.px} on={x.on} onNet={x.onNet} by={x.by} num={x.cap === null ? "Not known" : money(x.cap)} /></li>;
+          return <li key={r.n}><NumLine r={r} tao={x.tao} px={x.px} day={x.day} on={x.on} onNet={x.onNet} by={x.by} num={x.cap === null ? "Not known" : money(x.cap)} /></li>;
         })}
         {wallets.map(({ w, x }) => {
           const { name, sub } = calledAs(w, desk.whales.who[w] ?? names?.[w], labels[w]);
-          return <li key={w}><button type="button" className="bd-row" onClick={() => desk.wallet(w)}><span className="bd-w"><Icon of="wallet" size={20} /></span><span><b>{name}</b><i>{sub ?? "Wallet"}</i></span><span>{x ? <b>{amount(totalOf(x, price))}</b> : null}</span></button></li>;
+          return <li key={w}><button type="button" className="bd-row" onClick={() => desk.wallet(w)}><span className="bd-w"><Icon of="wallet" size={20} /></span><span><b>{name}</b><i>{sub ?? "Wallet"}</i></span><span className="bd-sh" /><span>{x ? <b>{amount(totalOf(x, price))}</b> : null}</span></button></li>;
         })}
       </ul>
       {more}

@@ -11,10 +11,12 @@ export function RangeBar({ candles, now, p }: { candles: readonly SubCandle[] | 
   if (!r || !candles) return null;
   const [first, last] = [candles[0][0], candles[candles.length - 1][0]];
   const whole = last - first > 85 * DAY;
+  // the dot moves with the price and stays inside the bar at both ends
+  const at = (r.at * 100).toFixed(1);
   return (
     <div className="dy-c">
       <p><Term label={whole ? "90-day range" : `Range since ${utcDay(first)}`}>{whole ? "The lowest and highest price of the past 90 days, and where it is now." : "The lowest and highest price since trading opened, and where it is now."}</Term><b>{r.under < 0.005 ? "At its high" : `${Math.round(r.under * 100)}% under its high`}</b></p>
-      <div className="dy-r" aria-hidden="true"><i style={{ left: `${(r.at * 100).toFixed(1)}%` }} /></div>
+      <div className="dy-r" aria-hidden="true"><i style={{ left: `${at}%`, translate: `-${at}% -50%` }} /></div>
       <p><span>Low <b>{p(r.low)}</b></span><span>High <b>{p(r.high)}</b></span></p>
     </div>
   );

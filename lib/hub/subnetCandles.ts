@@ -216,9 +216,10 @@ export function monthShape(points: readonly Point[], now: number): string {
   return packShape(foldCandles(points, DAY, now - 29 * DAY, now), DAY, 30, now);
 }
 
-/** The last 24 hours, a candle for every hour, the open one last; "" for too few. */
-export function dayShape(points: readonly Point[], now: number): string {
-  return packShape(foldCandles(points, HOUR, now - 23 * HOUR, now), HOUR, 24, now);
+/** The last 24 hours, a candle for every hour or every few `hours`, the open one last; "" for too few. */
+export function dayShape(points: readonly Point[], now: number, hours = 1): string {
+  const step = hours * HOUR;
+  return packShape(foldCandles(points, step, now - 24 * HOUR + step, now), step, 24 / hours, now);
 }
 
 /** The packed candles again: levels 0 to 63, null for a gap. */

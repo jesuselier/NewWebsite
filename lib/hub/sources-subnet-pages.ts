@@ -535,7 +535,7 @@ export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
   const fresh = newest(rows.map((r) => ({ n: r.netuid, at: book.since(r.netuid, r.registeredAt) })), snap.asOf);
   const open = term.rows.map((r): TrendRow => {
     const { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why } = r;
-    return { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why, day: dayShape(book.points(n), book.at) };
+    return { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why, day: dayShape(book.points(n), book.at), dayUsd: dayShape(inUsd(book.points(n), book.rate), book.at, fresh.some((f) => f.n === n) ? 1 : 3) };
   });
   const has = new Set(open.map((r) => r.n));
   const closed = rows.flatMap((r): TrendRow[] => {

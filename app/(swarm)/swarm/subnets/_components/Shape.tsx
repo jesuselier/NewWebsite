@@ -1,11 +1,21 @@
 import { unpackShape } from "@/lib/hub/subnetCandles";
 
+type Bar = ReturnType<typeof unpackShape>[number];
+/** Every `by` candles as one: where the first opened, where the last closed, and the furthest between. */
+function folded(bars: readonly Bar[], by: number): Bar[] {
+  return Array.from({ length: Math.ceil(bars.length / by) }, (_, i) => {
+    const own = bars.slice(i * by, (i + 1) * by).filter((b) => b !== null);
+    return own.length ? [own[0][0], Math.max(...own.map((b) => b[1])), Math.min(...own.map((b) => b[2])), own[own.length - 1][3]] : null;
+  });
+}
+
 /**
  * A card's candlesticks: 30 daily candles between their own low and high, drawn as four paths (up and down, wicks and
  * bodies) that stretch with the card while their lines keep their width. No axis: the page has the chart to read.
+ * `by`: that many candles as one, where the card is so small that they would be lines.
  */
-export default function Shape({ shape, label }: { shape: string; label: string }) {
-  const c = unpackShape(shape);
+export default function Shape({ shape, label, by = 1 }: { shape: string; label: string; by?: number }) {
+  const c = folded(unpackShape(shape), by);
   if (!c.length) return null;
   const W = 10;
   const p = { uw: "", ub: "", dw: "", db: "" };

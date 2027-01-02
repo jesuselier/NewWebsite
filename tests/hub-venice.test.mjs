@@ -304,6 +304,8 @@ test("the art: the burns page's governor, one level each, a red ramp with no gol
   for (const u of A.VENICE_UNIFORMS) assert.match(A.VENICE_FS, new RegExp(`\\b${u}\\b`), u);
   assert.ok(A.veniceHeat(836, 296, 1440) >= 1.1, "tall on both sides of the words on a wide screen");
   assert.ok(A.veniceHeat(844, 480, 440) > 0.6 && A.veniceHeat(0, 0) > 0);
+  // the small numbers end about 300 px over the foot of a laptop's screen: the fire starts well under them
+  assert.ok(A.veniceWater(836, 1440) <= 130 && A.veniceWater(836, 440) === 176, "a lower water line on a wide screen only");
   const field = read(`${COMP}VeniceField.tsx`);
   assert.match(field, /prefers-reduced-motion/);
   assert.match(field, /webglcontextlost/);

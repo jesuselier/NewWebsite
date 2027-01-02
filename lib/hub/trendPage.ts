@@ -8,8 +8,12 @@ import type { TapeCodes } from "./tape.ts";
 import type { TermRow } from "./terminal.ts";
 import { TREND_MIN, type TrendMove } from "./trending.ts";
 
-/** `day`: the last 24 hours in candles of one hour (subnetCandles.ts dayShape). No price: nobody can trade it yet. */
-export type TrendRow = Pick<TermRow, "n" | "name" | "slug" | "logo" | "tag" | "px" | "cap" | "vol" | "busy" | "side" | "in1" | "was" | "hour" | "score" | "verdict" | "why"> & { day: string };
+/**
+ * `day`: the last 24 hours in candles of one hour (subnetCandles.ts dayShape), in TAO as the moves are. `dayUsd`: in
+ * dollars, for where the change beside it is in dollars; in candles of three hours, but for the newest, which have a
+ * list as big as the moves'. No price: nobody can trade it yet.
+ */
+export type TrendRow = Pick<TermRow, "n" | "name" | "slug" | "logo" | "tag" | "px" | "cap" | "vol" | "busy" | "side" | "in1" | "was" | "hour" | "score" | "verdict" | "why"> & { day: string; dayUsd?: string };
 /** A new subnet: when it was registered, and its price when trading opened, in TAO and in dollars (null: not known, or not open yet). */
 export type NewNet = { n: number; at: number; from: number | null; usd: number | null };
 export type TrendPage = {

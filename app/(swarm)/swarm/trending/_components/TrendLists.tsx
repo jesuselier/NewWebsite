@@ -29,9 +29,9 @@ function useLine({ page, base, onLook }: Props) {
     price,
     usd,
     unit,
-    line: (r: TrendRow, when: string, ch: number | null, key: string, isNew = false) => (
+    line: (r: TrendRow, when: string, ch: number | null, key: string, isNew = false, day = r.day) => (
       <li key={key} data-new={isNew || undefined}>
-        <Line r={r} when={when} ch={ch} px={at(r.n)} cap={r.cap === null ? null : amount(r.px ? (r.cap * price(r.n)) / r.px : r.cap)} vol={r.vol === null ? null : amount(r.vol)} low={lowVolume(r.vol, usd)} base={base} onLook={onLook} />
+        <Line r={r} day={day} when={when} ch={ch} px={at(r.n)} cap={r.cap === null ? null : amount(r.px ? (r.cap * price(r.n)) / r.px : r.cap)} vol={r.vol === null ? null : amount(r.vol)} low={lowVolume(r.vol, usd)} base={base} onLook={onLook} />
       </li>
     ),
   };
@@ -76,20 +76,20 @@ export function NewList(props: Props) {
       {page.fresh.map((f) => {
         const r = page.rows.find((x) => x.n === f.n)!;
         const was = tao ? (r.was.tao[0] ?? f.from) : (r.was.usd[0] ?? f.usd);
-        return line(r, ageOf(f.at, clock), was && r.px ? (price(f.n) * (tao ?? usd!)) / was - 1 : null, String(f.n));
+        return line(r, ageOf(f.at, clock), was && r.px ? (price(f.n) * (tao ?? usd!)) / was - 1 : null, String(f.n), false, tao ? r.day : r.dayUsd);
       })}
     </ul>
   );
 }
 
-function Line({ r, when, ch, px, cap, vol, low, base, onLook }: { r: TrendRow; when: string; ch: number | null; px: string; cap: string | null; vol: string | null; /** Hardly anybody traded it: the move is a few trades. */ low: boolean | null; base: string; onLook: (n: number) => void }) {
+function Line({ r, day, when, ch, px, cap, vol, low, base, onLook }: { r: TrendRow; /** Its past 24 hours, in the money of its change. */ day: string; when: string; ch: number | null; px: string; cap: string | null; vol: string | null; /** Hardly anybody traded it: the move is a few trades. */ low: boolean | null; base: string; onLook: (n: number) => void }) {
   const who = <><Logo netuid={r.n} name={r.name} logo={r.logo} size={44} /><span className="tr-who"><b>{r.name}</b><Under tag={r.tag}>{when}</Under></span></>;
   // nobody can trade it yet: there is no price to look at, only its page
   if (r.px === null) return <a className="tr-row tr-shut" href={`${base}/${r.slug}`}>{who}<span className="tr-ch"><i>Not trading yet</i></span></a>;
   return (
     <button type="button" className="tr-row" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook(r.n)}>
       {who}
-      <span className="tr-sh"><Shape shape={r.day} label={`${r.name}, the past 24 hours`} /></span>
+      <span className="tr-sh"><Shape shape={day} label={`${r.name}, the past 24 hours`} /></span>
       <span className="tr-ch">{ch === null ? <strong>New</strong> : <strong className={ch >= 0 ? "up" : "dn"}>{ch >= 0 ? "+" : "-"}{Math.abs(ch * 100).toFixed(1)}%</strong>}<i>{px}</i></span>
       <span className="tr-in">
         {cap === null ? null : <span><i className="pk-l">Market cap</i><i className="pk-s">Cap</i> <b>{cap}</b></span>}

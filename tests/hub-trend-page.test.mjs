@@ -65,6 +65,17 @@ test("a row's candles: 24 of an hour each, the open one last; nothing drawn from
   assert.equal(c.length, 24);
   assert.ok(c.at(-1) && c.every((k) => !k || (k[1] >= Math.max(k[0], k[3]) && k[2] <= Math.min(k[0], k[3]))));
   assert.equal(dayShape(points.slice(-2), NOW), "");
+  // in candles of three hours the day is the same one: eight of them, and the last one still open
+  const eight = unpackShape(dayShape(points, NOW, 3));
+  assert.equal(eight.length, 8);
+  assert.ok(eight.at(-1));
+});
+
+test("candles are in the money of the change beside them: TAO with a move, dollars with a day's change in dollars", () => {
+  const board = read("app/(swarm)/swarm/terminal/_components/Board.tsx");
+  assert.ok(board.includes('const { line } = useLine(desk, "tao");') && board.includes('const dollars = (of ?? unit) === "usd";') && board.includes("(dollars ? r.dayUsd : r.day) ?? \"\""));
+  assert.ok(read("app/(swarm)/swarm/trending/_components/TrendLists.tsx").includes("String(f.n), false, tao ? r.day : r.dayUsd);"));
+  assert.match(read("lib/hub/sources-subnet-pages.ts"), /dayUsd: dayShape\(inUsd\(book\.points\(n\), book\.rate\), book\.at, fresh\.some/);
 });
 
 test("live trades are beside Trending and no longer on whale watch (his words: \"Live trades should be by the trending tab\")", () => {
