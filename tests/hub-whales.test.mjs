@@ -293,7 +293,7 @@ test("the biggest wallets' past comes with the site: out of the file as it went 
   assert.ok(!/searchParams|public|s-maxage/.test(route.replace(/\/\/[^\n]*/g, "")));
   // it goes out packed and Next takes a Content-Encoding off: the browser opens it itself
   assert.doesNotMatch(route, /Content-Encoding/);
-  assert.match(ask, /b\[0\] === 0x1f && b\[1\] === 0x8b \? new Uint8Array\(await new Response\(new Blob\(\[b\]\)\.stream\(\)\.pipeThrough\(new DecompressionStream\("gzip"\)\)\)\.arrayBuffer\(\)\) : b;/);
+  assert.match(read("app/(swarm)/swarm/_member/opened.ts"), /b\[0\] === 0x1f && b\[1\] === 0x8b \? new Uint8Array\(await new Response\(new Blob\(\[b\]\)\.stream\(\)\.pipeThrough\(new DecompressionStream\("gzip"\)\)\)\.arrayBuffer\(\)\) : b;/);
   // a member's own wallets are read as ever: the books are for somebody else's
   assert.match(read("app/(swarm)/swarm/portfolio/_components/past.ts"), /if \(!want\.shallow && !booked\.has\(w\) && !myWallets\(\)\.includes\(w\)\) \{/);
 });

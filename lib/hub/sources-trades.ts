@@ -173,17 +173,17 @@ const answers = async (n: number): Promise<[State | null, Slim[]]> => {
   return [parse<State>(state), parse<Slim[]>(list) ?? []];
 };
 
-/** One subnet's trades, the newest blocks read first when the last read is some minutes old. */
-export async function bookOf(n: number): Promise<Book> {
+/** One subnet's trades, the newest blocks read first when the last read is some minutes old; or (`known`) as they stand, at once. */
+export async function bookOf(n: number, known = false): Promise<Book> {
   if (!storeOpen) throw new Error("trades: no store");
   let [state, list] = await answers(n);
-  if (behind(state) > BEHIND) {
+  if (behind(state) > BEHIND && !(known && state)) {
     await grow(Date.now() + 14_000, 1).catch((e) => console.warn(`[hub] trades: ${(e as Error)?.message}`));
     [state, list] = await answers(n);
   }
   if (!state) throw new Error("trades: nothing read yet");
   const [from, block] = state.read[0];
-  return { block, at: state.at, from, more: !whole(state), trades: list.filter((t) => t[0] >= from) };
+  return { block, at: state.at, from, more: !whole(state), late: behind(state) > BEHIND, trades: list.filter((t) => t[0] >= from) };
 }
 
 /** The past day's big trades of every subnet, as they were read last; `late`: longer ago than the clock's work goes. */

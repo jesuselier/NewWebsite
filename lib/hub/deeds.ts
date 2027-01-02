@@ -209,28 +209,184 @@ export function partsOf(day: Uint8Array): { read: Range[]; parts: [part: number,
 export type Own = { deeds: ReadonlyMap<number, Deed & { t: number }>; told: readonly Range[] };
 export const NO_NOTES: Own = { deeds: new Map(), told: [] };
 export function ownOf(day: Uint8Array, key: number): Own {
+  if (isWire(day)) return ownOfWire(day, key);
   const { read, parts } = partsOf(day);
   let told = read;
   const deeds = new Map<number, Deed & { t: number }>();
   for (const [part, b] of parts) {
-    const first = part * DEED_PART;
     const p = unpackPart(b, key);
     const mine = p.deeds.get(key);
-    // a machine's: these four hours are not told
-    if (mine === null) told = told.flatMap(([from, to]) => ([[from, Math.min(to, first - 1)], [Math.max(from, first + DEED_PART), to]] as const).filter(([x, y]) => x <= y));
-    else
-      for (const [place, d] of mine ?? []) {
-        const i = Math.floor(place / TIME_EVERY);
-        const [was, is] = [p.times[i], p.times[i + 1]];
-        // between two times that are known; the chain stood still for hours once, so they are never far apart
-        const t = was ? was + (place % TIME_EVERY) * (is ? (is - was) / TIME_EVERY : 12) : 0;
-        deeds.set(first + place, { ...d, t: Math.round(t * 1_000) });
-      }
+    if (mine === null) told = untold(told, part);
+    else for (const [place, d] of mine ?? []) deeds.set(part * DEED_PART + place, { ...d, t: whenIn(p.times, place) });
   }
   return { deeds, told };
 }
+/** Without a machine's four hours: what it did then is not told. */
+const untold = (told: readonly Range[], part: number): Range[] =>
+  told.flatMap(([from, to]) => ([[from, Math.min(to, part * DEED_PART - 1)], [Math.max(from, (part + 1) * DEED_PART), to]] as const).filter(([x, y]) => x <= y));
+/** When a block of a part was, ms, between two times that are known; the chain stood still for hours once, so they are never far apart. */
+function whenIn(times: readonly number[], place: number): number {
+  const i = Math.floor(place / TIME_EVERY);
+  const [was, is] = [times[i], times[i + 1]];
+  return Math.round((was ? was + (place % TIME_EVERY) * (is ? (is - was) / TIME_EVERY : 12) : 0) * 1_000);
+}
 /** The notes of several days as one. */
 export const joinOwn = (all: readonly Own[]): Own => ({ deeds: new Map(all.flatMap((x) => [...x.deeds])), told: cover([], all.flatMap((x) => x.told)) });
+
+// ---------- on the way to the browser
+
+// A day's notes are 250 KB, and a wallet that trades every day needs a month of them: some four megabytes, which is most of
+// what its owner waits for on a phone (Jan 2, 2027; Jesus: "find pain points that are consuming time"). As they are kept
+// they hardly pack at all. The same numbers with each kind by itself, and the first bytes of them all before the second
+// ones, pack to two thirds of it. Nothing is left out, and it is still the same file for everybody.
+/** No day as it is kept begins like this: it says first how many ranges of blocks were read. */
+const WIRE = 0xffff;
+const isWire = (b: Uint8Array): boolean => b[0] === 0xff && b[1] === 0xff;
+/** So many lines stand with the deed itself; of one with more, how many it has comes after. */
+const SHORT = 15;
+const AT_F = 64;
+/** A number in as many bytes as it needs, seven bits each. */
+const putNumber = (to: number[], x: number): void => {
+  while (x > 127) {
+    to.push((x & 127) | 128);
+    x = Math.floor(x / 128);
+  }
+  to.push(x);
+};
+
+/** A day (packDay) as it travels. */
+export function wireDay(day: Uint8Array): Uint8Array {
+  const { read, parts } = partsOf(day);
+  const first = parts.length ? parts[0][0] - (parts[0][0] % DAY_PARTS) : 0;
+  const times = new Uint32Array(DAY_PARTS * TIMES);
+  /** Of each wallet: in which parts it's a machine, and where each of its deeds stands in the day's bytes. */
+  const all = new Map<number, { not: number; deeds: [place: number, part: Uint8Array, at: number][] }>();
+  for (const [part, b] of parts) {
+    const slot = part - first;
+    const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+    for (let i = 0; i < TIMES; i++) times[slot * TIMES + i] = v.getUint32(i * 4);
+    for (let at = FRONT; at < b.length; ) {
+      const key = v.getUint32(at);
+      const n = v.getUint8(at + 4);
+      at += 5;
+      const mine = all.get(key) ?? all.set(key, { not: 0, deeds: [] }).get(key)!;
+      if (!n) mine.not |= 1 << slot;
+      for (let i = 0; i < n; i++) {
+        const head = v.getUint16(at);
+        mine.deeds.push([slot * DEED_PART + (head & PLACES), b, at]);
+        at += 2 + (head & APART ? 4 : 0);
+        let lines = (head >> LINES) & MANY;
+        if (lines === MANY) lines = b[at++];
+        at += lines * 10;
+      }
+    }
+  }
+  const [keys, not, count, countTop, place, placeTop, head, many] = Array.from({ length: 8 }, (): number[] => []);
+  const fours = (): number[][] => [[], [], [], []];
+  const [f, tokens, tao] = [fours(), fours(), fours()];
+  const [net, netTop]: number[][] = [[], []];
+  let last = 0;
+  for (const [key, { not: machine, deeds }] of [...all].sort((a, b) => a[0] - b[0])) {
+    putNumber(keys, key - last);
+    last = key;
+    not.push(machine);
+    count.push(deeds.length & 255);
+    countTop.push(deeds.length >> 8);
+    let was = 0;
+    for (const [p, b, from] of deeds.sort((a, c) => a[0] - c[0])) {
+      const h = (b[from] << 8) | b[from + 1];
+      place.push((p - was) & 255);
+      placeTop.push((p - was) >> 8);
+      was = p;
+      let at = from + 2;
+      if (h & APART) for (let j = 0; j < 4; j++) f[j].push(b[at++]);
+      let lines = (h >> LINES) & MANY;
+      if (lines === MANY) lines = b[at++];
+      head.push(Math.min(SHORT, lines) | (((h >> PAID) & 3) << 4) | (h & APART ? AT_F : 0));
+      if (lines >= SHORT) many.push(lines);
+      for (let i = 0; i < lines; i++, at += 10) {
+        netTop.push(b[at]);
+        net.push(b[at + 1]);
+        for (let j = 0; j < 4; j++) {
+          tokens[j].push(b[at + 2 + j]);
+          tao[j].push(b[at + 6 + j]);
+        }
+      }
+    }
+  }
+  const front = new DataView(new ArrayBuffer(8 + read.length * 8 + times.length * 4 + 24));
+  front.setUint16(0, WIRE);
+  front.setUint16(2, read.length);
+  front.setUint32(4, first);
+  read.forEach(([from, to], i) => (front.setUint32(8 + i * 8, from), front.setUint32(12 + i * 8, to)));
+  times.forEach((t, i) => front.setUint32(8 + read.length * 8 + i * 4, t));
+  [not.length, keys.length, head.length, f[0].length, many.length, net.length].forEach((n, i) => front.setUint32(front.byteLength - 24 + i * 4, n));
+  const rows = [keys, not, count, countTop, place, placeTop, head, many, ...f, net, netTop, ...tokens, ...tao];
+  const out = new Uint8Array(rows.reduce((s, r) => s + r.length, front.byteLength));
+  out.set(new Uint8Array(front.buffer));
+  let at = front.byteLength;
+  for (const r of rows) {
+    out.set(r, at);
+    at += r.length;
+  }
+  return out;
+}
+/** ownOf, of a day as it travels. Throws when it is not whole. */
+function ownOfWire(b: Uint8Array, key: number): Own {
+  const v = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const ranges = v.getUint16(2);
+  const first = v.getUint32(4);
+  const read = Array.from({ length: ranges }, (_, i): Range => [v.getUint32(8 + i * 8), v.getUint32(12 + i * 8)]);
+  const clock = 8 + ranges * 8;
+  const sizes = clock + DAY_PARTS * TIMES * 4;
+  const [wallets, keys, deeds, fs, manys, lines] = Array.from({ length: 6 }, (_, i) => v.getUint32(sizes + i * 4));
+  let end = sizes + 24;
+  const row = (n: number): number => (end += n) - n;
+  const [atKeys, atNot, atCount, atCountTop, atPlace, atPlaceTop, atHead, atMany] = [keys, wallets, wallets, wallets, deeds, deeds, deeds, manys].map(row);
+  const fours = (n: number) => [n, n, n, n].map(row);
+  const atF = fours(fs);
+  const [atNet, atNetTop] = [lines, lines].map(row);
+  const [atTokens, atTao] = [fours(lines), fours(lines)];
+  if (end !== b.length) throw new Error("deeds: ends early");
+  const one = new DataView(new ArrayBuffer(4));
+  const float = (rows: readonly number[], i: number): number => {
+    for (let j = 0; j < 4; j++) one.setUint8(j, b[rows[j] + i]);
+    return eight(one.getFloat32(0));
+  };
+  const own = new Map<number, Deed & { t: number }>();
+  let told: readonly Range[] = read;
+  // which one of them it is, and how many deeds the ones before it have
+  let [k, d] = [0, 0];
+  for (let i = 0, at = atKeys; i < wallets; i++) {
+    let [x, by] = [0, 1];
+    for (; b[at] > 127; by *= 128) x += (b[at++] & 127) * by;
+    k += x + b[at++] * by;
+    const n = b[atCount + i] + b[atCountTop + i] * 256;
+    if (k < key) {
+      d += n;
+      continue;
+    }
+    if (k > key) break;
+    for (let slot = 0; slot < DAY_PARTS; slot++) if ((b[atNot + i] >> slot) & 1) told = untold(told, first + slot);
+    const times = Array.from({ length: DAY_PARTS }, (_, slot) => Array.from({ length: TIMES }, (_, j) => v.getUint32(clock + (slot * TIMES + j) * 4)));
+    let [f, many, line, place] = [0, 0, 0, 0];
+    for (let j = 0; j < d + n; j++) {
+      const head = b[atHead + j];
+      let m = head & SHORT;
+      if (m === SHORT) m = b[atMany + many++];
+      if (j >= d) {
+        place += b[atPlace + j] + b[atPlaceTop + j] * 256;
+        const acts = Array.from({ length: m }, (_, l): ActLine => [b[atNet + line + l] + b[atNetTop + line + l] * 256, float(atTokens, line + l), float(atTao, line + l)]);
+        const [slot, rest] = [Math.floor(place / DEED_PART), place % DEED_PART];
+        own.set(first * DEED_PART + place, { f: head & AT_F ? float(atF, f) : byTrades(acts), x: (head >> 4) & 3, m: acts, t: whenIn(times[slot], rest) });
+      }
+      if (head & AT_F) f++;
+      line += m;
+    }
+    break;
+  }
+  return { deeds: own, told };
+}
 
 // Which wallets did anything on which day (Dec 31, 2026; Jesus: "What other data can we get to make this website even
 // faster"). A day's notes are 200 KB, and a first look at a wallet asked for a week of them, and at the chain what the
@@ -258,6 +414,40 @@ export function packList(days: readonly (Iterable<number> | null)[]): Uint8Array
     v.setUint32(4 + all.length * 3 + i * 4, b >>> 0);
   });
   return new Uint8Array(v.buffer);
+}
+/** A list as it travels: a third of it to a half (wireDay says why). */
+export function wireList(list: Uint8Array): Uint8Array {
+  const n = (list.length - 4) / 7;
+  const keys: number[] = [];
+  let last = 0;
+  for (let i = 0; i < n; i++) {
+    const k = list[4 + i * 3] * 65_536 + list[5 + i * 3] * 256 + list[6 + i * 3];
+    putNumber(keys, k - last);
+    last = k;
+  }
+  const out = new Uint8Array(8 + keys.length + n * 4);
+  out.set(list.subarray(0, 4));
+  new DataView(out.buffer).setUint32(4, n);
+  out.set(keys, 8);
+  for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) out[8 + keys.length + j * n + i] = list[4 + n * 3 + i * 4 + j];
+  return out;
+}
+/** And as it was. Throws when it is not whole. */
+export function unwireList(b: Uint8Array): Uint8Array {
+  const n = new DataView(b.buffer, b.byteOffset, b.byteLength).getUint32(4);
+  const bits = b.length - n * 4;
+  const out = new Uint8Array(4 + n * 7);
+  out.set(b.subarray(0, 4));
+  let [at, k] = [8, 0];
+  for (let i = 0; i < n; i++) {
+    let by = 1;
+    for (; b[at] > 127; by *= 128) k += (b[at++] & 127) * by;
+    k += b[at++] * by;
+    out.set([k >>> 16, (k >>> 8) & 255, k & 255], 4 + i * 3);
+    for (let j = 0; j < 4; j++) out[4 + n * 3 + i * 4 + j] = b[bits + j * n + i];
+  }
+  if (at !== bits) throw new Error("deeds: not a list");
+  return out;
 }
 /** Who did something on a day, out of its notes. */
 export const listOfDay = (day: Uint8Array): number[] => [...new Set(partsOf(day).parts.flatMap(([, b]) => [...unpackPart(b).deeds.keys()].map(listKey)))];

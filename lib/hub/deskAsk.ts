@@ -16,7 +16,9 @@ export const minutesUrl = (n: number): string => `/swarm/api/hub/minutes/${n}`;
 /** TAO's shortest candles (sources-live.ts getTaoBars). */
 export const taoBarsUrl = (frame: string): string => `/swarm/api/hub/tao/${frame}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;
-export const tradesUrl = (n: number): string => `/swarm/api/hub/trades/${n}`;
+/** A subnet's trades of the past day, as far as they were read: at once. The blocks since take the server a second or two, and are asked for by the second address once those are on the screen. */
+export const tradesUrl = (n: number): string => `${newTradesUrl(n)}?known`;
+export const newTradesUrl = (n: number): string => `/swarm/api/hub/trades/${n}`;
 /** One coin's candles (sources-coins.ts). */
 export const coinUrl = (s: string): string => `/swarm/api/hub/coin/${s}`;
 export const NEWS_URL = "/swarm/api/hub/news";
@@ -44,7 +46,7 @@ const BAGS = `try{["swarm-bags","swarm-bags-own"].forEach(function(k){if((localS
  * above are asked for.
  */
 export function firstScript(page: DeskPage, next = false): string {
-  const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|news|signals|(chart|whales|trades)\\/\\d{1,4})$/.test(u))a(u)})}catch(e){}` : page === "terminal" ? BAGS : "";
+  const more = next ? `try{(JSON.parse(localStorage.getItem("${NEXT_KEY}"))||${JSON.stringify(START)}).slice(0,6).forEach(function(u){if(/^\\/swarm\\/api\\/hub\\/(desk\\/trending|news|signals|(chart|whales)\\/\\d{1,4}|trades\\/\\d{1,4}\\?known)$/.test(u))a(u)})}catch(e){}` : page === "terminal" ? BAGS : "";
   return `(function(){var f=window.swarmFirst=window.swarmFirst||{};function a(u){(f[u]=fetch(u,{signal:AbortSignal.timeout(u.indexOf("/desk/")<0?2e4:65e3)})).catch(function(){})}a("${deskUrl(page)}");${more}})()`;
 }
 

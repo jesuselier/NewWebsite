@@ -84,18 +84,19 @@ export async function askTill<T>(
   return got;
 }
 
-/** What our server says about one subnet: its trades from block `from` to `block`, none missing between; `at`: when `block` was, ms. `more`: earlier blocks are still being read. */
-export type Book = { block: number; at: number; from: number; more: boolean; trades: Slim[] };
+/** What our server says about one subnet: its trades from block `from` to `block`, none missing between; `at`: when `block` was, ms. `more`: earlier blocks are still being read; `late`: the newest ones aren't in it. */
+export type Book = { block: number; at: number; from: number; more: boolean; late: boolean; trades: Slim[] };
 
 /**
  * One subnet's trades: the server's and the live tape's as one list, and since when none is missing. The two overlap by
- * minutes; when they don't (the tab was away for long), only the tape's count until the server was asked again. A tape that
- * is not `ready` still waits for its own first minutes: where it begins says nothing yet.
+ * minutes; when they don't (the tab was away for long, or the server told what it knew at once), nothing that stands there
+ * goes while it is asked for the blocks between (`asking`). Once it is not, only the tape's count. A tape that is not
+ * `ready` still waits for its own first minutes: where it begins says nothing yet.
  */
-export function joinTrades(book: Book | null, tape: { trades: readonly Trade[]; since: number | null; ready: boolean }, n: number): { trades: Trade[]; since: number | null; /** The server's end before the tape begins. */ apart: boolean } {
+export function joinTrades(book: Book | null, tape: { trades: readonly Trade[]; since: number | null; ready: boolean }, n: number, asking = false): { trades: Trade[]; since: number | null; /** The server's end before the tape begins. */ apart: boolean } {
   const mine = tape.trades.filter((t) => t.n === n && t.tao >= BOOK_MIN_TAO);
   const apart = book !== null && tape.ready && tape.since !== null && book.at < tape.since - 2 * BLOCK_MS;
-  if (!book || apart) return { trades: mine, since: tape.since, apart };
+  if (!book || (apart && !asking)) return { trades: mine, since: tape.since, apart };
   const heard = new Set(mine.map((t) => t.id));
   const trades = [...mine, ...book.trades.map((t) => tradeOf(t, n)).filter((t) => !heard.has(t.id))].sort((a, b) => b.block - a.block);
   // a full list goes back to its last trade, not to the first block read

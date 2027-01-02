@@ -189,7 +189,10 @@ export async function getShortersAnswer(): Promise<ShortersResult> {
         return s.ok ? s.data : null;
       },
       now: async (data, coldkeys) => {
-        const { read, b } = await readNow(data, coldkeys);
+        const { read, b } = await readNow(data, coldkeys).catch((e: unknown) => {
+          console.warn(`[hub] shorters: now at block ${data.block}: ${(e as Error)?.message}`);
+          throw e;
+        });
         headBuilder = b;
         return read;
       },

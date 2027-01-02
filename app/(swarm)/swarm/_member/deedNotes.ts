@@ -1,6 +1,7 @@
 "use client";
 
-import { DEED_DAY } from "@/lib/hub/deeds";
+import { DEED_DAY, unwireList } from "@/lib/hub/deeds";
+import { opened } from "./opened";
 
 // Our server's notes on what every wallet did (Dec 31, 2026; lib/hub/deeds.ts). What is asked for is a day, the same file
 // for everybody, and nothing else: whoever wants a wallet's own looks for it in the answer.
@@ -15,10 +16,12 @@ let since = Infinity;
 /** 0 until an answer said it. */
 export const notedSince = (): number => (since < Infinity ? since : 0);
 
+/** Packed, where the browser can open that: a month of days is four megabytes as they are kept (lib/hub/deeds.ts wireDay). */
+const Z = typeof DecompressionStream === "undefined" ? "" : "z";
 const ask = (day: number | `w${number}`): Promise<Uint8Array | null> =>
-  fetch(`/swarm/api/hub/deeds/${day}`, { signal: AbortSignal.timeout(WAIT_MS) }).then(async (r) => {
+  fetch(`/swarm/api/hub/deeds/${Z}${day}`, { signal: AbortSignal.timeout(WAIT_MS) }).then((r) => {
     since = Math.min(since, Number(r.headers.get("X-Since")) || Infinity);
-    return r.ok ? new Uint8Array(await r.arrayBuffer()) : null;
+    return opened(r);
   }).catch(() => null);
 
 const days = new Map<number, { at: number; got: Promise<Uint8Array | null> }>();
@@ -41,7 +44,7 @@ export function dayList(n: number): Promise<Uint8Array | null> {
   if (!Number.isInteger(n)) return Promise.resolve(null);
   const had = lists.get(n);
   if (had && Date.now() - had.at < 10 * FRESH_MS) return had.got;
-  const got = ask(`w${n}`);
+  const got = ask(`w${n}`).then((b) => (b && Z ? unwireList(b) : b)).catch(() => null);
   lists.set(n, { at: Date.now(), got });
   void got.then((x) => x === null && setTimeout(() => lists.get(n)?.got === got && lists.delete(n), FRESH_MS));
   return got;

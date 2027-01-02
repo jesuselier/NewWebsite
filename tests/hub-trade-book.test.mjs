@@ -65,6 +65,9 @@ test("the server's trades and the browser's are one list, and a hole between the
   // the tab was away: what was heard since does not touch what the server said, so only the tape counts until it is asked again
   const away = joinTrades(book, { ...tape, since: T0 + 110 * 12_000 }, 64);
   assert.deepEqual([away.trades.map((t) => t.block), away.since, away.apart], [[1120, 1090], T0 + 110 * 12_000, true]);
+  // while it is asked nothing goes that stands there, and it still says that there is a hole (Jan 2, 2027: what our server knows is shown at once, up to 12 minutes old)
+  const asking = joinTrades(book, { ...tape, since: T0 + 110 * 12_000 }, 64, true);
+  assert.deepEqual([asking.trades.map((t) => t.block), asking.since, asking.apart], [[1120, 1090, 950], T0 - 100 * 12_000, true]);
   // just opened: the tape heard its first block and still waits for the minutes before it, so the server's trades stay
   const early = joinTrades(book, { ready: false, since: T0 + 130 * 12_000, trades: [] }, 64);
   assert.deepEqual([early.trades.map((t) => t.block), early.apart], [[1090, 950], false]);
@@ -74,10 +77,22 @@ test("the server's trades and the browser's are one list, and a hole between the
   assert.deepEqual(joinTrades(null, { ready: false, since: null, trades: [] }, 64), { trades: [], since: null, apart: false });
 });
 
+test("a subnet's trades never wait for the blocks since: what is known comes at once, the rest on top of it", () => {
+  const ask = read("app/(swarm)/swarm/whales/_components/netTrades.ts");
+  assert.match(ask, /await ask\(n, had \? newTradesUrl\(n\) : tradesUrl\(n\)\);/);
+  assert.match(ask, /const soon = !had && !!next\?\.late;/);
+  assert.match(ask, /if \(soon\) void go\(\);/);
+  assert.match(ask, /joinTrades\(book, tape, n, !answered \|\| !got\.over\)/);
+  const src = read("lib/hub/sources-trades.ts");
+  // somebody who comes before anything was ever read still waits for it
+  assert.match(src, /if \(behind\(state\) > BEHIND && !\(known && state\)\) \{/);
+  assert.match(src, /late: behind\(state\) > BEHIND/);
+});
+
 test("the past day is for members, comes from our server alone, and is read by one server at a time", () => {
   const route = read("app/(swarm)/swarm/api/hub/trades/[n]/route.ts");
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
-  assert.match(route, /if \(book\.more\) after\(\(\) => growBook\(began \+ 50_000\)\);/);
+  assert.match(route, /if \(book\.more && !known\) after\(\(\) => growBook\(began \+ 50_000\)\);/);
   const source = read("lib/hub/sources-trades.ts");
   assert.ok(source.startsWith('import "server-only";'));
   // the lock outlives the work: after the clock's work became longer than a minute, a second server could begin beside it

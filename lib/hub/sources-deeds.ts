@@ -1,7 +1,9 @@
 import "server-only";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { DAY_PARTS, DEED_DAY, DEED_DAYS, DEED_PART, LIST_DAYS, TIME_EVERY, addDeed, deedKey, deedsIn, listOfDay, newPart, packDay, packList, packPart, partsOf, unpackPart, type Part } from "./deeds";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
+import { DAY_PARTS, DEED_DAY, DEED_DAYS, DEED_PART, LIST_DAYS, TIME_EVERY, addDeed, deedKey, deedsIn, listOfDay, newPart, packDay, packList, packPart, partsOf, unpackPart, wireDay, wireList, type Part } from "./deeds";
 import seed from "@/data/deeds/index.json";
 import { cached } from "./cached";
 import { whalesNow } from "./sources-tape";
@@ -144,6 +146,18 @@ export async function dayDeeds(day: number): Promise<{ body: Uint8Array; whole: 
   }
   const got = await fromStore(day, old);
   return got && keep(got);
+}
+
+const squeeze = promisify(gzip);
+/** What was packed of it, as long as a server holds the thing itself: some 40 ms for a day. */
+const packed = new WeakMap<Uint8Array, Promise<Uint8Array>>();
+/** A day, or a list, packed for the way to the browser (deeds.ts wireDay, wireList): two thirds of a day's bytes, under half of a list's. */
+export function packedFor(body: Uint8Array, list: boolean): Promise<Uint8Array> {
+  const had = packed.get(body);
+  if (had) return had;
+  const got = squeeze(list ? wireList(body) : wireDay(body), { level: 9 });
+  packed.set(body, got);
+  return got;
 }
 
 /** Who did something on a whole day (three bytes a wallet, some 10 KB): worked out once. */
