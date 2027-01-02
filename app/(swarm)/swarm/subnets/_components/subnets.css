@@ -291,13 +291,14 @@
    an extra layer of text that drags it down a bit"): one with its letters for names, two where the chart is a window's */
 @media (min-width: 768px) {
   .cc { container: cc / inline-size; }
-  @container cc (max-width: 959px) {
+  /* (the longest of them, "Dec 17, 7 PM to Dec 18, 7 AM ET" with four prices and a volume in TAO, takes 1,035 px in words and 775 with letters) */
+  @container cc (max-width: 1039px) {
     .cc-read[data-on] { gap: 8px 16px; white-space: nowrap; } .cc-read[data-on] > div:not(.cc-when) { gap: 4px; }
     .cc-l { display: none; } .cc-s { display: inline; }
   }
-  @container cc (min-width: 640px) { .cc-read { flex-wrap: nowrap; white-space: nowrap; } }
-  @container cc (max-width: 719px) { .cc-read[data-on] { column-gap: 12px; } }
-  @container cc (max-width: 639px) {
+  @container cc (min-width: 740px) { .cc-read { flex-wrap: nowrap; white-space: nowrap; } }
+  @container cc (max-width: 787px) { .cc-read[data-on] { column-gap: 12px; } .cc-read dd { font-size: 15px; } }
+  @container cc (max-width: 739px) {
     .cc-read > div { order: 2; } .cc-read > .cc-when { order: 0; margin-right: auto; } .cc-read > :is(.cc-tr, .cc-vo) { order: 1; }
     .cc-read { row-gap: 4px; } .cc-read[data-on] { row-gap: 4px; } .cc-read::after { content: ""; order: 1; flex: 0 0 100%; }
   }
@@ -388,6 +389,7 @@
   .cc-read[data-on] { grid-template-columns: repeat(5, auto); }
   .cc-read[data-on] dd { font-size: 15px; }
   @media (max-width: 399px) { .cc-read[data-on] { column-gap: 8px; } .cc-read[data-on] :is(dt, dd) { font-size: 13px; } .cc-read[data-on] .cc-when > * { font-size: 15px; } }
+  @media (max-width: 359px) { .cc-read[data-on] { grid-template-columns: repeat(4, auto); } .cc-read[data-on] .cc-vo { display: none; } .cc-read[data-on] .cc-when > * { font-size: 13px; line-height: 20px; } }
   .cc-box { grid-template: "plot y" 340px "x ." 32px / minmax(0, 1fr) 62px; }
   .cc-y { font-size: 13px; } .cc-y > * { left: 8px; } .cc-y b { left: 2px; padding: 4px; }
   .cc-x { font-size: 13px; }
