@@ -219,6 +219,9 @@ test("Discord hears of a move once from $100,000, and again only when it has dou
   const without = W.newAlerts([], price, usd, one.told, 1000 + 6 * H, 10);
   assert.equal(W.newAlerts(first, price, usd, without.told, 1000 + 6.2 * H, 10).alerts.length, 3);
   assert.equal(W.newAlerts(first, price, usd, {}, 1000, 2).alerts.length, 2, "never a flood");
+  // Jesus, Jan 2, 2027: "set the limit higher for whale buys and sells on something like a lium, like 1000 TAO before giving noti's"
+  assert.deepEqual([186_683, 181_879, 125_905, 97_404, 38_427, 20_661, 5_000, 0, undefined].map(W.whaleBar), [1000, 1000, 700, 500, 200, 100, 30, 0, 0]);
+  assert.equal(W.whaleBar(2_000_000), 1000, "never more");
 });
 
 test("an alert's words: who, what, how much, a link; it can't ping anyone", () => {

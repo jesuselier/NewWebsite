@@ -210,8 +210,8 @@ test("source lines (.c-src): a name and a count, at most 5 words, never a senten
       } else lines.push(t);
     }
   }
-  // a text line (Sum of subnet prices') and both expression lines (TAO DCA's, the movers' floor) are read
-  assert.ok(lines.includes("Bittensor chain") && lines.includes(DCA_SOURCE) && lines.includes(`${MOVER_FLOOR}+ vol`), lines.join(" | "));
+  // a text line (the announcements') and both expression lines (TAO DCA's, the movers' floor) are read
+  assert.ok(lines.includes("Bittensor Discord, #announce") && lines.includes(DCA_SOURCE) && lines.includes(`${MOVER_FLOOR}+ vol`), lines.join(" | "));
   for (const t of lines) {
     const w = t.replace(/\$\{[^}]*\}/g, "N");
     assert.ok(words(w) <= 5 && !/[.!?]$/.test(w), `"${t}"`);

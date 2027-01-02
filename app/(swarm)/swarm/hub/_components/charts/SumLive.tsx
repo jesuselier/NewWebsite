@@ -1,93 +1,54 @@
 "use client";
 
 import { useMemo } from "react";
-import { liveSumSeries, liveTaoUsd } from "@/lib/hub/live";
-import { SUM_UNIT, sumAnswer, sumTable, sumText, type SumSeries } from "@/lib/hub/charts/sumPrices";
+import { sumText, type SumView } from "@/lib/hub/charts/sumPrices";
 import { compactUsd, direction, num, signedPct } from "@/lib/hub/format";
+import { liveSum, liveTaoUsd } from "@/lib/hub/live";
+import { CANDLE_RANGES, DEFAULT_RANGE, withLive, type RangeKey } from "@/lib/hub/subnetCandles";
+import { amountText } from "@/lib/hub/subnetView";
+import CandleView from "../../../subnets/_components/CandleView";
+import { useSpan } from "../../../subnets/_components/span";
 import { useLiveChain, useLiveMids } from "../liveData";
 import type { TaoUsd } from "../SubnetDetail";
 import StatTiles, { TileUnit } from "./StatTiles";
-import SumPrices from "./SumPrices";
-import TableView from "./TableView";
 
-// Sum of subnet prices, the parts that follow the chain's live block (lib/hub/live.ts liveSumSeries: the newest block's
-// prices added up as the last point, the 1D and 30D changes measured from the same archive readings with the server's
-// formula). The server section (BittensorSection.tsx SumPanel) renders each part with the server's series; the browser
-// moves them together, so the tiles, the line and the table always show the same "Now".
-// B4 (Dec 15, 2026): a fourth tile, Subnet vol 24H, the subnet screener's Vol 24H column added up (the server's,
-// fixed until the next refresh: the live prices never move a volume), its $ under it at the page's TAO price, live.
+/** A date under every so many candles, as under a subnet's own (subnets/_components/CandleChart.tsx). */
+const EVERY: Record<RangeKey, number> = { "1d": 6, "7d": 12, "30d": 14, "90d": 21 };
 
-/** Subnet vol 24H: the column's sum in TAO. */
-export type SumVolume = { tao: number };
-
-/** The series with the live block as its last point once it is newer (the server's series until then). */
-function useLiveSum(s: SumSeries): SumSeries {
-  const bt = useLiveChain();
-  return useMemo(() => liveSumSeries(s, bt), [s, bt]);
-}
-
-function tone(x: number): "up" | "down" | undefined {
-  const d = direction(x, 2);
-  return d === "flat" ? undefined : d;
-}
-
-export function SumTiles({ s: served, vol = null, taoUsd = null }: { s: SumSeries; vol?: SumVolume | null; taoUsd?: TaoUsd | null }) {
-  const s = useLiveSum(served);
-  const now = s.now.sum;
+/**
+ * Sum of subnet prices: its candles, the sum now and what was traded in a day, all three at the chain's newest block
+ * (lib/hub/live.ts liveSum). The day's change beside the sum is the same one the 24 hours' chart says.
+ * `vol`: the subnet screener's Vol 24H column added up, in TAO.
+ */
+export default function SumLive({ s, vol, taoUsd }: { s: SumView; vol: number | null; taoUsd: TaoUsd | null }) {
+  const now = liveSum(s.now, useLiveChain());
   const usd = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, useLiveMids());
+  const ranges = CANDLE_RANGES.filter((r) => s.charts[r.key]);
+  const [range, setRange] = useSpan<RangeKey>("sum", DEFAULT_RANGE, ranges.map((r) => r.key));
+  const spec = CANDLE_RANGES.find((r) => r.key === range)!;
+  const candles = useMemo(() => withLive(s.charts[range], spec.step, now.t, now.sum), [s, range, spec.step, now.t, now.sum]);
+  const day = s.opens["1d"] ? now.sum / s.opens["1d"] - 1 : null;
   return (
-    <StatTiles
-      items={[
-        {
-          label: "Now",
-          value:
-            now === null ? null : (
-              <>
-                {sumText(now)} <TileUnit>τ</TileUnit>
-              </>
-            ),
-        },
-        { label: "1D change", value: s.ch1 === null ? null : signedPct(s.ch1, 2), tone: s.ch1 === null ? undefined : tone(s.ch1) },
-        { label: "30D change", value: s.ch30 === null ? null : signedPct(s.ch30, 2), tone: s.ch30 === null ? undefined : tone(s.ch30) },
-        ...(vol
-          ? [
-              {
-                label: "Subnet vol 24H",
-                value: (
-                  <>
-                    {num(vol.tao, 0)} <TileUnit>τ</TileUnit>
-                  </>
-                ),
-                sub: usd !== null && usd > 0 ? compactUsd(vol.tao * usd) : undefined,
-              },
-            ]
-          : []),
-      ]}
-    />
+    <div className="sn sum-cc">
+      <CandleView
+        name="Sum of subnet prices"
+        ranges={ranges.map((r) => ({ ...r, every: EVERY[r.key] }))}
+        range={range}
+        onRange={setRange}
+        candles={candles}
+        open={s.opens[range]}
+        p={sumText}
+        full={(v) => `${sumText(v)} TAO`}
+        amount={(v) => amountText(v, "tao")}
+        lead={
+          <StatTiles
+            items={[
+              { label: "Now", value: <>{sumText(now.sum)} <TileUnit>τ</TileUnit></>, delta: day === null ? undefined : { text: signedPct(day), dir: direction(day, 2), unit: "24H", room: "+00.00%" } },
+              ...(vol === null ? [] : [{ label: "Vol 24H", value: <>{num(vol, 0)} <TileUnit>τ</TileUnit></>, delta: usd !== null && usd > 0 ? { text: compactUsd(vol * usd), dir: "flat" as const } : undefined }]),
+            ]}
+          />
+        }
+      />
+    </div>
   );
-}
-
-export function SumLegend() {
-  return (
-    <>
-      <p className="c-unit">{SUM_UNIT}</p>
-      <p className="c-src">Bittensor chain</p>
-    </>
-  );
-}
-
-export function SumTable({ s: served, since }: { s: SumSeries; since: string }) {
-  const s = useLiveSum(served);
-  return (
-    <TableView
-      caption={`Sum of every subnet's alpha price in TAO since ${since}, newest first; "No reading" marks a day the archive did not answer`}
-      columns={[{ label: "Day (UTC)" }, { label: "Sum τ", numeric: true }, { label: "Subnets", numeric: true }]}
-      rows={sumTable(s.points)}
-    />
-  );
-}
-
-export function SumFigure({ s: served, title }: { s: SumSeries; title: string }) {
-  const s = useLiveSum(served);
-  return <SumPrices points={s.points} title={title} summary={sumAnswer(s)} />;
 }

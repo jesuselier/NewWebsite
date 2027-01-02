@@ -18,8 +18,8 @@ const MOST = 10;
 
 export type AlertsRun = "off" | "busy" | "first" | "nothing new" | `sent ${number}`;
 
-/** Tells Discord about the moves it has not told yet. */
-export async function whaleAlerts(view: WhaleView): Promise<AlertsRun> {
+/** Tells Discord about the moves it has not told yet. `pools`: the TAO in each subnet's pool (whales.ts whaleBar). */
+export async function whaleAlerts(view: WhaleView, pools: ReadonlyMap<number, number> = new Map()): Promise<AlertsRun> {
   const hook = (process.env.DISCORD_WHALE_WEBHOOK ?? "").trim();
   if (process.env.VERCEL_ENV !== "production" || !WEBHOOK.test(hook) || !storeOpen) return "off";
   const moves = view.moves["1d"];
@@ -33,10 +33,10 @@ export async function whaleAlerts(view: WhaleView): Promise<AlertsRun> {
     // a broken note is a first run
   }
   const price = new Map(Object.entries(view.price).map(([n, p]) => [Number(n), p]));
-  const { alerts, told: next } = newAlerts(moves, price, view.taoUsd, told ?? {}, Date.now(), told === null ? moves.length : MOST);
+  const { alerts, told: next } = newAlerts(moves, price, view.taoUsd, told ?? {}, Date.now(), told === null ? moves.length : MOST, pools);
   // the first run knows of a whole day of moves already: it says that it is on, and starts with what comes next
   const body = told === null
-    ? { allowed_mentions: { parse: [] }, embeds: [{ title: "Whale alerts are on", description: "Subnet tokens added or sold for more than $100,000 show up here.", url: SITE, color: 0x8e8e93 }] }
+    ? { allowed_mentions: { parse: [] }, embeds: [{ title: "Whale alerts are on", description: "Subnet tokens added or sold for more than $100,000, or 1,000 TAO on the biggest subnets, show up here.", url: SITE, color: 0x8e8e93 }] }
     : { allowed_mentions: { parse: [] }, embeds: alerts.flatMap((a) => alertBody(a, view.who[a.move[0]], view.nets[a.move[1]]?.name ?? `Subnet ${a.move[1]}`, SITE).embeds as object[]) };
   if (told !== null && !alerts.length) {
     await storeRun([["SET", TOLD, JSON.stringify(next), "EX", KEEP_S]]);

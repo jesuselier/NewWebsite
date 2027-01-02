@@ -25,7 +25,6 @@ import {
   topSeries,
 } from "../lib/hub/btHistory.ts";
 import { HEAD_MARGIN, builderFromMetadata, createRpc, limitedPost } from "../lib/hub/chain.ts";
-import { sumSeries } from "../lib/hub/charts/sumPrices.ts";
 import { snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
@@ -137,7 +136,6 @@ test("reproduced: under the 20 s call cap the cold 30D anchor times out, the hou
   const m = monthColumn(data, snap);
   assert.equal(m.na, m.rows, "1M n/a on every row");
   assert.equal(m.rows, 132, "the Dec 2 snapshot's subnets");
-  assert.equal(sumSeries(data, snap).ch30, null, "the sum's 30D: n/a");
   assert.ok(topSeries(data, snap).series.every((s) => s.ch30 === null), "the small multiples' 30D: n/a");
 });
 
@@ -203,16 +201,11 @@ test("Dec 4 real data: with the missed anchors read again, 1M, the 30D tiles and
     ts: DEC4.snapshot.ts,
   };
   const broken = assembleHistory(gapped, dayList).data;
-  assert.equal(sumSeries(broken, snap).ch30, null);
-  assert.equal(sumSeries(broken, snap).ch1, null);
   assert.ok([...changesByNetuid(broken, snap).values()].every((s) => s.ch30 === null));
 
   const fixed = assembleHistory(gapped, [...dayList, ...missed.map((b) => byBlock.get(b))]).data;
   assert.deepEqual(fixed, assembleHistory(full, dayList).data, "the same history as a full hourly read");
   assert.equal(day1Of(fixed).block, h.head - BLOCKS_1D);
-  const s = sumSeries(fixed, snap);
-  assert.equal((s.ch30 * 100).toFixed(1), "-8.8");
-  assert.equal((s.ch1 * 100).toFixed(1), "-0.5");
   // 1M per subnet: the snapshot's price over the price at H - 216,000 (Nov 3), for every subnet that block lists
   const anchor = byBlock.get(h.head - BLOCKS_30D);
   const changes = changesByNetuid(fixed, snap);

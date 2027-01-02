@@ -49,7 +49,8 @@
 @container tile (max-width: 299px) { .tm-head:has(.sn-pick) :is(.tm-name > span:nth-child(2), h2:not(:has(.tm-name))) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .tm-choose:not([data-name]) select { font-size: 13px; } }
 
 .tm-body { flex: 1 1 auto; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; padding: 0 16px 16px; scrollbar-width: thin; scrollbar-color: var(--fill) transparent; }
-.tm-body .wh-bar { margin-top: 0; }
+.tm-body .wh-bar { margin-top: 0; } .tm-body .wh-bar:has(.dc-pick) { flex-wrap: nowrap; gap: 8px; } .tm-body .wh-bar:has(.dc-pick) .sn-pick { width: auto; } .tm-body .wh-bar:has(.dc-pick) .sn-pick:first-child { flex: 0 1 auto; }
+@container tile (max-width: 359px) { .tm-body .dc-pick span { display: none; } }
 .tm-body .sg-all { width: 100%; max-width: none; margin-top: 16px; font-size: 15px; }
 .tm-size { position: absolute; right: 0; bottom: 0; z-index: 2; width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: nwse-resize; touch-action: none; }
 .tm-size::after { content: ""; position: absolute; right: 4px; bottom: 4px; width: 8px; height: 8px; border: solid var(--swarm-text-muted); border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; opacity: 0; transition: opacity .16s ease; }
@@ -390,6 +391,7 @@
 .bd-row > span { min-width: 0; } .bd-row > span:last-child { text-align: right; }
 .bd-row :is(b, i) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .bd-row b { font: 600 15px/1.3 var(--swarm-font-body); } .bd-row i { font: 400 13px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); } .bd-row i b { font: inherit; }
+.bd-part { padding: 12px 8px 4px; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .bd-part:first-child { padding-top: 4px; }
 .bd-w { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--ctl); color: var(--swarm-text-muted); }
 @media (prefers-reduced-motion: no-preference) { .bd [data-new] { animation: wh-in .4s ease; } }
 

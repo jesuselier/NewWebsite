@@ -7,6 +7,7 @@ import type { LockLine } from "@/lib/hub/locks";
 import { accountUrl, pageNews, partsOf, postUrl, type NetNews } from "@/lib/hub/news";
 import { monthDay } from "@/lib/hub/subnetView";
 import { useNow } from "../../hub/_components/clock";
+import { DiscordSwitch, useDiscord } from "../../_member/DiscordNews";
 import { useAnswer } from "../../terminal/_components/answer";
 import { useCut } from "./cut";
 import { DISCORD_MARK } from "./LinkIcons";
@@ -41,13 +42,14 @@ const LOCK = <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
 const age = (at: number, now: number | null): string => (now === null ? monthDay(at) : since(now - at));
 
 /** What the subnet's own team posted last (Jesus, Dec 30, 2026: "the latest news for each subnet should be on its subnet
-    page"), on X and on Discord: the page comes with the posts it knew when it was made, and one that goes up while it is
+    page"), on X, and on Discord for a member who turned that on: the page comes with the posts it knew when it was made, and one that goes up while it is
     open comes in by itself. The major locks of its token stand between them (locks.ts). */
 export default function LatestNews({ n, first, locks }: { n: number; first: NetNews | null; locks: readonly LockLine[] }) {
   const { data } = useAnswer<NetNews>(netNewsUrl(n), true, every);
   const now = useNow();
   const news = data ?? first;
-  const shown = [...(news ? pageNews(news) : []), ...locks].sort((a, b) => b.at - a.at);
+  const discord = useDiscord();
+  const shown = [...(news ? pageNews(discord ? news : { ...news, talks: [] }) : []), ...locks].sort((a, b) => b.at - a.at);
   useHas("news", shown.length > 0);
   if (!shown.length) return null;
   return (
@@ -55,6 +57,7 @@ export default function LatestNews({ n, first, locks }: { n: number; first: NetN
       <header>
         <h2 id="nn-h">Latest news</h2>
         {news?.handle ? <a href={accountUrl(news.handle)} target="_blank" rel="noopener noreferrer">@{news.handle}</a> : null}
+        {news?.talks?.length ? <DiscordSwitch /> : null}
       </header>
       <ol>
         {shown.map((p) => (p.id.startsWith("l") ? (

@@ -315,7 +315,17 @@ test("the news has announcements and trades whether there is a key for X or not,
   // Jesus, Jan 1, 2027: "Bittensor announcement went onto signals tab" / "Should be on news"
   assert.match(tile, /for \(const t of data\?\.talks \?\? \[\]\) if \(t\.n \? mine\(t\.n\) && view\.rows\.some\(\(r\) => r\.n === t\.n\) : !n && !stars\) items\.push/, "whatever else is on the screen");
   assert.doesNotMatch(read(`${W}terminal/_components/Signals.tsx`), /talks|TalkRow/);
-  assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && known\.has\(o\.w\)\)/);
+  // Jesus, Jan 2, 2027: "make discord messages not show up by default on news & have to be toggled on if you want them"
+  assert.match(tile, /if \(discord\) for \(const t of data/);
+  assert.match(tile, /\{show === "trades" \? null : <DiscordSwitch \/>\}/);
+  const one = read(`${W}subnets/_components/LatestNews.tsx`);
+  assert.match(one, /pageNews\(discord \? news : \{ \.\.\.news, talks: \[\] \}\)/, "the same switch on a subnet's page");
+  const it = read(`${W}_member/DiscordNews.tsx`);
+  assert.match(it, /keptList\("swarm-news-discord", \(x\): x is true => x === true, 1\)/);
+  assert.match(it, /wanted\.use\(\)\?\.\[0\] \?\? false/, "off until it is turned on");
+  // "set the limit higher for whale buys and sells on something like a lium, like 1000 TAO": only a starred wallet's are told below it
+  assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && \(teams\.has\(o\.w\) \|\| followed\.has\(o\.w\)\)\)/);
+  assert.match(tile, /\.filter\(\(o\) => followed\.has\(o\.w\) \|\| o\.tao >= \(bar\.get\(o\.n\) \?\? 0\)\);/);
 });
 
 // ---------- one subnet's own news on its page (Jesus, Dec 30, 2026: "the latest news for each subnet should be on its subnet page")

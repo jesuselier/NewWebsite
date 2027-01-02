@@ -61,6 +61,8 @@ type Props<K extends string> = {
   full: (v: number) => string;
   amount: (v: number) => string;
   aside?: ReactNode;
+  /** What stands before the ranges, which then have the row's right end. */
+  lead?: ReactNode;
   children?: ReactNode;
   /** The Terminal's tools (terminal/_components/ChartTools.tsx): over the candles, under them on the same dates, how many
    * of those panels there are, and what stands in the read-out's place while a member draws. */
@@ -173,7 +175,7 @@ function Level({ plot, price, y, p }: { plot: RefObject<HTMLDivElement | null>; 
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-function Chart<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks, card, frames, traded = false }: Props<K>) {
+function Chart<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, lead, children, tools, roam, marks, card, frames, traded = false }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   /** The trade's circle that is pointed at. */
   const [tip, setTip] = useState<Tip | null>(null);
@@ -251,6 +253,7 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
   return (
     <div className="cc">
       <div className="cc-top">
+        {lead}
         {frames ? <Frames value={range} options={ranges} onPick={pick} /> : <Pick label="How far back" value={range} options={ranges} onPick={pick} wide />}
         {aside}
       </div>

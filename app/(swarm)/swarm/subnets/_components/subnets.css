@@ -43,6 +43,9 @@
 .vs-go .btn-out { font-size: 15px; }
 :is(.sn-in, .vs-go, .gl, .nb) .btn-out:hover { background: rgb(118 118 128 / .4); }
 .sn-pick button:hover { color: var(--swarm-text); }
+/* the news' Discord switch: beside the choices, one button of its own */
+.dc-pick button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.dc-pick svg { flex: none; }
 .pk-s { display: none; }
 @media (max-width: 424px) { .pk-l { display: none; } .pk-s { display: inline; } }
 @media (max-width: 339px) { .cc-top .sn-pick button { min-width: 0; } }

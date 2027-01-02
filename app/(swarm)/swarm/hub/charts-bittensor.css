@@ -167,9 +167,19 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .scr-link { text-decoration: none; }
 
 /* ---------- Sum of subnet prices (sum- classes) ----------
-   Four tiles (Now, 1D change, 30D change, Subnets): one row on a wide panel, two by two below a 600 px body. */
-.sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@container (max-width: 599px) { .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+   The subnet pages' own chart (subnets.css .cc), the sum now and the day's volume before its ranges. As tall as the
+   screen has room for. */
+.sn.sum-cc { --up: var(--viz-up); --dn: var(--viz-down); }
+.sum-cc .cc { margin-top: 0; }
+.sum-cc .cc-top > .tiles { display: flex; flex-wrap: wrap; gap: 12px 48px; }
+.sum-cc .cc-top > .tiles .tile { display: block; }
+.sum-cc .cc-top > .tiles .tile-v { margin-top: 4px; gap: 4px 8px; }
+.sum-cc .cc-read { margin-top: 16px; }
+.sum-cc .cc-box { grid-template-rows: clamp(300px, calc(100dvh - 400px), 640px) 34px; }
+@media (max-width: 767px) {
+  .sum-cc .cc-top > .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 0 100%; gap: 16px; }
+  .sum-cc .cc-box { grid-template-rows: clamp(260px, calc(100dvh - 500px), 420px) 32px; }
+}
 
 /* ---------- Emission share (em- classes, BUILD-SPEC 7.7) ----------
    The Top 5 daily tile's USD sits beside its TAO while the tile has room (as at the bars' tips), under it on phones.

@@ -130,6 +130,9 @@ test("the alerts: only what is held, major moves alone, each once, the newest fi
   assert.equal(day(now), day(now + H));
   assert.notEqual(day(now), day(now + D));
   assert.deepEqual(B.newsOf({ ns: new Set([0]), rows: [], moves: [], whales: [], who: {}, tao: { now: null, was: 100 }, now }), []);
+  // a big subnet's whales are told of from 1,000 TAO, whatever $100,000 is in TAO
+  const of = (pool, tao) => B.newsOf({ ns: new Set([51]), rows: [{ r: { n: 51, pool, was: { usd: [1] }, marks: [] }, usd: 1 }], moves: [], whales: [{ move: [W, 51, -1], usd: -tao * 146 }], who: {}, tao: { now: 146, was: 146 }, now }).length;
+  assert.deepEqual([of(186_683, 990), of(186_683, 1_000), of(20_000, 700), of(20_000, 500)], [0, 1, 1, 0]);
 });
 
 test("a wallet's count of signed things, as the chain keeps it", () => {

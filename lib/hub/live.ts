@@ -7,7 +7,7 @@
 // anchors and flows) keeps coming from the page's refresh.
 //
 // This module is the one place those numbers are decoded and turned into what the panels show, with the same formulas
-// the server uses (change24h, priceChange, sumOfPrices, sumChange), so a live tile and a server-rendered tile can never
+// the server uses (change24h, priceChange, sumOfPrices), so a live tile and a server-rendered tile can never
 // disagree: given the server's own price, every function here returns the server's own value, unchanged. A live
 // number only replaces a server one when it was read after it (a newer time, a newer block): a CDN copy older than the
 // page never moves a number back. The heatmap's areas stay the server's until the next refresh, so nothing there jumps:
@@ -18,7 +18,7 @@ import { change24h, shownPx, type MarketCoin } from "./market.ts";
 import { RECENT_SPANS, hourAt, priceChange, spanFits, type AnchorTimes, type PriceList, type RecentKey } from "./bittensorRecent.ts";
 import { LIVE_CHANGE_KEYS, type ScreenerItem } from "./bittensorScreener.ts";
 import { DAY_MS } from "./candles.ts";
-import { sumChange, sumOfPrices, type SumPoint, type SumSeries } from "./charts/sumPrices.ts";
+import { sumOfPrices, type SumNow } from "./charts/sumPrices.ts";
 import type { EmissionInput } from "./charts/emission";
 import type { CoinMark, SourceId } from "./types";
 
@@ -396,18 +396,9 @@ export function inDollars(items: ScreenerItem[], now: number, then: TaoThen | nu
   });
 }
 
-/**
- * The Sum of subnet prices with the chain's live block as its last point (replacing the server's live point, or after
- * the archive head), when that block is newer than the series' newest; the 1D and 30D changes measured from the same
- * readings with sumChange. The server's series itself otherwise.
- */
-export function liveSumSeries(s: SumSeries, bt: LiveChain | null): SumSeries {
-  if (!bt || !(bt.block > s.now.block) || !bt.list.length) return s;
-  const { sum, n } = sumOfPrices(bt.list);
-  const now: SumPoint = { block: bt.block, t: bt.t, sum, n, live: true };
-  const last = s.points[s.points.length - 1];
-  const points = last && last.live ? [...s.points.slice(0, -1), now] : [...s.points, now];
-  return { ...s, points, now, ch1: sumChange(now, s.from1), ch30: sumChange(now, s.from30) };
+/** The Sum of subnet prices at the chain's newest block once that is newer than `now` (the server's until then). */
+export function liveSum(now: SumNow, bt: LiveChain | null): SumNow {
+  return bt && bt.t > now.t && bt.list.length ? { t: bt.t, ...sumOfPrices(bt.list) } : now;
 }
 
 /** The Emission share panel's input at the page's TAO price (liveTaoUsd); the server's own object when it is the same. */

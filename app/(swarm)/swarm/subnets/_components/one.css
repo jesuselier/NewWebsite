@@ -71,6 +71,9 @@
 
 /* the team's own posts */
 .nn header a { font-weight: 400; }
+.nd .nn header > a { margin-left: auto; }
+.nd .nn .dc-pick { margin: -12px 0; }
+@media (max-width: 399px) { .nn .dc-pick span { display: none; } }
 .nn ol { margin: 8px 0 0; padding: 0; list-style: none; }
 .nn li { padding: 12px 0; border-top: 1px solid var(--line); }
 .nn li:first-child { border-top: 0; }
