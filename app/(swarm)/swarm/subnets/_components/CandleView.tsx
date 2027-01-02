@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { etClock, etDay, newYork, signedPct, utcDay } from "@/lib/hub/format";
+import { etClock, etDay, moveTone, newYork, signedPct, utcDay } from "@/lib/hub/format";
 import { DAY, HOUR, MINUTE, type SubCandle } from "@/lib/hub/subnetCandles";
 import { spots, type Geo } from "@/lib/hub/chartTools";
 import { dateMarks } from "@/lib/hub/pastChart";
@@ -270,7 +270,7 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
               <>
                 <div className="cc-when">
                   <dt>{when(sel[0], spec.step)}</dt>
-                  <dd className={dir(sel[4] / sel[1] - 1)}>{signedPct(sel[4] / sel[1] - 1)}</dd>
+                  <dd className={moveTone(sel[4] / sel[1] - 1)}>{signedPct(sel[4] / sel[1] - 1)}</dd>
                 </div>
                 <div><dt>{frames ? "O" : <Word long="Opened" short="O" />}</dt><dd>{p(sel[1])}</dd></div>
                 <div><dt>{frames ? "H" : <Word long="Highest" short="H" />}</dt><dd>{p(sel[2])}</dd></div>
@@ -282,7 +282,7 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
               <>
                 <div className="cc-when">
                   <dt><Said words={said} /></dt>
-                  <dd className={dir(change ?? 0)}>{signedPct(change)}</dd>
+                  <dd className={moveTone(change ?? 0)}>{signedPct(change)}</dd>
                 </div>
                 <div><dt>{frames ? "High" : "Highest"}</dt><dd>{p(hi)}</dd></div>
                 <div><dt>{frames ? "Low" : "Lowest"}</dt><dd>{p(lo)}</dd></div>

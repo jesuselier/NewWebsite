@@ -18,6 +18,8 @@
 .sn :is(.up, .dn):is(b, i, span, dd, p) { font-style: normal; }
 .sn :is(b, i, dd).up { color: var(--up); }
 .sn :is(b, i, dd).dn { color: var(--dn); }
+/* a change that rounds to 0.0% is neither up nor down */
+.sn :is(b, i, dd, strong).tm-flat { font-style: normal; color: var(--swarm-text-muted); }
 /* a red flag: the words are red, not only the bar */
 .sn .vs-g td b[data-hot], .sn .sf-list strong[data-hot] { color: var(--dn); }
 .sn [data-tone="good"] { --t: var(--up); } .sn [data-tone="mid"] { --t: var(--mid); } .sn [data-tone="risk"] { --t: var(--dn); }

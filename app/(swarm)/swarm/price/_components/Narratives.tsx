@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { compactUsd, signedPct } from "@/lib/hub/format";
+import { compactUsd, moveTone, signedPct } from "@/lib/hub/format";
 import { NARR_SPANS, narrRows, type NarrBook, type NarrSpan } from "@/lib/hub/narratives";
 import Pick from "../../subnets/_components/Pick";
 
@@ -29,7 +29,7 @@ export default function Narratives({ book }: { book: NarrBook }) {
         <p className="nr-cap">
           <span>All AI coins together</span>
           <b>{compactUsd(ai.cap)}</b>
-          {move === null ? null : <i className={dir(move)}>{signedPct(move)}</i>}
+          {move === null ? null : <i className={moveTone(move)}>{signedPct(move)}</i>}
         </p>
         <Pick label="How far back" value={span} options={NARR_SPANS} onPick={setSpan} wide />
       </div>
@@ -46,7 +46,7 @@ export default function Narratives({ book }: { book: NarrBook }) {
                 <tr key={c.sym} data-tao={c.sym === "TAO" ? "" : undefined}>
                   <th scope="row">{c.name} <small>{c.sym}</small></th>
                   <td>{compactUsd(c.cap)}</td>
-                  <td>{v === null ? "" : <b className={dir(v)}>{signedPct(v, 1)}</b>}</td>
+                  <td>{v === null ? "" : <b className={moveTone(v, 1)}>{signedPct(v, 1)}</b>}</td>
                 </tr>
               );
             })}
@@ -67,7 +67,7 @@ export default function Narratives({ book }: { book: NarrBook }) {
                 <td className="nr-bar" aria-hidden="true">
                   <i className={dir(r.v)} style={{ left: `${r.v >= 0 ? zero : zero + r.v * per}%`, width: `${Math.max(0.6, Math.abs(r.v) * per)}%` }} />
                 </td>
-                <td><b className={dir(r.v)}>{signedPct(r.v, 1)}</b></td>
+                <td><b className={moveTone(r.v, 1)}>{signedPct(r.v, 1)}</b></td>
                 <td className="nr-size">{compactUsd(r.cap)}</td>
               </tr>
             ))}

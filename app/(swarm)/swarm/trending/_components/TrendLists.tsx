@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { THIN } from "@/lib/hub/holdScore";
 import { BUSY, lowVolume, timesText } from "@/lib/hub/marketDay";
 import { priceText } from "@/lib/hub/subnetView";
@@ -90,7 +91,7 @@ function Line({ r, day, when, ch, px, cap, vol, low, base, onLook }: { r: TrendR
     <button type="button" className="tr-row" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook(r.n)}>
       {who}
       <span className="tr-sh"><Shape shape={day} label={`${r.name}, the past 24 hours`} /></span>
-      <span className="tr-ch">{ch === null ? <strong>New</strong> : <strong className={ch >= 0 ? "up" : "dn"}>{ch >= 0 ? "+" : "-"}{Math.abs(ch * 100).toFixed(1)}%</strong>}<i>{px}</i></span>
+      <span className="tr-ch">{ch === null ? <strong>New</strong> : <strong className={moveTone(ch, 1)}>{signedPct(ch, 1)}</strong>}<i>{px}</i></span>
       <span className="tr-in">
         {cap === null ? null : <span><i className="pk-l">Market cap</i><i className="pk-s">Cap</i> <b>{cap}</b></span>}
         {vol === null ? null : <span data-low={low || undefined}><i className="pk-l">{low ? "Low volume" : "Volume"}</i><i className="pk-s">{low ? "Low vol" : "Vol"}</i> <b>{vol}</b>{!low && r.busy !== null && r.busy >= BUSY ? <em>{timesText(r.busy)} normal</em> : null}</span>}

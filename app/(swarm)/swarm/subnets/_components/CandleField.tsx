@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { signedPct } from "@/lib/hub/format";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { axisTicks, changeNow, priceText, SPANS, type OverviewItem, type SpanKey } from "@/lib/hub/subnetView";
 import { hasLine } from "../../_member/line";
 import Logo from "./Logo";
@@ -33,7 +33,7 @@ function Now({ it, ch, unit, taoUsd, at }: { it: OverviewItem; ch: number; unit:
   const px = unit === "usd" ? now.usd : now.tao;
   const then = it.px === null ? null : unit === "tao" ? it.px : taoUsd === null ? null : it.px * taoUsd;
   const c = changeNow(ch, then, px) ?? ch;
-  return <span className="cf-c2"><b>{px === null ? null : priceText(px, unit)}</b><i className={c >= 0 ? "up" : "dn"}>{signedPct(c, 1)}</i></span>;
+  return <span className="cf-c2"><b>{px === null ? null : priceText(px, unit)}</b><i className={moveTone(c, 1)}>{signedPct(c, 1)}</i></span>;
 }
 
 /**

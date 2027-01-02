@@ -1,6 +1,6 @@
 "use client";
 
-import { signedPct } from "@/lib/hub/format";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { priceText, type Opens } from "@/lib/hub/subnetView";
 import { useUnit } from "./unit";
 import { useNow } from "./useNow";
@@ -19,7 +19,7 @@ export default function PriceNow({ netuid, server, opens }: { netuid: number; se
     <div className="pn">
       <p className="pn-big">{priceText(big, unit)}</p>
       <p className="pn-sub">
-        {d === null ? null : <b className={d >= 0 ? "up" : "dn"}>{signedPct(d)}<i> past day</i></b>}
+        {d === null ? null : <b className={moveTone(d)}>{signedPct(d)}<i> past day</i></b>}
         {other === null ? null : <span>{priceText(other, unit === "usd" ? "tao" : "usd")}</span>}
       </p>
     </div>

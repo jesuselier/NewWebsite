@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { ask, ownersUrl } from "@/lib/hub/deskAsk";
 import { VERDICTS } from "@/lib/hub/holdScore";
 import { NOTES } from "@/lib/hub/labelNotes";
@@ -88,7 +89,7 @@ export function SubnetCard({ n, row, view, base, onWhale, onOpen, extra }: Props
   return (
     <>
       <Head n={n} view={view} />
-      <p className="wh-px"><strong>{priceText(now, unit)}</strong>{day === null ? null : <span><b className={day >= 0 ? "up" : "dn"}>{day >= 0 ? "+" : "-"}{Math.abs(day * 100).toFixed(1)}%</b> 24 hours</span>}</p>
+      <p className="wh-px"><strong>{priceText(now, unit)}</strong>{day === null ? null : <span><b className={moveTone(day, 1)}>{signedPct(day, 1)}</b> 24 hours</span>}</p>
       <Ways n={n} view={view} base={base} onOpen={onOpen} />
       {extra ? <div className="gl-ln">{extra.links}</div> : null}
       {row ? (

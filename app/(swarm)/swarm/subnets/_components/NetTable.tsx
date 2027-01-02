@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { agoDays } from "@/lib/hub/codeFeed";
-import { signedPct } from "@/lib/hub/format";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { FILTERS, FLAGS, inPart, rankIn, type FilterKey } from "@/lib/hub/glance";
 import { SCORE_PARTS, VERDICTS } from "@/lib/hub/holdScore";
 import { NOTES } from "@/lib/hub/labelNotes";
@@ -50,7 +50,7 @@ function Cell({ c, x: { r, m }, s, filter, top }: { c: Col; x: Net; s: Shown; fi
   const { live, view, amount, say } = s;
   if (CHANGES.has(c.key)) {
     const ch = changeOf(r, c.key as Back, live, view);
-    return ch === null ? <i className="gl-no">{noChange(r, c.key as Back)}</i> : <b className={ch >= 0 ? "up" : "dn"}>{signedPct(ch, 1)}</b>;
+    return ch === null ? <i className="gl-no">{noChange(r, c.key as Back)}</i> : <b className={moveTone(ch, 1)}>{signedPct(ch, 1)}</b>;
   }
   if (c.part !== undefined) {
     const cell = m?.cells?.[c.part];
