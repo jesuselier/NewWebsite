@@ -2,8 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { hasLine } from "./line";
 
 const EVERY_MS = 10 * 60_000;
+/** A copy older than this was due already: the visit that got it is what has the next one made. */
+const LATE_MS = EVERY_MS + 120_000;
 /** When a copy made of old readings asks for the next one, in seconds: the first time starts it, the second mostly has it. */
 const SOON_S = [6, 10, 20, 45];
 
@@ -18,7 +21,7 @@ export default function KeepFresh({ at, soon = false }: { at: number; soon?: boo
   const router = useRouter();
   useEffect(() => {
     let last = Date.now();
-    const here = () => document.visibilityState === "visible" && navigator.onLine;
+    const here = () => document.visibilityState === "visible" && hasLine();
     const due = () => here() && Date.now() - last >= EVERY_MS;
     const ask = () => {
       if (!due()) return;
@@ -26,7 +29,7 @@ export default function KeepFresh({ at, soon = false }: { at: number; soon?: boo
       router.refresh();
     };
     // a page out of a browser's or a phone's memory can be hours old too. New numbers end this effect and what it still had to ask
-    const wait = soon || Date.now() - at > 2 * EVERY_MS ? SOON_S.map((s) => setTimeout(() => here() && router.refresh(), s * 1000)) : [];
+    const wait = soon || Date.now() - at > LATE_MS ? SOON_S.map((s) => setTimeout(() => here() && router.refresh(), s * 1000)) : [];
     const t = setInterval(ask, 30_000);
     document.addEventListener("visibilitychange", ask);
     addEventListener("pageshow", ask);

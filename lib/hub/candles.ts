@@ -3,9 +3,10 @@
 //
 // - parseCandles: runs INSIDE the cached reads (hub-hl-tao-1d-v1, hub-hl-btc-1d-v3). Built by the foundation stage;
 //   its output shape (Candle in lib/hub/types.ts) is what the cache holds.
-// - Ranges, stats, the candle-or-line rule and the halving lookup: render time, owned by the Bittensor section.
+// - Ranges, stats, how many days a candle covers and the halving lookup: render time, owned by the Bittensor section.
 // - withEarlyCandles: server time (BittensorSection.tsx TaoPanel), MEXC's daily candles from the committed seed
 //   (lib/hub/taoEarly.ts, passed in, never imported here) put in front of Hyperliquid's, so ALL starts on Mar 4, 2023.
+import { startOf } from "./subnetCandles.ts";
 import type { Candle } from "./types";
 
 class BadData extends Error {
@@ -46,7 +47,7 @@ export function parseCandles(raw: unknown): Candle[] {
 }
 
 // ------------------------------------------------------------------------------------------------------------------
-// Render time (Bittensor section): ranges, stats, the candle-or-line rule and the halving lookup. Pure, no DOM.
+// Render time (Bittensor section): ranges, stats, how many days a candle covers and the halving lookup. Pure, no DOM.
 
 /** The TAO price and TAO vs BTC panels' ranges and their default: one set for both (Jesus, Dec 15, 2026: "tao price & tao
  * vs btc should be the same"; lib/hub/charts/taoBtc.ts takes these). 1Y as TAO DCA opens on. */
@@ -57,8 +58,10 @@ export const TAO_DEFAULT_RANGE: TaoRange = "1Y";
 export const DAY_MS = 86_400_000;
 /** Days in each range, counted back from the latest candle (today's, in progress, is day 1). */
 export const RANGE_DAYS: Record<TaoRange, number> = { "30D": 30, "90D": 90, "1Y": 365, ALL: Infinity };
-/** A candle body narrower than this is unreadable: the chart draws the close as a line instead (PALETTE.md). */
-export const MIN_BODY_PX = 7;
+/** How many days one candle may cover, and the narrowest body that still reads as one: on a long range or a phone a candle
+ * takes in more days instead of turning into a line (Jesus: "use actual candlesticks"; Jan 2, 2027). */
+export const CANDLE_DAYS: readonly number[] = [1, 3, 7, 14, 28];
+export const MIN_BODY_PX = 4;
 /** The widest body drawn, and the body's share of its day slot. */
 export const MAX_BODY_PX = 16;
 export const BODY_SHARE = 0.72;
@@ -98,31 +101,31 @@ export function rangeStats(candles: Candle[]): RangeStats {
   return { change: candles[candles.length - 1][4] / candles[0][1] - 1, high, highT, low, lowT };
 }
 
-/**
- * Candles when the body (min(16, slot x 0.72)) is at least 7 px, else the close line: the threshold is a slot of
- * 7 / 0.72 = 9.72 px (90 days need a plot of about 875 px).
- */
-export function candleMode(slotPx: number): { mode: "candles" | "line"; bodyW: number } {
-  const bodyW = Math.min(MAX_BODY_PX, Math.max(0, slotPx) * BODY_SHARE);
-  return { mode: bodyW >= MIN_BODY_PX - 1e-9 ? "candles" : "line", bodyW };
+/** The fewest days a candle has to cover for its body to have MIN_BODY_PX, with `slotPx` for a day; and that body's width. */
+export function candleDays(slotPx: number): { days: number; bodyW: number } {
+  const body = (days: number) => Math.min(MAX_BODY_PX, Math.max(0, slotPx) * days * BODY_SHARE);
+  const days = CANDLE_DAYS.find((d) => body(d) >= MIN_BODY_PX - 1e-9) ?? CANDLE_DAYS[CANDLE_DAYS.length - 1];
+  return { days, bodyW: body(days) };
 }
 
-/**
- * The candle whose UTC day holds `ts` (the halving line: block 7,103,975 at 13:31 UTC is drawn on Dec 15, 2025), or
- * -1 when `ts` is before the first candle opened or after the last one closed. With a missing day, the latest candle
- * that opened on or before `ts`.
- */
-export function indexAtOrAfter(candles: Candle[], ts: number): number {
-  if (!candles.length || !Number.isFinite(ts)) return -1;
-  if (ts < candles[0][0] || ts >= candles[candles.length - 1][0] + DAY_MS) return -1;
-  let lo = 0;
-  let hi = candles.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1;
-    if (candles[mid][0] <= ts) lo = mid;
-    else hi = mid - 1;
-  }
-  return lo;
+/** A candle of one or more days: the candle, its volume all of theirs, and the places of its first and last day in the list it was made from. */
+export type DayCandle = { k: Candle; from: number; to: number };
+/** Daily candles put together into ones of `days` days, by the calendar (weeks from their Monday); none across `joint`, where one market's prices end and the other's begin. */
+export function joinDays(S: readonly Candle[], days: number, joint: number | null = null): DayCandle[] {
+  const out: DayCandle[] = [];
+  let was = "";
+  S.forEach((k, i) => {
+    const [t, , h, l, c, v] = k;
+    const key = `${days === 1 ? t : startOf(t, days * DAY_MS)} ${joint !== null && t < joint}`;
+    if (key !== was) out.push({ k: [...k] as Candle, from: i, to: i });
+    else {
+      const last = out[out.length - 1];
+      last.k = [last.k[0], last.k[1], Math.max(last.k[2], h), Math.min(last.k[3], l), c, last.k[5] + v];
+      last.to = i;
+    }
+    was = key;
+  });
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------------------------------

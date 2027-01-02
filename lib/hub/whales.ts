@@ -15,6 +15,12 @@ import type { LocksView } from "./locks.ts";
 
 /** A move counts from this much, in dollars. */
 export const MOVE_USD = 100_000;
+/**
+ * From how much TAO a whale is told of in a subnet with this much TAO in its pool (Jesus, Jan 2, 2027: "set the limit
+ * higher for whale buys and sells on something like a lium, like 1000 TAO before giving noti's"): what moves its price by
+ * about one percent, to one digit, and never more than 1,000. On top of the least a list or an alert asks for anyway.
+ */
+export const whaleBar = (pool: number | undefined): number => Math.min(1_000, Number(((pool ?? 0) / 180).toPrecision(1)));
 export const WHALES = 150;
 export const SPANS = [
   { key: "1d", label: "24 hours", short: "24H", days: 1 },
@@ -336,7 +342,7 @@ export function shiftWords({ tao, part, out }: Pick<Shift, "tao" | "part" | "out
 export function money(usd: number): string {
   const x = Math.abs(usd);
   if (x >= 999.5e6) return `$${(x / 1e9).toFixed(2)}B`;
-  if (x >= 999_500) return `$${(x / 1e6).toFixed(x >= 9.995e6 ? 1 : 2)}M`;
+  if (x >= 999_500) return `$${(x / 1e6).toFixed(x >= 99.95e6 ? 0 : x >= 9.995e6 ? 1 : 2)}M`;
   if (x >= 999.5) return `$${Math.round(x / 1e3)}K`;
   return `$${Math.round(x)}`;
 }
@@ -352,7 +358,7 @@ const FORGET_MS = 6 * 3_600_000;
 const LOOKED = "";
 
 /** Which of the day's moves to tell Discord about: the biggest `most` of those not told yet or at least twice as big since. */
-export function newAlerts(moves: readonly Move[], price: Prices, taoUsd: number, told: Told, now: number, most: number): { alerts: Alert[]; told: Told } {
+export function newAlerts(moves: readonly Move[], price: Prices, taoUsd: number, told: Told, now: number, most: number, pools: ReadonlyMap<number, number> = new Map()): { alerts: Alert[]; told: Told } {
   const looked = told[LOOKED]?.[1] ?? now;
   const next: Told = Object.fromEntries(Object.entries(told).filter(([, t]) => looked - t[1] < FORGET_MS && now - t[1] < 86_400_000));
   next[LOOKED] = [0, now];
@@ -363,7 +369,7 @@ export function newAlerts(moves: readonly Move[], price: Prices, taoUsd: number,
     const key = `${move[0]}:${move[1]}:${act}`;
     const last = next[key];
     if (last) next[key] = [last[0], now];
-    if (usd < MOVE_USD || (last && usd < last[0] * 2) || alerts.length >= most) continue;
+    if (usd < Math.max(MOVE_USD, whaleBar(pools.get(move[1])) * taoUsd) || (last && usd < last[0] * 2) || alerts.length >= most) continue;
     alerts.push({ key, usd, move });
     next[key] = [Math.round(usd), now];
   }

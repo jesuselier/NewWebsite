@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import {
   TAO_BTC_KEYS,
   TAO_BTC_RANGES,
-  TAO_BTC_SOURCE,
   avgDrawn,
   coef,
   layoutTaoBtc,
@@ -13,14 +12,12 @@ import {
   ratioText,
   satsText,
   taoBtcAnswer,
-  taoBtcSource,
   taoBtcStats,
   taoBtcTable,
   volText,
   type TaoBtcRange,
   type TaoBtcSeries,
 } from "@/lib/hub/charts/taoBtc";
-import { SOURCE_EARLY } from "@/lib/hub/charts/taoPrice";
 import { direction, signedPct } from "@/lib/hub/format";
 import { liveTaoBtc, type PairNow } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
@@ -28,7 +25,6 @@ import ChartFigure from "./ChartFigure";
 import { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
-import SourceLine from "./SourceLine";
 import StatTiles, { TileUnit } from "./StatTiles";
 import TableView from "./TableView";
 
@@ -43,6 +39,8 @@ export type TaoBtcProps = {
   /** The range shown, and the toggle's setter: the panel's one range, kept across its USD and BTC views (TaoView.tsx). */
   range: TaoBtcRange;
   onRange: (range: TaoBtcRange) => void;
+  /** The USD or BTC switch, beside the ranges (TaoView.tsx). */
+  cur: ReactNode;
 };
 
 const RANGE_OPTIONS = TAO_BTC_RANGES.map((r) => ({ value: r, label: r }));
@@ -63,9 +61,9 @@ function room(text: string): string {
  * TAO vs BTC (Dec 14, 2026), the BTC view of the TAO price panel since Dec 16, 2026 (a panel of its own before; its USD
  * view is TaoPrice.tsx), dashboard style: five stat tiles (TAO/BTC now with its sats and 24H chip; the ratio's
  * change since the UTC close 7 and 30 days before today and since Dec 31; the ratio against its 200D average; the 30D
- * correlation of daily log returns with its beta; the 30D volatility of TAO, with BTC's under it), then the key, the
- * source line and the range toggle (30D, 90D, 1Y, ALL, opening on 1Y) in one row (on phones the toggle sits under the
- * chart), then the figure: the daily ratio and its 200D average (90D, 1Y and ALL), today's point at the live mids. The
+ * correlation of daily log returns with its beta; the 30D volatility of TAO, with BTC's under it) with the range
+ * toggle (30D, 90D, 1Y, ALL, opening on 1Y) and the USD or BTC switch at their row's right end, then the key, then the
+ * figure: the daily ratio and its 200D average (90D, 1Y and ALL), today's point at the live mids. The
  * TAO price panel's rhythm, ranges and default (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"). The tiles that read the price now (TAO/BTC, the changes, vs 200D avg) follow Hyperliquid's
  * live mids every few seconds; correlation, beta and volatility are of completed days only and never move between
  * refreshes. Never gold.
@@ -134,11 +132,9 @@ export default function TaoBtc(props: TaoBtcProps) {
             },
           ]}
         />
+        <div className="ctrls">{seg}{props.cur}</div>
       </div>
-      {/* one row, as TAO price's: the key, the source line (TAO DCA's words and place: "MEXC spot, then Hyperliquid perp"
-          when the range starts on the seed's days) and, from a 600 px panel, the range toggle at its right. The row keeps
-          its size at every range: on 30D, where the 200D is not drawn, its key keeps its place unseen (data-avg,
-          charts-bittensor.css), and the source line is as wide as its longer words */}
+      {/* on 30D, where the 200D is not drawn, its key keeps its place unseen, as TAO price's (data-avg) */}
       <div className="c-bar tb-bar" data-avg={avg ? undefined : "off"}>
         <Legend
           label="Key"
@@ -147,19 +143,12 @@ export default function TaoBtc(props: TaoBtcProps) {
             { label: TAO_BTC_KEYS.avg, key: "ref", shape: "line" },
           ]}
         />
-        <div className="tao-end">
-          <SourceLine text={taoBtcSource(points)} words={[SOURCE_EARLY, TAO_BTC_SOURCE]} />
-          <div className="ctrls tb-ctl-top">{seg}</div>
-        </div>
       </div>
       {/* in TAO price's wrapper, which the open table view hides (hub.css): the view's own box (TaoView.tsx) is between
           the figure and the panel's body */}
       <div className="tao-wrap">
         <ChartFigure id="tb-f" question={props.title} answer={answer} layout={layout} design="full" className="bt-ts" focusStart="last" />
       </div>
-      {/* phones: the range buttons under the chart, so the plot starts sooner (one of the two shows, by the panel's
-          width: charts-bittensor.css) */}
-      <div className="ctrls tb-ctl-under">{seg}</div>
       <ChartMore table={<TableView caption={table.caption} columns={table.columns} rows={table.rows} />} />
     </>
   );

@@ -19,7 +19,17 @@
 .pf-rooms { margin-top: 12px; }
 
 /* ---------- alerts: as tall as the chart beside them, and the rest of the list under a scroll ---------- */
-.pf-side { position: relative; }
+.pf-side { display: flex; flex-direction: column; gap: 12px; } .pf-al { position: relative; flex: 1; }
+/* what is held, as a map of the day: a tile's size is its worth, its color how the day went (DayMap.tsx) */
+.pf-map h2 { margin: 0; } .pf-map > div { position: relative; height: 200px; margin: 12px -1px -1px; }
+.pf-t { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; overflow: hidden; min-width: 0; margin: 0; padding: 0 4px; border: 1px solid var(--card); border-radius: 8px; background: var(--fill); background-clip: padding-box; color: var(--swarm-text); font: 400 13px/1.3 var(--swarm-font-body); text-align: center; }
+button.pf-t { cursor: pointer; } .pf-t > * { flex: none; max-width: 100%; }
+.pf-t > b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; } .pf-t > .sn-logo + b { margin-top: 4px; }
+.pfv .pf-t > :is(.up, .dn, .tm-flat, i) { color: inherit; font-weight: 400; font-style: normal; }
+.pf-t[data-big] { font-size: 15px; }
+.pf-t[data-up="1"] { background-color: color-mix(in srgb, var(--up) 24%, var(--card)); } .pf-t[data-up="2"] { background-color: color-mix(in srgb, var(--up) 40%, var(--card)); } .pf-t[data-up="3"] { background-color: color-mix(in srgb, var(--up) 56%, var(--card)); }
+.pf-t[data-dn="1"] { background-color: color-mix(in srgb, var(--dn) 24%, var(--card)); } .pf-t[data-dn="2"] { background-color: color-mix(in srgb, var(--dn) 40%, var(--card)); } .pf-t[data-dn="3"] { background-color: color-mix(in srgb, var(--dn) 56%, var(--card)); }
+@media (hover: hover) { button.pf-t:hover { box-shadow: inset 0 0 0 2px var(--swarm-text); } }
 .pf-news header { display: flex; align-items: center; gap: 8px; min-height: var(--ctl-h); padding-right: 48px; }
 .pf-bell { position: absolute; z-index: 1; top: 16px; right: 16px; display: grid; place-items: center; width: var(--ctl-h); height: var(--ctl-h); padding: 0; border: 0; border-radius: 50%; background: var(--ctl); color: var(--swarm-text); cursor: pointer; }
 .pf-bell[data-on] { background: var(--on); color: var(--ink); }
@@ -31,8 +41,8 @@
 .pf-news .tm-feed li[data-new] .sn-logo img { border-radius: 50%; }
 .pf-news .wh-none { margin: 12px 0 0; }
 @media (min-width: 1024px) {
-  .dk .pf-side > .pf-news { position: absolute; inset: 0; display: flex; flex-direction: column; padding-bottom: 0; }
-  .pf-side .tm-feed { flex: 1; min-height: 0; margin: 4px -8px 0; padding: 0 8px 8px; overflow-y: auto; scrollbar-width: none; }
+  .dk .pf-al > .pf-news { position: absolute; inset: 0; display: flex; flex-direction: column; padding-bottom: 0; }
+  .pf-al .tm-feed { flex: 1; min-height: 0; margin: 4px -8px 0; padding: 0 8px 8px; overflow-y: auto; scrollbar-width: none; }
   /* the ranges beside the total they are about */
   .pf-worth > .sn-pick { position: absolute; top: 16px; right: 16px; }
 }
@@ -79,7 +89,7 @@
 .pf-go { width: 100%; height: 52px; margin-top: 12px; padding: 0 16px; border: 0; border-radius: 999px; background: var(--on); color: var(--ink); font: 600 17px/1 var(--swarm-font-body); cursor: pointer; }
 .pf-ask p { text-align: center; } .pf-ask p[role="alert"] { color: var(--dn); }
 .pf-hand { width: 100%; margin-top: 16px; }
-.pf-mine .tm-order .sn-logo { margin-left: 8px; }
+.pf-mine .tm-ask { max-width: none; } .pf-mine .tm-order .sn-logo { margin-left: 8px; }
 .pf-much { width: 120px; height: 44px; padding: 0 12px; border: 0; border-radius: 12px; background: var(--ctl); font: 600 17px/1 var(--swarm-font-body); color: var(--swarm-text); text-align: right; }
 .pf-add { width: 100%; margin-top: 12px; }
 

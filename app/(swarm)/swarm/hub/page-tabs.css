@@ -42,8 +42,9 @@
 .ga-claim-s { display: none; }
 @media (min-width: 1024px) { html:not([data-in]) .ga-claim { display: flex; } }
 @media (max-width: 1439px) { html:not([data-in]) .pt a { padding: 0 10px; } html:not([data-in]) .pt a:not(.pt-term)::before { display: none; } }
-@media (max-width: 1239px) { .ga-claim-l { display: none; } .ga-claim-s { display: inline; } }
-@media (max-width: 1119px) { html:not([data-in]) .pt-tiers:not([aria-current]) { display: none; } }
+@media (max-width: 1279px) { .ga-claim-l { display: none; } .ga-claim-s { display: inline; } }
+/* the smallest laptops and a tablet on its side: all seven still fit, a little closer together (Jan 2, 2027) */
+@media (min-width: 1024px) and (max-width: 1119px) { html:not([data-in]) .pt a:not(.pt-term) { padding: 0 6px; } html:not([data-in]) .pt [aria-current]::after { right: 6px; left: 6px; } html:not([data-in]) .pt-bar > a > img[alt="Swarm"] { width: 120px; height: auto; } }
 
 /* signed in, the tier list is in the Fun corner (Jesus, Dec 28, 2026: "it's just bloat on paid") */
 html[data-in] .pt-tiers:not([aria-current]) { display: none; }

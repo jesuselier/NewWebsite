@@ -15,7 +15,7 @@ import { changesByNetuid, screenerRow } from "../lib/hub/btHistory.ts";
 import { BT_RPC, builderFor, createRpc, readSnapshot, resetBuilders } from "../lib/hub/chain.ts";
 import { compactEmission, emissionInput, emissionTable, emissionTableParts, emissionUsdCell } from "../lib/hub/charts/emission.ts";
 import { MARKET_STEPS, SUBNET_STEPS, heatStep, subnetTiles, subnetTable } from "../lib/hub/charts/heatmap.ts";
-import { sumOfPrices, sumSeries } from "../lib/hub/charts/sumPrices.ts";
+import { sumOfPrices } from "../lib/hub/charts/sumPrices.ts";
 import { DAY_MS } from "../lib/hub/candles.ts";
 import { parseAllMids, parseMarks } from "../lib/hub/hyperliquid.ts";
 import {
@@ -30,7 +30,7 @@ import {
   liveMarketCoins,
   livePrice,
   liveScreenerItems,
-  liveSumSeries,
+  liveSum,
   liveTaoBtc,
   liveTaoDays,
   liveTaoMark,
@@ -475,33 +475,14 @@ test("subnet heatmap: tiles keep the server's areas and order, colours and toolt
   assert.deepEqual(subnetTiles(items, "1w", [], area), server);
 });
 
-test("Sum of subnet prices: the live block's prices summed as the server sums them, 1D and 30D from the same readings", () => {
-  const DEC4 = gz("bt-sum-2026-12-04.json.gz");
-  const s = DEC4.snapshot;
-  const snap = { data: { network: { block: s.block }, subnets: s.prices.map(([netuid, priceTao]) => ({ netuid, priceTao })) }, ts: s.ts };
-  const served = sumSeries(DEC4.history, snap);
-  assert.ok(served.now.live);
-  // the snapshot's own prices at a newer block: the same sum and changes, the point replaced (not added)
-  const bt = decoded(null, { t: s.ts + 12_000, block: s.block + 1, prices: s.prices });
-  const live = liveSumSeries(served, bt.bt);
-  assert.equal(live.points.length, served.points.length);
-  assert.equal(live.now.sum, served.now.sum);
-  assert.equal(live.now.n, served.now.n);
-  assert.ok(Object.is(live.ch1, served.ch1) && Object.is(live.ch30, served.ch30));
-  assert.equal(live.now.block, s.block + 1);
-  assert.equal(live.points.at(-1), live.now);
-  // a 1% higher block: every number moves together
+test("Sum of subnet prices: the live block's prices summed as the server sums them, once it is newer", () => {
+  const { snapshot: s } = gz("bt-sum-2026-12-04.json.gz");
+  const served = { t: s.ts, ...sumOfPrices(s.prices) };
+  assert.equal(liveSum(served, null), served);
+  assert.equal(liveSum(served, decoded(null, { t: s.ts, block: s.block, prices: s.prices }).bt), served, "the same block changes nothing");
   const up = s.prices.map(([n, p]) => [n, Math.round(p * 1.01 * 1e9) / 1e9]);
-  const moved = liveSumSeries(served, decoded(null, { t: s.ts + 24_000, block: s.block + 2, prices: up }).bt);
-  assert.equal(moved.now.sum, sumOfPrices(up).sum);
-  assert.equal(moved.ch30, moved.now.sum / served.from30.sum - 1);
-  assert.equal(moved.ch1, moved.now.sum / served.from1.sum - 1);
-  // an older or the same block changes nothing; a series without a live point gets one after the head
-  assert.equal(liveSumSeries(served, decoded(null, { t: s.ts, block: s.block, prices: up }).bt), served);
-  const headOnly = sumSeries(DEC4.history, null);
-  const appended = liveSumSeries(headOnly, bt.bt);
-  assert.equal(appended.points.length, headOnly.points.length + 1);
-  assert.equal(appended.points.at(-2), headOnly.points.at(-1));
+  const moved = liveSum(served, decoded(null, { t: s.ts + 24_000, block: s.block + 2, prices: up }).bt);
+  assert.deepEqual(moved, { t: s.ts + 24_000, sum: sumOfPrices(up).sum, n: s.prices.length });
 });
 
 test("Emission share: the USD column multiplies the same TAO a day by the same rounded price, live or served", () => {
@@ -605,7 +586,7 @@ test("panels: the live ones read the store; Emission share, Deregistration watch
     "charts/Heatmap.tsx": /liveMarketCoins\(served, asOf, hl\)[\s\S]*liveScreenerItems\(taken, block, bt, recentAnchors\)/,
     "charts/TaoPrice.tsx": /liveTaoMark\(props\.mark, hl\)/,
     "charts/TaoBtc.tsx": /liveTaoBtc\(props\.now, hl\)/,
-    "charts/SumLive.tsx": /liveSumSeries\(s, bt\)/,
+    "charts/SumLive.tsx": /liveSum\(s\.now, useLiveChain\(\)\)/,
     "charts/EmissionLive.tsx": /liveTaoUsd\(input\.taoUsd, at, hl\)/,
     "charts/TaoDca.tsx": /livePrice\("TAO", served, hl\)/,
     "SubnetDetail.tsx": /const mids = useLiveMids\(\);[\s\S]*liveTaoUsd\(daily \? daily\.usd : null, daily \? daily\.at : 0, mids\)[\s\S]*liveTaoUsd\(taoUsd \? taoUsd\.px : null, taoUsd \? taoUsd\.at : 0, mids\)/,

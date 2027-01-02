@@ -131,6 +131,12 @@ export function signedPct(x: number | null | undefined, decimals = 2): string {
   return `${x < 0 ? "-" : "+"}${body}%`;
 }
 
+/** The class a change is colored by: "up", "dn", and gray ("tm-flat") for one that rounds to nothing, which is neither. */
+export function moveTone(x: number, decimals = 2): "up" | "dn" | "tm-flat" {
+  const d = direction(x, decimals);
+  return d === "flat" ? "tm-flat" : d === "up" ? "up" : "dn";
+}
+
 /** A share, from a fraction: 0.58 -> "58%". */
 export function share(x: number | null | undefined, decimals = 0): string {
   if (!ok(x)) return NA;

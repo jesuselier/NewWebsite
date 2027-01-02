@@ -1,14 +1,15 @@
 // Largest subnets, 30 days (BUILD-SPEC 7.6) and the screener's history columns (7.9): the render-time functions in
-// lib/hub/btHistory.ts and the layout in lib/hub/charts/multiples.ts, on the archive reads of Dec 2, 2026.
+// lib/hub/btHistory.ts, the tiles and the table of lib/hub/charts/multiples.ts and the cards (charts/SubnetMultiples.tsx), on the archive reads of Dec 2, 2026.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { BLOCKS_30D, BLOCKS_7D, buildHistory, changesByNetuid, historyBlocks, historyFrame, screenerRow, topSeries } from "../lib/hub/btHistory.ts";
 import { builderFromMetadata, hexToBytes } from "../lib/hub/chain.ts";
-import { MULTIPLES_UNIT, changeText, gridValues, layoutMultiple, multiplesAnswer, multiplesTable, multiplesTiles, relative, sharedScale } from "../lib/hub/charts/multiples.ts";
+import { multiplesAnswer, multiplesTable, multiplesTiles } from "../lib/hub/charts/multiples.ts";
 import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
 import { signedPct } from "../lib/hub/format.ts";
+import { monthShape, unpackShape } from "../lib/hub/subnetCandles.ts";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
 const H = 9_636_512;
@@ -96,52 +97,6 @@ test("registration filter: readings before a subnet's current registration are d
   assert.equal(all.size, 132);
 });
 
-test("shared scale: one % domain for all ten, rounded to whole 10%, gridlines at +-20%", () => {
-  const { frame, series } = topSeries(hist, snap);
-  const sc = sharedScale(series, frame.t);
-  // SN53 peaked at +23.9% and SN28 fell to -27.1% inside the month, so the domain is -30% to +30%
-  assert.equal(sc.lo, -0.3);
-  assert.equal(sc.hi, 0.3);
-  assert.equal(sc.step, 0.2);
-  assert.deepEqual(gridValues(sc), [-0.2, 0.2]);
-  for (const s of series) for (const v of relative(s.prices)) assert.ok(v === null || (v >= sc.lo && v <= sc.hi));
-  assert.deepEqual(sharedScale([{ prices: [1, 1, 1] }], [0, 1, 2]), { lo: -0.1, hi: 0.1, step: 0.05, t0: 0, t1: 2 });
-  assert.deepEqual(relative([null, 2, 3, null]), [null, 0, 0.5, null]);
-});
-
-test("one panel: shared days as hits (synced crosshair), clipped up and down lines, labels in the first column only", () => {
-  const { frame, series } = topSeries(hist, snap);
-  const sc = sharedScale(series, frame.t);
-  for (const w of [182, 214, 140, 300]) {
-    for (const first of [true, false]) {
-      const m = layoutMultiple({ series: series[3], t: frame.t, scale: sc, first }, w);
-      assert.ok(!/NaN|Infinity/.test(JSON.stringify(m)));
-      assert.equal(m.hits.length, 33);
-      assert.equal(m.hitMode, "x");
-      assert.equal(m.h, w < 170 ? 78 : 96);
-      assert.deepEqual(m.clips.map((c) => c.id), ["up", "dn"]);
-      const labels = m.nodes.filter((n) => n.t === "text" && /%$|^0$/.test(n.s)).map((n) => n.s);
-      assert.deepEqual(labels, first ? ["-20%", "+20%", "0%"] : []);
-      for (const h of m.hits) assert.ok(h.h >= 24);
-    }
-  }
-  const m = layoutMultiple({ series: series[3], t: frame.t, scale: sc, first: true }, 182);
-  assert.equal(m.hits.at(-1).tip.value, "+17.8% vs Nov 2");
-  assert.equal(m.hits.at(-1).tip.name, "Dec 2, 3:10 PM ET");
-  assert.equal(m.hits.at(-1).tip.rows[0].a, "0.03787 TAO");
-  assert.equal(m.hits.at(-1).dots[0].c, "dot-up");
-  // a day with no reading has no dot
-  const gappy = { ...series[3], prices: series[3].prices.map((p, i) => (i === 5 ? null : p)) };
-  const g = layoutMultiple({ series: gappy, t: frame.t, scale: sc, first: false }, 182);
-  assert.equal(g.hits[5].dots, undefined);
-  assert.equal(g.hits[5].tip.value, "No reading");
-  assert.equal(changeText("new"), "new");
-  assert.equal(changeText(null), "n/a");
-  // sign and colour only, no triangle
-  assert.equal(changeText(-0.0059), "-0.6%");
-  assert.equal(changeText(0.178), "+17.8%");
-});
-
 test("stat tiles: Beat TAO 2 of 10, Average 30D -7.1%, Best SN8 +17.8%; Worst SN3 -22.4% in the table", () => {
   const { series } = topSeries(hist, snap);
   const t = multiplesTiles(series);
@@ -162,27 +117,20 @@ test("stat tiles: Beat TAO 2 of 10, Average 30D -7.1%, Best SN8 +17.8%; Worst SN
   assert.deepEqual([none.known, none.avg, none.best, none.worst], [0, null, null, null]);
 });
 
-test("small multiples: every svg text is a tick or a date (no captions, no sentences)", () => {
-  const { frame, series } = topSeries(hist, snap);
-  const scale = sharedScale(series, frame.t);
-  for (const w of [182, 334, 140]) {
-    for (const first of [true, false]) {
-      const m = layoutMultiple({ series: series[0], t: frame.t, scale, first, bottom: true }, w);
-      for (const n of m.nodes.filter((x) => x.t === "text")) assert.match(n.s, /^(?:[+-]?\d+%|[A-Z][a-z]{2} \d+)$/, `${w}: "${n.s}"`);
-    }
-  }
-});
-
-test("small multiples: the unit line names what the axis shows, the price in TAO as a % change (Dec 14, 2026)", () => {
-  // the ticks are % changes of the alpha price in TAO since each line's first reading, never TAO amounts
-  assert.equal(MULTIPLES_UNIT, "Price in TAO, % change");
-  const { frame, series } = topSeries(hist, snap);
-  const scale = sharedScale(series, frame.t);
-  const m = layoutMultiple({ series: series[0], t: frame.t, scale, first: true, bottom: true }, 182);
-  const ticks = m.nodes.filter((n) => n.t === "text" && n.a === "end" && /%$/.test(n.s)).map((n) => n.s);
-  assert.deepEqual(ticks, ["-20%", "+20%", "0%"]);
+test("the ten cards: real daily candles with the live price, each a link to its chart on the Terminal; no line, no shared axis", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/charts/SubnetMultiples.tsx", import.meta.url), "utf8");
+  assert.match(src, /<OpenOn key=\{x\.netuid\} n=\{x\.netuid\}/);
+  assert.match(src, /<Shape /);
+  assert.doesNotMatch(src, /ChartFigure|linePath|<svg|useChartWidth/);
   const tsx = readFileSync(new URL("../app/(swarm)/swarm/hub/_components/BittensorSection.tsx", import.meta.url), "utf8");
-  assert.match(tsx, /legend=\{top \? <p className="c-unit">\{MULTIPLES_UNIT\}<\/p> : undefined\}/);
+  assert.match(tsx, /monthShape\(book\.points\(s\.netuid\), book\.at\)/);
+  // thirty days of daily candles, what was left of the first day first and today's last; nothing drawn from too few readings
+  const now = Date.parse("2026-12-30T09:00:00Z");
+  const points = Array.from({ length: 24 * 40 }, (_, i) => [now - (24 * 40 - 1 - i) * 3_600_000, 0.1 + Math.sin(i / 50) / 100, null]);
+  const shape = unpackShape(monthShape(points, now));
+  assert.equal(shape.length, 31);
+  assert.ok(shape.every((k) => k && k[1] >= Math.max(k[0], k[3]) && k[2] <= Math.min(k[0], k[3])));
+  assert.equal(monthShape(points.slice(-30), now), "");
 });
 
 test("svg summary and table", () => {
@@ -210,14 +158,3 @@ test("screener rows and series reach the browser exactly as read, so each change
   assert.equal(screenerRow(r, undefined).ch30, undefined, "no history, no columns");
 });
 
-test("small multiples: the dates only on the bottom row (not ten times), ticks in the first column", () => {
-  const { frame, series } = topSeries(hist, snap);
-  const scale = sharedScale(series, frame.t);
-  const dates = (m) => m.nodes.filter((n) => n.t === "text" && /^[A-Z][a-z]{2} \d+$/.test(n.s)).length;
-  const top = layoutMultiple({ series: series[0], t: frame.t, scale, first: true, bottom: false }, 140);
-  const bottom = layoutMultiple({ series: series[8], t: frame.t, scale, first: true, bottom: true }, 140);
-  assert.equal(dates(top), 0);
-  assert.equal(dates(bottom), 2);
-  assert.ok(top.h < bottom.h, "a panel without dates is shorter");
-  assert.ok(top.nodes.some((n) => n.t === "text" && n.s === "0%"), "the first column keeps its % ticks, the zero tick names the unit");
-});

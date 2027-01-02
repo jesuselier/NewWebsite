@@ -6,7 +6,7 @@ import { addressOf } from "@/lib/hub/myWallet";
 import { SIZES, tapeFlow, type SizeKey } from "@/lib/hub/tape";
 import type { WhaleView } from "@/lib/hub/whales";
 import { useStillNow } from "../../hub/_components/liveData";
-import { usePrices } from "./bits";
+import { Amount, usePrices } from "./bits";
 import { useNames } from "./names";
 import { useNetTrades } from "./netTrades";
 
@@ -34,7 +34,7 @@ function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick
         <div className="wh-flow" data-wait=""><p>Reading its trades</p><div /></div>
       ) : all > 0 ? (
         <div className="wh-flow">
-          <p><span>Bought <b className="up">{amount(bought)}</b></span><i>{still ? "Last trades" : `Past ${long(now - start)}`}</i><span>Sold <b className="dn">{amount(sold)}</b></span></p>
+          <p><span>Bought <b className="up"><Amount says={amount(bought)} /></b></span><i>{still ? "Last trades" : `Past ${long(now - start)}`}</i><span>Sold <b className="dn"><Amount says={amount(sold)} /></b></span></p>
           <div aria-hidden="true"><i style={{ width: `${(bought / all) * 100}%` }} /></div>
         </div>
       ) : null}
@@ -45,7 +45,7 @@ function NetTrades({ view, n, min = SIZES[0].key, rows, onWallet }: { view: Pick
               <button type="button" onClick={() => onWallet(addressOf(t.w))}>
                 <span className="wh-t">{since((still ?? now) - t.ts)}</span>
                 <b className={t.buy ? "up" : "dn"}>{t.buy ? "Bought" : "Sold"}</b>
-                <strong>{amount(t.tao)}</strong>
+                <strong><Amount says={amount(t.tao)} /></strong>
                 <s aria-hidden="true" data-buy={t.buy || undefined} style={{ width: `${(Math.sqrt(t.tao / most) * 100).toFixed(1)}%` }} />
                 <i>{name(t.w)}</i>
               </button>

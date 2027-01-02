@@ -357,39 +357,12 @@ test("near the screen: the last panel gone stops the observers and the listeners
 
 // ---------- the subnet multiples' columns (SubnetMultiples.tsx) ----------
 
-test("the multiples' columns: worked out from the measured width by the stylesheet's own rule, never read from the page", () => {
-  const sm = load("charts/SubnetMultiples.tsx", {
-    "@/lib/hub/charts/multiples": {},
-    "@/lib/hub/format": {},
-    "./ChartFigure": {},
-    "./SubnetText": {},
-    "./useChartWidth": {},
-  });
+test("Largest subnets' columns are the stylesheet's alone: 5, or 2 under an 880 px panel body, never measured by a script", () => {
   const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
-  const hub = read("app/(swarm)/swarm/hub/hub.css");
-  // charts-bittensor.css: 5 columns, 2 under an 880 px panel body (the size container)
   assert.match(css, /^\.sm \{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\);/m);
-  const two = css.match(/@container \(max-width: (\d+)px\) \{\s*\.sm \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
-  assert.ok(two);
-  assert.equal(sm.SM_FIVE_FROM, Number(two[1]) + 1);
-  assert.match(hub, /^\.p-body \{ container-type: inline-size; \}/m);
-  // hub.css: the figure's side padding between the panel body and the grid, 20 px a side
-  const body = hub.match(/^\.c-body \{[^}]*padding: \d+px (\d+)px \d+px; \}/m);
-  assert.ok(body);
-  assert.equal(sm.SM_BODY_SIDES, 2 * Number(body[1]));
-  // 16 px a side under a 641 px window, where the body is far under 880 px: 2 columns either way
-  const phone = hub.match(/@media \(max-width: (\d+)px\) \{ \.c-body \{ padding: \d+px (\d+)px \d+px; \}/);
-  assert.ok(phone);
-  assert.ok(Number(phone[1]) < sm.SM_FIVE_FROM);
-  // the rule at its edge and beyond (the grid's width, the body's less its padding)
-  assert.equal(sm.smCols(839), 2);
-  assert.equal(sm.smCols(840), 5);
-  // (the measured width is whole pixels: clientWidth)
-  for (const [gridW, cols] of [[296, 2], [408, 2], [560, 2], [720, 2], [839, 2], [840, 5], [1000, 5], [1360, 5]]) assert.equal(sm.smCols(gridW), cols, String(gridW));
-  // the old read of the grid's computed columns (a forced layout in the hydration task) is gone
-  const src = read(`${DIR}charts/SubnetMultiples.tsx`);
-  assert.doesNotMatch(src, /getComputedStyle|gridTemplateColumns|useLayoutEffect/);
-  assert.match(src, /const cols = gridW === null \? null : smCols\(gridW\);/);
+  assert.match(css, /@container \(max-width: 879px\) \{ \.sm \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \} \}/);
+  assert.match(read("app/(swarm)/swarm/hub/hub.css"), /^\.p-body \{ container-type: inline-size; \}/m);
+  assert.doesNotMatch(read(`${DIR}charts/SubnetMultiples.tsx`), /getComputedStyle|gridTemplateColumns|useLayoutEffect|ResizeObserver|clientWidth/);
 });
 
 // ---------- the heatmaps' places (lib/hub/charts/heatmap.ts) ----------

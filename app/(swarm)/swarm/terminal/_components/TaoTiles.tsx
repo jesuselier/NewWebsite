@@ -62,12 +62,12 @@ export function MonthsTile({ view, tall }: { view: TermView; tall: boolean }) {
   const last = months[0].by.findLastIndex((x) => x !== null);
   const live = (then: number | null, was: number | null) => (usd !== null && then ? usd / then - 1 : was);
   const rows = months.map((y, i) => (i ? y : { ...y, by: y.by.map((v, m) => (m === last ? live(from.month, v) : v)), all: live(from.year, y.all) }));
-  const cell = (key: string, by: number | null) => <td key={key} style={heat(by)}>{by === null ? "" : signedPct(by, 0)}</td>;
+  const cell = (key: string, by: number | null) => <td key={key} style={heat(by)}>{by === null ? "" : <>{signedPct(by, 0).slice(0, -1)}<span>%</span></>}</td>;
   return (
     <div className="tm-scroll">
       {tall ? (
         <table className="tm-heat">
-          <thead><tr><th scope="col"><span className="sr-only">Month</span></th>{rows.map((y) => <th key={y.year} scope="col">{y.year}</th>)}</tr></thead>
+          <thead><tr><th scope="col"><span className="sr-only">Month</span><span className="tm-pc" aria-hidden="true">%</span></th>{rows.map((y) => <th key={y.year} scope="col">{y.year}</th>)}</tr></thead>
           <tbody>
             {MONTHS.map((m, i) => <tr key={m}><th scope="row">{m}</th>{rows.map((y) => cell(`${y.year}`, y.by[i]))}</tr>)}
             <tr><th scope="row">Year</th>{rows.map((y) => cell(`${y.year}`, y.all))}</tr>
@@ -75,7 +75,7 @@ export function MonthsTile({ view, tall }: { view: TermView; tall: boolean }) {
         </table>
       ) : (
         <table className="tm-heat">
-          <thead><tr><th scope="col"><span className="sr-only">Year</span></th>{MONTHS.map((m) => <th key={m} scope="col">{m}</th>)}<th scope="col">Year</th></tr></thead>
+          <thead><tr><th scope="col"><span className="sr-only">Year</span><span className="tm-pc" aria-hidden="true">%</span></th>{MONTHS.map((m) => <th key={m} scope="col">{m}</th>)}<th scope="col">Year</th></tr></thead>
           <tbody>{rows.map((y) => <tr key={y.year}><th scope="row">{y.year}</th>{y.by.map((v, m) => cell(MONTHS[m], v))}{cell("all", y.all)}</tr>)}</tbody>
         </table>
       )}

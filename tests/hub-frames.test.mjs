@@ -53,6 +53,9 @@ test("a chart stays on the frame its member picked (Jesus, Jan 1, 2027: \"I want
   assert.equal(travel.match(/onRange\(/g).length, 1);
   assert.match(travel, /const pick = \(k: FrameKey\) => \{[^}]*onRange\(k\);/);
   assert.match(travel, /const range = chosen \?\? FIRST_FRAME;/);
+  // the whole screen shows twice as many of the same candles, once they are there, and not fatter ones
+  assert.match(travel, /const wide = big && \(short \? half !== undefined && half\[0\] >= whole\.end - opening \* 2 \* step : older !== null\) \? opening \* 2 : opening;/);
+  assert.match(tiles, /big: desk\.big === t\.id,/);
   assert.match(tiles, /range=\{trip\.range\}\n\s*onRange=\{trip\.pick\}/);
   assert.ok(!/range:/.test(terminal));
   assert.equal(tiles.match(/\{ range: /g).length, 1);

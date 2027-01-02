@@ -115,7 +115,7 @@ function start(cv: HTMLCanvasElement, wordsOf: () => HTMLElement | null): Engine
     gl!.uniform1f(U.uHeat ?? null, heat);
     gl!.uniform1f(U.uOct ?? null, VENICE_LEVELS[level].oct);
     gl!.uniform1f(U.uUnit ?? null, veniceUnit(W));
-    gl!.uniform1f(U.uWater ?? null, veniceWater(H));
+    gl!.uniform1f(U.uWater ?? null, veniceWater(H, W));
     gl!.uniform4f(U.uSh ?? null, shield[0], shield[1], shield[2], shield[3]);
     rings.forEach(([x, depth, at, s], i) => {
       const age = still ? -1 : T - at;

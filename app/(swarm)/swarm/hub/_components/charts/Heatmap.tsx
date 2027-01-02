@@ -339,7 +339,7 @@ export type MarketHeatmapProps = {
 /**
  * One of the Gainers and Losers 24H lists under the treemap: a head (its name, the floor) and a three-column table,
  * Coin, 24H %, Vol 24H $ (phones: Coin and 24H %); the subnet heatmap's lists pass their own floor and heads (Subnet,
- * the window's %, MCap τ) and a name after each SN. Its rows are the list's members still on its side at their live
+ * the window's %, MCap τ) and each name's SN after it. Its rows are the list's members still on its side at their live
  * prices (moverRows); its box keeps the height of MOVER_ROWS rows and its columns a fixed width (charts-heatmap.css
  * .mv), so a live change, or a row that leaves, never moves anything. Whether the list shows is decided by its members,
  * fixed at the refresh (`members`), never by the live rows: when every member crosses zero between refreshes the head
@@ -393,9 +393,9 @@ function MoverList({
           <tbody>
             {rows.map((r) => (
               <tr key={r.coin}>
-                <th scope="row" title={r.name ? `${r.coin} ${r.name}` : r.coin}>
-                  {r.coin}
-                  {r.name ? <span className="mv-n">{` ${r.name}`}</span> : null}
+                <th scope="row" title={r.name ? `${r.name} ${r.coin}` : r.coin}>
+                  {r.name || r.coin}
+                  {r.name ? <span className="mv-n">{` ${r.coin}`}</span> : null}
                 </th>
                 <td className="n">
                   <span className={`chg ${r.dir}`}>{r.change}</span>
@@ -498,6 +498,7 @@ export function MarketHeatmapBody({ coins: served, asOf, title, macro }: MarketH
             // after "mover," ("$10M+ vol" never alone or split)
             {
               label: "Top\u00a0mover, $10M+\u00a0vol",
+              short: "Top, $10M+\u00a0vol",
               value: stats.top ? stats.top.coin : null,
               room: stats.top ? topRoom : undefined,
               delta: stats.top ? chipOf(stats.top.change) : undefined,
@@ -646,7 +647,7 @@ export function SubnetHeatmapBody({
     (w: number) =>
       layoutHeatmap(tiles, w, {
         steps: SUBNET_STEPS[shown],
-        caption: `${win.label} change`,
+        caption: `${win.label} change, size by market cap`,
         merge: w < PHONE_W,
         selected: openItem ? `sn${openItem.netuid}` : null,
         otherWords: subnetOtherWords(shown, usd),
@@ -661,8 +662,6 @@ export function SubnetHeatmapBody({
   const lists = useMemo(() => subnetMoverLists(served, shown, gone), [served, shown, gone]);
   const gainers = useMemo(() => subnetMoverRows(lists.up, items, shown, "up", usd), [lists, items, shown, usd]);
   const losers = useMemo(() => subnetMoverRows(lists.down, items, shown, "down", usd), [lists, items, shown, usd]);
-  // the Top mover's name ("SN120") keeps the width of the longest netuid's, digits as 0s (tabular figures)
-  const snRoom = useMemo(() => [`SN${"0".repeat(String(Math.max(0, ...served.map((it) => it.netuid))).length)}`], [served]);
   const answer = useMemo(() => subnetAnswer(items, shown, gone, usd), [items, shown, gone, usd]);
   // the Bubbles field always holds the subnets the panel names: the Top mover and the window's Gainers and Losers
   const topSn = stats.top ? `sn${stats.top.label.slice(2)}` : null;
@@ -743,7 +742,7 @@ export function SubnetHeatmapBody({
               value: stats.weighted === null ? null : signedPct(stats.weighted, 2),
               tone: stats.weighted === null || direction(stats.weighted, 2) === "flat" ? undefined : (direction(stats.weighted, 2) as "up" | "down"),
             },
-            { label: "Top mover", value: stats.top ? stats.top.label : null, room: stats.top ? snRoom : undefined, delta: stats.top ? chipOf(stats.top.change) : undefined },
+            { label: "Top mover", value: stats.top ? stats.top.name : null, room: stats.top ? [stats.top.name] : undefined, delta: stats.top ? chipOf(stats.top.change) : undefined },
           ]}
         />
         <div className="ctrls">
@@ -755,9 +754,6 @@ export function SubnetHeatmapBody({
             onChange={setPicked}
           />
         </div>
-      </div>
-      <div className="c-bar">
-        {view === "bubbles" ? <p className="c-unit">{`Size: ${win.label} move`}</p> : <p className="c-unit">Area: market cap</p>}
       </div>
       <HeatFigure
         id="hm-sn-f"
@@ -772,7 +768,7 @@ export function SubnetHeatmapBody({
           kind: "sn",
           tiles,
           steps: SUBNET_STEPS[shown],
-          caption: `${win.label} change`,
+          caption: `${win.label} change, size by move`,
           many: "subnets",
           by: "market cap",
           win: win.label,

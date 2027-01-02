@@ -93,9 +93,9 @@ test("chain-5, V16: Root Prop is blank for a subnet the chain does not emit to, 
 
 // ---------- V5: τ beside every TAO amount in the new panels, a space before it
 
-test("V5: Cost 100 τ with its space, and TAO amounts as τ in Sum of prices' tooltip", () => {
+test("V5: Cost 100 τ with its space, and TAO amounts as τ in Sum of subnet prices", () => {
   assert.match(read(`${HUB}/_components/SubnetDetail.tsx`), /key: `Cost \$\{COST_SIZE\}\\u00a0τ`/);
-  assert.match(read("lib/hub/charts/sumPrices.ts"), /value: `\$\{sumText\(p\.sum as number\)\} τ`/);
+  assert.match(read(`${HUB}/_components/charts/SumLive.tsx`), /\{num\(vol, 0\)\} <TileUnit>τ<\/TileUnit>/);
 });
 
 // ---------- V10: the switches without JavaScript

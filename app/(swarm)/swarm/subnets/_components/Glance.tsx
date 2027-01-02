@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { agoDays } from "@/lib/hub/codeFeed";
-import { signedPct } from "@/lib/hub/format";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { amountText, changeNow, priceText, type OverviewItem, type Unit } from "@/lib/hub/subnetView";
 import { useLiveChain } from "../../hub/_components/liveData";
 import { useBack } from "../../_member/back";
@@ -52,7 +52,7 @@ const HEADS: readonly Head[] = [{ key: "px", label: "Price" }, { key: "sh", labe
 const SORTS = new Set<string>(["cap", "d7", "d30", "code"]);
 
 function Pct({ x, d = 1 }: { x: number | null; d?: number }) {
-  return x === null ? <i className="gl-no">New</i> : <b className={x >= 0 ? "up" : "dn"}>{signedPct(x, d)}</b>;
+  return x === null ? <i className="gl-no">New</i> : <b className={moveTone(x, d)}>{signedPct(x, d)}</b>;
 }
 type RowProps = { x: OverviewItem; href: string; unit: Unit; taoUsd: number | null; at: number };
 /** One subnet: its price and changes move with the live feed, and so does the order they stand in. */
@@ -62,18 +62,19 @@ function Row({ x, href, unit, taoUsd, at }: RowProps) {
   const then = x.px === null ? null : unit === "tao" ? x.px : taoUsd === null ? null : x.px * taoUsd;
   const ch = (i: number) => changeNow(x[unit].sp[i]?.[2], then, px);
   const [d, w, m] = [ch(D1), ch(D7), ch(D30)];
-  const cap = x.cap === null ? null : unit === "usd" ? (taoUsd === null ? null : amountText(x.cap * taoUsd, "usd")) : amountText(x.cap, "tao");
+  // its tokens at the price beside it
+  const cap = x.cap === null || px === null || !x.px ? null : amountText((x.cap / x.px) * px, unit);
   return (
     <li className="gl-r">
       <a className="gl-go" href={href}>
         <Logo netuid={x.n} name={x.name} logo={x.logo} size={40} />
         <span className="gl-id"><Named name={x.name} tag={x.tag} /><i>SN{x.n}{cap ? <em> {cap}</em> : null}</i><Under tag={x.tag}>SN{x.n}</Under></span>
       </a>
-      <span className="gl-px"><b>{px === null ? "" : priceText(px, unit, true)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={d >= 0 ? "up" : "dn"}>{signedPct(d, 1)}</i>}</span>
+      <span className="gl-px"><b>{px === null ? "" : priceText(px, unit, true)}</b>{!x.open ? <i>Not trading yet</i> : d === null ? <i>New</i> : <i className={moveTone(d, 1)}>{signedPct(d, 1)}</i>}</span>
       <span className="gl-sh"><Shape shape={x[unit].shape} label={`${x.name}, 30 days`} /></span>
       <span className="gl-mid">
-        <span className="gl-m7"><small>7 days</small>{x.open ? <Pct x={w} /> : null}</span>
-        <span className="gl-m30"><small>30 days</small>{x.open ? <Pct x={m} /> : null}</span>
+        <span className="gl-m7"><small>7D</small>{x.open ? <Pct x={w} /> : null}</span>
+        <span className="gl-m30"><small>30D</small>{x.open ? <Pct x={m} /> : null}</span>
         <span className="gl-cap">{cap}</span>
         <span className="gl-code">{x.code ? agoDays(x.code[0], at) : ""}</span>
       </span>

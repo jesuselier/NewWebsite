@@ -13,15 +13,6 @@ import { emptyModel, type ChartModel, type Hit, type KeyName, type SvgNode } fro
 import { utcDate } from "./taoPrice.ts";
 import type { DcaEvery, DcaResult } from "../dca";
 
-/** The panel's source line (at most 5 words). */
-export const DCA_SOURCE = "Hyperliquid TAO perp daily closes";
-/** The source line when the window starts before Hyperliquid listed TAO (ALL): the seed's MEXC spot closes first. */
-export const DCA_SOURCE_EARLY = "MEXC spot, then Hyperliquid perp";
-
-/** The source line of a result (none: Hyperliquid's, as the server renders 1Y). */
-export function dcaSource(r: DcaResult | null): string {
-  return r && r.h0 !== null ? DCA_SOURCE_EARLY : DCA_SOURCE;
-}
 /** The Every control's buttons, and the word each makes in a line ("$100 every week"). */
 export const EVERY_LABEL: Record<DcaEvery, string> = { day: "Day", week: "Week", month: "Month" };
 const EVERY_WORD: Record<DcaEvery, string> = { day: "day", week: "week", month: "month" };

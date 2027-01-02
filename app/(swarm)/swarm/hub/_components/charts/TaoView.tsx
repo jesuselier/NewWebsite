@@ -12,12 +12,12 @@ import TaoBtc, { type TaoBtcProps } from "./TaoBtc";
 import TaoPrice, { type TaoPriceProps } from "./TaoPrice";
 
 /** A view's own props: the range is the panel's, kept here. */
-type Own<P> = Omit<P, "range" | "onRange">;
+type Own<P> = Omit<P, "range" | "onRange" | "cur">;
 
 /**
  * The TAO price panel's USD or BTC switch (Jesus, Dec 16, 2026: "Tao vs btc on mobile and desktop should be a toggle in
- * Tao price section instead of having its own section"), in the panel's header right after its title, at every width
- * (charts-bittensor.css .tao-sw). The hub's segmented control, as Supply's τ or $ and the heatmaps' Tiles or Bubbles:
+ * Tao price section instead of having its own section"), beside the ranges in both views (Jan 2, 2027; it was alone in the
+ * header). The hub's segmented control, as Supply's τ or $ and the heatmaps' Tiles or Bubbles:
  * USD by default. Without JavaScript it shows USD alone as a state label, as every switch in the section does. BTC is
  * disabled when the BTC closes are missing (its ratio needs them), with the reason as the switch's title.
  */
@@ -70,16 +70,17 @@ export default function TaoView({ usd, btc }: { usd: Own<TaoPriceProps>; btc: (O
   const [range, setRange] = useSpan<TaoRange>("hubTao", TAO_DEFAULT_RANGE, TAO_RANGES);
   const wire = btc ? btc.series : null;
   const series = useMemo(() => (wire ? taoBtcFromDays(wire, usd.t0, usd.days) : null), [wire, usd.t0, usd.days]);
+  const cur = <TaoSwitch btc={btc !== null} />;
   if (chosen === "btc" && btc && series) {
     return (
       <div className="tao-v tb-p" data-v="btc">
-        <TaoBtc {...btc} series={series} range={range} onRange={setRange} />
+        <TaoBtc {...btc} series={series} range={range} onRange={setRange} cur={cur} />
       </div>
     );
   }
   return (
     <div className="tao-v tao-p" data-v="usd">
-      <TaoPrice {...usd} range={range} onRange={setRange} />
+      <TaoPrice {...usd} range={range} onRange={setRange} cur={cur} />
     </div>
   );
 }

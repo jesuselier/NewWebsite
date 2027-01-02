@@ -47,7 +47,6 @@ export default function StakingPanel({
           <StatTiles items={t.items} />
         ) : undefined
       }
-      legend={roles ? <p className="c-unit">τ a day, alpha at spot</p> : undefined}
       table={
         roles && n ? (
           <TableView

@@ -51,7 +51,7 @@ function Flow({ view, base }: { view: FlowView; base: string }) {
   const [best, worst] = [nets[0], nets[nets.length - 1]];
   const name = (n: number) => named.get(n)?.name ?? `SN${n}`;
   // the bands' room: between the two columns of names
-  const side = small ? 116 : 216;
+  const side = small ? 116 : 176;
   const [x0, x1] = [side, (width ?? 0) - side];
   const mid = (x0 + x1) / 2;
   const top = shape.bands.slice(0, small ? 9 : 14);

@@ -1,5 +1,5 @@
-// Builds public/swarm/half/<version>/<netuid>.json and lib/hub/halfIndex.json: every subnet's half hours of the last 90
-// days, for the Terminal's 30m chart (lib/hub/halfHours.ts; Jesus, Jan 1, 2027: "a Zils chart only has the last day of
+// Builds public/swarm/half/<version>/<netuid>.json, lib/hub/halfIndex.json and lib/hub/sumHalves.json (all subnets added
+// up, for the Hub's Sum of subnet prices): every subnet's half hours of the last 90 days, for the Terminal's 30m chart (lib/hub/halfHours.ts; Jesus, Jan 1, 2027: "a Zils chart only has the last day of
 // info on the 30m and I'm expecting to be able to scroll past further back").
 //
 // Three readings a half hour: 10 and 20 minutes into it, and the last block before it ends, that one with the counter of
@@ -152,10 +152,10 @@ function write() {
   const nets = {};
   // the last 28 hours' trade, for the chart's own answer (lib/hub/sources-half.ts)
   const sold = {};
+  // a price belongs to its third of a half hour only if its block was made there: none while the chain stood still
+  const there = (s) => { const [x, t0] = [has.get(s), s * TENTH]; return x && (x.t ? x.t >= t0 - 2 * TENTH && x.t < t0 + TENTH : !(t0 + TENTH > STILL[0] + BLOCK && t0 + TENTH < STILL[1])); };
   for (const [n, [reg, first]] of Object.entries(PAST.nets)) {
     const at = (s, k) => has.get(s)?.[k]?.find((y) => y[0] === +n)?.[1] ?? null;
-    // a price belongs to its third of a half hour only if its block was made there: none while the chain stood still
-    const there = (s) => { const [x, t0] = [has.get(s), s * TENTH]; return x && (x.t ? x.t >= t0 - 2 * TENTH && x.t < t0 + TENTH : !(t0 + TENTH > STILL[0] + BLOCK && t0 + TENTH < STILL[1])); };
     const rows = [];
     // what stood in its slot before is another project's
     for (let s = from; s < to; s += 3) {
@@ -169,6 +169,12 @@ function write() {
     sold[n] = rows.slice(-56).map((r) => packVol(r.v)).join("");
     writeFileSync(join(OUT, v, `${n}.json`), JSON.stringify(packed));
   }
+  // all of them added up, for the Hub's Sum of subnet prices (lib/hub/charts/sumPrices.ts)
+  const all = (s) => (there(s) ? has.get(s).p.reduce((x, y) => x + y[1], 0) / 1e9 : null);
+  const rises = (s) => { const was = has.get(s - 1)?.v && new Map(has.get(s - 1).v); const now = has.get(s + 2)?.v; return was && now ? now.reduce((x, [n, v]) => x + (was.has(n) && v >= was.get(n) ? v - was.get(n) : 0), 0) / 1e9 : null; };
+  const sums = [];
+  for (let s = from; s < to; s += 3) sums.push({ p: [0, 1, 2].map((k) => all(s + k)), v: rises(s) });
+  writeFileSync(join(ROOT, "lib/hub/sumHalves.json"), JSON.stringify(packHalves(from / 3, sums)));
   writeFileSync(join(ROOT, "lib/hub/halfIndex.json"), JSON.stringify({ v, end: (to / 3) * HALF, nets, sold }));
   console.log(v, Object.keys(nets).length, "subnets", new Date((from / 3) * HALF).toISOString(), "to", new Date((to / 3) * HALF).toISOString());
 }

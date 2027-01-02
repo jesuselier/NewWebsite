@@ -61,10 +61,17 @@ export function useDesk<T>(page: DeskPage | null): { data: T | null; failed: boo
     void ask();
     const t = setInterval(ask, 5_000);
     document.addEventListener("visibilitychange", ask);
+    // the signal is back: what failed without it is asked for at once
+    const back = () => {
+      due = 0;
+      void ask();
+    };
+    addEventListener("online", back);
     return () => {
       on = false;
       clearInterval(t);
       document.removeEventListener("visibilitychange", ask);
+      removeEventListener("online", back);
     };
   }, [page]);
   return state;

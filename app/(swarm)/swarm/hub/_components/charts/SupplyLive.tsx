@@ -168,7 +168,6 @@ export default function SupplyChart({ view, usd, taoUsd, title, burnsHref }: Sup
               items={[
                 { label: SUPPLY_KEYS.line, key: "price", shape: "line" },
                 { label: SUPPLY_KEYS.schedule, key: "price", shape: "line", faint: true },
-                { label: SUPPLY_KEYS.ref, key: "ref", shape: "line" },
               ]}
             />
             {burnTao ? <BurnKey line={burnTao} href={burnsHref} /> : null}

@@ -11,13 +11,13 @@ const REEL = [
   { file: "news", name: "News" },
 ] as const;
 
-/** The strip runs by on its own and stops under a finger or a pointer; the second copy closes the loop. */
+/** The strip runs by on its own and stops under a finger, a pointer or the keyboard; the second copy closes the loop. */
 export default function Reel() {
   return (
-    <div className="mp-reel">
+    <div className="mp-reel" tabIndex={0} role="region" aria-label="Inside Swarm">
       <div className="mp-run">
         {[0, 1].map((copy) => (
-          <ul key={copy} aria-label={copy ? undefined : "Inside Swarm"} aria-hidden={copy ? true : undefined}>
+          <ul key={copy} aria-hidden={copy ? true : undefined}>
             {REEL.map((r) => (
               <li key={r.file}>
                 {/* Small finished pictures with their size set: next/image would add nothing but a loader. */}

@@ -27,6 +27,7 @@ import Sheet, { type Look } from "../../whales/_components/Sheet";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import Alerts from "./Alerts";
 import Blocks from "./Blocks";
+import DayMap from "./DayMap";
 import { PnlCard, PnlKey } from "./pnlAsk";
 import { useAny } from "./Tiles";
 import Trades, { Faces, priceWords, type Face } from "./Trades";
@@ -84,7 +85,7 @@ function Waits({ failed = false, hush }: { failed?: boolean; hush?: boolean }) {
             <Pick wide label="Range" value="7d" options={BAG_RANGES} onPick={none} />
             <div className="wh-nums"><Nums n={5} /></div>
           </section>
-          <div className="pf-side wt-wide"><section className="wh-card pf-news"><Rows n={4} high={56} /></section></div>
+          <div className="pf-side wt-wide"><section className="wh-card pf-map"><h2>{"\u00a0"}</h2><div /></section><div className="pf-al"><section className="wh-card pf-news"><Rows n={4} high={56} /></section></div></div>
         </div>
         <div className="pf-rooms">
           <div className="dk-tabs wt-narrow"><Pick wide label="What it shows" value="holds" options={ROOMS} onPick={none} /></div>
@@ -114,10 +115,17 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
   const dayOf = (t: number) => (range === "1d" ? etClock(t) : utcDay(t));
   const does = <><Hide on={hide} />{edit}</>;
   const was = view.taoWas[0];
+  const dayBy = (n: number): number | null => {
+    const r = byN.get(n);
+    return r ? changeOf(r, "d1", live(r), view) : n === 0 && unit === "usd" && usd !== null && was ? usd / was - 1 : null;
+  };
   const day = (n: number): ReactNode => {
     const r = byN.get(n);
-    return r ? <Pct by={changeOf(r, "d1", live(r), view)} none={noChange(r, "d1")} /> : n === 0 && unit === "usd" && usd !== null && was ? <Pct by={usd / was - 1} none="" /> : null;
+    const by = dayBy(n);
+    return r ? <Pct by={by} none={noChange(r, "d1")} /> : by === null ? null : <Pct by={by} none="" />;
   };
+  /** The map's: what is too little to see has no tile, and one coin alone is no map. */
+  const held = rows.filter((r) => r.worth > total * 0.002);
   const alerts = <Safe><Side view={view} whales={whales} ns={rows.filter((r) => r.tokens > 0).map((r) => r.n)} part={b.out > 0} now={now} off={narrow && room !== "alerts"} onLook={setLook} /></Safe>;
   return (
     <div className="pf">
@@ -140,7 +148,12 @@ function Bags({ view, whales, base, onEdit }: Desk & { base: string; onEdit: () 
             </dl>
           ) : b.none ? null : <div className="wh-nums" aria-hidden="true"><Nums n={5} /></div>}
         </section>
-        {narrow ? null : alerts}
+        {narrow ? null : (
+          <div className="pf-side">
+            {held.length > 1 ? <DayMap held={held.map((r) => ({ n: r.n, row: r.row ?? null, worth: r.worth, by: dayBy(r.n) }))} onLook={setLook} /> : null}
+            {alerts}
+          </div>
+        )}
       </div>
       <div className="pf-rooms" data-went={went || undefined}>
       {narrow ? <div className="dk-tabs" ref={bar}><Pick wide label="What it shows" value={room} options={ROOMS} onPick={go} /></div> : null}
@@ -170,7 +183,7 @@ function Row({ r, day, price, unit, total, span, money, signed, hide, seeking, o
   const inside = (
     <>
       <Mark row={r.row} size={36} />
-      <span className="pf-name"><Named name={r.row?.name ?? "TAO"} tag={r.row?.tag} /><i>{hide ? "\u2022\u2022\u2022\u2022\u2022" : num(r.tokens, r.tokens < 100 ? 2 : 0)}{r.entry === null ? " tokens" : ` at ${priceWords(r.entry, unit)}`}</i></span>
+      <span className="pf-name"><Named name={r.row?.name ?? "TAO"} tag={r.row?.tag} /><i>{hide ? "\u2022\u2022\u2022\u2022\u2022" : num(r.tokens, r.tokens < 100 ? 2 : 0)}{r.entry === null ? " tokens" : ` at\u00a0${priceWords(r.entry, unit)}`}</i></span>
       <span className="pf-px">{priceWords(price, unit)}</span>
       <span className="pf-day">{day ? <u>24H</u> : null}{day}</span>
       <span className="pf-part"><i><u style={{ width: `${Math.max(1, part * 100)}%` }} /></i>{part > 0 && part < 0.01 ? "Under 1%" : `${Math.round(part * 100)}%`}</span>
@@ -194,7 +207,7 @@ function Staked({ more: { tokens, worth, owed }, n, unit, signed, hide }: { more
 function Side({ view, whales, ns, part, now, off, onLook }: Desk & { /** Behind another list. */ off: boolean; ns: readonly number[]; /** Not all of them: a wallet wasn't read yet. */ part: boolean; now: number; onLook: (look: Look) => void }) {
   const { data } = useDesk<TrendPage>("trending");
   return (
-    <div className="pf-side">
+    <div className="pf-al">
       <AlertsBell className="pf-bell" coins={part ? null : ns} name={(n) => (n ? (view.rows.find((r) => r.n === n)?.name ?? `Subnet ${n}`) : "TAO")} />
       <Alerts page={data} view={view} whales={whales} ns={ns} now={now} off={off} onLook={onLook} />
     </div>

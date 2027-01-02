@@ -121,7 +121,7 @@ test("a move's time is when the price moved, not when an hour ago became a lower
   const s = series([...flat(7), 0.9, 0.9, 0.9, 1, 1, 1, 1, 1]);
   const [m] = trendMoves(s, reg()).h1;
   assert.deepEqual({ ...m, ch: Number(m.ch.toFixed(4)) }, { netuid: 7, at: 100 * MIN, ch: 0.1111, on: true, by: 130 * MIN });
-  assert.equal(moveAge(m.at, 132 * MIN, m.from), "32 min ago");
+  assert.equal(moveAge(m.at, 132 * MIN, m.from), "32m ago");
   // it had moved the other way before: the fall is the older move, whatever was found first
   assert.equal(trendMoves(s.slice(0, 8), reg()).h1[0].at, 70 * MIN);
   // readings of that stretch: back to the first one in a row past 5% the same way; a gap is stepped over
@@ -245,23 +245,23 @@ test("when it moved: just now, minutes, hours", () => {
   assert.equal(moveAge(now, now), "Just now");
   assert.equal(moveAge(now + 5_000, now), "Just now", "a clock a little behind");
   assert.equal(moveAge(now - 59_000, now), "Just now");
-  assert.equal(moveAge(now - MIN, now), "1 min ago");
-  assert.equal(moveAge(now - 59 * MIN, now), "59 min ago");
-  assert.equal(moveAge(now - 119 * MIN, now), "1 h ago");
-  assert.equal(moveAge(now - 9 * HOUR, now), "9 h ago");
+  assert.equal(moveAge(now - MIN, now), "1m ago");
+  assert.equal(moveAge(now - 59 * MIN, now), "59m ago");
+  assert.equal(moveAge(now - 119 * MIN, now), "1h ago");
+  assert.equal(moveAge(now - 9 * HOUR, now), "9h ago");
 });
 
-test("a page opened after a move started never says it just happened: '<12 min ago', from the reading before", () => {
+test("a page opened after a move started never says it just happened: '<12m ago', from the reading before", () => {
   // the server's newest reading is 12 minutes old when the page opens, and the first live price is past 5%
   const T = 1_000 * MIN;
   const [m] = stepTrend([], [[7, 0.06]], T + 12 * MIN, T);
   assert.deepEqual(m, { netuid: 7, at: T + 12 * MIN, ch: 0.06, on: true, from: T });
-  assert.equal(moveAge(m.at, T + 12 * MIN, m.from), "<12 min ago");
+  assert.equal(moveAge(m.at, T + 12 * MIN, m.from), "<12m ago");
   // a reload a minute later says one minute more, never less
   const [again] = stepTrend([], [[7, 0.06]], T + 13 * MIN, T);
-  assert.equal(moveAge(again.at, T + 13 * MIN, again.from), "<13 min ago");
-  assert.equal(moveAge(m.at, T + 59.5 * MIN, m.from), "<1 h ago");
-  assert.equal(moveAge(m.at, T + 61 * MIN, m.from), "<2 h ago");
+  assert.equal(moveAge(again.at, T + 13 * MIN, again.from), "<13m ago");
+  assert.equal(moveAge(m.at, T + 59.5 * MIN, m.from), "<1h ago");
+  assert.equal(moveAge(m.at, T + 61 * MIN, m.from), "<2h ago");
   // while the page is open the prices are seconds apart: the time is known
   assert.deepEqual(stepTrend([], [[7, 0.06]], T + 12_000, T), [{ netuid: 7, at: T + 12_000, ch: 0.06, on: true }]);
   assert.deepEqual(stepTrend([], [[7, 0.06]], T + TREND_GAP_MS, T)[0].from, undefined);

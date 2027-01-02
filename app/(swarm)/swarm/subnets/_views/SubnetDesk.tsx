@@ -66,8 +66,9 @@ export default function SubnetDesk({ view, links, soon }: { view: MemberSubnetVi
             <PriceNow netuid={view.n} server={view.server} opens={view.opens} />
             <div className="nd-go">
               {view.links.length ? <LinkIcons links={linkRow(view.links)} name={view.name} /> : null}
-              <Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" />
-              <OpenOn n={view.n} name={view.name} base={links.subnets} className="btn-out nd-term">Terminal</OpenOn>
+              {/* one that doesn't trade yet has nothing to compare, and no chart there */}
+              {view.server.tao !== null ? <Finder base={links.subnets} keep={{ n: view.n, name: view.name, side: "a" }} label="Compare" /> : null}
+              {view.server.tao !== null ? <OpenOn n={view.n} name={view.name} base={links.subnets} className="btn-out nd-term">Terminal</OpenOn> : null}
             </div>
             {story ? <p className="nd-line">{story.line}</p> : view.about ? <p className="nd-line">&ldquo;{view.about}&rdquo;</p> : null}
           </header>
@@ -78,13 +79,13 @@ export default function SubnetDesk({ view, links, soon }: { view: MemberSubnetVi
             <NetRooms rooms={rooms}>
               {tiles.length ? (
                 <section className="nd-stats" data-room="stats" aria-label="Numbers">
-                  <SubnetTiles tiles={tiles} taoUsd={view.server.taoUsd} />
+                  <SubnetTiles netuid={view.n} tiles={tiles} server={view.server} />
                   <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={view.side} />
                 </section>
               ) : null}
               {scored ? <SubnetFacts netuid={view.n} score={view.score} scores={`${links.subnets}/scores`} facts={view.facts} server={view.server} /> : null}
               <LatestNews n={view.n} first={view.news} locks={view.locks} />
-              <Wallets rows={view.wallets} top={view.top} price={view.server.tao} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={view.unlock} late={view.late} taoUsd={view.server.taoUsd} />
+              <Wallets rows={view.wallets} top={view.top} net={{ n: view.n, name: view.name, logo: view.logo }} unlock={view.unlock} late={view.late} server={view.server} />
               {told ? (
                 <section className="nd-about" data-room="about" aria-labelledby="nd-about">
                   <div className="nd-card">

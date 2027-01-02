@@ -64,7 +64,7 @@ test("the line over the candles takes as many rows with one pointed at as withou
   const css = readFileSync(new URL("../app/(swarm)/swarm/subnets/_components/subnets.css", import.meta.url), "utf8");
   const view = readFileSync(new URL("../app/(swarm)/swarm/subnets/_components/CandleView.tsx", import.meta.url), "utf8");
   assert.ok(css.includes(".cc { container: cc / inline-size; }"), "by the chart's own width, not the screen's");
-  assert.ok(css.includes("@container cc (min-width: 640px) { .cc-read { flex-wrap: nowrap; white-space: nowrap; } }"), "one row");
-  assert.match(css, /@container cc \(max-width: 639px\) \{[\s\S]*?\.cc-read::after \{ content: ""; order: 1; flex: 0 0 100%; \}/, "two rows, at rest as well");
+  assert.ok(css.includes("@container cc (min-width: 740px) { .cc-read { flex-wrap: nowrap; white-space: nowrap; } }"), "one row");
+  assert.match(css, /@container cc \(max-width: 739px\) \{[\s\S]*?\.cc-read::after \{ content: ""; order: 1; flex: 0 0 100%; \}/, "two rows, at rest as well");
   for (const word of ["Opened", "Highest", "Lowest", "Volume"]) assert.ok(view.includes(`<Word long="${word}" short="${word[0]}" />`), word);
 });

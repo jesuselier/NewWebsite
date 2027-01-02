@@ -1,7 +1,7 @@
 // Affiliate (joinswarm.ai/affiliate, for members; Jesus, Dec 30, 2026: "its 30% recurring revenue, have it build the tab").
 // A member's own link is the front page with ?a= and their Whop username (until Jan 1, 2027 /join, which still leads
 // there), and the Join button hands it to Whop (_member/joinLinks.ts, joinWhop.ts). Whop counts the sale and pays the commission; the rate itself is set in Whop
-// (Marketing, Affiliates), so REFER_PERCENT must say what is set there. The prices are the site's own (sale.ts).
+// (Marketing, Affiliates), so REFER_PERCENT must say what is set there (one member's own share: lib/member/rates.ts). The prices are the site's own (sale.ts).
 // Pure: only other pure hub modules (the tests load it with Node's type stripping).
 import { REGULAR_COPY, SALE_COPY, type SaleState } from "./sale.ts";
 
@@ -24,4 +24,4 @@ export const referLink = (page: string, name: string): string => `${page}?a=${en
 export const priceCents = (state: SaleState): number => Math.round(Number(/\$([\d.]+)/.exec(state === "sale" ? SALE_COPY.now : REGULAR_COPY.price)![1]) * 100);
 
 /** What `people` who joined with the link bring in a month, in dollars and cents. */
-export const earnedIn = (state: SaleState, people: number): string => `$${(Math.round((priceCents(state) * people * REFER_PERCENT) / 100) / 100).toFixed(2)}`;
+export const earnedIn = (state: SaleState, people: number, percent: number = REFER_PERCENT): string => `$${(Math.round((priceCents(state) * people * percent) / 100) / 100).toFixed(2)}`;

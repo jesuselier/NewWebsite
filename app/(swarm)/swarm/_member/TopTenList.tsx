@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { shortWallet } from "@/lib/hub/whales";
 import type { TopRow } from "@/lib/hub/subnetWallets";
+import { Amount } from "../whales/_components/bits";
 import LabelForm from "./LabelForm";
 import { useLabels } from "./labels";
 import "./window.css";
@@ -27,7 +28,7 @@ export default function TopTenList({ rows, mark, value, onPick }: { rows: readon
           <>
             <span className="tt-n">{i + 1}</span>
             <span className="tt-l"><b>{label ?? r.who}{on ? <em>{lit > 1 ? "Counted together" : "This wallet"}</em> : null}</b><i>{about ? `${about} · ` : ""}<span>{shortWallet(r.w)}{opens || r.kind === "chain" ? null : <u>{label ? "Edit label" : "Label"}</u>}</span></i></span>
-            <span className="tt-v"><strong>{value(r.total)}</strong><i>{whole(r.share)}<span> of all tokens</span></i></span>
+            <span className="tt-v"><strong><Amount says={value(r.total)} /></strong><i>{whole(r.share)}<span> of all tokens</span></i></span>
             <span className="tt-b" aria-hidden="true"><i style={{ width: `${(r.total / most) * 100}%` }}><u style={{ width: `${Math.round(r.locked * 100)}%` }} /></i></span>
             {r.locked >= 0.005 ? <span className="tt-k">{whole(r.locked)} locked</span> : null}
           </>

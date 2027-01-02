@@ -204,17 +204,22 @@ export function packShape(candles: readonly SubCandle[], step: number, slots: nu
   return s;
 }
 
-const WEEK_SLOTS = 14;
+/**
+ * A small chart starts where the percent beside it is counted from (openIndex), so its first candle is what was left of that
+ * hour or day. Without it (Jan 2, 2027) a subnet up 4.5% in a week stood beside candles that fell from top to bottom.
+ */
+export function spanShape(points: readonly Point[], span: number, step: number, now: number): string {
+  const own = points.slice(Math.max(0, openIndex(points, span, now)));
+  return packShape(foldCandles(own, step, now - span, now), step, span / step + 1, now);
+}
 /** The screener's Last 7 days: a candle for every 12 hours, the open one last; "" for too few. */
-export function weekShape(points: readonly Point[], now: number): string {
-  const step = 12 * HOUR;
-  return packShape(foldCandles(points, step, now - (WEEK_SLOTS - 1) * step, now), step, WEEK_SLOTS, now);
-}
+export const weekShape = (points: readonly Point[], now: number): string => spanShape(points, 7 * DAY, 12 * HOUR, now);
 
-/** The last 24 hours, a candle for every hour, the open one last; "" for too few. */
-export function dayShape(points: readonly Point[], now: number): string {
-  return packShape(foldCandles(points, HOUR, now - 23 * HOUR, now), HOUR, 24, now);
-}
+/** The last 30 days, a candle for every day, the open one last; "" for too few. */
+export const monthShape = (points: readonly Point[], now: number): string => spanShape(points, 30 * DAY, DAY, now);
+
+/** The last 24 hours, a candle for every hour or every few `hours`, the open one last; "" for too few. */
+export const dayShape = (points: readonly Point[], now: number, hours = 1): string => spanShape(points, DAY, hours * HOUR, now);
 
 /** The packed candles again: levels 0 to 63, null for a gap. */
 export function unpackShape(s: string): ([o: number, h: number, l: number, c: number] | null)[] {

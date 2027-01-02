@@ -74,6 +74,8 @@ export default function NetMenu({ view, n, title, zero, onPick, children }: Prop
       if (found.length) step(e.key === "ArrowDown" ? (lit + 1) % found.length : (Math.max(0, lit) - 1 + found.length) % found.length);
     } else if (e.key === "Enter") {
       e.preventDefault();
+      // the name has the focus again after it: without its ring until the focus goes on, it lay over the price on a phone
+      button.current?.setAttribute("data-quiet", "");
       take(found[lit]);
     } else if (e.key === "Escape") {
       // only the list: a tile that has the whole window keeps it (Terminal.tsx)
@@ -105,7 +107,7 @@ export default function NetMenu({ view, n, title, zero, onPick, children }: Prop
   return (
     <>
       <h2>
-        <button ref={button} type="button" className="tm-name" title="Change subnet ( / )" aria-keyshortcuts="/" popoverTarget={id} aria-haspopup="listbox" aria-expanded={open} onClick={(e) => { e.preventDefault(); tap(); }}>
+        <button ref={button} type="button" className="tm-name" title="Change subnet ( / )" aria-keyshortcuts="/" popoverTarget={id} aria-haspopup="listbox" aria-expanded={open} onBlur={(e) => e.currentTarget.removeAttribute("data-quiet")} onClick={(e) => { e.preventDefault(); tap(); }}>
           <Mark row={row} size={28} />
           <span>{title}</span>
           <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>

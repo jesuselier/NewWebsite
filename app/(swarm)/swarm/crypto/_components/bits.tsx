@@ -1,7 +1,7 @@
 "use client";
 
 import { coinLogo, litChecks, momTone, momWord, unitOf, type Coin, type CoinRow } from "@/lib/hub/coins";
-import { signedPct } from "@/lib/hub/format";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { useLiveMids } from "../../hub/_components/liveData";
 
 /** A coin's price now: Hyperliquid's live one once it is newer than the page's. */
@@ -29,7 +29,7 @@ export function CoinLogo({ coin, size }: { coin: Pick<Coin, "s" | "perp">; size:
 export function Move({ now, was }: { now: number; was: number | null }) {
   if (!was) return <i className="wh-flat">New</i>;
   const x = now / was - 1;
-  return <b className={x >= 0 ? "up" : "dn"}>{signedPct(x, 1)}</b>;
+  return <b className={moveTone(x, 1)}>{signedPct(x, 1)}</b>;
 }
 
 /** Six parts, as many lit as checks are on, and the word for it. */

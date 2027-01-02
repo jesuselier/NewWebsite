@@ -4,6 +4,7 @@ import { cache } from "react";
 import { blockHashes, bytesToHex, readHead } from "./bittensorReader";
 import { buildBlockPrices, type SubnetRecent } from "./bittensorRecent";
 import { blockTime } from "./blockTime";
+import { sumRows, type SumRow } from "./charts/sumPrices";
 import { afterwards, cached, gaveOld, hurried } from "./cached";
 import { putReady, sureReady, takeReady } from "./ready";
 import { BT_RPC, BT_RPC_FALLBACK, archiveTurn, builderFor, createRpc, getBittensor, getMarks, hlInfo, histRpc, lastGood, latestBuilder, settle, sized } from "./sources";
@@ -250,6 +251,8 @@ export type CandleBook = {
   points: (netuid: number) => Point[];
   /** Every subnet's price at each reading after `from` (ms), oldest first: one an hour at least, since the archive has what the public nodes forgot. */
   readings: (from: number) => { ts: number; prices: [netuid: number, tao: number][] }[];
+  /** Every subnet's price added up at each reading after `from` (ms), the seed's too (charts/sumPrices.ts). */
+  sums: (from: number) => SumRow[];
   /** TAO's dollar price by the hour (empty: not known, the pages then show TAO only). */
   rate: TaoRate;
   /** TAO's dollar price now, or null. */
@@ -328,6 +331,7 @@ export const getCandleBook = cache(async (): Promise<CandleBook> => {
         });
         return [{ ts, prices }];
       }),
+    sums: (from) => [...sumRows(seed, from), ...sumRows(since, Math.max(from, seedEnd))],
     rate: rows,
     taoUsd: mark ?? rows.at(-1)?.[2] ?? null,
     opened: (netuid) => {

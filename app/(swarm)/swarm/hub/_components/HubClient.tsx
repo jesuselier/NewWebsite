@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useTransition } from "react";
 import { RECENT_COPY_MS, REGEN_WAIT_MS, catchingUp, clockSkew as clockSkewOf, nextAskIn, regenerating, sameCopy } from "@/lib/hub/freshness";
 import { carryCampaign } from "../../_member/joinLinks";
+import { hasLine } from "../../_member/line";
 import { clockSkew, setClockSkew } from "./clock";
 
 /** A refresh not on screen after this long no longer holds the loop back (a request that never ends). */
@@ -101,7 +102,7 @@ export default function HubClient({ renderedAt }: { renderedAt: number }) {
     plan.current = () => {
       clearTimeout(st.timer);
       st.timer = undefined;
-      if (!alive || st.asking || document.visibilityState !== "visible" || !navigator.onLine) return;
+      if (!alive || st.asking || document.visibilityState !== "visible" || !hasLine()) return;
       const now = Date.now();
       // a refresh still on its way: wait for it (the pending effect plans again), but never more than BUSY_MS
       if (st.busySince && now - st.busySince < BUSY_MS) {

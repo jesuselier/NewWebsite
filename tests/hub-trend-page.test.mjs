@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { NEW_LEAST, ageOf, justIn, moving, newest } from "../lib/hub/trendPage.ts";
+import { NEW_LEAST, ageOf, justIn, moving, newest, trendLists } from "../lib/hub/trendPage.ts";
 import { HOUR, dayShape, unpackShape } from "../lib/hub/subnetCandles.ts";
 import { hourMoved } from "../lib/hub/terminal.ts";
 import { stepTrend } from "../lib/hub/trending.ts";
@@ -59,12 +59,27 @@ test("new subnets: the last registered first, a month of them, never fewer than 
   assert.deepEqual(justIn([0, 5, 109, 145, 146, 147], { rows: [{ n: 5 }, { n: 145 }], shut: [109] }), [147, 146]);
 });
 
-test("a row's candles: 24 of an hour each, the open one last; nothing drawn from too few", () => {
+test("a row's candles: a day of an hour each, begun where its percent is counted from, the open one last; nothing drawn from too few", () => {
   const points = Array.from({ length: 200 }, (_, i) => [NOW - (199 - i) * 600_000, 1 + Math.sin(i / 9) / 10, null]);
   const c = unpackShape(dayShape(points, NOW));
-  assert.equal(c.length, 24);
+  assert.equal(c.length, 25);
   assert.ok(c.at(-1) && c.every((k) => !k || (k[1] >= Math.max(k[0], k[3]) && k[2] <= Math.min(k[0], k[3]))));
   assert.equal(dayShape(points.slice(-2), NOW), "");
+  // in candles of three hours the day is the same one: what was left of the first, seven whole ones, and the one still open
+  const wide = unpackShape(dayShape(points, NOW, 3));
+  assert.equal(wide.length, 9);
+  assert.ok(wide.at(-1));
+  // a fall in the first hour counted is in the candles as it is in the percent: 1.00 a day ago, 0.50 an hour later, 0.60 now
+  const fell = Array.from({ length: 24 * 6 + 1 }, (_, i) => [NOW - DAY + i * 600_000, i < 3 ? 1 : 0.5 + (i / 144) * 0.1, null]);
+  const f = unpackShape(dayShape(fell, NOW)).filter(Boolean);
+  assert.ok(f[0][0] === 63 && f.at(-1)[3] < 20, "begins at the price a day ago");
+});
+
+test("candles are in the money of the change beside them: TAO with a move, dollars with a day's change in dollars", () => {
+  const board = read("app/(swarm)/swarm/terminal/_components/Board.tsx");
+  assert.ok(board.includes('const { line } = useLine(desk, "tao");') && board.includes('const dollars = (of ?? unit) === "usd";') && board.includes("(dollars ? r.dayUsd : r.day) ?? \"\""));
+  assert.ok(read("app/(swarm)/swarm/trending/_components/TrendLists.tsx").includes("String(f.n), false, tao ? r.day : r.dayUsd);"));
+  assert.match(read("lib/hub/sources-subnet-pages.ts"), /dayUsd: dayShape\(inUsd\(book\.points\(n\), book\.rate\), book\.at, fresh\.some/);
 });
 
 test("live trades are beside Trending and no longer on whale watch (his words: \"Live trades should be by the trending tab\")", () => {
@@ -97,16 +112,32 @@ test("a row's market cap, volume and score stand in the same columns in every ro
   assert.match(read(`${dir}TrendLists.tsx`), /<span className="tr-so">\{r\.why \? null : <i className="tr-l" aria-hidden="true">Score<\/i>\}<ScoreChip /);
 });
 
-test("on a phone the currency stays on the screen beside what to show (Dec 30, 2026: it made the page 711 px wide)", () => {
+test("on a phone the currency stays on the screen, on one line with what to show (Dec 30, 2026: it made the page 711 px wide)", () => {
   const css = read("app/(swarm)/swarm/trending/_components/trending.css");
-  // what to show has a line of its own, as wide as the phone; the switch and the currency are on the next
-  assert.match(css, /@media \(max-width: 767px\) \{ \.trp \.tr-side, \.trp \.tr-side \.sn-pick \{ width: 100%; \} \.trp \.tr-side \.sn-pick button \{ flex: 1 1 0; \}/);
+  assert.match(css, /@media \(max-width: 767px\) \{ \.trp \.tm-title \{ flex-wrap: nowrap; gap: 8px; \} \.trp \.tr-side \{ flex: 1; min-width: 0; \}/);
 });
 
-test("thin markets are out of Big moves until a member asks for them (Dec 30, 2026)", () => {
-  const board = read("app/(swarm)/swarm/trending/_components/TrendBoard.tsx");
-  assert.match(board, /useBack\("trending-thin", false, isYesNo\)/, "their choice is kept in this tab");
-  assert.match(board, /lowVolume\(r\.vol, usd\) !== true && r\.why !== THIN;/, "the page's own rule for low volume, and none that says Thin market; one whose volume is not known stays");
-  assert.match(board, /<button type="button" role="switch" aria-checked=\{thin\}/);
-  assert.match(board, /keep=\{thin \? undefined : traded\}/);
+test("one Trending list on its page and on the Terminal (Jesus, Jan 2, 2027: \"why is trending different from big moves trending fix that too\")", () => {
+  const at = (netuid, min, ch = 0.08) => ({ netuid, at: NOW - min * 60_000, ch, on: true });
+  // 47: a tiny pool though it is traded; 70: hardly traded; 9: its volume is not known; 78 has no row
+  const rows = [{ n: 51, vol: 9_000 }, { n: 47, vol: 400, why: "Thin market" }, { n: 70, vol: 18 }, { n: 60, vol: 900 }, { n: 9, vol: null }].map((r) => ({ why: null, ...r }));
+  const moves = [at(47, 1), at(60, 5), at(70, 9), at(78, 12), at(51, 20), at(9, 30)];
+  const ns = (list) => list.map((m) => m.netuid);
+  const { traded, thin } = trendLists({ rows, taoUsd: 150 }, moves);
+  assert.deepEqual([ns(traded), ns(thin)], [[60, 51, 9], [47, 70]], "what people trade first, then the thin markets, each the newest on top; none is left out");
+  assert.deepEqual(ns(trendLists({ rows, taoUsd: null }, moves).thin), [47], "without TAO's price no volume is called low");
+  const dir = "app/(swarm)/swarm/";
+  const [board, lists, side, desk, use] = ["trending/_components/TrendBoard.tsx", "trending/_components/TrendLists.tsx", "terminal/_components/Board.tsx", "trending/_components/TrendDesk.tsx", "trending/_components/useTrend.ts"].map((f) => read(dir + f));
+  // both lists are made by the one function, in the same order, under the same name, with no filter of their own
+  for (const f of [lists, side]) {
+    assert.match(f, /const \{ traded, thin \} = trendLists\(page, /);
+    assert.match(f, /\{lines\(traded\)\}\n\s*\{thin\.length \? <li className="\w+-part">Thin markets<\/li> : null\}\n\s*\{lines\(thin\)\}/);
+    assert.match(f, /Nothing trending today\./);
+  }
+  assert.match(board, /<h2 id="tr-h">Trending<\/h2>/);
+  assert.match(board, /<HotList page=\{page\} base=\{base\} onLook=\{go\} \/>/);
+  for (const f of [board, lists, side, desk]) assert.doesNotMatch(f, /big moves/i);
+  // what the browser saw since the readings goes along to the next page, and what is kept is never older than they are
+  assert.match(use, /const seen = before \? \(before\.t > page\.readAt \? before : null\) : was;/);
+  assert.match(use, /moves: seen\.moves\.filter\(\(m\) => \(m\.by \?\? m\.at\) > readAt\)/);
 });

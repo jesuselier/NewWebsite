@@ -241,14 +241,14 @@ export function mergeTrend(served: TrendMove[], servedAt: number, seen: TrendMov
 
 // ---------- words
 
-/** When a move started: "Just now", "12 min ago", "3 h ago" (a move leaves the list after a day); "<12 min ago" when only
+/** When a move started: "Just now", "12m ago", "3h ago" (a move leaves the list after a day); "<12m ago" when only
  * the reading before it is known (`from`). */
 export function moveAge(at: number, now: number, from?: number): string {
   if (from !== undefined) {
     const most = Math.max(1, Math.ceil((now - from) / 60_000));
-    return most < 60 ? `<${most} min ago` : `<${Math.ceil(most / 60)} h ago`;
+    return most < 60 ? `<${most}m ago` : `<${Math.ceil(most / 60)}h ago`;
   }
   const min = Math.floor(Math.max(0, now - at) / 60_000);
   if (min < 1) return "Just now";
-  return min < 60 ? `${min} min ago` : `${Math.floor(min / 60)} h ago`;
+  return min < 60 ? `${min}m ago` : `${Math.floor(min / 60)}h ago`;
 }

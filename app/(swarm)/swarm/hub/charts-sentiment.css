@@ -49,6 +49,7 @@
   .mac-tb th:last-child, .mac-tb td:last-child { padding-right: 0; }
   .mac-p { display: block; margin-left: 0; }
 }
+@container (max-width: 299px) { .mac-tb :is(th, td) { padding-inline: 2px; } .mac-tb :is(th, td):first-child { padding-left: 0; } .mac-tb :is(th, td):last-child { padding-right: 0; } .mac-in { min-width: 0; } }
 
 /* a table's Show all: under it, a 44 px button; without JavaScript no button */
 .snt-all { margin-top: 12px; }

@@ -22,11 +22,14 @@ export function usePrices(view: Pick<WhaleView, "price" | "taoUsd" | "at">) {
   return { price, usd, unit, amount };
 }
 
+/** An amount or a price as it is written. Where a narrow place has no room for it the word "TAO" goes (.u-tao), never a digit: the switch says which money it is. */
+export const Amount = ({ says }: { says: string }) => (says.endsWith(" TAO") ? <>{says.slice(0, -4)}<span className="u-tao"> TAO</span></> : <>{says}</>);
+
 /** "+$1.2M" in green, "-$300K" in red, `none` in gray. */
 export function Change({ tao, amount, none = "No change" }: { tao: number | null; amount: (tao: number) => string; none?: string }) {
   if (tao === null) return <i className="wh-flat">Not known</i>;
   if (Math.abs(tao) < 1) return <i className="wh-flat">{none}</i>;
-  return <b className={tao > 0 ? "up" : "dn"}>{tao > 0 ? "+" : "-"}{amount(tao)}</b>;
+  return <b className={tao > 0 ? "up" : "dn"}>{tao > 0 ? "+" : "-"}<Amount says={amount(tao)} /></b>;
 }
 
 /** Whose a wallet is: the member's own label, its name, or what it is, with the address; the address alone when nobody knows more. `short`: no address after a name, which only that wallet has. */

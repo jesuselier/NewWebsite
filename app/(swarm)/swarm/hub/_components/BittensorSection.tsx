@@ -3,14 +3,16 @@ import { topSeries, type SnapshotRef } from "@/lib/hub/btHistory";
 import { DAY_MS, withEarlyCandles } from "@/lib/hub/candles";
 import { deregAnswer, deregRows, deregTable, deregTiles } from "@/lib/hub/charts/dereg";
 import { compactEmission, emissionAnswer, emissionInput, emissionTableParts, subnetsPerDayTao, type EmissionInput } from "@/lib/hub/charts/emission";
-import { MULTIPLES_UNIT, multiplesAnswer, multiplesTable, multiplesTiles } from "@/lib/hub/charts/multiples";
-import { subnetVolume, sumSeries } from "@/lib/hub/charts/sumPrices";
+import { multiplesTable } from "@/lib/hub/charts/multiples";
+import { subnetVolume } from "@/lib/hub/charts/sumPrices";
 import { taoBtcAge, taoBtcSeries, taoBtcWire, type TaoBtcSeries } from "@/lib/hub/charts/taoBtc";
 import { dcaNow, dcaSeries, dcaWire, withEarly } from "@/lib/hub/dca";
 import { registrationText } from "@/lib/hub/charts/staking";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO, EARLY_TAO_HIGH, EARLY_TAO_LOW, EARLY_TAO_OPEN, EARLY_TAO_VOL } from "@/lib/hub/taoEarly";
 import { direction, num, signedPct, utcDay } from "@/lib/hub/format";
+import { monthShape } from "@/lib/hub/subnetCandles";
 import { pairNow } from "@/lib/hub/live";
+import { sumsOf } from "@/lib/hub/sources-sums";
 import { change24h, shownPx } from "@/lib/hub/market";
 import type { ScreenerRow } from "@/lib/hub/screener";
 import type { BtcDaily } from "@/lib/hub/btcDaily";
@@ -20,15 +22,15 @@ import type { Announcement } from "@/lib/hub/discord";
 import Announcements from "./Announcements";
 import ChartPanel from "./charts/ChartPanel";
 import DeregChart from "./charts/DeregChart";
-import { EmissionFigure, EmissionTable, EmissionTiles, EmissionUnit } from "./charts/EmissionLive";
+import { EmissionFigure, EmissionTable, EmissionTiles } from "./charts/EmissionLive";
 import StatTiles, { type StatDelta } from "./charts/StatTiles";
-import SubnetMultiples from "./charts/SubnetMultiples";
-import { SumFigure, SumLegend, SumTable, SumTiles } from "./charts/SumLive";
+import SubnetMultiples, { type SubnetMonth } from "./charts/SubnetMultiples";
+import SumLive from "./charts/SumLive";
 import TableView from "./charts/TableView";
 import TaoDca from "./charts/TaoDca";
 import HashLanding from "./HashLanding";
 import type { TaoDay } from "./charts/TaoPrice";
-import TaoView, { TaoShell, TaoSwitch } from "./charts/TaoView";
+import TaoView, { TaoShell } from "./charts/TaoView";
 import PanelShell from "./PanelShell";
 import MoneyFlow from "./charts/MoneyFlow";
 import { screenerData, subnetRows } from "./screenerData";
@@ -145,10 +147,10 @@ export default function BittensorSection(props: {
           </figure>
         </PanelShell>
         <SubnetHeatmap rows={rows} block={block} asOf={asOf} histAsOf={histAsOf} daily={daily} taoUsd={taoUsd} base={props.subnetsHref} renderedAt={renderedAt} />
-        <SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
-        <StakeFlowPanel d={d} btnet={props.btnet} taoUsd={taoUsd} renderedAt={renderedAt} />
+        <SumPanel snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} asOf={asOf} renderedAt={renderedAt} />
+        <StakeFlowPanel d={d} btnet={props.btnet} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />
         <ShortsPanel d={d} rows={rows} histAsOf={histAsOf} renderedAt={renderedAt} />
-        <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} renderedAt={renderedAt} />
+        <SubnetsPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} base={props.subnetsHref} renderedAt={renderedAt} />
         <EmissionPanel d={d} input={emission} asOf={asOf} usdAt={usdAt} renderedAt={renderedAt} />
         <DeregPanel d={d} asOf={mismatch ? null : asOf} mismatch={mismatch} renderedAt={renderedAt} />
       </Section>
@@ -240,7 +242,6 @@ function TaoPanel({
       unavailableText={HL_DOWN}
       width="full"
       className="bt-tao"
-      head={candles && last ? <TaoSwitch btc={series !== null} /> : undefined}
       btcAge={btcAge}
     >
       {rows && last ? (
@@ -309,77 +310,60 @@ function DcaPanel({
 }
 
 /**
- * Sum of subnet prices, primary `bthist` (the archive's daily price lists), secondary `bittensor` (today's live point,
- * when it is newer than the archive head). lib/hub/charts/sumPrices.ts: every subnet's alpha price in TAO added up,
- * root left out; a day the archive did not answer has no sum (a gap, never filled in). The tiles, the line and the table
- * are client parts (charts/SumLive.tsx) rendered here with the server's series: in the browser
- * they take the chain's live block as the last point, together. A fourth tile (B4, Dec 15, 2026), Subnet vol 24H: the
- * subnet screener's Vol 24H column added up (sumPrices.ts subnetVolume), its $ at the page's TAO price.
+ * Sum of subnet prices: candlesticks of every subnet's alpha price in TAO added up, over 24 hours to 90 days
+ * (lib/hub/sources-sums.ts), the sum now and the subnets' Vol 24H, which is the subnet screener's own column added up
+ * (sumPrices.ts subnetVolume). In the browser the newest block moves all of it at once (charts/SumLive.tsx).
  */
-async function SumPanel({
+async function SumPanel({ snapshot, rows, histAsOf, taoUsd, asOf, renderedAt }: {
+  snapshot: SnapshotRef | null;
+  rows: ScreenerRow[] | null;
+  histAsOf: number | null;
+  /** The page's TAO price for the volume's $ (the browser's live TAO mid replaces it once newer). */
+  taoUsd: TaoUsd | null;
+  asOf: number | null;
+  renderedAt: number;
+}) {
+  // the screener's own rows and readings (screenerData.ts, the same cached computation)
+  const scr = rows ? await screenerData(rows, histAsOf) : null;
+  const sums = sumsOf(snapshot, scr?.book ?? null);
+  const vol = scr?.recent?.data.flows?.from ? subnetVolume(scr.items) : null;
+  return (
+    <ChartPanel id="sumprices" title="Sum of subnet prices" source="bittensor" asOf={asOf ?? sums?.now.t ?? null} renderedAt={renderedAt} unavailableText={BT_DOWN} width="full" className="sum-p">
+      {sums ? <SumLive s={sums} vol={vol ? vol.tao : null} taoUsd={taoUsd} /> : <Empty height={480} />}
+    </ChartPanel>
+  );
+}
+
+/** 7.6: Largest subnets, 30 days, primary `bthist` (archive history), secondary `bittensor` (who is largest, the live price).
+ * Each one's candles and its change come from the readings every other page measures a month from (screenerData.ts). */
+async function SubnetsPanel({
   bthist,
   hist,
   snapshot,
   rows,
   histAsOf,
-  taoUsd,
+  base,
   renderedAt,
 }: {
   bthist: SourceResult<BtHistory>;
   hist: BtHistory | null;
   snapshot: SnapshotRef | null;
-  /** The screener's rows and history time (B4, Dec 15, 2026): Subnet vol 24H adds up its Vol 24H column. */
   rows: ScreenerRow[] | null;
   histAsOf: number | null;
-  /** The page's TAO price for the tile's $ (the browser's live TAO mid replaces it once newer). */
-  taoUsd: TaoUsd | null;
+  /** The subnet pages' address (hubLinks subnets), from which a card finds the Terminal. */
+  base: string;
   renderedAt: number;
 }) {
-  const s = hist ? sumSeries(hist, snapshot) : null;
-  const ok = s && s.now.sum !== null ? s : null;
-  // Subnet vol 24H: the screener's own rows (screenerData.ts, the same cached computation), their Vol 24H added up; left
-  // out when no row has one
   const scr = rows ? await screenerData(rows, histAsOf) : null;
-  const sum = scr ? subnetVolume(scr.items) : null;
-  const f = scr && scr.recent && scr.recent.data.flows ? scr.recent.data.flows : null;
-  const vol = sum && f && f.from ? { tao: sum.tao } : null;
-  return (
-    <ChartPanel
-      id="sumprices"
-      title="Sum of subnet prices"
-      source="bthist"
-      asOf={bthist.ok ? bthist.asOf : null}
-      renderedAt={renderedAt}
-      unavailableText={ARCHIVE_DOWN}
-      width="full"
-      className="sum-p"
-      tiles={ok ? <SumTiles s={ok} vol={vol} taoUsd={taoUsd} /> : undefined}
-      legend={ok ? <SumLegend /> : undefined}
-      table={ok ? <SumTable s={ok} since={utcDay(ok.points[0].t)} /> : undefined}
-    >
-      {ok ? <SumFigure s={ok} title="Sum of subnet prices" /> : <Empty height={280} />}
-    </ChartPanel>
-  );
-}
-
-/** 7.6: Largest subnets, 30 days, primary `bthist` (archive history), secondary `bittensor` (who is largest, the live price). */
-function SubnetsPanel({
-  bthist,
-  hist,
-  snapshot,
-  renderedAt,
-}: {
-  bthist: SourceResult<BtHistory>;
-  hist: BtHistory | null;
-  snapshot: SnapshotRef | null;
-  renderedAt: number;
-}) {
   const top = hist && snapshot ? topSeries(hist, snapshot) : null;
-  // prices and changes go to the browser exactly as read (rounded once, where they are printed)
+  const by = new Map(scr ? scr.items.map((x) => [x.netuid, x] as const) : []);
+  const book = scr?.book ?? null;
   const series = top ? top.series : [];
   const t = top ? top.frame.t : [];
-  const answer = top ? multiplesAnswer(series) : "";
-  const tiles = top ? multiplesTiles(series) : null;
+  const subnets: SubnetMonth[] = series.map((s) => {
+    const item = by.get(s.netuid);
+    return { netuid: s.netuid, name: s.name, logo: item?.logo ?? null, px: s.priceTao ?? 0, ch30: item?.m1 ?? s.ch30, shape: book ? monthShape(book.points(s.netuid), book.at) : "" };
+  });
   const since = t.length ? utcDay(t[0]) : "";
   // the archive answered but the chain's subnet list did not: nothing to pick the ten from, so the Unavailable cover
   const noList = Boolean(hist) && !top;
@@ -394,18 +378,6 @@ function SubnetsPanel({
       renderedAt={renderedAt}
       unavailableText={noList ? NO_SUBNET_LIST : ARCHIVE_DOWN}
       width="full"
-      tiles={
-        tiles ? (
-          <StatTiles
-            items={[
-              { label: "Beat TAO", value: tiles.known ? `${tiles.up} of ${tiles.known}` : null },
-              { label: "Average 30D", value: tiles.avg === null ? null : signedPct(tiles.avg, 1), tone: tiles.avg === null ? undefined : tone(tiles.avg) },
-              { label: "Best", value: tiles.best ? `SN${tiles.best.netuid}` : null, delta: tiles.best ? chip(tiles.best.ch30) : undefined },
-            ]}
-          />
-        ) : undefined
-      }
-      legend={top ? <p className="c-unit">{MULTIPLES_UNIT}</p> : undefined}
       table={
         top ? (
           <TableView
@@ -416,7 +388,7 @@ function SubnetsPanel({
         ) : undefined
       }
     >
-      {top ? <SubnetMultiples t={t} series={series} title="Largest subnets, 30 days" summary={answer} /> : <Empty height={420} />}
+      {top && snapshot ? <SubnetMultiples subnets={subnets} block={snapshot.data.network.block} title="Largest subnets, 30 days" base={base} /> : <Empty height={420} />}
     </ChartPanel>
   );
 }
@@ -454,7 +426,6 @@ function EmissionPanel({
       width="full"
       className="em-p"
       tiles={input ? <EmissionTiles input={input} at={usdAt} /> : undefined}
-      legend={input ? <EmissionUnit input={input} at={usdAt} /> : undefined}
       table={
         table && input ? (
           <EmissionTable input={input} at={usdAt} caption={`Emission share of every subnet in block ${n ? num(n.block) : "n/a"}, largest first`} rows={table.rows} tao={table.tao} />

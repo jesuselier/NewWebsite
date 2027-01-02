@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent, type RefObject } from "react";
 import { agoDays } from "@/lib/hub/codeFeed";
-import { signedPct } from "@/lib/hub/format";
+import { moveTone, signedPct } from "@/lib/hub/format";
 import { FILTERS, FLAGS, inPart, rankIn, type FilterKey } from "@/lib/hub/glance";
 import { SCORE_PARTS, VERDICTS } from "@/lib/hub/holdScore";
 import { NOTES } from "@/lib/hub/labelNotes";
@@ -28,7 +28,7 @@ import { ScoreChip } from "./Score";
 import Shape from "./Shape";
 import Term from "./Term";
 import { setUnit } from "./unit";
-import { useSay } from "./say";
+import { useRate, useSay } from "./say";
 
 const ORDER = VIEWS.map((v) => v.key);
 const START = { prices: startAt("prices"), score: startAt("score") } as const;
@@ -50,7 +50,7 @@ function Cell({ c, x: { r, m }, s, filter, top }: { c: Col; x: Net; s: Shown; fi
   const { live, view, amount, say } = s;
   if (CHANGES.has(c.key)) {
     const ch = changeOf(r, c.key as Back, live, view);
-    return ch === null ? <i className="gl-no">{noChange(r, c.key as Back)}</i> : <b className={ch >= 0 ? "up" : "dn"}>{signedPct(ch, 1)}</b>;
+    return ch === null ? <i className="gl-no">{noChange(r, c.key as Back)}</i> : <b className={moveTone(ch, 1)}>{signedPct(ch, 1)}</b>;
   }
   if (c.part !== undefined) {
     const cell = m?.cells?.[c.part];
@@ -58,7 +58,7 @@ function Cell({ c, x: { r, m }, s, filter, top }: { c: Col; x: Net; s: Shown; fi
     const hot = silent(c.part, cell.tone);
     const words = say(cell.w);
     const won = !hot && top !== null && cell.x !== null && words === top;
-    return <><b data-hot={hot || undefined} data-won={won || undefined}>{won ? <Ahead /> : null}{words}</b><Meter tone={cell.tone} level={cell.level} /></>;
+    return <><b data-hot={hot || undefined} data-won={won || undefined}>{won ? <Ahead /> : null}{words.replace(/^under /, "<")}</b><Meter tone={cell.tone} level={cell.level} /></>;
   }
   switch (c.key) {
     case "px": return <b>{live.px === null ? "" : priceText(live.unit === "usd" ? live.px * live.usd! : live.px, live.unit, true)}</b>;
@@ -169,7 +169,7 @@ function Readings({ x: { m }, say, less }: { x: Net; say: Say; /** One that is s
 
 /** The picked ones side by side where the table has no room for every reading: a reading a line, the best one marked. */
 function Beside({ list, cols, tops, data, live, onLook }: { list: readonly Net[]; cols: readonly Col[]; tops: readonly (string | null)[]; data: NetTableView; live: (r: TermRow) => Live; onLook: (n: number) => void }) {
-  const { say, amount } = useSay(data.taoUsd);
+  const { say, amount } = useSay(useRate(data));
   return (
     <div className="nb-side">
       <table style={{ "--n": list.length } as CSSProperties}>

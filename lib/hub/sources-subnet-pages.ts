@@ -133,7 +133,7 @@ function dayOf(r: SubnetRow, f: Flows, points: Parameters<typeof usualDay>[0], a
   return { busy: timesUsual(f.vol24hTao, usualDay(points, at)), side: s && [Math.round(s.bought), Math.round(s.sold)] };
 }
 
-const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+const dayText = (ms: number) => new Date(ms).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 
 /** A subnet has a price history to judge from this many days on. */
 const YOUNG_DAYS = 14;
@@ -335,7 +335,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const opened = book.opened(netuid);
   const usd = book.taoUsd;
   const tiles: Tile[] = [];
-  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, note: `The price times every token there is. It is the ${i === 0 ? "" : `${ordinal(i + 1)} `}biggest of ${rows.length} subnets` });
+  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, grows: true, note: `The price times every token there is. It is the ${i === 0 ? "" : `${ordinal(i + 1)} `}biggest of ${rows.length} subnets` });
   if (r.started && flows.vol24hTao !== null) {
     const busy = timesUsual(flows.vol24hTao, usualDay(points, book.at));
     tiles.push({ label: "Volume 24H", tao: flows.vol24hTao, ...(busy === null ? {} : { sub: usualWords(busy) }), note: "Everything bought and sold in the past day. A normal day is the middle one of its last 30" });
@@ -347,7 +347,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   }
   const opens = { usd: opensOf(inUsd(points, book.rate), book.at), tao: opensOf(points, book.at) };
   const was = opens.usd["1d"] !== null && usd !== null ? opens.usd["1d"] / usd : opens.tao["1d"];
-  const near = [i - 1, i + 1].flatMap((k) => (rows[k] ? [{ row: rows[k], place: k === 0 ? "Biggest" : `${ordinal(k + 1)} biggest` }] : []));
+  const near = [i - 1, i + 1].flatMap((k) => (rows[k] ? [{ row: rows[k], place: !rows[k].started ? "Not trading yet" : k === 0 ? "Biggest" : `${ordinal(k + 1)} biggest` }] : []));
   return {
     n: netuid,
     name,
@@ -535,7 +535,7 @@ export const getTrendPage = cache(async (): Promise<TrendPage | null> => {
   const fresh = newest(rows.map((r) => ({ n: r.netuid, at: book.since(r.netuid, r.registeredAt) })), snap.asOf);
   const open = term.rows.map((r): TrendRow => {
     const { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why } = r;
-    return { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why, day: dayShape(book.points(n), book.at) };
+    return { n, name, slug, logo, tag, px, cap, vol, busy, side, in1, was, hour, score, verdict, why, day: dayShape(book.points(n), book.at), dayUsd: dayShape(inUsd(book.points(n), book.rate), book.at, fresh.some((f) => f.n === n) ? 1 : 3) };
   });
   const has = new Set(open.map((r) => r.n));
   const closed = rows.flatMap((r): TrendRow[] => {

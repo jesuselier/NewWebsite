@@ -323,3 +323,22 @@ test("a subnet page is only ever asked for by a tap: no list in view and no scro
   assert.deepEqual(leaves.filter((f) => /subnets/.test(f)), ["subnets/_components/CandleField.tsx"]);
   assert.match(read(`${W}subnets/_components/CandleField.tsx`), /dispatchEvent\(new CustomEvent\(OPENING, \{ detail: \[href, list\[i\]\.it\.name\] \}\)\);\s*location\.href = href;/);
 });
+
+test("without a signal a tap leaves the page where it is, and it goes on by itself when the signal is back", () => {
+  assert.match(read("app/(swarm)/layout.tsx"), /<Opening \/>\s*<NoLine \/>/);
+  const src = read(`${W}_member/NoLine.tsx`);
+  // the server and a page with a signal say nothing; a browser that says it has none is asked to prove it
+  assert.match(src, /useSyncExternalStore\(onLine, hasLine, \(\) => true\)/);
+  assert.match(read(`${W}_member/line.ts`), /navigator\.onLine \? say\(true\) : tryLine\(\)/);
+  assert.match(src, /return on \? null : <p className="no-line" role="status">No connection<\/p>;/);
+  // after the page's own rows and buttons: what they do on the page they still do, and only what would leave it is held
+  assert.match(src, /addEventListener\("click", hold\)/);
+  assert.match(src, /if \(!a \|\| e\.defaultPrevented \|\|/);
+  assert.match(read(`${W}subnets/_components/Opening.tsx`), /if \(!a \|\| !hasLine\(\) \|\| e\.defaultPrevented/);
+  assert.match(read(`${W}terminal/_components/DeskSwitch.tsx`), /if \(!hasLine\(\)\) return e\.preventDefault\(\);/);
+  assert.match(read(`${W}subnets/_components/CandleField.tsx`), /const i = show\(e\.clientX\);\s*if \([^\n]* \|\| !hasLine\(\)\) return;/, "a candle still says what it is");
+  for (const f of ["hub/_components/livePoll.ts", "hub/_components/HubClient.tsx", "_member/KeepFresh.tsx"]) assert.doesNotMatch(read(`${W}${f}`), /navigator\.onLine/, `${f}: a browser can be wrong about it`);
+  assert.match(src, /void tryLine\(\)\.then\(\(got\) => got && location\.assign\(a\.href\)\);/);
+  assert.match(read(`${W}trending/_components/TrendBoard.tsx`), /hasLine\(\) && openOn\(n\) \? router\.push\(terminal\) : setLook\(\{ n \}\)/);
+  for (const f of ["_member/useDesk.ts", "terminal/_components/answer.ts"]) assert.match(read(`${W}${f}`), /const back = \(\) => \{\s*due = (?:bad = )?0;[\s\S]{0,40}addEventListener\("online", back\);/, f);
+});

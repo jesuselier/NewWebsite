@@ -653,7 +653,7 @@ test("stake flow: root's SubnetTAO is in the reader's key list; each window's ro
 });
 
 test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same rows; a window with no flows has no flow tile", async () => {
-  const { recentView, stakeFlowTiles, stakeFlowAnswer, signedTao, topBars, layoutFlowBars, FLOW_TOP } = await import("../lib/hub/charts/stakeFlow.ts");
+  const { recentView, stakeFlowTiles, stakeFlowAnswer, signedTao, topBars, FLOW_TOP } = await import("../lib/hub/charts/stakeFlow.ts");
   const { built } = await readRecorded();
   const f = built.data.flows;
   const subnets = f.rows.map((r) => ({ netuid: r[0], name: `n${r[0]}`, poolTao: 1000 + r[0], registeredAt: 1 }));
@@ -683,17 +683,6 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
     assert.equal(tiles.length, 4);
     assert.equal(tiles[0].label, `Net flow ${win}`);
     assert.equal(tiles[3].sub, "80.0% of stake");
-    const m = layoutFlowBars(v.bars, 900);
-    assert.equal(m.hits.length, v.bars.length);
-    assert.ok(m.nodes.every((n) => !/gold/.test(n.c)));
-    assert.ok(m.nodes.filter((n) => n.t === "path").every((n) => n.c === "m-long" || n.c === "m-short"));
-    // phones: each name over its own bar, nearer to it than to the bar above
-    const p = layoutFlowBars(v.bars, 320);
-    const name1 = p.nodes.filter((n) => n.c === "t-name")[1];
-    const bar0Bottom = p.hits[0].cy + 6;
-    assert.equal(p.hits[0].h, 40);
-    assert.equal(p.hits[0].cy - 11, p.nodes.filter((n) => n.c === "t-name")[0].y, "name 11 px over its bar's middle");
-    assert.ok(name1.y - 10 - bar0Bottom >= 12, "the next name sits well clear of the bar above");
   }
   // eight of each at most, from more than eight
   const many = Array.from({ length: 30 }, (_, i) => ({ netuid: i + 1, tao: i % 2 ? i : -i }));
@@ -722,12 +711,25 @@ test("stake flow panel: 1D and 7D net, in and out, top 8 each way, from the same
   assert.deepEqual(off.check.d1, { compared: 11, within: 0 });
   assert.deepEqual(v1.table.rows, [], "a hidden window names no subnet");
   assert.equal(recentView("7D", off, subnets).ok, true);
-  assert.equal(layoutFlowBars([], 320).nodes[0].s, "No flows");
   // no read at all: no tile
   const none = recentView("1D", null, null);
   assert.equal(none.net, null);
   assert.deepEqual(stakeFlowTiles(none, 300, 0.8), []);
   assert.equal(stakeFlowAnswer(none), "No stake flow shown over 1D.");
+});
+
+test("stake flow's two lists: in beside out, every bar on one scale, logos, real names and amounts; nothing to say, nothing drawn", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  const src = read("app/(swarm)/swarm/hub/_components/charts/StakeFlow.tsx");
+  // one scale for both lists: the largest move of either, so a longer bar is always more TAO
+  assert.match(src, /const most = Math\.max\(1, \.\.\.bars\.map\(\(b\) => Math\.abs\(b\.tao\)\)\);/);
+  assert.match(src, /data-way=/);
+  assert.match(src, /Most stake in/);
+  assert.match(src, /Most stake out/);
+  assert.match(src, /<Logo /);
+  const css = read("app/(swarm)/swarm/hub/charts-bittensor.css");
+  assert.match(css, /\.fl i \{[^}]*background: var\(--viz-long\);/);
+  assert.match(css, /\.fl section\[data-way="out"\] i \{ background: var\(--viz-short\); \}/);
 });
 
 test("stake flow panel fix round: 1D's tiles, the other window's column, never n/a in the table", async () => {

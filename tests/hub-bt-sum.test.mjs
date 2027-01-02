@@ -4,13 +4,14 @@
 // right after it, and three sums decoded by hand from raw state_call answers).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { subpaths } from "./hub-path-points.mjs";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { blockHashes, blockTimes, pricesAtHash, readBlockRaw, readHead } from "../lib/hub/bittensorReader.ts";
 import { BLOCKS_1D, BLOCKS_30D, BLOCKS_7D, assembleHistory, day1Of, historyBlocks, historyPlan, readHistoryHead, toSample } from "../lib/hub/btHistory.ts";
 import { HEAD_MARGIN, builderFromMetadata, createRpc } from "../lib/hub/chain.ts";
-import { SUM_UNIT, layoutSumPrices, snapshotSum, sumAnswer, sumOfPrices, sumSeries, sumTable, sumText } from "../lib/hub/charts/sumPrices.ts";
+import { HALF } from "../lib/hub/halfHours.ts";
+import { snapshotSum, sumOfPrices, sumPoints, sumRows, sumText, sumView } from "../lib/hub/charts/sumPrices.ts";
+import { CANDLE_RANGES, DAY, HOUR, MINUTE, packPrice, packVol } from "../lib/hub/subnetCandles.ts";
 import { historyDec2, snapshotDec2 } from "./hub-bt-fixtures.mjs";
 
 const fx = (name) => new URL(`./fixtures/hub/${name}`, import.meta.url);
@@ -25,8 +26,6 @@ function snapshotDec4(change = (rows) => rows) {
   return { data: { network: { block: s.block }, subnets }, ts: s.ts };
 }
 
-/** A history with some day blocks taken out (the archive did not answer for them). */
-const without = (h, blocks) => ({ ...h, samples: h.samples.filter((s) => !blocks.includes(s.block)) });
 
 // ---------- the read: one sample, the plan, the hourly head read, the assembly
 
@@ -162,12 +161,13 @@ test("sumOfPrices: whole rao, so the 4th decimal is exact; Dec 2: 1.13505873 TAO
   assert.equal(snapshotSum([]), null);
 });
 
-test("Dec 4: the panel's sums equal the sums decoded by hand from raw state_call answers, to the rao", () => {
-  const s = sumSeries(DEC4.history, snapshotDec4());
+test("Dec 4: the sums equal the sums decoded by hand from raw state_call answers, to the rao", () => {
+  const read = new Map(DEC4.history.samples.map((x) => [x.block, sumOfPrices(x.prices)]));
+  read.set(DEC4.snapshot.block, snapshotSum(snapshotDec4().data.subnets));
   for (const r of DEC4.raw) {
     assert.ok(r.sameNetuids && r.networksAdded === r.n, `block ${r.block}: the price list holds every registered subnet`);
-    const p = s.points.find((x) => x.block === r.block);
-    assert.ok(p, `block ${r.block} is on the line`);
+    const p = read.get(r.block);
+    assert.ok(p, `block ${r.block} was read`);
     assert.equal(Math.round(p.sum * 1e9), Number(r.sumRao));
     assert.equal(sumText(p.sum), Number(r.sum).toFixed(4));
     assert.equal(p.n, r.n);
@@ -182,98 +182,69 @@ test("Dec 4: the panel's sums equal the sums decoded by hand from raw state_call
   );
 });
 
-test("sumSeries Dec 4: 33 points (30D anchor, 30 days, head, live), Now 1.1359, 1D -0.5%, 30D -8.8%, 132 subnets", () => {
-  const s = sumSeries(DEC4.history, snapshotDec4());
-  assert.equal(s.points.length, 33);
-  assert.equal(s.missing, 0);
-  assert.equal(s.points[0].block, DEC4.history.head - BLOCKS_30D);
-  assert.ok(!s.points.some((p) => p.block === DEC4.history.head - BLOCKS_7D), "the 7D anchor is not a day of its own");
-  assert.equal(s.points.at(-2).block, DEC4.history.head);
-  assert.deepEqual(s.now, { block: 9_645_939, t: 1_796_355_444_000, sum: 1.135890333, n: 132, live: true });
-  assert.equal(sumText(s.now.sum), "1.1359");
-  assert.equal(s.from1.block, 9_638_673);
-  assert.equal(s.from30.block, 9_429_873);
-  assert.equal((s.ch1 * 100).toFixed(1), "-0.5");
-  assert.equal((s.ch30 * 100).toFixed(1), "-8.8");
-  assert.equal(sumAnswer(s), "The sum of all subnet alpha prices is 1.1359 TAO over 132 subnets, -8.8% over 30 days.");
-  assert.equal(SUM_UNIT, "Sum in TAO");
-});
+// ---------- the candles (Jan 2, 2027): the committed half hours, the subnet pages' readings since, and now
 
-test("sumSeries: the snapshot is the last point only when newer than the archive head and every subnet has a price", () => {
-  // Dec 2: the snapshot is at the archive head's own block: no live point, Now is the head
-  const d2 = sumSeries(historyDec2(), snapshotDec2());
-  assert.equal(d2.points.length, 32);
-  assert.ok(!d2.now.live);
-  assert.equal(d2.now.block, 9_636_512);
-  assert.equal(d2.ch1, null, "the Dec 2 history has no 1D anchor: n/a");
-  assert.equal((d2.ch30 * 100).toFixed(1), "-6.6");
-  // one subnet without a price in the snapshot: no live sum (never one that leaves a subnet out)
-  const holed = sumSeries(DEC4.history, snapshotDec4((rows) => rows.map((r, i) => (i === 5 ? { ...r, priceTao: null } : r))));
-  assert.equal(holed.points.length, 32);
-  assert.equal(holed.now.block, DEC4.history.head);
-  assert.equal(sumText(holed.now.sum), "1.1357");
-  assert.equal(sumSeries(DEC4.history, null).now.block, DEC4.history.head);
-});
+const file = JSON.parse(readFileSync(new URL("../lib/hub/sumHalves.json", import.meta.url), "utf8"));
+const seed = JSON.parse(readFileSync(new URL("../lib/hub/subnetCandleSeed.json", import.meta.url), "utf8"));
+const END = (file.from + file.v.length / 2) * HALF;
 
-test("a day the archive did not answer: no sum, never interpolated; the table says so and the line breaks", () => {
-  const h = DEC4.history;
-  const gone = historyPlan(h.head).days.slice(4, 7);
-  const s = sumSeries(without(h, gone), snapshotDec4());
-  assert.equal(s.points.length, 33, "the day stays on the line");
-  assert.equal(s.missing, 3);
-  const miss = s.points.filter((p) => p.missing);
-  assert.deepEqual(miss.map((p) => p.block), gone);
-  assert.ok(miss.every((p) => p.sum === null && p.n === null));
-  const rows = sumTable(s.points);
-  assert.deepEqual(rows[0], ["Dec 3, 10:37 PM ET, live", "1.1359", "132"]);
-  assert.deepEqual(rows.filter((r) => r[1] === "No reading"), [["Nov 10", "No reading", "n/a"], ["Nov 9", "No reading", "n/a"], ["Nov 8", "No reading", "n/a"]]);
-  assert.match(sumAnswer(s), /; 3 days have no reading\.$/);
-  const m = layoutSumPrices(s.points, 1000);
-  const line = m.nodes.find((n) => n.t === "path" && n.c.startsWith("viz-line"));
-  assert.equal(subpaths(line.d), 2, "two runs, nothing drawn across the missing days");
-  const bands = m.nodes.filter((n) => n.t === "rect" && n.c === "viz-gap");
-  assert.equal(bands.length, 1);
-  assert.ok(m.nodes.some((n) => n.t === "text" && n.s === "No data"));
-  const tip = m.hits[s.points.indexOf(miss[0])].tip;
-  assert.deepEqual(tip, { value: "No reading", name: "Nov 8" });
-  // the 30D anchor missing: 30D is n/a and the band reaches the plot's left edge
-  const noAnchor = sumSeries(without(h, [h.head - BLOCKS_30D]), snapshotDec4());
-  assert.equal(noAnchor.ch30, null);
-  assert.equal(noAnchor.from30, null);
-  assert.equal(layoutSumPrices(noAnchor.points, 1000).nodes.filter((n) => n.t === "rect" && n.c === "viz-gap")[0].x, 6);
-});
-
-test("layoutSumPrices: right axis, one hit per point, the newest last with its tooltip, never a reference line", () => {
-  const s = sumSeries(DEC4.history, snapshotDec4());
-  for (const [w, h] of [
-    [1000, 280],
-    [760, 280],
-    [324, 220],
-  ]) {
-    const m = layoutSumPrices(s.points, w);
-    assert.equal(m.w, w);
-    assert.equal(m.h, h);
-    assert.equal(m.hitMode, "x");
-    assert.equal(m.hits.length, 33);
-    for (let i = 1; i < m.hits.length; i++) assert.ok(m.hits[i].cx > m.hits[i - 1].cx);
-    assert.ok(!m.nodes.some((n) => /viz-ref/.test(n.c)), "no reference line");
-    assert.ok(m.nodes.every((n) => (n.t === "line" ? n.x1 >= 0 && n.x2 <= w : true)));
-    const line = m.nodes.find((n) => n.t === "path" && n.c.startsWith("viz-line"));
-    assert.equal(line.c, "viz-line s-down", "down over the 30 days: coral, never gold");
-    assert.equal(subpaths(line.d), 1, "every day read: one unbroken line");
+test("the sum's half hours: 90 days without a hole, and the seed's own readings add up to the same", () => {
+  const points = sumPoints(file, []);
+  assert.ok(file.v.length / 2 >= 90 * 48, "90 days of half hours");
+  assert.ok(points.length > 90 * 48 * 2.9, "three readings in nearly every one");
+  for (const [, x] of points) assert.ok(x > 0.5 && x < 5, String(x));
+  // the same moments read by the subnet pages' seed, every subnet added up there
+  const rows = sumRows(seed, END - 40 * DAY);
+  assert.ok(rows.length > 400);
+  let off = 0;
+  for (const r of rows) {
+    const near = points.reduce((a, b) => (Math.abs(b[0] - r.t) < Math.abs(a[0] - r.t) ? b : a));
+    if (Math.abs(near[0] - r.t) < 10 * MINUTE && Math.abs(near[1] / r.sum - 1) > 0.01) off++;
   }
-  const m = layoutSumPrices(s.points, 1000);
-  assert.deepEqual(m.hits.at(-1).tip, {
-    value: "1.1359 τ",
-    name: "Dec 3, 10:37 PM ET, live",
-    rows: [{ a: "132 subnets" }, { key: "down", a: "-8.77%", b: "since start" }],
-  });
-  assert.deepEqual(m.hits[0].tip.value, "1.2450 τ");
-  const ticks = m.nodes.filter((n) => n.t === "text" && n.c === "t-tick").map((n) => n.s);
-  assert.deepEqual(ticks, ["1.10", "1.15", "1.20", "1.25", "Nov 5", "Nov 12", "Nov 19", "Nov 26", "Dec 3"]);
-  assert.equal(m.nodes.filter((n) => n.t === "circle" && n.r === 3.5).length, 1, "one end dot, no halo");
-  assert.ok(!m.nodes.some((n) => n.t === "circle" && /ring2/.test(n.c)), "the line runs into the end dot");
-  assert.deepEqual(layoutSumPrices([{ block: 1, t: 1, sum: null, n: null, missing: true }], 600).nodes[0].s, "No readings");
+  assert.ok(off < rows.length * 0.02, `${off} of ${rows.length} are more than 1% apart`);
+  // what was traded only ever grows
+  const sold = points.flatMap((x) => (x[2] === null ? [] : [x[2]]));
+  assert.ok(sold.length > 90 * 40 && sold.every((x, i) => i === 0 || x >= sold[i - 1]));
+});
+
+test("sumRows: a reading that lacks a tenth of the subnets is no sum, and one without the counter says so", () => {
+  const since = { t: [HOUR, 2 * HOUR, 3 * HOUR], p: {}, v: {} };
+  for (let n = 1; n <= 20; n++) {
+    since.p[n] = packPrice(0.01) + (n > 15 ? packPrice(null) : packPrice(0.01)) + packPrice(0.02);
+    since.v[n] = packVol(5) + packVol(5) + packVol(null);
+  }
+  const rows = sumRows(since, 0);
+  assert.deepEqual(rows.map((r) => r.t), [HOUR, 3 * HOUR], "the one with 15 of 20 is left out");
+  assert.ok(Math.abs(rows[0].sum - 0.2) < 1e-4 && Math.abs(rows[1].sum - 0.4) < 1e-4);
+  assert.ok(Math.abs(rows[0].sold - 100) < 1);
+  assert.equal(rows[1].sold, null);
+  assert.deepEqual(sumRows(since, HOUR).map((r) => r.t), [3 * HOUR], "after `from` only");
+});
+
+test("the file and the hours since meet: nothing traded is counted twice or lost where they do", () => {
+  const own = sumPoints(file, []);
+  const was = own.findLast((x) => x[2] !== null)[2];
+  // 100 TAO an hour, half of the first hour lies in the file
+  const rows = [-90, -30, 30, 90].map((m) => ({ t: END + m * MINUTE, sum: 1.1, sold: 100 }));
+  const all = sumPoints(file, rows);
+  assert.equal(all.length, own.length + 2);
+  assert.ok(Math.abs(all.at(-2)[2] - was - 50) < 1e-6);
+  assert.ok(Math.abs(all.at(-1)[2] - was - 150) < 1e-6);
+});
+
+test("sumView: candles of every range that end at the sum now, and each range's change from where it began", () => {
+  const now = { t: END + 20 * MINUTE, sum: 1.2, n: 139 };
+  const v = sumView(sumPoints(file, []), now);
+  for (const r of CANDLE_RANGES) {
+    const c = v.charts[r.key];
+    assert.ok(c.length >= r.span / r.step, r.key);
+    assert.equal(c.at(-1)[4], 1.2);
+    for (const [, o, h, l, x, sold] of c.slice(0, -1)) assert.ok(l <= Math.min(o, x) && h >= Math.max(o, x) && sold > 0, r.key);
+    assert.ok(v.opens[r.key] > 0.5 && v.opens[r.key] < 5);
+  }
+  assert.deepEqual(v.now, now);
+  assert.equal(sumView([], { t: 0, sum: 1, n: 0 }), null);
+  assert.equal(sumText(1.13589), "1.1359");
 });
 
 // ---------- TAO hub B4 (Dec 15, 2026): Subnet vol 24H, the screener's Vol 24H column added up
@@ -327,23 +298,18 @@ test("Subnet vol 24H: the tile is the screener's Vol 24H column added up, a subn
   assert.deepEqual(subnetVolume([{ vol24h: 2 }, { vol24h: Number.NaN }, { vol24h: 3.5 }]), { tao: 5.5, n: 2 });
 });
 
-test("Subnet vol 24H in the panel: the screener's own rows, a fourth tile, $ live at the page's TAO price", () => {
+test("the panel: real candles, the sum and the day's volume before the ranges, and the screener's own rows", () => {
   const read = (p) => readFileSync(new URL(`../app/(swarm)/swarm/hub/_components/${p}`, import.meta.url), "utf8");
   const section = read("BittensorSection.tsx");
-  assert.ok(section.includes("<SumPanel bthist={props.bthist} hist={hist} snapshot={snapshot} rows={rows} histAsOf={histAsOf} taoUsd={taoUsd} renderedAt={renderedAt} />"));
-  // the same cached computation as the screener's rows (screenerData.ts), so the tile and the column agree
+  // the same cached computation as the screener's rows (screenerData.ts), so the number and the column agree
   assert.ok(section.includes("const scr = rows ? await screenerData(rows, histAsOf) : null;"));
-  assert.ok(section.includes("const sum = scr ? subnetVolume(scr.items) : null;"));
-  assert.ok(section.includes("<SumTiles s={ok} vol={vol} taoUsd={taoUsd} />"));
+  assert.ok(section.includes("subnetVolume(scr.items)"));
+  assert.ok(section.includes("sumsOf(snapshot, scr?.book ?? null)"));
   const live = read("charts/SumLive.tsx");
-  assert.ok(live.includes('label: "Subnet vol 24H",'));
-  assert.ok(live.includes("{num(vol.tao, 0)} <TileUnit>τ</TileUnit>"));
-  assert.ok(live.includes("sub: usd !== null && usd > 0 ? compactUsd(vol.tao * usd) : undefined,"));
-  assert.ok(live.includes("const usd = liveTaoUsd(taoUsd ? taoUsd.px : null, taoUsd ? taoUsd.at : 0, useLiveMids());"));
-  // at most five tiles: Now, 1D change, 30D change and this one; four in a row on a desktop, two by two on phones
-  const tiles = live.slice(live.indexOf("export function SumTiles("), live.indexOf("export function SumLegend("));
-  assert.deepEqual([...tiles.matchAll(/\blabel: "([^"]+)"/g)].map((m) => m[1]), ["Now", "1D change", "30D change", "Subnet vol 24H"]);
-  const css = readFileSync(new URL("../app/(swarm)/swarm/hub/charts-bittensor.css", import.meta.url), "utf8");
-  assert.ok(css.includes('.sum-p .tiles[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }'));
-  assert.ok(css.includes('@container (max-width: 599px) { .sum-p .tiles[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); } }'));
+  assert.match(live, /useSpan<RangeKey>\("sum", DEFAULT_RANGE,/, "the range a member picked stays");
+  assert.match(live, /withLive\(s\.charts\[range\], spec\.step, now\.t, now\.sum\)/);
+  assert.match(live, /now\.sum \/ s\.opens\["1d"\] - 1/, "the day's change beside the sum is the 24 hours' chart's");
+  assert.deepEqual([...live.matchAll(/\blabel: "([^"]+)"/g)].map((m) => m[1]), ["Now", "Vol 24H"]);
+  // the 47 KB of half hours stay on the server
+  assert.doesNotMatch(live, /sumHalves|sources/);
 });

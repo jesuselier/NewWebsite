@@ -289,12 +289,21 @@ export const faceUrl = (pic: string): string => `https://pbs.twimg.com/profile_i
 export const accountUrl = (handle: string): string => `https://x.com/${handle}`;
 export const postUrl = (handle: string, id: string): string => `https://x.com/${handle}/status/${id}`;
 
+const LINKS = /https:\/\/t\.co\/(\w{1,20})|@(\w{1,15})(?!\w)|#(\p{L}[\p{L}\p{N}_]{0,99})|\$([A-Za-z]{1,6})(?!\w)/gu;
+/** What makes each of these no link when it stands right before it. Not in the pattern itself: an iPhone before iOS 16.4 cannot read a file with (?<! in it. */
+const BEFORE: Readonly<Record<string, RegExp>> = { "@": /[\w@/]/, "#": /[\w&/]/, $: /[\w$]/ };
+
 /** A post's words in pieces: plain ones, and the ones X makes a link of, each with where it goes. Its words are never changed. */
 export function partsOf(text: string, links: Readonly<Record<string, string>> = {}): (string | [show: string, href: string])[] {
   const out: (string | [string, string])[] = [];
   let from = 0;
-  for (const m of text.matchAll(/https:\/\/t\.co\/(\w{1,20})|(?<![\w@/])@(\w{1,15})(?!\w)|(?<![\w&/])#(\p{L}[\p{L}\p{N}_]{0,99})|(?<![\w$])\$([A-Za-z]{1,6})(?![\w])/gu)) {
+  LINKS.lastIndex = 0;
+  for (let m; (m = LINKS.exec(text)); ) {
     const [all, short, at, tag, cash] = m;
+    if (BEFORE[all[0]]?.test(text[m.index - 1] ?? " ")) {
+      LINKS.lastIndex = m.index + 1;
+      continue;
+    }
     if (m.index > from) out.push(text.slice(from, m.index));
     out.push(short ? [links[short] ?? `t.co/${short}`, all] : at ? [all, accountUrl(at)] : [all, tag ? `https://x.com/hashtag/${encodeURIComponent(tag)}` : `https://x.com/search?q=${encodeURIComponent(`$${cash}`)}`]);
     from = m.index + all.length;

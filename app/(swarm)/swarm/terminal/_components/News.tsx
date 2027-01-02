@@ -9,11 +9,12 @@ import { rawOfAddress } from "@/lib/hub/tape";
 import { changeOf, noChange, type TermRow, type TermView } from "@/lib/hub/terminal";
 import { BIG_TAO, tradeOf } from "@/lib/hub/tradeBook";
 import type { NewNet } from "@/lib/hub/trendPage";
-import type { WhaleView } from "@/lib/hub/whales";
+import { whaleBar, type WhaleView } from "@/lib/hub/whales";
 import { useNow } from "../../hub/_components/clock";
 import { useCut } from "../../subnets/_components/cut";
 import { DISCORD_MARK } from "../../subnets/_components/LinkIcons";
 import Logo from "../../subnets/_components/Logo";
+import { DiscordSwitch, useDiscord } from "../../_member/DiscordNews";
 import Pick from "../../subnets/_components/Pick";
 import { TaoMark, usePrices } from "../../whales/_components/bits";
 import { useFollowed, useSubnets } from "../../whales/_components/follow";
@@ -101,7 +102,8 @@ const SHOW = [
   { key: "trades", label: "Trades" },
 ] as const;
 type Show = (typeof SHOW)[number]["key"];
-/** A trade is news from this much, in dollars; a team's own, or a starred wallet's, from the least our server keeps. */
+/** A trade is news from this much, in dollars; a team's own, or a starred wallet's, from the least our server keeps. On a big
+    subnet it takes more (whales.ts whaleBar), only a starred wallet's does not. */
 const BIG_USD = 20_000;
 /** A subnet is new for this long, and a lock is news. */
 const NEW_MS = 7 * 86_400_000;
@@ -112,7 +114,7 @@ type Item = { key: string; at: number } & ({ p: Post; net: number } | { t: Talk 
 /**
  * The news in one list, the newest on top (Jesus, Dec 29, 2026: "a consistent news feed of x news onto the terminal", then
  * "I'd much rather a news flow than watchlist"): what the teams post on X, what Bittensor announces, what the
- * teams write on its Discord, the big trades, the major locks (locks.ts) and the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
+ * teams write on its Discord (both only for a member who turned Discord on), the big trades, the major locks (locks.ts) and the new subnets. Of every subnet, of the starred ones, or of the one on the chart.
  */
 export default function News({ view, whales, fresh = NONE, data, failed, n, stars, posts, rows, onNet, onStars }: { view: TermView; whales: WhaleView; /** The subnets registered last. */ fresh?: readonly NewNet[]; data: NewsView | null; failed: boolean; n?: number; stars?: true; /** The posts first: the screen has the trades already. */ posts: boolean; rows: number; onNet: (n: number) => void; onStars: () => void }) {
   const starred = useSubnets();
@@ -123,10 +125,10 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
   const tape = useTape(whales.codes);
   const [opened] = useState(() => Date.now());
   const [show, setShow] = useState<Show>(posts ? "posts" : "all");
+  const discord = useDiscord();
   const [more, setMore] = useState(1);
   const now = Math.max(tape.at ?? 0, useNow() ?? view.at);
-  // whose trades are news whatever their size
-  const known = useMemo(() => new Set([...Object.entries(whales.who).flatMap(([w, x]) => (x.kind === "team" ? [w] : [])), ...wallets].map(rawOfAddress)), [whales.who, wallets]);
+  const teams = useMemo(() => new Set(Object.entries(whales.who).flatMap(([w, x]) => (x.kind === "team" ? [rawOfAddress(w)] : []))), [whales.who]);
   const big = data?.big;
   const desk = whales.locks?.fresh;
   // the page's own list and what was heard since, each lock once
@@ -142,8 +144,12 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
     const heard = new Set(tape.trades.map((t) => t.id));
     const all = [...tape.trades, ...(big ?? []).map(([net, ...t]) => tradeOf(t, net)).filter((t) => !heard.has(t.id))].sort((a, b) => b.ts - a.ts);
     const min = BIG_USD / (usd ?? 200);
-    return inRuns(orders(all).filter((o) => o.tao >= min || (o.tao >= BIG_TAO && known.has(o.w))));
-  }, [tape.trades, big, usd, known]);
+    const followed = new Set(wallets.map(rawOfAddress));
+    const bar = new Map(view.rows.map((r) => [r.n, whaleBar(r.pool)]));
+    // the bar is for all a wallet did in one go: one that sells 3,000 TAO in tens is as big as one that does it at once
+    return inRuns(orders(all).filter((o) => o.tao >= min || (o.tao >= BIG_TAO && (teams.has(o.w) || followed.has(o.w)))))
+      .filter((o) => followed.has(o.w) || o.tao >= (bar.get(o.n) ?? 0));
+  }, [tape.trades, big, usd, teams, wallets, view.rows]);
   if (stars && !starred?.length) return <div className="tm-none-yet"><Icon of="star" size={32} /><p>Star a subnet to see its news here</p><button type="button" className="btn-out sg-all" onClick={onStars}>Add subnets</button></div>;
 
   const mine = (net: number) => (n ? net === n : stars ? starred!.includes(net) : true);
@@ -154,7 +160,7 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
       if (net !== undefined) items.push({ key: p.id, at: p.at, p, net });
     }
     // Bittensor's own are about no one subnet
-    for (const t of data?.talks ?? []) if (t.n ? mine(t.n) && view.rows.some((r) => r.n === t.n) : !n && !stars) items.push({ key: `d${t.id}`, at: t.at, t });
+    if (discord) for (const t of data?.talks ?? []) if (t.n ? mine(t.n) && view.rows.some((r) => r.n === t.n) : !n && !stars) items.push({ key: `d${t.id}`, at: t.at, t });
   }
   if (show !== "posts") for (const a of acts) if (mine(a.n)) items.push({ key: a.key, at: a.at, a });
   if (show === "all") for (const f of fresh) if (now - f.at < NEW_MS && mine(f.n)) items.push({ key: `n${f.n}`, at: f.at, a: { is: "new", key: `n${f.n}`, at: f.at, n: f.n } });
@@ -165,7 +171,7 @@ export default function News({ view, whales, fresh = NONE, data, failed, n, star
   const shown = items.slice(0, rows * more);
   return (
     <>
-      <div className="wh-bar"><Pick label="What to show" value={show} options={SHOW} onPick={setShow} /></div>
+      <div className="wh-bar"><Pick label="What to show" value={show} options={SHOW} onPick={setShow} />{show === "trades" ? null : <DiscordSwitch />}</div>
       {shown.length ? (
         <ul className="tm-feed tn">
           {shown.map((x) => {

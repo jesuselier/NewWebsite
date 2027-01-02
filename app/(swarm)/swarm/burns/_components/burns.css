@@ -247,7 +247,7 @@ html:not([data-js]) .burns .bh { height: auto; padding-bottom: calc(220px + var(
 }
 /* a 320 px phone: the five columns and the chevron in the c-body's 254 px (252 at 9 digit blocks, measured Dec 18, 2026);
    the rows' digits a little closer, so the UTC time sits 6 px clear of the chevron, at 9 and 10 digit blocks */
-@container (max-width: 299px) {
+@container (max-width: 319px) {
   .lg { font-size: 10.5px; }
   .lg > * > tr > :is(th, td) { padding-left: 3px; }
   .lg > * > tr > :is(th, td):nth-child(2) { padding-left: 7px; }

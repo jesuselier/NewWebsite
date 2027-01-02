@@ -75,7 +75,7 @@ vec2 e=(v-uSh.xy)/uSh.zw;float dark=1.-smoothstep(.62,1.4,length(e));
 float c=0.;
 if(px.y>=0.){
 c=fire(px);
-c-=dark*.5;
+c-=dark;
 c*=1.-smoothstep(.8,1.,v.y);
 // embers: slow, few, over the flames
 for(int j=0;j<2;j++){float f=float(j),sz=46.+30.*f;
@@ -113,16 +113,17 @@ export const VENICE_UNIFORMS = ["uCss", "uT", "uHeat", "uOct", "uUnit", "uWater"
 /** A tongue's width (CSS px) on a canvas `w` CSS px wide: the burns page's rule. */
 export const veniceUnit = (w: number): number => Math.min(180, Math.max(104, w / 8));
 
-/** The water's height (CSS px) on a canvas `h` CSS px high. */
-export const veniceWater = (h: number): number => Math.round(Math.min(200, Math.max(140, h * 0.21)));
+/** The water's height (CSS px) on a canvas `w` by `h` CSS px: lower on a wide one, where the small numbers come further down. */
+export const veniceWater = (h: number, w = 0): number => Math.round(w >= 900 ? Math.min(180, Math.max(120, h * 0.15)) : Math.min(200, Math.max(140, h * 0.21)));
 
 /**
  * How high the flames stand, as a share of the canvas over the water: up to the words' foot, which is `below` CSS px over
  * the canvas's foot. On a wide canvas (`w`) they stand up on both sides of the words, which the dark ellipse keeps clear.
  */
 export function veniceHeat(h: number, below: number, w = 0): number {
-  const over = h - veniceWater(h);
-  const room = Math.max(120, below - veniceWater(h));
+  const water = veniceWater(h, w);
+  const over = h - water;
+  const room = Math.max(120, below - water);
   return over > 0 ? Math.min(1.5, Math.max(w >= 900 ? 1.15 : 0, (room / over) * 1.95)) : 0.6;
 }
 

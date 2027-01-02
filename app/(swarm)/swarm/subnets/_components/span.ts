@@ -16,6 +16,8 @@ const kept = {
   tao: keptList("swarm-span-tao", word, 1),
   hubTao: keptList("swarm-span-hub-tao", word, 1),
   vvv: keptList("swarm-span-vvv", word, 1),
+  /** The Hub's Sum of subnet prices. */
+  sum: keptList("swarm-span-sum", word, 1),
   /** Somebody else's wallet; the member's own is the Portfolio's (portfolio/_components/store.ts). */
   whale: keptList("swarm-span-whale", word, 1),
 };

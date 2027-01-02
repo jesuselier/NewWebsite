@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject } from "react";
-import { etClock, etDay, newYork, signedPct, utcDay } from "@/lib/hub/format";
+import { etClock, etDay, moveTone, newYork, signedPct, utcDay } from "@/lib/hub/format";
 import { DAY, HOUR, MINUTE, type SubCandle } from "@/lib/hub/subnetCandles";
 import { spots, type Geo } from "@/lib/hub/chartTools";
 import { dateMarks } from "@/lib/hub/pastChart";
@@ -61,6 +61,8 @@ type Props<K extends string> = {
   full: (v: number) => string;
   amount: (v: number) => string;
   aside?: ReactNode;
+  /** What stands before the ranges, which then have the row's right end. */
+  lead?: ReactNode;
   children?: ReactNode;
   /** The Terminal's tools (terminal/_components/ChartTools.tsx): over the candles, under them on the same dates, how many
    * of those panels there are, and what stands in the read-out's place while a member draws. */
@@ -79,6 +81,11 @@ type Props<K extends string> = {
 };
 
 /** A candle's number by its name, or by its letter where the chart is narrow (subnets.css .cc-s). */
+/** What a stretch is called; a phone leaves out "Last" and the one year. */
+const Said = ({ words }: { words: string }) => {
+  const [, last, line, year] = words.match(/^(Last )?(.*?)(, \d{4})?$/)!;
+  return <>{last ? <span className="cc-wl">{last}</span> : null}{line}{year && !/, \d{4} /.test(line) ? <span className="cc-yr">{year}</span> : year}</>;
+};
 const Word = ({ long, short }: { long: string; short: string }) => <><span className="cc-l">{long}</span><span className="cc-s">{short}</span></>;
 
 const NONE: readonly SubCandle[] = [];
@@ -173,7 +180,7 @@ function Level({ plot, price, y, p }: { plot: RefObject<HTMLDivElement | null>; 
  * Everything is placed in percent, so the server's HTML is the finished chart at every width. Pointing at a candle (or
  * sliding a finger, or the arrow keys) reads it out.
  */
-function Chart<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, children, tools, roam, marks, card, frames, traded = false }: Props<K>) {
+function Chart<K extends string>({ name, ranges, range, onRange, candles, open, p, full, amount, aside, lead, children, tools, roam, marks, card, frames, traded = false }: Props<K>) {
   const [at, setAt] = useState<number | null>(null);
   /** The trade's circle that is pointed at. */
   const [tip, setTip] = useState<Tip | null>(null);
@@ -199,6 +206,7 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
   /** The newest candle is in sight: its price is the one now. */
   const now = !roam || roam.live ? last : undefined;
   const words = roam?.shown ? stretch(...roam.shown, spec.step) : null;
+  const said = words ?? spec.words.replace("the last", "Last").replace("since", "Since");
 
   const geo = useMemo((): Geo | null => (c.length ? { n: m.n, step: spec.step, x: m.at, y: m.y, time: m.time, price: m.price } : null), [c, m, spec.step]);
   // what lies over the candles does not change while one is pointed at
@@ -251,17 +259,18 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
   return (
     <div className="cc">
       <div className="cc-top">
+        {lead}
         {frames ? <Frames value={range} options={ranges} onPick={pick} /> : <Pick label="How far back" value={range} options={ranges} onPick={pick} wide />}
         {aside}
       </div>
       {c.length ? (
         <>
-          {tools?.bar ?? <dl className="cc-read" data-on={sel ? "" : undefined} aria-live="off">
+          {tools?.bar ?? <dl className="cc-read" data-on={sel ? "" : undefined} aria-live="off" onClick={sel ? clear : undefined}>
             {sel ? (
               <>
                 <div className="cc-when">
                   <dt>{when(sel[0], spec.step)}</dt>
-                  <dd className={dir(sel[4] / sel[1] - 1)}>{signedPct(sel[4] / sel[1] - 1)}</dd>
+                  <dd className={moveTone(sel[4] / sel[1] - 1)}>{signedPct(sel[4] / sel[1] - 1)}</dd>
                 </div>
                 <div><dt>{frames ? "O" : <Word long="Opened" short="O" />}</dt><dd>{p(sel[1])}</dd></div>
                 <div><dt>{frames ? "H" : <Word long="Highest" short="H" />}</dt><dd>{p(sel[2])}</dd></div>
@@ -272,8 +281,8 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
             ) : (
               <>
                 <div className="cc-when">
-                  <dt>{words ?? spec.words.replace("the last", "Last").replace("since", "Since")}</dt>
-                  <dd className={dir(change ?? 0)}>{signedPct(change)}</dd>
+                  <dt><Said words={said} /></dt>
+                  <dd className={moveTone(change ?? 0)}>{signedPct(change)}</dd>
                 </div>
                 <div><dt>{frames ? "High" : "Highest"}</dt><dd>{p(hi)}</dd></div>
                 <div><dt>{frames ? "Low" : "Lowest"}</dt><dd>{p(lo)}</dd></div>

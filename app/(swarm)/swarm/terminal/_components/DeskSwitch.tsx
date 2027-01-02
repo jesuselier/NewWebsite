@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import Link, { useLinkStatus } from "next/link";
 import { useRouter } from "next/navigation";
+import { hasLine } from "../../_member/line";
 import { waitForTrade } from "./desk";
 import { useOnTrade } from "./Rooms";
 
@@ -18,8 +19,13 @@ export default function DeskSwitch({ trade, analytics }: { trade: string; analyt
   const [near, setNear] = useState(false);
   // a subnet opened from Analytics lands on the chart without a new page
   const tapped = useRef(false);
-  const go = () => void (tapped.current = true);
+  const go = (e: MouseEvent) => {
+    // no signal: this side stays (NoLine.tsx)
+    if (!hasLine()) return e.preventDefault();
+    tapped.current = true;
+  };
   useEffect(() => waitForTrade(() => {
+    if (!hasLine()) return;
     tapped.current = true;
     router.push(trade, { scroll: false });
   }), [router, trade]);

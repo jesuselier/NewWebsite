@@ -2,7 +2,7 @@
 // cards, and one subnet's chart, tiles and words. Pure: worked out on the server, so every number is in its HTML, in
 // dollars and in TAO.
 import type { Verdict } from "./holdScore.ts";
-import { CANDLE_RANGES, DAY, enough, foldCandles, openAt, inUsd, packShape, spanCandle, taoAt, type Point, type RangeKey, type SpanCandle, type SubCandle, type TaoRate } from "./subnetCandles.ts";
+import { CANDLE_RANGES, DAY, enough, foldCandles, openAt, inUsd, monthShape, spanCandle, taoAt, type Point, type RangeKey, type SpanCandle, type SubCandle, type TaoRate } from "./subnetCandles.ts";
 import { compact, etDay, newYork, usdPrice, utcMonth } from "./format.ts";
 import type { CodeSeen } from "./codeFeed.ts";
 import type { LinkRow, Sig } from "./glance.ts";
@@ -17,7 +17,6 @@ const r4 = (x: number) => Math.round(x * 1e4) / 1e4;
 const s5 = (x: number) => Number(x.toPrecision(5));
 
 /** A small chart's candles: a day each, the last 30. */
-const CARD_SLOTS = 30;
 
 export type OverviewItem = {
   n: number;
@@ -64,7 +63,7 @@ export function overviewUnit(points: readonly Point[], now: number, px: number |
       const d = px! / open - 1;
       return [Math.max(c[0], d), Math.min(c[1], d), d].map(r4) as SpanCandle;
     }),
-    shape: packShape(foldCandles(points, DAY, now - (CARD_SLOTS - 1) * DAY, now), DAY, CARD_SLOTS, now),
+    shape: monthShape(points, now),
   };
 }
 

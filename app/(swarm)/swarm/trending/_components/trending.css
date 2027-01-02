@@ -2,13 +2,15 @@
    trades between them, one row each to tap. The subnet pages'
    rulebook (subnets.css): its sizes, spaces, corners, three colors and grays, nothing of its own. */
 .tr-side { display: none; }
-.trp .tm-title > .wh-sw { margin-left: auto; }
+.trp .tm-title > .sn-pick:last-child { margin-left: auto; }
 .tr-two { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 12px; margin-top: 16px; }
 .trp .tr-two .wh-card { padding: 24px; }
 .tr-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .tr-head i { font: 400 15px/1.3 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
 .tr-list { margin: 12px 0 0; padding: 0; list-style: none; }
 .tr-list li + li { border-top: 1px solid var(--line); }
+/* the thin markets' moves, under the ones people trade */
+.tr-list .tr-part { padding: 16px 0 8px; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); } .tr-list .tr-part:first-child { padding-top: 0; }
 .tr-row {
   display: grid; grid-template: "l w s c" auto "l i i i" auto / 44px minmax(0, 1fr) 96px minmax(96px, auto); align-items: center; gap: 8px 12px; width: calc(100% + 16px); min-height: 64px; margin: 0 -8px; padding: 12px 8px;
   border: 0; border-radius: 12px; background: none; color: var(--swarm-text); text-align: left; text-decoration: none; cursor: pointer; transition: background-color .16s ease;
@@ -54,8 +56,8 @@ div.tr-row { cursor: default; }
 /* what does not fit on the line goes as a whole word, never half of one */
 .trp .tr-in > span:not(.tr-so) { display: flex; flex-wrap: wrap; gap: 8px 4px; height: 1.3em; overflow: hidden; white-space: nowrap; } .trp .tr-in em:not(.so-why) { margin: 0; }
 .trp .tr-in > .tr-so { grid-column: 3; display: flex; align-items: center; gap: 8px; }
-.trp .tr-in .pk-l { display: none; } .trp .tr-in .pk-s { display: inline; }
-.trp .tr-so .so-why { margin: 0; font-size: 13px; }
+.trp .tr-in :is(.pk-l, .u-tao) { display: none; } @media (max-width: 399px), (min-width: 1024px) and (max-width: 1439px) { .trp .tr-ch .u-tao { display: none; } } .trp .tr-in .pk-s { display: inline; }
+.trp .tr-so .so-why { margin: 0; font-size: 13px; } @media (min-width: 1280px) and (max-width: 1459px) { .trp .tr-so .so-why { display: none; } }
 /* side by side they are one height, each with its own scroll */
 @media (min-width: 1024px) and (max-width: 1279px) {
   .trp .tr-two > :is(.tr-hot, .tr-tape) { display: flex; flex-direction: column; height: max(560px, calc(100dvh - 96px)); padding: 16px 16px 0; }
@@ -79,7 +81,7 @@ div.tr-row { cursor: default; }
   /* no box round the list: its rows are as wide as the phone */
   .trp .tr-two .wh-card { padding: 0; border-radius: 0; background: none; }
 }
-/* what to show has a line of its own, the switch and the currency the next */
-@media (max-width: 767px) { .trp .tr-side, .trp .tr-side .sn-pick { width: 100%; } .trp .tr-side .sn-pick button { flex: 1 1 0; } .trp .tr-two { margin-top: 8px; } }
+/* what to show and the currency share a line */
+@media (max-width: 767px) { .trp .tm-title { flex-wrap: nowrap; gap: 8px; } .trp .tr-side { flex: 1; min-width: 0; } .trp .tr-side .sn-pick { width: 100%; } .trp .tr-side .sn-pick button { flex: 1 1 auto; min-width: 0; padding: 0 8px; } .trp .tr-two { margin-top: 8px; } }
 @media (max-width: 399px) { .trp .tr-in { grid-template-columns: 76px minmax(0, 1fr) auto; } }
 @media (max-width: 359px) { .trp .tr-so .so-why { display: none; } .tr-row:not(.tr-shut) { grid-template: "l w c" auto "l i i" auto / 44px minmax(0, 1fr) auto; } .tr-sh { display: none; } }

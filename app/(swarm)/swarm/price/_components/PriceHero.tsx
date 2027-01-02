@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { blockText } from "@/lib/hub/burns";
-import { signedPct, usdPrice } from "@/lib/hub/format";
+import { moveTone, signedPct, usdPrice } from "@/lib/hub/format";
 import { dayRange, dollars, type PriceView } from "@/lib/hub/taoPrice";
 import { useLiveBlock } from "../../gamma/_components/useLiveBlock";
 import type { Orbit } from "@/lib/hub/charts/taoArt";
@@ -16,7 +16,7 @@ const ROLL_MS = 500;
 function Move({ now, then }: { now: number; then: number | null }) {
   if (then === null) return null;
   const x = now / then - 1;
-  return <b className={x >= 0 ? "up" : "dn"}>{signedPct(x)}</b>;
+  return <b className={moveTone(x)}>{signedPct(x)}</b>;
 }
 
 /**

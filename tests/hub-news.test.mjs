@@ -315,7 +315,17 @@ test("the news has announcements and trades whether there is a key for X or not,
   // Jesus, Jan 1, 2027: "Bittensor announcement went onto signals tab" / "Should be on news"
   assert.match(tile, /for \(const t of data\?\.talks \?\? \[\]\) if \(t\.n \? mine\(t\.n\) && view\.rows\.some\(\(r\) => r\.n === t\.n\) : !n && !stars\) items\.push/, "whatever else is on the screen");
   assert.doesNotMatch(read(`${W}terminal/_components/Signals.tsx`), /talks|TalkRow/);
-  assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && known\.has\(o\.w\)\)/);
+  // Jesus, Jan 2, 2027: "make discord messages not show up by default on news & have to be toggled on if you want them"
+  assert.match(tile, /if \(discord\) for \(const t of data/);
+  assert.match(tile, /\{show === "trades" \? null : <DiscordSwitch \/>\}/);
+  const one = read(`${W}subnets/_components/LatestNews.tsx`);
+  assert.match(one, /pageNews\(discord \? news : \{ \.\.\.news, talks: \[\] \}\)/, "the same switch on a subnet's page");
+  const it = read(`${W}_member/DiscordNews.tsx`);
+  assert.match(it, /keptList\("swarm-news-discord", \(x\): x is true => x === true, 1\)/);
+  assert.match(it, /wanted\.use\(\)\?\.\[0\] \?\? false/, "off until it is turned on");
+  // "set the limit higher for whale buys and sells on something like a lium, like 1000 TAO": only a starred wallet's are told below it
+  assert.match(tile, /o\.tao >= min \|\| \(o\.tao >= BIG_TAO && \(teams\.has\(o\.w\) \|\| followed\.has\(o\.w\)\)\)/);
+  assert.match(tile, /\.filter\(\(o\) => followed\.has\(o\.w\) \|\| o\.tao >= \(bar\.get\(o\.n\) \?\? 0\)\);/);
 });
 
 // ---------- one subnet's own news on its page (Jesus, Dec 30, 2026: "the latest news for each subnet should be on its subnet page")
@@ -340,4 +350,21 @@ test("a subnet's page has its own account's last three posts, and asks X for not
   assert.match(read(`${W}subnets/_views/SubnetDesk.tsx`), /<LatestNews n=\{view\.n\} first=\{view\.news\} locks=\{view\.locks\} \/>/);
   assert.doesNotMatch(read(`${W}subnets/_views/SubnetOne.tsx`), /LatestNews/, "the free page has none");
   assert.doesNotMatch(read(`${W}subnets/_components/LatestNews.tsx`), /<img|<script|dangerously|twimg|api\.x\.com|widgets/);
+});
+
+test("an older iPhone can read every file it gets, and a post's words come out as they went in", async () => {
+  // before iOS 16.4 a pattern with a lookbehind is a syntax error: the whole file is thrown away, not only that line
+  const { readdirSync } = await import("node:fs");
+  const all = (dir) => readdirSync(new URL(`../${dir}`, import.meta.url), { recursive: true }).map((f) => `${dir}/${f}`).filter((f) => /\.tsx?$/.test(f));
+  for (const f of [...all("app/(swarm)"), ...all("lib/hub")]) assert.doesNotMatch(readFileSync(new URL(`../${f}`, import.meta.url), "utf8"), /\(\?<[=!](?! in it)/, f);
+  const { partsOf } = await import("../lib/hub/news.ts");
+  const text = "gm @a/b me@site.com x@https://t.co/ab #TAO a#b $TAO US$TAO &#x @@c (@d)";
+  const parts = partsOf(text);
+  assert.deepEqual(parts.filter((x) => typeof x !== "string").map((x) => x[0]), ["@a", "t.co/ab", "#TAO", "$TAO", "@d"]);
+  assert.equal(parts.map((x) => (typeof x === "string" ? x : x[0].startsWith("t.co/") ? `https://${x[0]}` : x[0])).join(""), text);
+});
+
+test("a subnet whose news is all on Discord keeps the switch that shows it", () => {
+  const src = readFileSync(new URL("../app/(swarm)/swarm/subnets/_components/LatestNews.tsx", import.meta.url), "utf8");
+  assert.match(src, /const talks = !!news\?\.talks\?\.length;\s*useHas\("news", talks \|\| shown\.length > 0\);\s*if \(!talks && !shown\.length\) return null;/);
 });

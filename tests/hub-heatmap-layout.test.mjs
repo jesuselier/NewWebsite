@@ -546,9 +546,10 @@ test("subnet heatmap: tooltips, table and tiles agree; a missing source reads n/
   assert.ok(Math.abs(st.weighted - -0.0140688) < 1e-6, "the 1D change weighted by market cap");
   // the top mover only among subnets of 10K TAO or more: SN131 moved +115.98% on a 317 τ cap, so SN28 (-14.18%) leads
   assert.equal(TOP_MOVER_MIN_TAO, 10_000);
+  const nameOf = (n) => SUBNETS.find((x) => x.netuid === n).name;
   assert.equal(SUBNETS.filter((x) => x.marketCapTao >= TOP_MOVER_MIN_TAO).length, 88);
-  assert.deepEqual(st.top, { label: "SN28", change: -0.14177142570985035 });
-  assert.deepEqual(subnetStats(SUBNETS, "1w").top, { label: "SN74", change: 0.5061435423779079 });
+  assert.deepEqual(st.top, { label: "SN28", name: nameOf(28), change: -0.14177142570985035 });
+  assert.deepEqual(subnetStats(SUBNETS, "1w").top, { label: "SN74", name: nameOf(74), change: 0.5061435423779079 });
   assert.equal(subnetStats(SUBNETS, "1h").top.label, "SN31");
   // "up" is what the table shows as up at 2 decimals: of the 53 subnets whose hour was above zero, 15 read 0.00%
   assert.equal(SUBNETS.filter((x) => x.h1 > 0).length, 53);
@@ -559,7 +560,7 @@ test("subnet heatmap: tooltips, table and tiles agree; a missing source reads n/
   );
   assert.equal(
     subnetAnswer(SUBNETS, "1d"),
-    "132 subnets sized by market cap and coloured by their 1D change in TAO: 50 of 132 rose, market cap weighted change -1.41%, largest move of a subnet with 10.0K TAO or more SN28 -14.18%.",
+    `132 subnets sized by market cap and coloured by their 1D change in TAO: 50 of 132 rose, market cap weighted change -1.41%, largest move of a subnet with 10.0K TAO or more ${nameOf(28)} -14.18%.`,
   );
   // one nobody can trade yet has a price all the same: in dollars it "rose" with TAO (Jan 1, 2027)
   const shut = subnetStats([...SUBNETS, { ...SUBNETS[0], netuid: 999, started: false, d1: 0.03 }], "1d");

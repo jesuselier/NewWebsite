@@ -159,7 +159,7 @@ const OPENS: Readonly<Record<number, string>> = { [DAY]: "1d", [WEEK]: "7d" };
  *               since, read by the browser itself (fine.ts). TAO: Hyperliquid's own
  *   1m          a subnet: ours, two days of them (useMinutes), and the newest blocks read by the browser. TAO: Hyperliquid's own
  */
-export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange }: { n: number; unit: "usd" | "tao"; data: ChartData | null; /** The frame the tile keeps. */ chosen: FrameKey | undefined; /** A moment to have in sight where the frame can, so long ago (ms). */ ago?: number; at: number; price: number | null; bars: readonly Bar[] | null; onRange: (key: FrameKey) => void }) {
+export function useTravel({ n, unit, data, chosen, ago, big, at, price, bars, onRange }: { n: number; unit: "usd" | "tao"; data: ChartData | null; /** The frame the tile keeps. */ chosen: FrameKey | undefined; /** A moment to have in sight where the frame can, so long ago (ms). */ ago?: number; /** It has the whole screen: twice as many candles, not fatter ones. */ big: boolean; at: number; price: number | null; bars: readonly Bar[] | null; onRange: (key: FrameKey) => void }) {
   const [win, setWin] = useState<Win | null>(null);
   const [turn, setTurn] = useState(0);
   const [since, sinceTao] = [data?.since, data?.sinceTao];
@@ -243,12 +243,15 @@ export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange
   /** What there is to look at: from the first candle, or from where the window opens while the ones in it are still read. */
   const whole = trackOf(row, step);
   const begins = since?.first ?? sinceTao?.first ?? whole.first;
-  const from = Math.max(whole.end - opening * step, startOf(begins, step));
+  // (the older half is laid beside the other once it is there, of minutes and half hours most of it: until then it opens as in its tile)
+  const half = row[row.length - Math.ceil(opening * 1.5)];
+  const wide = big && (short ? half !== undefined && half[0] >= whole.end - opening * 2 * step : older !== null) ? opening * 2 : opening;
+  const from = Math.max(whole.end - wide * step, startOf(begins, step));
   // minutes and half hours come as they are wanted: half a window of room before the first, so a zoom or a drag never waits for them
-  const room = short && row.length ? Math.max(whole.first - ((mine?.view.n ?? opening) / 2) * step, startOf(begins, step), startOf(at - fineBack(step), step)) : whole.first;
+  const room = short && row.length ? Math.max(whole.first - ((mine?.view.n ?? wide) / 2) * step, startOf(begins, step), startOf(at - fineBack(step), step)) : whole.first;
   const track = { ...whole, first: Math.min(whole.first, from, room) };
 
-  const w = windowOf(mine?.view ?? { n: opening, end: null }, track);
+  const w = windowOf(mine?.view ?? { n: wide, end: null }, track);
   const [start, count] = useMemo(() => {
     const [t1, eps] = [w.t0 + w.n * step, step * 1e-6];
     let i = 0;
@@ -270,7 +273,7 @@ export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange
   /** As it opened, at the newest candle; and with a candle from its very beginning on. */
   const opened = w.live && Math.abs(w.n - opensWith(range)) < 0.5;
   const full = opened && row.length > 0 && row[0][0] <= w.t0 + step;
-  const go = (next: (view: View) => View) => setWin((was) => ({ of, view: next(was?.of === of ? was.view : { n: opening, end: null }) }));
+  const go = (next: (view: View) => View) => setWin((was) => ({ of, view: next(was?.of === of ? was.view : { n: wide, end: null }) }));
   const roam: Roam | undefined = row.length
     ? {
         t0: w.t0,

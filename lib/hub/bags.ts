@@ -7,7 +7,7 @@
 import type { SubCandle } from "./subnetCandles.ts";
 import type { TermRow } from "./terminal.ts";
 import type { TrendMove } from "./trending.ts";
-import { MOVE_USD, type Move, type Who } from "./whales.ts";
+import { MOVE_USD, whaleBar, type Move, type Who } from "./whales.ts";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -182,13 +182,13 @@ export type News =
   | { is: "risk"; key: string; n: number };
 /**
  * Everything big that happened to the subnets in `ns` (0: TAO): moves over 5% in an hour, changes of 10% or more in a day
- * (TAO: 5%), wallets that added or sold over $100,000, and a high risk of removal. The newest first, then the biggest.
+ * (TAO: 5%), wallets that added or sold over $100,000 (more on the biggest subnets: whales.ts whaleBar), and a high risk of removal. The newest first, then the biggest.
  * `key` stays the same for the same event, so what was seen, or sent, is known.
  */
 export function newsOf({ ns, rows, moves, whales, who, tao, now }: {
   ns: ReadonlySet<number>;
   /** `usd`: its price now in dollars. */
-  rows: readonly { r: Pick<TermRow, "n" | "was" | "marks">; usd: number | null }[];
+  rows: readonly { r: Pick<TermRow, "n" | "was" | "marks" | "pool">; usd: number | null }[];
   moves: readonly TrendMove[];
   /** The past day's moves, with their worth in dollars, signed. */
   whales: readonly { move: Move; usd: number }[];
@@ -202,11 +202,12 @@ export function newsOf({ ns, rows, moves, whales, who, tao, now }: {
     return Math.abs(by) >= least ? [{ is: "day", key: `d${n}:${today}:${by > 0 ? "u" : "d"}`, n, by }] : [];
   };
   const mine = rows.filter((x) => ns.has(x.r.n));
+  const bar = new Map(mine.map((x) => [x.r.n, whaleBar(x.r.pool) * (tao.now ?? 0)]));
   return [
     ...moves.filter((m) => ns.has(m.netuid) && now - m.at < DAY).sort((a, b) => b.at - a.at).map((m): News => ({ is: "hour", key: `h${m.netuid}:${Math.floor(m.at / HOUR)}`, n: m.netuid, at: m.at, by: m.ch, on: m.on })),
     ...(ns.has(0) ? day(0, tao.was, tao.now, TAO_MOVE) : []),
     ...mine.flatMap((x) => day(x.r.n, x.r.was.usd[0], x.usd, DAY_MOVE)).sort((a, b) => Math.abs((b as { by: number }).by) - Math.abs((a as { by: number }).by)),
-    ...whales.filter((x) => ns.has(x.move[1]) && Math.abs(x.usd) >= MOVE_USD * 0.9).sort((a, b) => Math.abs(b.usd) - Math.abs(a.usd))
+    ...whales.filter((x) => ns.has(x.move[1]) && Math.abs(x.usd) >= Math.max(MOVE_USD * 0.9, bar.get(x.move[1]) ?? 0)).sort((a, b) => Math.abs(b.usd) - Math.abs(a.usd))
       .map(({ move: [w, n], usd }): News => ({ is: "whale", key: `w${w.slice(0, 12)}${n}:${today}`, n, usd, w, team: who[w]?.kind === "team" })),
     ...mine.filter((x) => x.r.marks?.[5]?.tone === "risk").map((x): News => ({ is: "risk", key: `r${x.r.n}`, n: x.r.n })),
   ];

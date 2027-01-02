@@ -19,7 +19,7 @@ import { pairRatio, type PairNow } from "../live.ts";
 import { axisNum, linear, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
-import { AVG_NEW, AVG_RANGES, SOURCE_EARLY, priceTicks, utcDate } from "./taoPrice.ts";
+import { AVG_NEW, AVG_RANGES, priceTicks, utcDate } from "./taoPrice.ts";
 import type { BtcDay } from "../btcDaily";
 import type { Candle } from "../types";
 
@@ -31,15 +31,6 @@ export const TAO_BTC_DEFAULT: TaoBtcRange = TAO_DEFAULT_RANGE;
 export const TAO_BTC_DAYS: Record<TaoBtcRange, number> = RANGE_DAYS;
 /** What each range is called in the table's caption and the svg's summary (ALL with the seed's days: rangeSpan). */
 const RANGE_SPAN: Record<TaoBtcRange, string> = { "30D": "the last 30 days", "90D": "the last 90 days", "1Y": "the past year", ALL: "since TAO listed on Hyperliquid" };
-
-/** The key row's source line when every day in the range is Hyperliquid's (at most 5 words, as TAO DCA's). */
-export const TAO_BTC_SOURCE = "Hyperliquid TAO and BTC perps";
-
-/** The key row's source line for a range's points: "MEXC spot, then Hyperliquid perp" (TAO DCA's and TAO price's words)
- * when the range starts on the seed's days, else Hyperliquid's. */
-export function taoBtcSource(points: RatioDay[]): string {
-  return points.length && points[0].early ? SOURCE_EARLY : TAO_BTC_SOURCE;
-}
 
 /** The ranges that draw the 200D average (its line, key, crosshair row and table column): TAO price's (90D, 1Y and ALL;
  * on 30D a 200 day line can sit far off a month of days and squash them). The vs 200D avg tile shows on every range. */

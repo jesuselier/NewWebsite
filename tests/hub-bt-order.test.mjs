@@ -65,23 +65,17 @@ test("no TAO vs BTC section left: no component, no panel of that id, no panel ti
   assert.equal(PART_OF.taobtc, "tao", "an old link still shows TAO's part");
 });
 
-test("the switch's place: in TAO price's header, only with the chart, BTC disabled without BTC's closes", () => {
-  assert.match(section, /head=\{candles && last \? <TaoSwitch btc=\{series !== null\} \/> : undefined\}/);
+test("the switch's place: beside the ranges in both views, BTC disabled without BTC's closes (Jan 2, 2027; it was alone in the header)", () => {
+  const view = read(`${C}charts/TaoView.tsx`);
+  assert.match(view, /const cur = <TaoSwitch btc=\{btc !== null\} \/>;/);
+  assert.equal(view.match(/ cur=\{cur\} \/>/g).length, 2);
+  for (const f of ["TaoPrice", "TaoBtc"]) assert.match(read(`${C}charts/${f}.tsx`), /<div className="ctrls">\{seg\}\{props\.cur\}<\/div>/, f);
   assert.match(section, /<TaoShell\s+id="tao"\s+title="TAO price"\s+source="tao"/);
   assert.match(section, /btc=\{series \? \{ series: taoBtcWire\(series, rows\.t0, rows\.days\), now: pair, title: "TAO price in BTC" \} : null\}/);
-  // the header slot: right after the title, in the panel's own head
-  assert.match(read(`${C}PanelShell.tsx`), /<\/h3>\s*\{props\.head\}/);
-  assert.match(read(`${C}charts/ChartPanel.tsx`), /head=\{props\.head\}/);
-  // the BTC view's CSS is still scoped by its own class, and the switch's rules are the panel's
+  // no panel puts a control in its header any more
+  for (const f of ["PanelShell.tsx", "charts/ChartPanel.tsx"]) assert.ok(!/\bhead\b[?:=]/.test(read(`${C}${f}`)), f);
   const css = read(`${HUB}charts-bittensor.css`);
   assert.match(css, /\.tao-v \{ display: contents; \}/);
-  assert.match(css, /\.hub \.bt-tao > \.p-head/);
-  // on phones the header keeps the table icon's room (one 44 px icon and its gap; the info icon went Dec 30, 2026), so
-  // the switch never runs under it; the title's own margin, which kept it before, goes
-  assert.match(css, /@media \(max-width: 640px\) \{\s*\.hub \.bt-tao > \.p-head \{ padding-right: 58px; \}\s*\.hub \.bt-tao > \.p-head > \.p-title \{ margin-right: 0; \}\s*\}/);
-  // under 380 px the switch's buttons narrow (44 px still, the touch size) and the gap after the title too, so it keeps
-  // the title's row at 360 px
-  assert.match(css, /@media \(max-width: 379px\) \{\s*\.hub \.bt-tao > \.p-head \{ column-gap: 10px; \}\s*\.hub \.bt-tao \.tao-sw \.seg button \{ min-width: 44px; padding: 0 9px; \}\s*\}/);
   // the BTC chart sits in TAO price's wrapper, which an open table hides (the view's box is between the figure and the
   // panel's body, so a child rule could not reach it)
   assert.match(read(`${C}charts/TaoBtc.tsx`), /<div className="tao-wrap">\s*<ChartFigure id="tb-f" /);
@@ -147,7 +141,7 @@ test("the views: USD by default with TAO's candles; BTC with the TAO/BTC series 
   assert.ok(propsOf(usd, "TaoPrice") && !propsOf(usd, "TaoBtc"), "USD: the TAO price chart alone");
   assert.match(usd, /class="tao-v tao-p" data-v="usd"/);
   const p = propsOf(usd, "TaoPrice");
-  assert.deepEqual({ ...p, range: undefined, onRange: undefined }, { ...USD, range: undefined, onRange: undefined });
+  assert.deepEqual({ ...p, range: undefined, onRange: undefined, cur: undefined }, { ...USD, range: undefined, onRange: undefined, cur: undefined });
   assert.equal(p.range, "1Y", "the default range");
   const btc = renderToStaticMarkup(React.createElement(views({ view: "btc" }).default, { usd: USD, btc: BTC }));
   assert.ok(propsOf(btc, "TaoBtc") && !propsOf(btc, "TaoPrice"), "BTC: the TAO/BTC chart alone");

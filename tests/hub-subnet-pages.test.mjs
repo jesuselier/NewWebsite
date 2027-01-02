@@ -172,7 +172,7 @@ test("what the pages draw from the readings, and how numbers read", () => {
   const o = overviewUnit(pts, now);
   assert.equal(o.sp.length, 3);
   assert.ok(o.sp.every((c) => c[0] >= 0 && c[1] <= 0 && c[2] <= c[0] && c[2] >= c[1]));
-  assert.equal(o.shape.length, 120);
+  assert.equal(o.shape.length, 124);
   // counted to the price shown beside it, then carried on by the live one: the same change a subnet's own page gives
   const px = pts.at(-1)[1] * 1.02;
   const shown = overviewUnit(pts, now, px).sp;
@@ -498,4 +498,11 @@ test("what a page's bar draws is styled for everybody, and a subnet without numb
   assert.match(at("whales/_components/NetTrades.tsx"), /\{!read && trades\.length \? \(/);
   // no price of the scale under the one now, however low the chart is
   assert.match(at("subnets/_components/subnets.css"), /\.cc-y \{ position: relative; container-type: size;/);
+});
+
+test("a subnet that does not trade yet has no way to a chart or a comparison that isn't there, and no size", () => {
+  const desk = read("app/(swarm)/swarm/subnets/_views/SubnetDesk.tsx");
+  assert.match(desk, /\{view\.server\.tao !== null \? <Finder [^\n]*label="Compare" \/> : null\}/);
+  assert.match(desk, /\{view\.server\.tao !== null \? <OpenOn /);
+  assert.match(read("lib/hub/sources-subnet-pages.ts"), /place: !rows\[k\]\.started \? "Not trading yet" : /);
 });

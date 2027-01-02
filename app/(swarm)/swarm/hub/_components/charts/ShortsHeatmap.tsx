@@ -1,17 +1,16 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { logoSrc, monogram, monogramSlot } from "@/lib/hub/bittensorScreener";
 import { OTHER_KEY, layoutHeatmap } from "@/lib/hub/charts/heatmap";
 import {
-  MAP_CAPTION,
   MAP_SIDES,
   MAP_STEPS,
   inDollarDay,
+  mapCaption,
   mapLabel,
   mapOtherWords,
   mapSides,
-  mapUnit,
   shortsMapAnswer,
   shortsMapTiles,
   type MapSide,
@@ -33,7 +32,7 @@ import Seg from "./Seg";
  * shows its subnets' TAO added up, as every tile shows its own (otherSized), and opens the panel's table view (in
  * Shorts: that table lists the shorted subnets).
  */
-export default function ShortsHeatmap({ items: tao, day }: { items: ShortsMapItem[]; /** TAO's own day in dollars: its price now over a day ago's; null: not known, the changes stay in TAO. */ day: number | null }) {
+export default function ShortsHeatmap({ items: tao, day, tiles: numbers }: { items: ShortsMapItem[]; /** The panel's stat tiles, on whose row the switch sits. */ tiles: ReactNode; /** TAO's own day in dollars: its price now over a day ago's; null: not known, the changes stay in TAO. */ day: number | null }) {
   const usd = useUnit(day !== null) === "usd";
   const items = useMemo(() => (usd && day !== null ? inDollarDay(tao, day) : tao), [tao, usd, day]);
   const sides = useMemo(() => mapSides(items), [items]);
@@ -42,7 +41,7 @@ export default function ShortsHeatmap({ items: tao, day }: { items: ShortsMapIte
   const wrap = useRef<HTMLDivElement>(null);
   const tiles = useMemo(() => shortsMapTiles(items, side), [items, side]);
   const layout = useCallback(
-    (w: number) => layoutHeatmap(tiles, w, { steps: MAP_STEPS, caption: MAP_CAPTION, merge: w < PHONE_W, otherWords: mapOtherWords(side), otherSized: true }),
+    (w: number) => layoutHeatmap(tiles, w, { steps: MAP_STEPS, caption: mapCaption(side), merge: w < PHONE_W, otherWords: mapOtherWords(side), otherSized: true }),
     [tiles, side],
   );
   // the subnet heatmap's marks: its logo route, else the monogram disc of its name
@@ -62,12 +61,18 @@ export default function ShortsHeatmap({ items: tao, day }: { items: ShortsMapIte
   const title = side === "shorts" ? "Shorts by subnet" : "Longs by subnet";
   const answer = useMemo(() => shortsMapAnswer(items, side), [items, side]);
   return (
-    <div className="hm sh-hm" ref={wrap}>
-      <div className="sh-hm-bar">
-        <p className="c-unit">{mapUnit(side)}</p>
-        {sides.length > 1 ? <Seg label="Heatmap of" options={MAP_SIDES} value={side} onChange={setPicked} /> : null}
+    <>
+      <div className="c-top">
+        {numbers}
+        {sides.length > 1 ? (
+          <div className="ctrls">
+            <Seg label="Heatmap of" options={MAP_SIDES} value={side} onChange={setPicked} />
+          </div>
+        ) : null}
       </div>
-      <HeatFigure id="sh-hm-f" title={title} answer={answer} label={mapLabel(items, side)} layout={layout} marks={marks} onActivate={onActivate} />
-    </div>
+      <div className="hm sh-hm" ref={wrap}>
+        <HeatFigure id="sh-hm-f" title={title} answer={answer} label={mapLabel(items, side)} layout={layout} marks={marks} onActivate={onActivate} />
+      </div>
+    </>
   );
 }

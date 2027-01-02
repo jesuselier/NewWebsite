@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { signedPct } from "@/lib/hub/format";
-import { axisTicks, priceText, SPANS, type OverviewItem, type SpanKey } from "@/lib/hub/subnetView";
+import { moveTone, signedPct } from "@/lib/hub/format";
+import { axisTicks, changeNow, priceText, SPANS, type OverviewItem, type SpanKey } from "@/lib/hub/subnetView";
+import { hasLine } from "../../_member/line";
 import Logo from "./Logo";
 import { OPENING } from "./Opening";
 import Pick from "./Pick";
 import { setUnit, useUnit } from "./unit";
+import { useNow } from "./useNow";
 
 const LABEL: Record<SpanKey, { label: string; short: string; ago: string; over: string }> = {
   "1d": { label: "24 hours", short: "24H", ago: "24 hours ago", over: "in the last 24 hours" },
@@ -25,12 +27,21 @@ function quantile(list: number[], q: number): number {
   return s[Math.min(s.length - 1, Math.floor(q * s.length))];
 }
 
+/** The pointed at subnet's price and change as they are now, as its row under the picture says them. */
+function Now({ it, ch, unit, taoUsd, at }: { it: OverviewItem; ch: number; unit: "usd" | "tao"; taoUsd: number | null; at: number }) {
+  const now = useNow(it.n, { tao: it.px, taoUsd, at });
+  const px = unit === "usd" ? now.usd : now.tao;
+  const then = it.px === null ? null : unit === "tao" ? it.px : taoUsd === null ? null : it.px * taoUsd;
+  const c = changeNow(ch, then, px) ?? ch;
+  return <span className="cf-c2"><b>{px === null ? null : priceText(px, unit)}</b><i className={moveTone(c, 1)}>{signedPct(c, 1)}</i></span>;
+}
+
 /**
  * The whole market in one picture: every subnet is one real candle, from its price at the start of the span (the line
  * across the middle) to its price now, its wick from the highest to the lowest in between, the biggest on the left. The
  * scale fits all but the few wildest; one that goes past it dissolves over the edge and its number says how far.
  */
-export default function CandleField({ items, base, hasUsd, taoUsd }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null }) {
+export default function CandleField({ items, base, hasUsd, taoUsd, asOf }: { items: OverviewItem[]; base: string; hasUsd: boolean; taoUsd: number | null; asOf: number }) {
   const unit = useUnit(hasUsd);
   // a span most subnets have no candle for yet is not offered
   const picks = SPANS.filter((_, i) => items.filter((it) => it.tao.sp[i]).length > items.length / 2).map((key) => ({ key, label: LABEL[key].label, short: LABEL[key].short }));
@@ -71,7 +82,6 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
     setAt(i);
     return i;
   };
-  const price = (it: OverviewItem) => (it.px === null ? null : unit === "usd" ? (taoUsd === null ? null : priceText(it.px * taoUsd, "usd")) : priceText(it.px, "tao"));
 
   if (!picks.length) return null;
   return (
@@ -99,7 +109,7 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
               if (!n) return;
               const again = at;
               const i = show(e.clientX);
-              if (again !== i && !matchMedia("(hover: hover)").matches) return;
+              if ((again !== i && !matchMedia("(hover: hover)").matches) || !hasLine()) return;
               const href = `${base}/${list[i].it.slug}`;
               dispatchEvent(new CustomEvent(OPENING, { detail: [href, list[i].it.name] }));
               location.href = href;
@@ -119,7 +129,7 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
                   const a = y(Math.max(0, c[2]));
                   const b = y(Math.min(0, c[2]));
                   return (
-                    <g key={it.n} className={`${u ? "up" : "dn"}${at !== null && at !== i ? " off" : ""}`} style={{ "--i": i } as React.CSSProperties}>
+                    <g key={it.n} className={`${u ? "up" : "dn"}${at !== null && at !== i ? " off" : ""}`}>
                       <line className="cf-w" x1={`${x(i)}%`} x2={`${x(i)}%`} y1={`${y(c[0])}%`} y2={`${y(c[1])}%`} />
                       <rect className="cf-b" x={`${x(i) - w / 2}%`} width={`${w}%`} y={`${a}%`} height={`${Math.max(0.35, b - a)}%`} />
                       {c[2] > hi ? <rect x={`${x(i) - w / 2}%`} width={`${w}%`} y="-6%" height="6.05%" fill="url(#cf-upo)" /> : c[2] < lo ? <rect x={`${x(i) - w / 2}%`} width={`${w}%`} y="99.95%" height="6%" fill="url(#cf-dno)" /> : null}
@@ -147,7 +157,7 @@ export default function CandleField({ items, base, hasUsd, taoUsd }: { items: Ov
           <a className={`cf-card${side ? " left" : ""}`} href={`${base}/${sel.it.slug}`} style={{ "--x": `${left}px` } as React.CSSProperties}>
             <Logo netuid={sel.it.n} name={sel.it.name} logo={sel.it.logo} size={36} eager key={sel.it.n} />
             <span className="cf-c1"><b>{sel.it.name}</b><i>Subnet {sel.it.n}</i></span>
-            <span className="cf-c2"><b>{price(sel.it)}</b><i className={sel.c[2] >= 0 ? "up" : "dn"}>{signedPct(sel.c[2], 1)}</i></span>
+            <Now it={sel.it} ch={sel.c[2]} unit={unit} taoUsd={taoUsd} at={asOf} />
           </a>
         ) : null}
       </div>

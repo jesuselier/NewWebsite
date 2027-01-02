@@ -315,7 +315,8 @@ export function coinsView({ at, reads, stocks, gold }: { at: number; reads: read
       ...c,
       px: px / k,
       was: [prev === null ? null : prev / k, ago(7), ago(30)],
-      shape: packShape(upTo(days, 29, px), DAY, 30, at),
+      // begun at the midnight its 30 days are counted from (ago)
+      shape: packShape(upTo(days, 29 + Number(early), px), DAY, 30 + Number(early), at),
       mom: checksOf(l, undefined, early)?.map((x) => Number(x.toFixed(4))) ?? null,
       before: week && onOf(week),
       score: coinScore(l, own, AGAINST[c.s] ?? null),

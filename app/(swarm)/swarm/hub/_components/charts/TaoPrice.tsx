@@ -1,18 +1,15 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import { DAY_MS, TAO_RANGES, sliceRange, type TaoRange } from "@/lib/hub/candles";
+import { useCallback, useMemo, type ReactNode } from "react";
+import { DAY_MS, TAO_RANGES, type TaoRange } from "@/lib/hub/candles";
 import {
   AVG_LABELS,
   AVG_RANGES,
   RANGE_WORDS,
-  SOURCE_EARLY,
-  TAO_SOURCE,
   layoutTaoPrice,
   recordTile,
   taoAnswer,
   taoAverages,
-  taoSource,
   taoTableCaption,
   taoTableRows,
   taoTiles,
@@ -27,7 +24,6 @@ import ChartFigure from "./ChartFigure";
 import { ChartMore } from "./HowTo";
 import Legend from "./Legend";
 import Seg from "./Seg";
-import SourceLine from "./SourceLine";
 import StatTiles from "./StatTiles";
 import TableView from "./TableView";
 
@@ -57,6 +53,8 @@ export type TaoPriceProps = {
   /** The range shown, and the toggle's setter: the panel's one range, kept across its USD and BTC views (TaoView.tsx). */
   range: TaoRange;
   onRange: (range: TaoRange) => void;
+  /** The USD or BTC switch, beside the ranges (TaoView.tsx). */
+  cur: ReactNode;
 };
 
 const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
@@ -65,9 +63,9 @@ const RANGE_OPTIONS = TAO_RANGES.map((r) => ({ value: r, label: r }));
  * TAO price (BUILD-SPEC 7.5), the USD view of the TAO price panel (its BTC view is TaoBtc.tsx, Dec 16, 2026), dashboard
  * style: five stat tiles (Now with its 24h chip, the range's change in its direction's colour, the range's highest
  * trade, This month: Now against the open of this UTC month's first daily candle, lib/hub/cycle.ts, and From record
- * close: Now against the highest completed daily close, with that close under it, Dec 14, 2026), then the key of the
- * 50D and 200D lines (90D, 1Y and ALL), the source line and the range toggle (30D, 90D, 1Y, ALL, opening on 1Y) in one
- * row (on phones the toggle sits under the chart), then the figure: the same rhythm, ranges and default as TAO vs BTC
+ * close: Now against the highest completed daily close, with that close under it, Dec 14, 2026) with the range toggle
+ * (30D, 90D, 1Y, ALL, opening on 1Y) and the USD or BTC switch at their row's right end, then the key of the 50D and 200D
+ * lines (90D, 1Y and ALL), then the candles: the same rhythm, ranges and default as TAO vs BTC
  * (Jesus, Dec 15, 2026: "tao price & tao vs btc should be the same"). ALL starts on Mar 4, 2023 with MEXC spot's
  * candles, then Hyperliquid's from Feb 19, 2024. The table icon in the header opens the table under the plot, for the
  * selected range. The tiles follow the range (they are rendered here,
@@ -91,7 +89,6 @@ export default function TaoPrice(props: TaoPriceProps) {
   const served = useMemo<Candle[]>(() => props.days.map(([d, o, h, l, c, v]) => [t0 + d * DAY_MS, o, h, l, c, v]), [t0, props.days]);
   const avgs = useMemo(() => taoAverages(served, partial), [served, partial]);
   const { range, onRange } = props;
-  const slice = useMemo(() => sliceRange(candles, range), [candles, range]);
   const answer = useMemo(() => taoAnswer(candles, range, h0), [candles, range, h0]);
   const tiles = useMemo(() => taoTiles(candles, range), [candles, range]);
   const layout = useCallback((w: number) => layoutTaoPrice({ candles, range, halving: { ts: halvingTs }, partial, avgs, h0 }, w), [candles, range, halvingTs, partial, avgs, h0]);
@@ -145,11 +142,9 @@ export default function TaoPrice(props: TaoPriceProps) {
             },
           ]}
         />
+        <div className="ctrls">{seg}{props.cur}</div>
       </div>
-      {/* one row, as TAO vs BTC's: the key of the average lines, the source line (TAO DCA's words and place: "MEXC spot,
-          then Hyperliquid perp" when the range starts on MEXC's candles) and, from a 600 px panel, the range toggle at
-          its right. The row keeps its size at every range: on 30D, where no average is drawn, the key keeps its place
-          unseen (data-avg, charts-bittensor.css), and the source line is as wide as its longer words */}
+      {/* the average lines' key keeps its place on 30D, where none is drawn, so a pick never moves the chart (data-avg) */}
       <div className="c-bar tao-bar" data-avg={lines ? undefined : "off"}>
         <Legend
           label="Key"
@@ -158,17 +153,10 @@ export default function TaoPrice(props: TaoPriceProps) {
             { label: AVG_LABELS.d200, key: "ref", shape: "line" },
           ]}
         />
-        <div className="tao-end">
-          <SourceLine text={taoSource(slice, h0)} words={[SOURCE_EARLY, TAO_SOURCE]} />
-          <div className="ctrls tao-ctl-top">{seg}</div>
-        </div>
       </div>
       <div className="tao-wrap">
         <ChartFigure id="tao-f" question={props.title} answer={answer} layout={layout} design="full" className="bt-ts" focusStart="last" />
       </div>
-      {/* phones: the range buttons under the chart, so the plot starts sooner (one of the two is shown, by the
-          panel's width: charts-bittensor.css) */}
-      <div className="ctrls tao-ctl-under">{seg}</div>
       <ChartMore
         table={
           <TableView

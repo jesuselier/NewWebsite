@@ -142,7 +142,7 @@ export default function Finder({ base, keep, label = "Search", bar, className = 
           if (e.target === box.current) box.current?.close();
         }}
       >
-        <div className="fd-in">
+        <div className="fd-in" data-bar={bar || undefined}>
           <div className="fd-top">
             <h2 id={`${id}h`}>{keep ? `Compare ${keep.name} with` : bar ? "Search" : "Find a subnet"}</h2>
             <button type="button" className="fd-x" aria-label="Close" onClick={() => box.current?.close()} />

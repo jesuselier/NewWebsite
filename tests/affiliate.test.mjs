@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { PEOPLE, REFER_PERCENT, earnedIn, priceCents, referLink, whopName } from "../lib/hub/affiliate.ts";
+import { percentOf, sealOf } from "../lib/member/rates.ts";
 import { usernameOf } from "../lib/member/whop.ts";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -31,6 +32,18 @@ test("what it brings: 30% of the price the site shows, with the 30% off and afte
   assert.deepEqual([priceCents("sale"), priceCents("regular")], [6999, 9999]);
   assert.deepEqual(PEOPLE.map((n) => earnedIn("sale", n)), ["$21.00", "$104.99", "$209.97"]);
   assert.deepEqual(PEOPLE.map((n) => earnedIn("regular", n)), ["$30.00", "$149.99", "$299.97"]);
+});
+
+test("a member with a share of their own sees it, everyone else the usual one, and the public code says neither who nor how much", () => {
+  const seals = [sealOf("marcus_w", 40)];
+  for (const name of ["marcus_w", "Marcus_W"]) assert.equal(percentOf(name, seals), 40);
+  for (const other of ["marcus", "marcus_w2", "", null]) assert.equal(percentOf(other, seals), REFER_PERCENT, String(other));
+  assert.equal(percentOf("marcus_w"), REFER_PERCENT);
+  assert.deepEqual(PEOPLE.map((n) => earnedIn("sale", n, 40)), ["$28.00", "$139.98", "$279.96"]);
+  assert.match(read("lib/member/rates.ts"), /const SEALS: readonly string\[\] = \[(?:"[0-9a-f]{64}"(?:, )?)*\];/);
+  assert.match(read(`${A}api/member/link/route.ts`), /return Response\.json\(\{ name, percent: percentOf\(name\) \}, \{ headers: HEAD \}\);/);
+  // told to that member alone: no file a browser loads knows of it
+  for (const f of ["_member/myName.ts", "affiliate/_components/Share.tsx", "affiliate/_views/Affiliate.tsx", "portfolio/_components/PnlCard.tsx"]) assert.doesNotMatch(read(`${A}${f}`), /member\/rates/, f);
 });
 
 test("Whop is asked for one member's username, and an answer without one is no name", async () => {

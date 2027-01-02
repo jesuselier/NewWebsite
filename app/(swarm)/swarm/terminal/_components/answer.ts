@@ -48,10 +48,17 @@ export function useAnswer<T>(url: string, on: boolean, every: (data: T) => numbe
     void go();
     const t = setInterval(go, 1_000);
     document.addEventListener("visibilitychange", go);
+    // the signal is back: the tries that failed without it don't count
+    const back = () => {
+      due = bad = 0;
+      void go();
+    };
+    addEventListener("online", back);
     return () => {
       here = false;
       clearInterval(t);
       document.removeEventListener("visibilitychange", go);
+      removeEventListener("online", back);
     };
   }, [url, on, every]);
   return state;

@@ -74,7 +74,8 @@
 /* the features going by: the pages' own pictures, from edge to edge */
 .mp-reel { width: calc(100% + 2 * var(--pad)); margin-top: auto; padding-top: 24px; overflow: hidden; }
 .mp-run { display: flex; width: max-content; animation: mp-run 70s linear infinite; }
-.mp-reel:is(:hover, :active) .mp-run { animation-play-state: paused; }
+.mp-reel:is(:hover, :active, :focus-visible) .mp-run { animation-play-state: paused; }
+.mp-reel:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
 @keyframes mp-run { to { transform: translateX(-50%); } }
 .mp-run ul { display: flex; margin: 0; padding: 0; list-style: none; }
 .mp-run li { width: 264px; margin-right: 16px; }

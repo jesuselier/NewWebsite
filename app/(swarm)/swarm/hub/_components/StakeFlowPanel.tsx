@@ -1,10 +1,12 @@
 import { stakeFlowViews, stakeFlowWire } from "@/lib/hub/charts/stakeFlow";
+import type { ScreenerRow } from "@/lib/hub/screener";
 import { getSubnetRecent, lastSubnetRecent } from "@/lib/hub/sources-subnets";
 import type { BtNet } from "@/lib/hub/supply";
 import type { BittensorData, SourceResult } from "@/lib/hub/types";
 import { WAIT_MS, capped } from "./capped";
 import ChartPanel from "./charts/ChartPanel";
 import StakeFlow from "./charts/StakeFlow";
+import { screenerData } from "./screenerData";
 import type { TaoUsd } from "./SubnetDetail";
 
 const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so no flows are shown.";
@@ -21,16 +23,21 @@ const ARCHIVE_DOWN = "Unavailable. The Bittensor archive node did not answer, so
 export default async function StakeFlowPanel({
   d,
   btnet,
+  rows,
+  histAsOf,
   taoUsd,
   renderedAt,
 }: {
   d: BittensorData | null;
   btnet: SourceResult<BtNet>;
+  /** The screener's rows and history time, the same the Subnet heatmap gets (its one computation has the logos). */
+  rows: ScreenerRow[] | null;
+  histAsOf: number | null;
   /** The section's one TAO price (BittensorSection taoUsd), or null without one. */
   taoUsd: TaoUsd | null;
   renderedAt: number;
 }) {
-  const recent = await capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastSubnetRecent());
+  const [recent, scr] = await Promise.all([capped(getSubnetRecent(), WAIT_MS).then((r) => r ?? lastSubnetRecent()), rows ? screenerData(rows, histAsOf) : null]);
   const ok = recent && recent.ok ? recent : null;
   const net = btnet.ok ? btnet.data : null;
   // the day blocks give a window only once some are in (a cold cache has the plan and none)
@@ -45,6 +52,9 @@ export default async function StakeFlowPanel({
           net,
         })
       : null;
+  // only those the two lists name
+  const named = new Set(views ? [views["1D"], views["7D"]].flatMap((v) => v.bars ?? []).map((b) => b.netuid) : []);
+  const logos = (scr?.items ?? []).flatMap((x): [number, string][] => (x.logo && named.has(x.netuid) ? [[x.netuid, x.logo]] : []));
   // the age note follows the 1D read (the default window), else the day blocks when only they are in
   const source = ok ? "bthist" : "btnet";
   const asOf = ok ? ok.asOf : netIn && btnet.ok ? btnet.asOf : null;
@@ -60,7 +70,7 @@ export default async function StakeFlowPanel({
       width="full"
       className="bt-flow"
     >
-      {views ? <StakeFlow views={stakeFlowWire(views)} taoUsd={taoUsd} rootShare={rootShare} title="Stake flow" /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "480px" }} />}
+      {views ? <StakeFlow views={stakeFlowWire(views)} taoUsd={taoUsd} logos={logos} rootShare={rootShare} title="Stake flow" /> : <div className="bt-empty" aria-hidden="true" style={{ minHeight: "480px" }} />}
     </ChartPanel>
   );
 }

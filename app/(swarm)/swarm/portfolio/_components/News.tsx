@@ -37,7 +37,7 @@ export default function News({ news, rows, view, now, amount, onLook, bare, off 
           <>
             <Mark row={row} size={32} />
             <span className="tm-what"><b>{row?.name ?? "TAO"}</b><i>{what}</i></span>
-            <span className="tm-by">{x.is === "whale" ? <b className={x.usd > 0 ? "up" : "dn"}>{amount(Math.abs(x.usd))}</b> : x.is === "risk" ? <b className="dn">High risk</b> : <Pct by={x.by} />}<i>{x.is === "hour" ? since(now - x.at) : x.is === "risk" ? "Now" : "Past 24h"}</i></span>
+            <span className="tm-by">{x.is === "whale" ? <b className={x.usd > 0 ? "up" : "dn"}>{amount(Math.abs(x.usd))}</b> : x.is === "risk" ? <b className="dn">High risk</b> : <Pct by={x.by} />}<i>{x.is === "hour" ? since(now - x.at) : x.is === "risk" ? "Now" : "Past 24H"}</i></span>
           </>
         );
         return <li key={x.key} data-new={!before.has(x.key) || undefined}>{x.n ? <button type="button" data-peek={x.n} onPointerDown={() => warmNet(x.n)} onClick={() => onLook(x.is === "whale" ? { n: x.n, w: x.w } : { n: x.n })}>{inside}</button> : <div>{inside}</div>}</li>;

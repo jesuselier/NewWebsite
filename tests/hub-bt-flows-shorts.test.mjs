@@ -27,7 +27,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { FLOW_CHECK_RAO, FLOW_OFF_FLOOR_RAO, SHORTS_FROM_BLOCK, buildFlows, classifyMiss, flowBetween, flowCells, flowGuard, flowsOn, leftOutOf, shortsExplain } from "../lib/hub/subnetFlows.ts";
-import { firstFlowWindow, layoutFlowBars, recentView, signedTao, stakeFlowTiles, stakeFlowViews, windowView } from "../lib/hub/charts/stakeFlow.ts";
+import { firstFlowWindow, recentView, signedTao, stakeFlowTiles, stakeFlowViews, windowView } from "../lib/hub/charts/stakeFlow.ts";
 import { checkNetDay, dayPair, latestFlowWindow } from "../lib/hub/supply.ts";
 import { screenerItems, sortItems } from "../lib/hub/bittensorScreener.ts";
 
@@ -251,7 +251,6 @@ test("shorts: Stake flow on the live window, real numbers over all 138 subnets, 
   const text = JSON.stringify({ v, tiles });
   assert.ok(!text.includes("n/a"));
   assert.ok(!/[\u2013\u2014]/.test(text), "no en or em dash");
-  assert.ok(layoutFlowBars(v.bars, 390).nodes.every((n) => !/gold/.test(n.c)));
   // the four views: 1D first and whole; 7D is not read here, so it has no flow tile (never n/a) and is not offered
   const views = stakeFlowViews({ flows: f, subnets: subnetsAt(9_734_734), net: null });
   assert.equal(firstFlowWindow(views), "1D");

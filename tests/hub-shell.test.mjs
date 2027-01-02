@@ -9,7 +9,6 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import { DCA_SOURCE, DCA_SOURCE_EARLY } from "../lib/hub/charts/dca.ts";
 import { MOVER_FLOOR, subnetMoverFloor } from "../lib/hub/charts/heatmap.ts";
 
 const root = new URL("../", import.meta.url);
@@ -142,8 +141,8 @@ test("shell guard parses the hub's components", () => {
   // the parser sees what it should: the footer's links, a visible unit
   const foot = jsxTexts(`${HUB}_components/Footer.tsx`);
   assert.ok(foot.some((t) => t.text === "Refund policy" && !t.hidden));
-  const bt = jsxTexts(`${HUB}_components/BittensorSection.tsx`);
-  assert.ok(bt.some((t) => !t.hidden && t.classes.includes("c-unit")), "the unit over the subnets grid is visible");
+  const flow = jsxTexts(`${HUB}_components/charts/StakeFlow.tsx`);
+  assert.ok(flow.some((t) => !t.hidden && t.classes.includes("c-unit")), "the unit at the end of stake flow's legend is visible");
 });
 
 test("no question or answer lines: no .c-q, .c-a or .c-foot anywhere in the hub", () => {
@@ -190,10 +189,9 @@ test("no prose paragraphs in panels: a <p> is the meta, the Unavailable cover, h
 test("source lines (.c-src): a name and a count, at most 5 words, never a sentence", () => {
   // every one-line source line, whatever classes it adds to c-src (Dec 15, 2026: Long vs short's line in parts left with
   // the Whale tracker; the panels' own lines, such as TAO perp's and the movers' floor, are held to the rule instead):
-  // its text, a quoted string, or every value of a known expression ("{floor}" and "{dcaSource(r)}" had been read as
-  // the one words "floor}" and "dcaSource(r)}"; review fix, Dec 15, 2026)
+  // its text, a quoted string, or every value of a known expression ("{floor}" had been read as the one word
+  // "floor}"; review fix, Dec 15, 2026)
   const EXPRESSIONS = new Map([
-    ["dcaSource(r)", [DCA_SOURCE, DCA_SOURCE_EARLY]],
     ["floor", [`${MOVER_FLOOR}+ vol`, `${subnetMoverFloor()}+ cap`, `${subnetMoverFloor(177)}+ cap`]],
   ]);
   const lines = [];
@@ -210,8 +208,8 @@ test("source lines (.c-src): a name and a count, at most 5 words, never a senten
       } else lines.push(t);
     }
   }
-  // a text line (Sum of subnet prices') and both expression lines (TAO DCA's, the movers' floor) are read
-  assert.ok(lines.includes("Bittensor chain") && lines.includes(DCA_SOURCE) && lines.includes(`${MOVER_FLOOR}+ vol`), lines.join(" | "));
+  // a text line (the announcements') and the expression line (the movers' floor) are read
+  assert.ok(lines.includes("Bittensor Discord, #announce") && lines.includes(`${MOVER_FLOOR}+ vol`), lines.join(" | "));
   for (const t of lines) {
     const w = t.replace(/\$\{[^}]*\}/g, "N");
     assert.ok(words(w) <= 5 && !/[.!?]$/.test(w), `"${t}"`);
@@ -234,19 +232,13 @@ test("stat tiles: every label is at most 4 words, no trailing colon", () => {
   assert.match(read(`${HUB}_components/charts/StatTiles.tsx`), /at most 4 words, no colon/);
 });
 
-test("units over a chart: a short label, never a sentence (.c-unit, the screener's spark header)", () => {
+test("no line of text stands between a panel's numbers and its chart: the tiles, the legend or the caption say what it shows (Jan 2, 2027)", () => {
+  // the lines that stood there ("Price in TAO, % change", "Emission share, TAO and USD a day", "Area: market cap") each
+  // repeated the title or the tiles; what is left is a unit at the end of a legend's row, at most three words
   const units = [];
   for (const f of COMPONENTS) for (const t of jsxTexts(f)) if (!t.hidden && t.classes.some((c) => /\bc-unit\b/.test(c))) units.push(t.text);
-  for (const f of LIB) for (const [, u] of read(f).matchAll(/export const (?:MULTIPLES_UNIT|EMISSION_UNIT|EMISSION_UNIT_TAO|SPARK_LABEL|HALVING_LABEL) = "([^"]*)"/g)) units.push(u);
-  assert.ok(units.length >= 5, `${units.length} units`);
-  // one to three words, or (Dec 14, 2026, honest labels) what a chart shows and its measure after one comma:
-  // "Price in TAO, % change", "Emission share, TAO and USD a day"; at most 7 words, no sentence punctuation
-  for (const u of units) {
-    const parts = u.split(",");
-    assert.ok(words(u) >= 1 && words(u) <= 7 && parts.length <= 2 && !/[.!?;:]$/.test(u), `"${u}"`);
-    if (parts.length === 1) assert.ok(words(u) <= 3, `"${u}"`);
-  }
-  assert.ok(units.includes("Price in TAO, % change") && units.includes("Emission share, TAO and USD a day"), units.join(" / "));
+  for (const u of units) assert.ok(words(u) <= 3 && !/[.!?;:]$/.test(u), `"${u}"`);
+  for (const f of COMPONENTS) assert.doesNotMatch(read(f), /legend=\{[^}]*<p /, f);
 });
 
 test("no triangles: changes are sign and colour only, in the sources and the CSS", () => {

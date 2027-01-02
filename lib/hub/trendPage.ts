@@ -2,12 +2,18 @@
 // tab? ... trending is based on market moves above 5% in an hour in TAO & new pairs is like new subnets registered so people
 // can quickly see them"): the subnets moving now, those that did earlier in the day, and the newest subnets. The rule of a
 // move is the hub's (trending.ts); the readings are sources-subnet-pages.ts getTrendPage. Pure.
+import { THIN } from "./holdScore.ts";
+import { lowVolume } from "./marketDay.ts";
 import type { TapeCodes } from "./tape.ts";
 import type { TermRow } from "./terminal.ts";
 import { TREND_MIN, type TrendMove } from "./trending.ts";
 
-/** `day`: the last 24 hours in candles of one hour (subnetCandles.ts dayShape). No price: nobody can trade it yet. */
-export type TrendRow = Pick<TermRow, "n" | "name" | "slug" | "logo" | "tag" | "px" | "cap" | "vol" | "busy" | "side" | "in1" | "was" | "hour" | "score" | "verdict" | "why"> & { day: string };
+/**
+ * `day`: the last 24 hours in candles of one hour (subnetCandles.ts dayShape), in TAO as the moves are. `dayUsd`: in
+ * dollars, for where the change beside it is in dollars; in candles of three hours, but for the newest, which have a
+ * list as big as the moves'. No price: nobody can trade it yet.
+ */
+export type TrendRow = Pick<TermRow, "n" | "name" | "slug" | "logo" | "tag" | "px" | "cap" | "vol" | "busy" | "side" | "in1" | "was" | "hour" | "score" | "verdict" | "why"> & { day: string; dayUsd?: string };
 /** A new subnet: when it was registered, and its price when trading opened, in TAO and in dollars (null: not known, or not open yet). */
 export type NewNet = { n: number; at: number; from: number | null; usd: number | null };
 export type TrendPage = {
@@ -34,6 +40,20 @@ export const NEW_LEAST = 10;
 export function newest(all: readonly { n: number; at: number }[], now: number): { n: number; at: number }[] {
   const by = all.filter((x) => x.n > 0 && x.at > 0).sort((a, b) => b.at - a.at || b.n - a.n);
   return by.filter((x, i) => i < NEW_LEAST || now - x.at < NEW_DAYS * DAY);
+}
+
+/** Hardly anybody trades it, or its pool is tiny (its row says Thin market): a small trade moves it. One whose volume is
+ * not known is none. */
+export const thinMarket = (r: Pick<TrendRow, "vol" | "why">, taoUsd: number | null): boolean => lowVolume(r.vol, taoUsd) === true || r.why === THIN;
+/** The one Trending, on its page and on the Terminal (Jesus, Jan 2, 2027: "why is trending different from big moves": the
+ * page left the thin markets out and the Terminal did not): the moves of what people trade, then those of the thin markets
+ * under a name of their own, each the newest on top. By the page's numbers and its TAO price, so that two lists made of
+ * the same page never differ. */
+export function trendLists(page: Pick<TrendPage, "rows" | "taoUsd">, moves: readonly TrendMove[]): { traded: TrendMove[]; thin: TrendMove[] } {
+  const by = new Map(page.rows.map((r) => [r.n, r]));
+  const known = moves.filter((m) => by.has(m.netuid));
+  const thin = (m: TrendMove) => thinMarket(by.get(m.netuid)!, page.taoUsd);
+  return { traded: known.filter((m) => !thin(m)), thin: known.filter(thin) };
 }
 
 export type Moving = { m: TrendMove; ch: number };
