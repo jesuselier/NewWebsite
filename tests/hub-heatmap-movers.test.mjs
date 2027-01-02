@@ -193,7 +193,8 @@ test("a live tick never takes the Gainers or Losers box away (Dec 14 review): pr
   // the Top mover tile keeps its width: the chip's widest text and every coin that can lead are kept in the cell
   assert.ok(src.includes('room: "+000.0%"'), "the chip's room");
   assert.match(src, /room: stats\.top \? topRoom : undefined/);
-  assert.match(src, /room: stats\.top \? snRoom : undefined/);
+  // a subnet by its name, as on every other page, not by its number (Jan 2, 2027)
+  assert.match(src, /label: "Top mover", value: stats\.top \? stats\.top\.name : null/);
 });
 
 // ---------- the subnet heatmap's Gainers and Losers lists (TAO hub B4, Dec 15, 2026)

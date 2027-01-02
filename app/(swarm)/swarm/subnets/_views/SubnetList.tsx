@@ -26,7 +26,7 @@ export default function SubnetList({ view, links, renderedAt }: { view: Overview
         </header>
         {view.items.length ? (
           <>
-            <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} />
+            <CandleField items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} asOf={view.at} />
             <div className="sn-in">
               <Glance items={view.items} base={links.subnets} hasUsd={view.hasUsd} taoUsd={view.taoUsd} at={view.at} />
             </div>

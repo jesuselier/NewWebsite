@@ -103,6 +103,9 @@ test("what a page asks for by the clock is asked for at once when somebody comes
   const was = globalThis.document;
   const on = new Set();
   globalThis.document = { visibilityState: "visible", addEventListener: (_, f) => on.add(f), removeEventListener: (_, f) => on.delete(f) };
+  const line = new Set();
+  const kept = { addEventListener: globalThis.addEventListener, removeEventListener: globalThis.removeEventListener };
+  Object.assign(globalThis, { addEventListener: (k, f) => k === "online" && line.add(f), removeEventListener: (_, f) => line.delete(f) });
   try {
     let asked = 0;
     const stop = whileSeen(() => asked++, 60_000);
@@ -113,10 +116,14 @@ test("what a page asks for by the clock is asked for at once when somebody comes
     document.visibilityState = "visible";
     for (const f of on) f();
     assert.equal(asked, 2);
+    // and as soon as a phone has its signal again
+    for (const f of line) f();
+    assert.equal(asked, 3);
     stop();
-    assert.equal(on.size, 0);
+    assert.equal(on.size + line.size, 0);
   } finally {
     globalThis.document = was;
+    Object.assign(globalThis, kept);
   }
   // the charts, their minutes, a subnet's ten and a coin's candles
   for (const f of ["terminal/_components/live.ts", "terminal/_components/fine.ts", "whales/_components/SubnetCard.tsx", "crypto/_components/CoinCard.tsx"]) {

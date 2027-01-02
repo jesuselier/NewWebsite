@@ -62,7 +62,7 @@ export default function SubnetOne({ view, links, renderedAt }: { view: SubnetPag
             </div>
             {view.tiles.length ? (
               <section className="nd-stats" aria-label="Numbers">
-                <SubnetTiles tiles={view.tiles} taoUsd={view.server.taoUsd} />
+                <SubnetTiles netuid={view.n} tiles={view.tiles} server={view.server} />
                 <SubnetDay netuid={view.n} usd={view.chart.usd} tao={view.chart.tao} server={view.server} side={null} />
               </section>
             ) : null}

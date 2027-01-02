@@ -1,7 +1,7 @@
 "use client";
 
 import { signedPct } from "@/lib/hub/format";
-import { aheadOf, barsOf, type Cell, type Moves, type Row } from "@/lib/hub/subnetCompare";
+import { aheadOf, barsOf, grown, type Cell, type Moves, type Row } from "@/lib/hub/subnetCompare";
 import { VERDICTS, type ScoreCard } from "@/lib/hub/holdScore";
 import type { Opens } from "@/lib/hub/subnetView";
 import Finder from "./Finder";
@@ -9,11 +9,12 @@ import Logo from "./Logo";
 import { Ahead, Meter } from "./Mark";
 import Pick from "./Pick";
 import PriceNow from "./PriceNow";
-import { useSay } from "./say";
+import { useRate, useSay } from "./say";
 import { Ring } from "./Score";
 import Shape from "./Shape";
 import Term from "./Term";
 import { setUnit } from "./unit";
+import { useNow } from "./useNow";
 
 export type Side = {
   n: number;
@@ -35,12 +36,15 @@ const UNITS = [
 
 /** Two subnets side by side: a card each, then one row a question, the answer that is ahead lit up with a check mark. */
 export default function Compare({ base, a, b, moves, size, know, taoUsd }: { base: string; a: Side; b: Side; moves: Moves; size: Row[]; know: Row[]; taoUsd: number | null }) {
-  const { unit, say } = useSay(taoUsd);
+  const { unit, say } = useSay(useRate({ taoUsd, at: a.server.at }));
+  const [now, other] = [useNow(a.n, a.server), useNow(b.n, b.server)];
+  const since = (x: number | null, was: number | null) => (x !== null && was ? x / was : 1);
+  const [ga, gb] = [since(now.tao, a.server.tao), since(other.tao, b.server.tao)];
   const change = (x: number | null): Cell | null => (x === null ? null : { w: [signedPct(x, 1)], x });
   const groups: { title: string; rows: Row[] }[] = [
     { title: "At a glance", rows: know },
     { title: "Price", rows: moves[unit].map((m) => ({ label: m.label, more: 1, signed: true, a: change(m.a), b: change(m.b) })) },
-    { title: "Size", rows: size },
+    { title: "Size", rows: size.map((r) => ({ ...r, a: grown(r.a, ga), b: grown(r.b, gb) })) },
   ];
   const ahead = groups.flatMap((g) => g.rows.map((r) => aheadOf(r, say))).filter((x) => x !== null);
   const wins = { a: ahead.filter((x) => x === "a").length, b: ahead.filter((x) => x === "b").length };

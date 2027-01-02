@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import { THIN } from "@/lib/hub/holdScore";
 import { BUSY, lowVolume, timesText } from "@/lib/hub/marketDay";
 import { priceText } from "@/lib/hub/subnetView";
 import { moveAge } from "@/lib/hub/trending";
@@ -48,7 +49,9 @@ export function HotList({ keep, ...props }: Props & { keep?: (r: TrendRow, live:
     return r && keep(r, { px: r.px === null ? null : price(r.n), usd });
   }) : moves);
   if (!traded.length && !thin.length) return <p className="wh-none">Nothing trending today.</p>;
-  const lines = (list: typeof moves) => moving(list, (n) => hour.get(n) ?? null).map(({ m, ch }) => line(by.get(m.netuid)!, moveAge(m.at, clock, m.from), ch, `${m.netuid}:${m.at}`, m.at > page.readAt && m.from === undefined));
+  // the words over the thin ones say it once, not on every row
+  const named = (r: TrendRow) => (r.why === THIN ? { ...r, why: undefined } : r);
+  const lines = (list: typeof moves) => moving(list, (n) => hour.get(n) ?? null).map(({ m, ch }) => line(named(by.get(m.netuid)!), moveAge(m.at, clock, m.from), ch, `${m.netuid}:${m.at}`, m.at > page.readAt && m.from === undefined));
   return (
     <ul className="tr-list">
       {lines(traded)}

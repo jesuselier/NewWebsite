@@ -117,6 +117,7 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] .main :is(.c-top, .c-bar) > .ctrls { flex: 1 1 100%; margin-left: 0; }
   html[data-panel] .main .ctrls > .seg { flex: 1 1 auto; }
   html[data-panel] .main .ctrls > .seg button { flex: 1 1 auto; padding: 0 8px; }
+  html[data-panel] .main .tao-sw .seg button { padding: 0 8px; }
 
   html[data-panel] .main .scr-d { padding-inline: 0; }
   html[data-panel] .main .scr-mono { font-size: 13px; }

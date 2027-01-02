@@ -855,7 +855,7 @@ export function subnetStats(items: SubnetHeatItem[], win: SubnetWindow, gone: Su
     items.map((it) => ({ key: `SN${it.netuid}`, size: it.marketCapTao ?? 0, change: gone.includes(win) || it.started === false ? null : numOrNull(it[windowKey(win)]) })),
     TOP_MOVER_MIN_TAO,
   );
-  return { up: s.up, known: s.known, capShare: s.upSizeShare, weighted: s.weighted, top: s.top ? { label: s.top.key, change: s.top.change } : null };
+  return { up: s.up, known: s.known, capShare: s.upSizeShare, weighted: s.weighted, top: s.top ? { label: s.top.key, name: items.find((it) => `SN${it.netuid}` === s.top!.key)?.name || s.top.key, change: s.top.change } : null };
 }
 
 /** The subnet lists' floor in words: "10K τ" (TOP_MOVER_MIN_TAO, as MOVER_FLOOR is the crypto lists'), or what that
@@ -917,5 +917,5 @@ export function subnetAnswer(items: SubnetHeatItem[], win: SubnetWindow, gone: S
   const label = SUBNET_WINDOWS.find((w) => w.value === win)!.label;
   return `${items.length} subnets sized by market cap and coloured by their ${label} change in ${usd === null ? "TAO" : "dollars"}: ${st.up} of ${st.known} rose${
     st.weighted === null ? "" : `, market cap weighted change ${signedPct(st.weighted, 2)}`
-  }${st.top ? `, largest move of a subnet with ${usd === null ? `${compact(TOP_MOVER_MIN_TAO)} TAO` : subnetMoverFloor(usd)} or more ${st.top.label} ${signedPct(st.top.change, 2)}` : ""}.`;
+  }${st.top ? `, largest move of a subnet with ${usd === null ? `${compact(TOP_MOVER_MIN_TAO)} TAO` : subnetMoverFloor(usd)} or more ${st.top.name} ${signedPct(st.top.change, 2)}` : ""}.`;
 }

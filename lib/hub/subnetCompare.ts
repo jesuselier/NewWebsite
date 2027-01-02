@@ -8,7 +8,7 @@ import type { Fact, Tone, Words } from "./subnetFacts.ts";
 import type { Unit } from "./subnetView.ts";
 
 /** One answer: its words, its size (null: words only), and, when it has a good or bad side, its colour and its bar of five. */
-export type Cell = { w: Words; x: number | null; tone?: Tone; level?: number | null };
+export type Cell = { w: Words; x: number | null; tone?: Tone; level?: number | null; /** It goes with the subnet's price. */ grows?: true };
 /** `more`: 1 when more is better, -1 when less is; left out: neither. `signed`: plus and minus wear up and down. `hot`: its
     risk is a red flag, so the words are red too, and two of them are never ahead of each other. */
 export type Row = { label: string; /** What it means, behind a tap. */ note?: string; more?: 1 | -1; a: Cell | null; b: Cell | null; signed?: boolean; hot?: true };
@@ -16,7 +16,7 @@ export type Row = { label: string; /** What it means, behind a tap. */ note?: st
 export type Moves = Record<Unit, { label: string; a: number | null; b: number | null }[]>;
 
 type Side = {
-  tiles: readonly { label: string; tao?: number; text?: string; size?: number }[];
+  tiles: readonly { label: string; tao?: number; grows?: true; text?: string; size?: number }[];
   facts: readonly Fact[];
   /** Its score's readings: the 90-day price, and every bar. */
   score?: ScoreCard | null;
@@ -51,7 +51,7 @@ export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
   const tile = (s: Side, label: string): Cell | null => {
     const t = s.tiles.find((x) => x.label === label);
     if (!t) return null;
-    return t.tao !== undefined ? { w: [{ tao: t.tao }], x: t.tao } : { w: [t.text ?? ""], x: t.size ?? null };
+    return t.tao !== undefined ? { w: [{ tao: t.tao }], x: t.tao, ...(t.grows ? { grows: t.grows } : {}) } : { w: [t.text ?? ""], x: t.size ?? null };
   };
   const fact = (s: Side, key: Fact["key"] | "price"): Cell | null => {
     const part = s.score?.parts.find((x) => x.key === key);
@@ -70,6 +70,9 @@ export function compareRows(a: Side, b: Side): { size: Row[]; know: Row[] } {
     know: FACTS.map(({ key, label, more, hot }): Row => ({ label, note: SCORE_PARTS.find((p) => p.key === key)?.rule ?? MINERS, more, a: fact(a, key), b: fact(b, key), ...(hot ? { hot } : {}) })).filter(any).filter(even),
   };
 }
+
+/** An answer at the subnet's price now, `by` times what it was when the page was made; only the ones that go with it change. */
+export const grown = (c: Cell | null, by: number): Cell | null => (c?.grows && c.x !== null ? { ...c, w: [{ tao: c.x * by }], x: c.x * by } : c);
 
 /** Which answer is ahead; null: neither, or one of them is not known. `say`: two answers that read the same are even. */
 export function aheadOf(r: Row, say: (w: Words) => string): "a" | "b" | null {

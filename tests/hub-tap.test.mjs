@@ -323,3 +323,16 @@ test("a subnet page is only ever asked for by a tap: no list in view and no scro
   assert.deepEqual(leaves.filter((f) => /subnets/.test(f)), ["subnets/_components/CandleField.tsx"]);
   assert.match(read(`${W}subnets/_components/CandleField.tsx`), /dispatchEvent\(new CustomEvent\(OPENING, \{ detail: \[href, list\[i\]\.it\.name\] \}\)\);\s*location\.href = href;/);
 });
+
+test("without a signal a tap leaves the page where it is, and it goes on by itself when the signal is back", () => {
+  assert.match(read("app/(swarm)/layout.tsx"), /<Opening \/>\s*<NoLine \/>/);
+  const src = read(`${W}_member/NoLine.tsx`);
+  // the server and a page with a signal say nothing
+  assert.match(src, /useSyncExternalStore\(watch, \(\) => navigator\.onLine, \(\) => true\)/);
+  assert.match(src, /return on \? null : <p className="no-line" role="status">No connection<\/p>;/);
+  // heard before the page's own links hear it; a computer that is wrong about its line still gets there
+  assert.match(src, /addEventListener\("click", hold, true\)/);
+  assert.match(src, /method: "HEAD", cache: "no-store" \}\)\.then\(\(\) => location\.assign\(a\.href\), \(\) => undefined\)/);
+  assert.match(read(`${W}trending/_components/TrendBoard.tsx`), /navigator\.onLine && openOn\(n\) \? router\.push\(terminal\) : setLook\(\{ n \}\)/);
+  for (const f of ["_member/useDesk.ts", "terminal/_components/answer.ts"]) assert.match(read(`${W}${f}`), /const back = \(\) => \{\s*due = (?:bad = )?0;[\s\S]{0,40}addEventListener\("online", back\);/, f);
+});

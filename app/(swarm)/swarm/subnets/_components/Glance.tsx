@@ -62,7 +62,8 @@ function Row({ x, href, unit, taoUsd, at }: RowProps) {
   const then = x.px === null ? null : unit === "tao" ? x.px : taoUsd === null ? null : x.px * taoUsd;
   const ch = (i: number) => changeNow(x[unit].sp[i]?.[2], then, px);
   const [d, w, m] = [ch(D1), ch(D7), ch(D30)];
-  const cap = x.cap === null ? null : unit === "usd" ? (taoUsd === null ? null : amountText(x.cap * taoUsd, "usd")) : amountText(x.cap, "tao");
+  // its tokens at the price beside it
+  const cap = x.cap === null || px === null || !x.px ? null : amountText((x.cap / x.px) * px, unit);
   return (
     <li className="gl-r">
       <a className="gl-go" href={href}>

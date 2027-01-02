@@ -40,7 +40,8 @@ export default function TrendBoard({ page, base, terminal }: { page: TrendDeskPa
   const router = useRouter();
   // every row leads there: its page is here before the tap
   useEffect(() => router.prefetch(terminal), [router, terminal]);
-  const go = (n: number) => (openOn(n) ? router.push(terminal) : setLook({ n }));
+  // without a signal the page stays, and says what it knows
+  const go = (n: number) => (navigator.onLine && openOn(n) ? router.push(terminal) : setLook({ n }));
   const view = useMemo((): NetView => ({
     ...pagePrices(page),
     nets: Object.fromEntries(page.rows.map((r) => [r.n, { name: r.name, slug: r.slug, logo: r.logo, tag: r.tag }])),

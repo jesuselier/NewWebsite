@@ -7,7 +7,8 @@ import TopTenList from "../../_member/TopTenList";
 import Window from "../../_member/Window";
 import Logo from "./Logo";
 import { useHas } from "./NetRooms";
-import { useSay } from "./say";
+import { useRate, useSay } from "./say";
+import { useNow } from "./useNow";
 
 /** After this long the chain is not answering, and there is no box for what it does not say. */
 const WAIT_MS = 55_000;
@@ -16,9 +17,10 @@ const whole = (x: number) => `${Math.round(x * 100)}%`;
 /** Whose the biggest wallets are, how much of each is locked, and the price if the rest were sold; next to them, when the
     team's locked tokens come free. Green is locked; what can be sold is orange or red only when it would move the price.
     A tap on one opens the ten biggest with that one lit up (Jesus: "I should be able to see top 10 wallets by clicking on
-    it with the whale in question being highlighted"). `price`: TAO a token. `late`: the chain has not said yet, and the page is made again in a moment (KeepFresh). */
-export default function Wallets({ rows, top, price, net, unlock, taoUsd, late }: { rows: WalletRow[]; top: TopRow[]; price: number | null; net: { n: number; name: string; logo: string | null }; unlock: Unlock | null; taoUsd: number | null; late: boolean }) {
-  const { say, amount } = useSay(taoUsd);
+    it with the whale in question being highlighted"). `late`: the chain has not said yet, and the page is made again in a moment (KeepFresh). */
+export default function Wallets({ rows, top, net, unlock, server, late }: { rows: WalletRow[]; top: TopRow[]; net: { n: number; name: string; logo: string | null }; unlock: Unlock | null; server: { tao: number | null; taoUsd: number | null; at: number }; late: boolean }) {
+  const { say, amount } = useSay(useRate(server));
+  const price = useNow(net.n, server).tao;
   const labels = useLabels();
   const [mark, setMark] = useState<string[] | null>(null);
   const [wait, setWait] = useState(true);

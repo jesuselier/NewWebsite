@@ -4,6 +4,7 @@ import { SWARM_ORIGIN } from "@/lib/swarm";
 import { ANALYTICS_QUEUE_JS, ANALYTICS_SRC, JOIN_COUNT_JS, WHOP_PIXEL_JS } from "@/lib/hub/pixel";
 import { clockScript, saleState } from "@/lib/hub/sale";
 import { SHOWN_COOKIE } from "@/lib/member/session";
+import NoLine from "./swarm/_member/NoLine";
 import Opening from "./swarm/subnets/_components/Opening";
 import "../../public/brand/swarm/swarm-tokens.css";
 import "./swarm.css";
@@ -64,6 +65,7 @@ export default function SwarmLayout({ children }: Readonly<{ children: React.Rea
         {children}
         {/* a tap on a subnet is answered at once, on whichever page it is */}
         <Opening />
+        <NoLine />
         {/* Vercel Analytics the way the legal pages load it: the queue (no hash or query in page views), then the loader. */}
         <script dangerouslySetInnerHTML={{ __html: ANALYTICS_QUEUE_JS }} />
         <script defer src={ANALYTICS_SRC} />

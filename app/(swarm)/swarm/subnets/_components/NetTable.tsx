@@ -28,7 +28,7 @@ import { ScoreChip } from "./Score";
 import Shape from "./Shape";
 import Term from "./Term";
 import { setUnit } from "./unit";
-import { useSay } from "./say";
+import { useRate, useSay } from "./say";
 
 const ORDER = VIEWS.map((v) => v.key);
 const START = { prices: startAt("prices"), score: startAt("score") } as const;
@@ -169,7 +169,7 @@ function Readings({ x: { m }, say, less }: { x: Net; say: Say; /** One that is s
 
 /** The picked ones side by side where the table has no room for every reading: a reading a line, the best one marked. */
 function Beside({ list, cols, tops, data, live, onLook }: { list: readonly Net[]; cols: readonly Col[]; tops: readonly (string | null)[]; data: NetTableView; live: (r: TermRow) => Live; onLook: (n: number) => void }) {
-  const { say, amount } = useSay(data.taoUsd);
+  const { say, amount } = useSay(useRate(data));
   return (
     <div className="nb-side">
       <table style={{ "--n": list.length } as CSSProperties}>

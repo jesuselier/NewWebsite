@@ -335,7 +335,7 @@ export const getSubnetPage = cache(async (netuid: number): Promise<SubnetPageVie
   const opened = book.opened(netuid);
   const usd = book.taoUsd;
   const tiles: Tile[] = [];
-  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, note: `The price times every token there is. It is the ${i === 0 ? "" : `${ordinal(i + 1)} `}biggest of ${rows.length} subnets` });
+  if (r.started && r.marketCapTao !== null) tiles.push({ label: "Market cap", tao: r.marketCapTao, grows: true, note: `The price times every token there is. It is the ${i === 0 ? "" : `${ordinal(i + 1)} `}biggest of ${rows.length} subnets` });
   if (r.started && flows.vol24hTao !== null) {
     const busy = timesUsual(flows.vol24hTao, usualDay(points, book.at));
     tiles.push({ label: "Volume 24H", tao: flows.vol24hTao, ...(busy === null ? {} : { sub: usualWords(busy) }), note: "Everything bought and sold in the past day. A normal day is the middle one of its last 30" });

@@ -342,7 +342,7 @@ export function shiftWords({ tao, part, out }: Pick<Shift, "tao" | "part" | "out
 export function money(usd: number): string {
   const x = Math.abs(usd);
   if (x >= 999.5e6) return `$${(x / 1e9).toFixed(2)}B`;
-  if (x >= 999_500) return `$${(x / 1e6).toFixed(x >= 9.995e6 ? 1 : 2)}M`;
+  if (x >= 999_500) return `$${(x / 1e6).toFixed(x >= 99.95e6 ? 0 : x >= 9.995e6 ? 1 : 2)}M`;
   if (x >= 999.5) return `$${Math.round(x / 1e3)}K`;
   return `$${Math.round(x)}`;
 }

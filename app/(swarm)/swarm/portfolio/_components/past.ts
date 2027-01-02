@@ -146,6 +146,8 @@ const spend = (calls = 0): typeof purse => {
 };
 /** It said no: nothing is asked for a moment, longer each time, and then fewer at once. Those that were under way are the same no. */
 let quiet = 0;
+/** The questions in a row that nobody answered. */
+let missed = 0;
 let refused = 0;
 const slower = (ms: number) => {
   if (Date.now() < quiet) return;
@@ -679,7 +681,7 @@ let here = false;
 async function readAll(): Promise<void> {
   const running = new Map<Promise<void>, Job>();
   /** So many times in a row nothing came back; `since`: what was asked before the last of them says nothing new. */
-  let missed = 0;
+  missed = 0;
   let since = 0;
   tries.clear();
   lost.clear();
@@ -714,7 +716,7 @@ async function readAll(): Promise<void> {
       const left = [...wants.values()].some((x) => x.wallets.some((w) => now.has(w) && reading.get(w)?.fulls.length && !isDone(w, reading.get(w)!, fromOf(w, reading.get(w)!, x.days), x.px, true)));
       return left || (gaveUp && rounds++ < ROUNDS) ? show({ failed: true, deeper: false }) : undefined;
     }
-    await Promise.race([...running.keys(), ...(still > 0 ? [wait(still)] : [])]);
+    await Promise.race([...running.keys(), ...(still > 0 ? [wait(Math.min(still, 1_000))] : [])]);
     if (Date.now() - shownAt > TELL_MS) show({ failed: false, deeper: true });
   }
 }
@@ -756,7 +758,16 @@ export function usePast(wallets: readonly string[], now: ReadonlyMap<string, Rea
     if (!key) return;
     wants.set(id, { wallets: key.split(","), days, px: (n) => last.current.px(n), codes: () => last.current.codes, shallow });
     void dig();
-    return () => void wants.delete(id);
+    // the signal is back: the questions that failed without it don't count
+    const back = () => {
+      quiet = missed = 0;
+      void dig();
+    };
+    addEventListener("online", back);
+    return () => {
+      wants.delete(id);
+      removeEventListener("online", back);
+    };
   }, [id, key, days, shallow]);
   useEffect(() => {
     if (!failed) return;

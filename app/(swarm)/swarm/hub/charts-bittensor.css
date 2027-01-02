@@ -50,10 +50,12 @@
    a card; its ground shows under the pointer, and its edge stands on the panel's. */
 .sm { --up: var(--viz-up); --dn: var(--viz-down); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 16px -12px -12px; }
 .sm-cell { display: grid; gap: 12px; min-width: 0; padding: 12px; border-radius: 12px; color: var(--swarm-text); text-decoration: none; transition: background-color .16s ease; }
-.sm-h { display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 15px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
-.sm-name { flex: 1 1 auto; min-width: 0; }
-.sm-name b { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.sm-name i { display: block; margin-top: 2px; font: 400 13px/1.2 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
+.sm-h { display: grid; grid-template: "l n c" auto "l p p" auto / 28px minmax(0, 1fr) auto; align-items: center; gap: 2px 8px; min-width: 0; font: 600 15px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.sm-h > :first-child { grid-area: l; }
+.sm-h > :last-child { grid-area: c; }
+.sm-name { display: contents; }
+.sm-name b { grid-area: n; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sm-name i { grid-area: p; font: 400 13px/1.2 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
 .sm-c { display: block; height: 136px; }
 .sm-new { color: var(--swarm-text-muted); }
 @media (hover: hover) { a.sm-cell:hover { background: rgb(255 255 255 / .05); } }
@@ -110,6 +112,7 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
    screen has room for. */
 .sn.sum-cc { --up: var(--viz-up); --dn: var(--viz-down); }
 .sum-cc .cc { margin-top: 0; }
+.sum-cc .tile-dg { display: none; }
 .sum-cc .cc-top > .tiles { display: flex; flex-wrap: wrap; gap: 12px 48px; }
 .sum-cc .cc-top > .tiles .tile { display: block; }
 .sum-cc .cc-top > .tiles .tile-v { margin-top: 4px; gap: 4px 8px; }
