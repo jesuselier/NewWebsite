@@ -12,7 +12,7 @@ const VERSION = process.env.NEXT_DEPLOYMENT_ID || process.env.VERCEL_DEPLOYMENT_
 
 const nextConfig: NextConfig = {
   // the days of notes that came with the site (lib/hub/sources-deeds.ts), and the biggest wallets' past (lib/hub/whaleBooks.ts), are files their functions open by name
-  outputFileTracingIncludes: { "/swarm/api/hub/deeds/*": ["./data/deeds/*"], "/swarm/api/hub/whales/books": ["./data/books/*"] },
+  outputFileTracingIncludes: { "/swarm/api/hub/deeds/*": ["./data/deeds/*"], "/swarm/api/hub/minutes/*": ["./data/minutes/*"], "/swarm/api/hub/whales/books": ["./data/books/*"] },
   async headers() {
     return [
       // Which version of the site an answer comes from: a page left open while a newer one goes out loads itself again when

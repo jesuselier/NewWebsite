@@ -11,6 +11,8 @@ export const deskUrl = (page: DeskPage): string => `/swarm/api/hub/desk/${page}`
 export const chartUrl = (n: number): string => `/swarm/api/hub/chart/${n}`;
 /** A subnet's half hours of the whole days since their files were made (sources-half.ts). */
 export const halfDaysUrl = (n: number): string => `/swarm/api/hub/half/${n}`;
+/** A subnet's minutes of the last two days (sources-minutes.ts). */
+export const minutesUrl = (n: number): string => `/swarm/api/hub/minutes/${n}`;
 /** TAO's shortest candles (sources-live.ts getTaoBars). */
 export const taoBarsUrl = (frame: string): string => `/swarm/api/hub/tao/${frame}`;
 export const ownersUrl = (n: number): string => `/swarm/api/hub/whales/${n}`;

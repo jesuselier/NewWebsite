@@ -7,7 +7,7 @@
 // The chain itself buys a little of most tokens in every block, less than QUIET: a stretch where the counter rose no
 // more than that moved the price by nothing anyone would see, so its minutes are flat because the pool stood still. A
 // minute whose block was not read has no candle: a gap, not a flat one.
-import { STOOD } from "./blockTime.ts";
+import { STILL, STOOD } from "./blockTime.ts";
 import { DAY, foldCandles, MINUTE, startOf, type Point, type SubCandle } from "./subnetCandles.ts";
 import type { Bar } from "./taoPrice.ts";
 
@@ -42,7 +42,10 @@ export function hadOf(times: readonly number[], sold: ReadonlyMap<number, unknow
   const n = new Map<number, number>();
   for (const t of times) n.set(startOf(t, step), (n.get(startOf(t, step)) ?? 0) + 1);
   const some = new Set([...n].flatMap(([t, k]) => (k > 1 ? [t] : [])));
-  return { some, whole: new Set([...some].filter((t) => sold.has(t))) };
+  // While the chain stood still there is nothing to ask for, and the hour after it is one price a half hour in our files:
+  // every browser that went there asked the archive for the rest of it (Jan 2, 2027: six seconds on the 30m chart).
+  const still = (t: number) => t >= STILL.from && t < STILL.to;
+  return { some, whole: new Set([...sold.keys()].filter((t) => some.has(t) || still(t))) };
 }
 
 /**

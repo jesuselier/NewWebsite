@@ -17,5 +17,5 @@ export async function GET(_: Request, { params }: { params: Promise<{ frame: str
   const { frame } = await params;
   if (!isShort(frame)) return json(404, { error: "no such chart" }, 0);
   const bars = await getTaoBars(frame);
-  return bars ? json(200, frame === "30m-old" ? packBars(bars.map(([t, o, h, l, c]): Bar => [t, o, h, l, c]), 30 * MINUTE) : bars, shortKeep(frame)) : json(503, { error: "no answer" }, 0);
+  return bars ? json(200, frame.endsWith("-old") ? packBars(bars.map(([t, o, h, l, c]): Bar => [t, o, h, l, c]), (frame === "1m-old" ? 1 : 30) * MINUTE) : bars, shortKeep(frame)) : json(503, { error: "no answer" }, 0);
 }

@@ -4,6 +4,7 @@ import { decodePrices, okTs, type PriceList } from "./bittensorRecent";
 import { parseCandles } from "./candles";
 import { parseAllMids } from "./hyperliquid";
 import { liveWire, type LiveWire } from "./live";
+import { KEEP_H } from "./minutes";
 import { answerBy, HOURS_EVERY_MS, keptRead, liveReads, type LiveMidsRead } from "./liveReads";
 import { BT_RPC, BT_RPC_FALLBACK, builderFor, createRpc, hlInfo, sized } from "./sources";
 
@@ -48,12 +49,15 @@ const hours = keptRead(
 
 /**
  * TAO's shortest candles, for the Terminal's 1m and 30m (Dec 30, 2026; Jesus: "all subnets should have 1m, 30m, 1h, 4h,
- * 1d, 30d, 1w timeframes"): the newest two hours of minutes, a day of them, and two weeks of half hours. Asked only while
+ * 1d, 30d, 1w timeframes"): the newest two hours of minutes, two days of them, and two weeks of half hours. Asked only while
  * a member has such a chart open. The CDN keeps an answer for `keep` seconds, the minutes' only so long that one that
  * ended is in the next answer, or the chart would have to leave it out.
  */
 const SHORT = {
   "1m": { interval: "1m", back: 2 * 3_600_000, keep: 15 },
+  // as far back as the subnets' own (minutes.ts), packed
+  "1m-old": { interval: "1m", back: KEEP_H * 3_600_000, keep: 600 },
+  // what a page opened before Jan 2, 2027 still asks for; may go after a week
   "1m-day": { interval: "1m", back: 24 * 3_600_000, keep: 600 },
   "30m": { interval: "30m", back: 14 * 24 * 3_600_000, keep: 600 },
   // the older ones, once for a browser that goes there: as far back as the subnets' own (halfHours.ts), packed

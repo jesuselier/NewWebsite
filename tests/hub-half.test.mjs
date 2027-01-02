@@ -118,7 +118,15 @@ test("of half hours that are ours nothing is asked from the chain; of a hole onl
   assert.deepEqual(ask(had([hole])).filter((b) => !ends.includes(b)), two);
   const then = new Map([...reads, ...two.map((b) => [b, { t: head.t - (head.b - b) * F.BLOCK, p: 1, v: 1 }])]);
   assert.deepEqual(ask(had([hole]), then).filter((b) => !ends.includes(b)), [two[0] - 50, two[0] - 100]);
-  // Dec 30: seven half hours without a block
+  // Dec 30 as our files have it: nothing while it stood still, and one price in each of the two half hours after that
+  const day = { b: STOOD.block + 9_000, t: Date.UTC(2026, 11, 31, 16) };
+  const all = Array.from({ length: 24 }, (_, i) => Date.UTC(2026, 11, 30, 2) + i * HALF);
+  const prices = all.flatMap((t) => (t >= Date.UTC(2026, 11, 30, 6, 30) && t < Date.UTC(2026, 11, 30, 9, 30) ? [] : t >= Date.UTC(2026, 11, 30, 9, 30) && t < Date.UTC(2026, 11, 30, 10, 30) ? [t + HALF - 6_000] : [t + 10 * MINUTE, t + 20 * MINUTE, t + HALF - 6_000]));
+  const then30 = F.hadOf(prices, new Map(all.map((t) => [t, 1])), HALF);
+  assert.ok(all.every((t) => then30.whole.has(t)));
+  const old = F.needs(new Map(), day, HALF, all[0] + HALF, then30).map((x) => x.b);
+  assert.deepEqual(old.filter((b) => b < F.blockBefore(day, all.at(-1) + HALF)), [], "nothing of that day");
+  // and read by the browser itself: seven half hours without a block
   const late = { b: STOOD.block + 300, t: Date.UTC(2026, 11, 30, 11, 9, 0) };
   const still = F.needs(new Map(), late, HALF, Date.UTC(2026, 11, 30, 6), F.NONE_HAD).map((x) => x.b);
   assert.equal(new Set(still).size, still.length);
@@ -174,7 +182,7 @@ test("they are kept as they end, by the clock, and handed out without a word abo
   // the store counts commands: one lookup for all of them, and not again within five minutes
   assert.equal(source.match(/takeReady\(/g).length, 1);
   assert.match(source, /Date\.now\(\) - asked < ASK_MS/);
-  assert.match(read("app/(swarm)/swarm/api/hub/tao/[frame]/route.ts"), /frame === "30m-old" \? packBars\(/);
+  assert.match(read("app/(swarm)/swarm/api/hub/tao/[frame]/route.ts"), /frame\.endsWith\("-old"\) \? packBars\(.*\(frame === "1m-old" \? 1 : 30\) \* MINUTE\)/);
   const travel = read("app/(swarm)/swarm/terminal/_components/useTravel.ts");
-  assert.match(travel, /\(short === MINUTE \|\| halves !== "wait"\)/, "the chain is asked for what is missing only once it is known what that is");
+  assert.match(travel, /const ours = halfOn \? halves : minutes;[\s\S]+ours !== "wait" &&/, "the chain is asked for what is missing only once it is known what that is");
 });
