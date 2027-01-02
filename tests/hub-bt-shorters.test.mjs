@@ -440,6 +440,11 @@ test("8 a day block past the launch block reads the holders' shorts then; Shorts
     [64, 481.006320339, 1.045926712, 1.045926712],
   ]);
   assert.deepEqual(got.get(coldkeys[1]).shorts, []);
+  // SN47's answer of Jan 2, 2027 as the chain gave it (Lending, CloseInsolvent): three bytes of it the codec leaves, and that is no fault of the block
+  const sunk = decodeThen(B507, dayBlock, coldkeys, [answer0, first[1]], keys, [answers2[0], ok, "0x0103230d000000"]);
+  assert.deepEqual(sunk.get(coldkeys[0]).shorts, got.get(coldkeys[0]).shorts);
+  // one that does say a price is read to its last byte as ever
+  assert.throws(() => decodeThen(B507, dayBlock, coldkeys, [answer0, first[1]], keys, [answers2[0], `${ok}00`, refused]), CodecMismatch);
   // a listed short without its position is bad data
   const lost = [[{ block: hash, changes: [[pos.keys.enc(16, coldkeys[0]), SN16_RAW]] }], ok, refused];
   assert.throws(() => decodeThen(B507, dayBlock, coldkeys, [answer0, first[1]], keys, lost), ShortersBadData);

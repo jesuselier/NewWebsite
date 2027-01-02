@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import * as D from "../lib/hub/deeds.ts";
 import * as W from "../lib/hub/walletBook.ts";
 
@@ -55,6 +56,31 @@ test("notes are packed and read back the same, a trade in twelve bytes; a machin
   D.addDeed(half, 9, 700, buy);
   assert.equal(half.deeds.get(9), null);
   assert.equal(D.DEED_DAY % D.DEED_PART, 0);
+});
+
+test("a day's notes say the same of everybody on the way to the browser, in two thirds of the bytes; a list too", () => {
+  const buy = { f: -5.0002, x: 1, m: [[64, 100, 5]] };
+  const many = Array.from({ length: 300 }, (_, i) => [i % 129, 1 + i, 0.25]);
+  const machine = new Map(Array.from({ length: 61 }, (_, i) => [i, buy]));
+  const one = part([[5, new Map([[200, { f: -3, x: 2, m: [[0, 3, 0], [4, 1, 0], [8, 2, 0.5], [9, -2, 0.25]] }]])], [9, machine], [0xf0000001, new Map([[0, { f: 12.5, x: 0, m: [] }], [1_199, buy]])]], [1_798_700_000, 1_798_701_200]);
+  const two = part([[5, new Map([[3, { f: 1, x: 3, m: many.slice(0, 14) }], [4, { f: 7, x: 0, m: many.slice(0, 15) }], [5, { f: 7, x: 0, m: many }]])], [9, new Map([[7, buy]])], [77, new Map([[1, buy]])]], [0, 1_798_760_000]);
+  // the second part of the day is missing, and so are some blocks of the third
+  const day = D.packDay([[140 * 7200 + 2400, 140 * 7200 + 3000], [140 * 7200, 140 * 7200 + 1199]], [[840, D.packPart(one)], [842, D.packPart(two)]]);
+  const wire = D.wireDay(day);
+  for (const k of [5, 9, 77, 0xf0000001, 1, 78, 0xffffffff]) assert.deepStrictEqual(D.ownOf(wire, k), D.ownOf(day, k), String(k));
+  assert.deepEqual([D.ownOf(wire, 5).deeds.size, D.ownOf(wire, 5).deeds.get(140 * 7200 + 2405).m.length, D.ownOf(wire, 9).told], [4, 255, [[140 * 7200 + 2400, 140 * 7200 + 3000]]]);
+  assert.throws(() => D.ownOf(wire.slice(0, -1), 5));
+  assert.deepStrictEqual(D.ownOf(D.wireDay(D.packDay([], [])), 5), D.NO_NOTES);
+  // a real one, of everybody in it
+  const real = new Uint8Array(readFileSync(new URL("data/deeds/1350.bin", root)));
+  const packed = D.wireDay(real);
+  const keys = [...new Set(D.partsOf(real).parts.flatMap(([, b]) => [...D.unpackPart(b).deeds.keys()]))];
+  for (const k of keys.filter((_, i) => i % 40 === 0)) assert.deepStrictEqual(D.ownOf(packed, k), D.ownOf(real, k));
+  assert.ok(gzipSync(packed, { level: 9 }).length < 0.68 * real.length);
+  const list = D.packList([[1, 5, 70_000, 0xffffff], null, [5], ...Array.from({ length: 29 }, (_, i) => [5, i * 997])]);
+  assert.deepStrictEqual(D.unwireList(D.wireList(list)), list);
+  assert.deepStrictEqual(D.unwireList(D.wireList(D.packList([]))), D.packList([]));
+  assert.throws(() => D.unwireList(D.wireList(list).slice(0, -1)));
 });
 
 test("four hours of notes never outgrow what is planned for them: when everybody trades, the busiest are left to the chain", () => {
@@ -178,12 +204,13 @@ test("with the lists nothing is asked for but the days a wallet did something on
 
 test("no address is ever sent for the notes, nor a part of one: a day is all that is asked", () => {
   const src = read("app/(swarm)/swarm/_member/deedNotes.ts");
-  assert.deepEqual([...src.matchAll(/fetch\(`([^`]+)`/g)].map((m) => m[1]), ["/swarm/api/hub/deeds/${day}"]);
+  assert.deepEqual([...src.matchAll(/fetch\(`([^`]+)`/g)].map((m) => m[1]), ["/swarm/api/hub/deeds/${Z}${day}"]);
+  assert.match(src, /const Z = typeof DecompressionStream === "undefined" \? "" : "z";/);
   assert.match(src, /if \(!Number\.isInteger\(day\)\) return Promise\.resolve\(null\);/);
   const past = read("app/(swarm)/swarm/portfolio/_components/past.ts");
   assert.deepEqual([...past.matchAll(/day(?:Notes|List)\(([^)]*)\)/g)].map((m) => m[1]), ["d, newest", "n", "today, b", "n"]);
   assert.match(src, /if \(!Number\.isInteger\(n\)\) return Promise\.resolve\(null\);/);
-  assert.match(src, /const got = ask\(`w\$\{n\}`\);/);
+  assert.match(src, /const got = ask\(`w\$\{n\}`\)\.then\(/);
   const route = read("app/(swarm)/swarm/api/hub/deeds/[day]/route.ts");
   assert.match(route, /if \(!isMember\(request\)\) return Response\.json\(\{ error: "members only" \}, \{ status: 403, headers: HEAD \}\);/);
   assert.doesNotMatch(route, /searchParams|public|s-maxage/);

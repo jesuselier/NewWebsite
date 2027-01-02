@@ -221,6 +221,17 @@ function exact(codec: Codec, hex: string, what: string): unknown {
   return v;
 }
 
+/**
+ * What a short gives back when it is closed now; null when the chain refuses (a short that is under water can't be
+ * closed). A refusal carries four bytes of reason of which the codec keeps one, so it is never the same encoded again:
+ * one such short took the breakdown away for everybody (Jan 2, 2027).
+ */
+function refundOf(codec: Codec, hex: string, what: string): bigint | null {
+  if (/^0x01/.test(hex)) return null;
+  const r = exact(codec, hex, what) as { success?: boolean; value?: { refund?: unknown } };
+  return r && r.success === true && r.value ? big(r.value.refund, "refund") : null;
+}
+
 function big(x: unknown, what: string): bigint {
   if (typeof x === "bigint") return x;
   if (typeof x === "number" && Number.isInteger(x) && x >= 0) return BigInt(x);
@@ -375,14 +386,13 @@ export function decodeNow(b: Builder, data: BtShorts, coldkeys: string[], answer
       if (typeof v !== "string" || typeof q !== "string") throw new ReadError(`SN${s.netuid} position or quote gave no bytes`);
       const pv = exact(view.value as Codec, v, `SN${s.netuid} position`) as { rate_bps?: unknown; ends_from?: unknown } | undefined;
       if (!pv) throw new ShortersBadData(`SN${s.netuid}: the chain has no position view for a stored short`);
-      const r = exact(quote.value as Codec, q, `SN${s.netuid} quote`) as { success?: boolean; value?: { refund?: unknown } };
-      const ok = !!r && r.success === true && !!r.value;
+      const refund = refundOf(quote.value as Codec, q, `SN${s.netuid} quote`);
       fills.set(fillKey(s.netuid, s.owner), {
         rateBps: Number(pv.rate_bps),
         endsFrom: Number(pv.ends_from),
         // refund less the stored collateral, as the panel's P&L column (shorts.ts buildShorts)
-        pnlTao: ok ? tao(big(r.value!.refund, "refund")) - s.collateralTao : null,
-        quoteErr: !ok,
+        pnlTao: refund === null ? null : tao(refund) - s.collateralTao,
+        quoteErr: refund === null,
       });
     });
     return { block: data.block, hash: data.hash, ts: data.ts, usd, prices, holdings, fills };
@@ -489,10 +499,9 @@ export function decodeThen(
       const p = exact(pos.value as Codec, raw, `${what} SN${x.netuid} position`) as { q?: unknown; collateral?: unknown };
       const q = second[1 + i];
       if (typeof q !== "string") throw new ReadError(`${what}: SN${x.netuid} quote gave no bytes`);
-      const r = exact(quote.value as Codec, q, `${what} SN${x.netuid} quote`) as { success?: boolean; value?: { refund?: unknown } };
       const collateral = big(p.collateral, "collateral");
       // a quote the runtime refused: the short counts at its collateral (no P&L) on that day
-      const refund = r && r.success && r.value ? big(r.value.refund, "refund") : collateral;
+      const refund = refundOf(quote.value as Codec, q, `${what} SN${x.netuid} quote`) ?? collateral;
       const list = shorts.get(x.owner) ?? [];
       list.push([x.netuid, tao(big(p.q, "q")), tao(collateral), tao(refund)]);
       shorts.set(x.owner, list);
