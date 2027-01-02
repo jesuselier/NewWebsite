@@ -109,16 +109,6 @@ export function emissionTiles(input: EmissionInput): {
   };
 }
 
-/** The unit line over the plot: what each bar's label reads (its share, its TAO a day and that in USD). */
-export const EMISSION_UNIT = "Emission share, TAO and USD a day";
-/** The same without a TAO price (then no USD anywhere in the panel). */
-export const EMISSION_UNIT_TAO = "Emission share, TAO a day";
-
-/** The unit line for the panel's TAO price: USD named only when there is one. */
-export function emissionUnit(taoUsd: number | null): string {
-  return taoUsd !== null && taoUsd > 0 ? EMISSION_UNIT : EMISSION_UNIT_TAO;
-}
-
 /** The svg's hidden summary (its <desc>): "SN51 lium.io earns the most, 14.24% of all subnet emission; the top 5 take 38.05%." */
 export function emissionAnswer(input: EmissionInput): string {
   const { top, count, topShare } = emissionTiles(input);

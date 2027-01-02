@@ -3,8 +3,7 @@
 // the marks entry, and its tests and fixture. What it shared stays: the marks read (TAO's row is the TAO price's Now),
 // the chart parts and the viz helpers. The whale read it shared with the Whale tracker went once both were gone
 // (release candidate rel7, Dec 15, 2026; tests/hub-no-whale-tracker.test.mjs). "TAO perp" itself stays in TAO DCA's
-// source line: those closes are Hyperliquid's TAO perp daily candles (lib/hub/charts/dca.ts DCA_SOURCE), so the phrase
-// is not banned here.
+// table: those closes are Hyperliquid's TAO perp daily candles (lib/hub/charts/dca.ts), so the phrase is not banned here.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { PARTS } from "../lib/hub/hubParts.ts";
@@ -14,7 +13,6 @@ import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import * as hyperliquid from "../lib/hub/hyperliquid.ts";
 import { AGE_NOTE_AFTER } from "../lib/hub/freshness.ts";
-import { DCA_SOURCE } from "../lib/hub/charts/dca.ts";
 
 const root = new URL("../", import.meta.url);
 const read = (f) => readFileSync(new URL(f, root), "utf8");
@@ -106,10 +104,6 @@ test("the Hyperliquid module: no funding parser, no TAO perp context, and every 
 
 test("the age windows: no funding source", () => {
   assert.ok(!("funding" in AGE_NOTE_AFTER));
-});
-
-test("TAO DCA keeps naming its data: Hyperliquid's TAO perp daily closes", () => {
-  assert.equal(DCA_SOURCE, "Hyperliquid TAO perp daily closes");
 });
 
 test("a shared link to the retired panel's anchor opens TAO price's BTC view, where TAO vs BTC went (HashLanding.tsx)", () => {

@@ -852,7 +852,7 @@ test("14 Subnet limits: a closed details under the table; its worked example is 
   assert.match(panel, /<dl>\s*\{l\.items\.map\(\(it\) => \(\s*<div key=\{it\.term\}>\s*<dt>\{it\.term\}<\/dt>\s*<dd>\s*<span className="sh-lim-v">\{it\.lead\}<\/span> \{it\.text\}\s*<\/dd>/);
   assert.ok(!/<details[^>]*\bopen\b/.test(panel), "closed by default");
   // the shorts heatmap (Dec 17, 2026) comes first, then the table, then this footnote
-  assert.match(panel, /\{data \? \(\s*<>\s*\{mapOn \? <ShortsHeatmap items=\{mapItems\} day=\{day\} \/> : null\}\s*\{any \? \([\s\S]*?<div className="sh-none">No open shorts<\/div>\s*\)\}\s*<Limits l=\{shortsLimits\(data, names\)\} \/>\s*<\/>\s*\) : \(\s*<div className="bt-empty"/);
+  assert.match(panel, /\{data \? \(\s*<>\s*\{mapOn \? <ShortsHeatmap items=\{mapItems\} day=\{day\} tiles=\{tiles \? <StatTiles items=\{tiles\} \/> : null\} \/> : null\}\s*\{any \? \([\s\S]*?<div className="sh-none">No open shorts<\/div>\s*\)\}\s*<Limits l=\{shortsLimits\(data, names\)\} \/>\s*<\/>\s*\) : \(\s*<div className="bt-empty"/);
   assert.equal((panel.match(/<Limits /g) || []).length, 1);
   assert.ok(!/onClick|useState|"use client"/.test(panel), "no script: the browser's own disclosure");
   const icons = read("app/(swarm)/swarm/hub/_components/charts/Icons.tsx");

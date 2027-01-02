@@ -137,6 +137,9 @@ html:not([data-js]) .hm .hm-img { opacity: 1; }
 /* a row's name (SN120, BTC) stays on one line: hub.css lets table cells break anywhere */
 .hm .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
 
+/* Tiles or Bubbles ends the tiles' row, on both heatmaps: what stands beside it can go while the bubbles are shown */
+@container (min-width: 600px) { .hm .ctrls > .hm-view { order: 1; } }
+
 /* the source, next to the data: in the header left of the table icon while the panel body is 600 px or
    wider; otherwise the body's first line (as the Trending panel does). When the data is clearly old the header's
    age note sits right under it in the same corner (hubmain 602 px = this full-width panel's body at 600 px), so the

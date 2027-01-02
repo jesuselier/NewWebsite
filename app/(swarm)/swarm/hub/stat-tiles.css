@@ -77,11 +77,24 @@
 .c-top > .tiles:only-child { max-width: none; }
 .c-top > .ctrls { margin-left: auto; }
 
+/* a wide panel (Jan 2, 2027): every tile as wide as its words, one distance between them, so the numbers read as one group and
+   the control stands at the end of their row. Equal shares of 1,500 px had put each number 300 px from the next. A value
+   is one line of text here with its second line under it (a wrapping flex box would be as wide as both), and nothing has to
+   keep room for a wider live text: no row can wrap. */
+@container (min-width: 1040px) {
+  .hub.kit .panel .c-top > .tiles[data-n]:not(.sh-wd *) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: max-content; column-gap: clamp(24px, 3cqw, 48px); flex: 0 1 auto; max-width: none; }
+  .c-top > .tiles:not(.sh-wd *) .tile-v { display: block; white-space: nowrap; }
+  .c-top > .tiles:not(.sh-wd *) .tile-dg { display: none; }
+  .c-top > .tiles:not(.sh-wd *) .tile-d { margin-left: 8px; vertical-align: 5px; }
+  .c-top > .tiles:not(.sh-wd *) .tile-s { display: block; margin-top: 4px; }
+  .c-top > .tiles:not(.sh-wd *) :is(.tile-ck, .tile-cv) { column-gap: 20px; }
+}
+
 /* half panels and tablets: a little smaller */
 @container (max-width: 879px) { .tile-v { font-size: 24px; } }
 /* a tile whose value and chip move live (StatTile.room): below a 600 px panel body its chip always takes its own line
    under the value, so the tile's height is the same whatever the live name, price or change (Dec 14, 2026) */
-@container (max-width: 599px) { .tile-v > .tile-nr { flex-basis: 100%; } }
+@container (max-width: 599px) { .tile-v > .tile-nr { flex-basis: 100%; } .tile-v > .tile-nr ~ .tile-d .tile-dg { display: none; } }
 /* phones (a panel body under 440 px): still three in one row, compact; a label may take two lines (the values stay
    level), a value too wide for its tile wraps at a space and the chip goes under it; a chip too long for its tile
    ("-99.6% to 05:47 UTC" on a 390 px phone) wraps inside its tint instead of running into the next tile */

@@ -498,6 +498,7 @@ export function MarketHeatmapBody({ coins: served, asOf, title, macro }: MarketH
             // after "mover," ("$10M+ vol" never alone or split)
             {
               label: "Top\u00a0mover, $10M+\u00a0vol",
+              short: "Top mover",
               value: stats.top ? stats.top.coin : null,
               room: stats.top ? topRoom : undefined,
               delta: stats.top ? chipOf(stats.top.change) : undefined,
@@ -646,7 +647,7 @@ export function SubnetHeatmapBody({
     (w: number) =>
       layoutHeatmap(tiles, w, {
         steps: SUBNET_STEPS[shown],
-        caption: `${win.label} change`,
+        caption: `${win.label} change, size by market cap`,
         merge: w < PHONE_W,
         selected: openItem ? `sn${openItem.netuid}` : null,
         otherWords: subnetOtherWords(shown, usd),
@@ -756,9 +757,6 @@ export function SubnetHeatmapBody({
           />
         </div>
       </div>
-      <div className="c-bar">
-        {view === "bubbles" ? <p className="c-unit">{`Size: ${win.label} move`}</p> : <p className="c-unit">Area: market cap</p>}
-      </div>
       <HeatFigure
         id="hm-sn-f"
         title={title}
@@ -772,7 +770,7 @@ export function SubnetHeatmapBody({
           kind: "sn",
           tiles,
           steps: SUBNET_STEPS[shown],
-          caption: `${win.label} change`,
+          caption: `${win.label} change, size by move`,
           many: "subnets",
           by: "market cap",
           win: win.label,

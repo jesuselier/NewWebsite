@@ -5,15 +5,15 @@
 // from the archive's day blocks (hub-bt-net-day-v1, v2 with the Lending books from shorting on; the committed seed
 // first, lib/hub/netDaySeed.ts; lib/hub/supply.ts latestFlowWindow: the 30 or 90 day pairs ending at the newest day
 // block, a missing day a gap, never filled in; each day checked by 1D and 7D's own rule since Dec 16, 2026). The
-// views, the tiles' text, the two charts (the 8 largest inflows and outflows as diverging bars; daily bars of net
-// subnet flow with root's daily change as a line) and the table. Never gold: inflows in the long token, outflows in the short token, root in the first categorical token.
+// views, the tiles' text, the 8 largest inflows and outflows (two lists, charts/StakeFlow.tsx), the chart of 30D and 90D
+// (daily bars of net subnet flow with root's daily change as a line) and the table. Never gold: inflows in the long token, outflows in the short token, root in the first categorical token.
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out. No React, no DOM; run-time imports only
 // from the hub's pure modules by .ts path.
 import { num, share, signedAmount, signedCompactUsd, utcDay } from "../format.ts";
 import { FLOWS_FROM_TS, latestFlowWindow, type BtNet, type FlowDay } from "../supply.ts";
 import { flowsOn, type SubnetFlows } from "../subnetFlows.ts";
 import { axisNum, linTicks, linear, tickCountFor } from "../viz/scale.ts";
-import { barPath, fitText, linePath, r1, textWidth } from "../viz/marks.ts";
+import { linePath, r1, textWidth } from "../viz/marks.ts";
 import { emptyModel, type ChartModel, type Hit, type SvgNode } from "../viz/model.ts";
 
 export const FLOW_WINDOWS = ["1D", "7D", "30D", "90D"] as const;
@@ -21,8 +21,6 @@ export type FlowWin = (typeof FLOW_WINDOWS)[number];
 export const FLOW_DEFAULT: FlowWin = "1D";
 /** The bars show this many of the largest inflows and as many of the largest outflows. */
 export const FLOW_TOP = 8;
-/** At this width and up the subnet names sit left of the bars; under it each name sits over its bar. */
-export const FLOW_INLINE_W = 440;
 
 export type FlowBar = { netuid: number; name: string; tao: number };
 export type FlowTable = { caption: string; columns: { label: string; numeric?: boolean }[]; rows: string[][] };
@@ -263,63 +261,6 @@ export function stakeFlowTiles(v: StakeFlowView, taoUsd: number | null, rootShar
 export function stakeFlowAnswer(v: StakeFlowView): string {
   if (v.net === null) return `No stake flow shown over ${v.win}.`;
   return `Net stake flow into subnets over ${v.win}: ${signedTao(v.net)} τ (in ${signedTao(v.inflow ?? 0)} τ, out ${signedTao(v.outflow ?? 0)} τ).`;
-}
-
-const TAIL = 6;
-
-/**
- * 1D and 7D: diverging bars, the largest inflows (long token, right of the zero line) then the largest outflows (short
- * token, left of it), each with its signed TAO at its end. From FLOW_INLINE_W the names sit in a left column; under it
- * each name sits over its bar. One hit per row ("y" mode).
- */
-export function layoutFlowBars(bars: FlowBar[], width: number): ChartModel {
-  const W = Math.max(240, Math.round(width));
-  const inline = W >= FLOW_INLINE_W;
-  if (!bars.length) return emptyModel(W, 120, "No flows");
-  const LW = inline ? Math.min(180, Math.round(W * 0.28)) : 0;
-  // phones: the name close over its own bar (5 px), far from the bar above (13 px), so a name reads with its bar
-  const rowH = inline ? 28 : 40;
-  const thick = inline ? 14 : 12;
-  const sepGap = 10;
-  const vals = bars.map((b) => signedTao(b.tao));
-  const VW = Math.max(...vals.map((s) => textWidth(s, 12))) + TAIL + 2;
-  const maxIn = Math.max(0, ...bars.map((b) => b.tao));
-  const maxOut = Math.max(0, ...bars.map((b) => -b.tao));
-  const x0p = LW + (maxOut > 0 ? VW : 4);
-  const x1p = W - (maxIn > 0 ? VW : 4);
-  const span = Math.max(1, x1p - x0p);
-  const zero = maxIn + maxOut > 0 ? x0p + (span * maxOut) / (maxIn + maxOut) : x0p;
-  const k = maxIn + maxOut > 0 ? span / (maxIn + maxOut) : 0;
-  const nodes: SvgNode[] = [];
-  const hits: Hit[] = [];
-  const firstOut = bars.findIndex((b) => b.tao < 0);
-  let y = 0;
-  bars.forEach((b, i) => {
-    if (i === firstOut && i > 0) y += sepGap;
-    const key = `b${b.netuid}`;
-    const top = y;
-    const by = inline ? top + rowH / 2 : top + 24;
-    const label = b.name ? `SN${b.netuid} ${b.name}` : `SN${b.netuid}`;
-    nodes.push({ t: "text", x: inline ? 0 : 4, y: inline ? r1(by + 4) : top + 13, s: fitText(label, inline ? LW - 12 : W - 8, 13, "body"), c: "t-name", k: key });
-    const len = Math.max(2, Math.abs(b.tao) * k);
-    const pos = b.tao > 0;
-    nodes.push({ t: "path", d: barPath(zero, by, len, thick, pos ? 1 : -1), c: pos ? "m-long" : "m-short", k: key });
-    const tx = pos ? zero + len + TAIL : zero - len - TAIL;
-    nodes.push({ t: "text", x: r1(tx), y: r1(by + 4), s: vals[i], c: pos ? "t-pos" : "t-neg", a: pos ? "start" : "end", k: key });
-    hits.push({
-      key,
-      x: 0,
-      y: top,
-      w: W,
-      h: rowH,
-      cx: r1(pos ? Math.min(tx + textWidth(vals[i], 12), W - 40) : Math.max(tx, 40)),
-      cy: r1(by),
-      tip: { value: `${vals[i]} τ`, name: label, rows: [{ key: pos ? "long" : "short", a: pos ? "stake in" : "stake out", b: "net of the other way" }] },
-    });
-    y += rowH;
-  });
-  nodes.push({ t: "line", x1: r1(zero) + 0.5, x2: r1(zero) + 0.5, y1: 0, y2: y, c: "viz-axis" });
-  return { w: W, h: y + 4, nodes, hits, hitMode: "y" };
 }
 
 /**

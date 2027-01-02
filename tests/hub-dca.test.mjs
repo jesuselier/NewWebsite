@@ -13,7 +13,7 @@ import {
   dcaSeries, dcaWindow, parseAmount, parseChoice, pickRange, runDca, utcDayOf,
 } from "../lib/hub/dca.ts";
 import {
-  DCA_SOURCE, amountInput, amountText, dcaAnswer, dcaTable, dcaTiles, layoutDca, money, moneyUnit, profitRuns, roomOf, shownProfit,
+  amountInput, amountText, dcaAnswer, dcaTable, dcaTiles, layoutDca, money, moneyUnit, profitRuns, roomOf, shownProfit,
   signedMoney, taoColumn, taoText, widest,
 } from "../lib/hub/charts/dca.ts";
 import { utcDate } from "../lib/hub/charts/taoPrice.ts";
@@ -336,7 +336,6 @@ test("tiles: five, with the live figures' room (digits as 0s, a minus as a plus)
   assert.equal(t.pct, signedPct(r.value / 5300 - 1, 1));
   assert.deepEqual(roomOf(["-$1,177", "+$1,234", "-$1,177"]), ["+$0,000"]);
   assert.equal(widest(["-9.9%", "+10.1%"]), "+00.0%");
-  assert.equal(DCA_SOURCE.split(" ").length, 5);
   for (const s of Object.values(t)) if (typeof s === "string") assert.ok(!/NaN|undefined|Infinity/.test(s), s);
 });
 
@@ -472,8 +471,8 @@ test("panel wiring: the section's last panel (Jesus, Dec 16, 2026: \"Tao DCA sho
   assert.match(dca, /<Seg label="Over" /);
   assert.ok(!/label="Time range"/.test(dca));
   assert.match(dca, /<span className="sr-only" hidden id=\{`\$\{id\}-h`\}>/);
-  // the source line: Hyperliquid's, or on ALL "MEXC spot, then Hyperliquid perp" (charts/dca.ts dcaSource)
-  assert.match(dca, /<p className="c-src">\{dcaSource\(r\)\}<\/p>/);
+  // whose closes they are is in the tooltip and the table's caption, not in a line over the chart (Jan 2, 2027)
+  assert.doesNotMatch(dca, /c-src/);
   const items = dca.slice(dca.indexOf("const items: StatTile[] = ["), dca.indexOf("  ];\n", dca.indexOf("const items: StatTile[] = [")));
   assert.deepEqual([...items.matchAll(/label: "(Invested|TAO held|Value now|Profit|Lump sum)"/g)].map((m) => m[1]), ["Invested", "TAO held", "Value now", "Profit", "Lump sum"]);
   const store = read("app/(swarm)/swarm/hub/_components/dcaStore.ts");
@@ -488,7 +487,7 @@ test("panel wiring: the section's last panel (Jesus, Dec 16, 2026: \"Tao DCA sho
   assert.match(css, /\.dca-amt input \{\n  width: 11ch;/);
   // phones: three tiles over two, chips beside their values (review F3: two by two with the lump sum across put three
   // rows of tiles and chips under their values above the chart)
-  const dcaCss = css.slice(css.indexOf("TAO DCA (dca- classes"));
+  const dcaCss = css.slice(css.indexOf("TAO DCA (dca- classes"), css.indexOf("/* ----------", css.indexOf("TAO DCA (dca- classes") + 20));
   assert.ok(!/repeat\(2, minmax\(0, 1fr\)\)/.test(dcaCss));
   assert.match(dcaCss, /@container \(max-width: 599px\) \{ \.dca-p \.tile-v > \.tile-nr \{ flex-basis: auto; \} \}/);
 });

@@ -1073,7 +1073,7 @@ test("supply in $: the toggle's tiles, table and chart, at $184.25 (the Dec 2 cl
     assert.ok(!JSON.stringify(m).includes("gold"));
   }
   // the keys, per unit
-  assert.deepEqual(Object.values(SUPPLY_KEYS), ["TAO issued", "Schedule", "Halving thresholds", "Minted, $ at each day's close", "Schedule at the live price"]);
+  assert.deepEqual(Object.values(SUPPLY_KEYS), ["TAO issued", "Schedule", "Minted, $ at each day's close", "Schedule at the live price"]);
 });
 
 test("supply panel wiring: one line in BittensorSection after the subnets (Sum of subnet prices) and before Staking, no gold", () => {

@@ -30,7 +30,6 @@ const DAY_MS = 86_400_000;
 export const SUPPLY_KEYS = {
   line: "TAO issued",
   schedule: "Schedule",
-  ref: "Halving thresholds",
   usdLine: "Minted, $ at each day's close",
   usdSchedule: "Schedule at the live price",
 } as const;

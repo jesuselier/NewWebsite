@@ -211,6 +211,11 @@ export function weekShape(points: readonly Point[], now: number): string {
   return packShape(foldCandles(points, step, now - (WEEK_SLOTS - 1) * step, now), step, WEEK_SLOTS, now);
 }
 
+/** The last 30 days, a candle for every day, the open one last; "" for too few. */
+export function monthShape(points: readonly Point[], now: number): string {
+  return packShape(foldCandles(points, DAY, now - 29 * DAY, now), DAY, 30, now);
+}
+
 /** The last 24 hours, a candle for every hour, the open one last; "" for too few. */
 export function dayShape(points: readonly Point[], now: number): string {
   return packShape(foldCandles(points, HOUR, now - 23 * HOUR, now), HOUR, 24, now);

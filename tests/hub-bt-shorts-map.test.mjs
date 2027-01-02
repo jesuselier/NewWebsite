@@ -25,7 +25,7 @@ import * as bubbleView from "../lib/hub/charts/bubbleView.ts";
 import { POOL_TAX_ITEM, VALUE_NETUID, buildFlows, headLongs, longsOf } from "../lib/hub/subnetFlows.ts";
 
 const { OTHER_KEY, SUBNET_STEPS, heatStep, layoutHeatmap } = heatmap;
-const { MAP_CAPTION, MAP_SIDES, MAP_STEPS, mapLabel, mapOrder, mapOtherWords, mapSides, mapTao, mapUnit, shortsMapAnswer, shortsMapItems, shortsMapTiles } = shortsMap;
+const { MAP_SIDES, MAP_STEPS, mapCaption, mapLabel, mapOrder, mapOtherWords, mapSides, mapTao, shortsMapAnswer, shortsMapItems, shortsMapTiles } = shortsMap;
 
 const root = new URL("../", import.meta.url);
 const read = (p) => readFileSync(new URL(p, root), "utf8");
@@ -159,7 +159,7 @@ function drawn(m) {
   }
   return out;
 }
-const layout = (tiles, w, side = "shorts") => layoutHeatmap(tiles, w, { steps: MAP_STEPS, caption: MAP_CAPTION, merge: w < 600, otherWords: mapOtherWords(side), otherSized: true });
+const layout = (tiles, w, side = "shorts") => layoutHeatmap(tiles, w, { steps: MAP_STEPS, caption: mapCaption(side), merge: w < 600, otherWords: mapOtherWords(side), otherSized: true });
 
 // ---------- 1. The area: the shorts' value by subnet, which adds up to the Shorted value tile
 
@@ -279,9 +279,9 @@ test("3 labels: a tile shows its SN number, its name where it fits, and the TAO 
 
 // ---------- 4. Colour and legend
 
-test("4 colour: the subnet heatmap's 1D change on its own 1D scale, the legend captioned 1D change", () => {
+test("4 colour: the subnet heatmap's 1D change on its own 1D scale, the legend's caption says the colours and the size", () => {
   assert.equal(MAP_STEPS, SUBNET_STEPS["1d"]);
-  assert.equal(MAP_CAPTION, "1D change");
+  assert.equal(mapCaption("shorts"), "1D change, size by shorted value");
   const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, null);
   const tiles = shortsMapTiles(items, "shorts");
   for (const w of WIDTHS) {
@@ -295,12 +295,12 @@ test("4 colour: the subnet heatmap's 1D change on its own 1D scale, the legend c
     }
     // the legend: its caption and the scale's seven swatches and edges, as the subnet heatmap's 1D legend
     const texts = m.nodes.filter((n) => n.t === "text").map((n) => n.s);
-    assert.ok(texts.includes("1D change"), `caption at ${w}`);
+    assert.ok(texts.includes("1D change, size by shorted value"), `caption at ${w}`);
     const swatches = m.nodes.filter((n) => n.t === "rect" && /\bhm-k\b/.test(n.c));
     assert.equal(swatches.length, 7);
     for (const l of heatmap.heatLegend(SUBNET_STEPS["1d"])) assert.ok(texts.includes(l.s), `${l.s} at ${w}`);
     // the same legend the Subnet heatmap draws in its 1D window
-    const sub = layoutHeatmap(tiles, w, { steps: SUBNET_STEPS["1d"], caption: "1D change" });
+    const sub = layoutHeatmap(tiles, w, { steps: SUBNET_STEPS["1d"], caption: "1D change, size by shorted value" });
     const legend = (x) => x.nodes.filter((n) => (n.t === "rect" && /\bhm-k\b/.test(n.c)) || (n.t === "text" && (n.c === "t-tick" || n.c === "t-cap")));
     assert.deepEqual(legend(m), legend(sub));
   }
@@ -354,8 +354,7 @@ test("5 longs: the open longs at the archive head, from the same cached read; a 
   assert.ok(!longTiles[0].tip.rows.some((r) => r.a === "Shorts"), "no shorts count on a Longs tile");
   assert.equal(mapLabel(items, "longs"), "Longs by subnet, 2 subnets.");
   assert.match(shortsMapAnswer(items, "longs"), /the most longed is SN116 at 12\.00 TAO;/);
-  assert.equal(mapUnit("shorts"), "Area: shorted value");
-  assert.equal(mapUnit("longs"), "Area: TAO lifted");
+  assert.equal(mapCaption("longs"), "1D change, size by TAO lifted");
   const d = drawn(layout(longTiles, 1000, "longs"));
   assert.ok(d.get("sn116").area > d.get("sn28").area * 5);
   // none open (an empty list, or none read): Shorts alone
@@ -376,9 +375,9 @@ test("5 longs: the open longs at the archive head, from the same cached read; a 
 
 // ---------- 6. The words
 
-test("6 the heatmap's summary, label, unit lines and sides, in the hub's words", () => {
+test("6 the heatmap's summary, label, captions and sides, in the hub's words", () => {
   const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, LONGS);
-  const words = [shortsMapAnswer(items, "shorts"), shortsMapAnswer(items, "longs"), mapLabel(items, "shorts"), mapUnit("shorts"), mapUnit("longs"), ...MAP_SIDES.map((s) => s.label)];
+  const words = [shortsMapAnswer(items, "shorts"), shortsMapAnswer(items, "longs"), mapLabel(items, "shorts"), mapCaption("shorts"), mapCaption("longs"), ...MAP_SIDES.map((s) => s.label)];
   for (const w of words) {
     assert.ok(!DASHES.test(w), `no dash: ${w}`);
     assert.ok(!/\bn\/a\b/i.test(w), `no n/a: ${w}`);
@@ -402,8 +401,12 @@ test("7 panel: the heatmap above the table, from the shorts read and the screene
   assert.match(panel, /^import ShortsHeatmap from "\.\/charts\/ShortsHeatmap";$/m);
   // the heatmap comes first, the table and its wallet click-through after it, unchanged
   const at = (s) => panel.indexOf(s);
-  assert.ok(at("<ShortsHeatmap items={mapItems} day={day} />") > 0);
-  assert.ok(at("<ShortsHeatmap items={mapItems} day={day} />") < at("<ShortsTable"));
+  // (the panel's tiles go in with it, so its Shorts and Longs switch stands at the end of their row; without a heatmap the
+  // panel draws them itself, never twice)
+  const heat = "<ShortsHeatmap items={mapItems} day={day} tiles={tiles ? <StatTiles items={tiles} /> : null} />";
+  assert.ok(at(heat) > 0);
+  assert.ok(at(heat) < at("<ShortsTable"));
+  assert.match(panel, /tiles=\{tiles && !mapOn \? <StatTiles items=\{tiles\} \/> : undefined\}/);
   assert.ok(at("<ShortsTable") < at("<Limits l="));
   // the reads: the shorts entry and the screener's items (React's cache, the Subnet heatmap's own computation)
   assert.match(panel, /rows \? screenerData\(rows, histAsOf\) : Promise\.resolve\(null\)/);
@@ -468,13 +471,13 @@ test("in dollars the day's change is the dollars', as on the Subnet heatmap; in 
 test("8 no JavaScript: the server draws the figure at the three design widths, its labels and legend, Shorts chosen", () => {
   const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, null);
   const html = render(items);
-  assert.match(html, /^<div class="hm sh-hm"><div class="sh-hm-bar"><p class="c-unit">Area: shorted value<\/p><\/div><div class="hm-fig">/);
+  assert.match(html, /^<div class="c-top"><\/div><div class="hm sh-hm"><div class="hm-fig">/);
   // three svg variants, one per design width, each with every subnet's tile and the legend
   const svgs = html.match(/<svg[\s\S]*?<\/svg>/g);
   assert.equal(svgs.length, 3);
   for (const [i, svg] of svgs.entries()) {
     assert.ok(svg.includes(">SN28<"), `SN28 in variant ${i + 1}`);
-    assert.ok(svg.includes(">1D change<"), `legend in variant ${i + 1}`);
+    assert.ok(svg.includes(">1D change, size by shorted value<"), `legend in variant ${i + 1}`);
     assert.ok(svg.includes("hm-k hm-s0"));
   }
   assert.ok(svgs[0].includes(">SayGM<") && svgs[0].includes(">31.3 τ<"));
@@ -489,7 +492,7 @@ test("8 no JavaScript: the server draws the figure at the three design widths, i
   assert.ok(!html.includes(">Longs<"));
   // with longs: the switch, Shorts chosen (the section hides the other option without JavaScript)
   const both = render(shortsMapItems(v928(), V928_NAMES, SUBNETS, LONGS));
-  assert.match(both, /<div class="sh-hm-bar"><p class="c-unit">Area: shorted value<\/p><div class="seg"[^>]*role="radiogroup"[^>]*aria-label="Heatmap of"/);
+  assert.match(both, /<div class="c-top"><div class="ctrls"><div class="seg"[^>]*role="radiogroup"[^>]*aria-label="Heatmap of"/);
   assert.match(both, /<button[^>]*aria-checked="true"[^>]*>Shorts<\/button>/);
   assert.match(both, /<button[^>]*aria-checked="false"[^>]*>Longs<\/button>/);
   assert.ok(!/>SN116</.test(both.slice(both.indexOf("<svg"))), "the Longs tiles wait for the switch");
@@ -501,7 +504,7 @@ test("8b the figure's own rules: a client island on the server's props, the subn
   const src = read(FILES.figure);
   assert.match(src, /^"use client";$/m);
   assert.match(src, /import \{ HeatFigure, PHONE_W, openTable, type Mark \} from "\.\/Heatmap";/);
-  assert.match(src, /\{sides\.length > 1 \? <Seg label="Heatmap of" options=\{MAP_SIDES\} value=\{side\} onChange=\{setPicked\} \/> : null\}/);
+  assert.match(src, /\{sides\.length > 1 \? \(\s*<div className="ctrls">\s*<Seg label="Heatmap of" options=\{MAP_SIDES\} value=\{side\} onChange=\{setPicked\} \/>\s*<\/div>\s*\) : null\}/);
   assert.match(src, /useState<MapSide>\("shorts"\)/);
   // the phones' Other tile opens the table view in Shorts (that table lists the shorted subnets)
   assert.match(src, /if \(key === OTHER_KEY && side === "shorts"\) openTable\(wrap\.current\);/);
@@ -509,7 +512,6 @@ test("8b the figure's own rules: a client island on the server's props, the subn
   for (const x of ["export type Mark", "export const PHONE_W = 600;", "export function HeatFigure(", "export function openTable("]) assert.ok(heat.includes(x), x);
   const css = read(FILES.css);
   assert.match(css, /\.sh-hm \{ min-width: 0; margin-top: 16px; \}/);
-  assert.match(css, /\.sh-hm-bar \{ display: flex; flex-wrap: wrap;/);
   assert.match(css, /\.bt-shorts \.c-body:has\(details\.tv\[open\]\) \.sh-hm \{ display: none; \}/);
   // a 440 px phone's plot (408 px) merges what it cannot show into Other, and every tile stays inside the plot
   const items = shortsMapItems(v928(), V928_NAMES, SUBNETS, LONGS);
@@ -529,7 +531,7 @@ test("8b the figure's own rules: a client island on the server's props, the subn
   assert.deepEqual(otherTip.rows.map((r) => r.a), ["Shorted", "1D, value weighted"]);
   assert.equal(otherTip.rows[0].b, mapTao(mergedSum));
   // the other heatmaps keep their change line (the option is off by default)
-  const plain = layoutHeatmap(shortsMapTiles(small, "shorts"), 408, { steps: MAP_STEPS, caption: MAP_CAPTION, merge: true, otherWords: mapOtherWords("shorts") });
+  const plain = layoutHeatmap(shortsMapTiles(small, "shorts"), 408, { steps: MAP_STEPS, caption: mapCaption("shorts"), merge: true, otherWords: mapOtherWords("shorts") });
   assert.notEqual(drawn(plain).get(OTHER_KEY).texts.at(-1), mapTao(mergedSum));
   for (const side of ["shorts", "longs"]) {
     for (const w of [408, 324]) {

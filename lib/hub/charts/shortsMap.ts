@@ -44,9 +44,6 @@ export const MAP_SIDES: { value: MapSide; label: string }[] = [
 /** The colour's window and its shade edges: the Subnet heatmap's default window, 1D, on its own scale. */
 export const MAP_WINDOW = "1D";
 export const MAP_STEPS = SUBNET_STEPS["1d"];
-/** The legend's caption (1 or 2 words), as the Subnet heatmap's. */
-export const MAP_CAPTION = `${MAP_WINDOW} change`;
-
 /**
  * The same subnets with their day's change in dollars, as the Subnet heatmap and every list show it (Jan 1, 2027: this
  * map alone stayed in TAO, and one subnet was red here and green there). `day`: TAO's price now over its price a day ago.
@@ -164,9 +161,9 @@ export function mapOtherWords(side: MapSide): NonNullable<HeatOptions["otherWord
     : { many: "subnets", sizeLabel: "Longs lifted", size: mapTao, changeLabel: `${MAP_WINDOW}, lift weighted` };
 }
 
-/** The unit over the figure, as the subnet heatmap's "Area: market cap". */
-export function mapUnit(side: MapSide): string {
-  return side === "shorts" ? "Area: shorted value" : "Area: TAO lifted";
+/** The legend's caption: what the colours are and what the tiles' size is. */
+export function mapCaption(side: MapSide): string {
+  return `${MAP_WINDOW} change, size by ${side === "shorts" ? "shorted value" : "TAO lifted"}`;
 }
 
 /** The figure's accessible name: "Shorts by subnet, 50 subnets." */

@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { DAY_MS, parseCandles } from "../lib/hub/candles.ts";
 import { DCA_RANGES, addMonths, dcaRangeOptions, dcaSeries, runDca, withEarly } from "../lib/hub/dca.ts";
-import { DCA_SOURCE, DCA_SOURCE_EARLY, dcaSource, dcaTable, dcaTiles, layoutDca } from "../lib/hub/charts/dca.ts";
+import { dcaTable, dcaTiles, layoutDca } from "../lib/hub/charts/dca.ts";
 import { btcDays } from "../lib/hub/btcDaily.ts";
 import { TAO_BTC_RANGES, layoutTaoBtc, rangePoints, ratioDays, taoBtcAnswer, taoBtcSeries, taoBtcStats, taoBtcTable } from "../lib/hub/charts/taoBtc.ts";
 import { EARLY_BTC, EARLY_D0, EARLY_TAO } from "../lib/hub/taoEarly.ts";
@@ -158,7 +158,6 @@ test("DCA: the 3M, 6M, 1Y and 2Y windows are exactly as before; ALL is the only 
       assert.deepEqual(a, b, `${range} ${every}`);
       assert.equal(a.h0, null);
       assert.ok(a.start >= HL0);
-      assert.equal(dcaSource(a), DCA_SOURCE);
     }
   }
   // the range control: every range offered, none longer than the history and no new one (3Y would fit since Mar 4,
@@ -169,12 +168,8 @@ test("DCA: the 3M, 6M, 1Y and 2Y windows are exactly as before; ALL is the only 
   assert.equal(runDca(hl, now, { amount: 100, every: "week", range: "ALL" }).start, HL0);
 });
 
-test("DCA words on ALL: the source line, the table caption and the tooltip say where the closes are from", () => {
+test("DCA words on ALL: the table caption and the tooltip say where the closes are from", () => {
   const r = runDca(joined, now, { amount: 100, every: "week", range: "ALL" });
-  assert.equal(dcaSource(r), DCA_SOURCE_EARLY);
-  assert.equal(DCA_SOURCE_EARLY, "MEXC spot, then Hyperliquid perp");
-  assert.equal(dcaSource(null), DCA_SOURCE);
-  for (const s of [DCA_SOURCE, DCA_SOURCE_EARLY]) assert.ok(words(s) <= 5 && !/[.!?]$/.test(s), s);
   for (const every of ["week", "day"]) {
     const c = dcaTable(runDca(joined, now, { amount: 100, every, range: "ALL" })).caption;
     assert.ok(c.endsWith("; MEXC spot closes to Feb 18, 2024, Hyperliquid's from Feb 19, 2024"), c);
@@ -317,11 +312,9 @@ test("wiring: the server puts the seed in front; the browser's modules never imp
     "lib/hub/charts/dca.ts",
     "lib/hub/charts/taoBtc.ts",
     "app/(swarm)/swarm/hub/_components/charts/TaoPrice.tsx",
-    "app/(swarm)/swarm/hub/_components/charts/SourceLine.tsx",
     "lib/hub/charts/taoPrice.ts",
     "lib/hub/candles.ts",
   ]) {
     assert.ok(!/from "[^"]*taoEarly/.test(read(f)), `${f} imports the seed`);
   }
-  assert.match(read("app/(swarm)/swarm/hub/_components/charts/TaoDca.tsx"), /<p className="c-src">\{dcaSource\(r\)\}<\/p>/);
 });

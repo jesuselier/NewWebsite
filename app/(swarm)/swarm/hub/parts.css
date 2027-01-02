@@ -27,6 +27,7 @@ html[data-panel="exchanges"] .main :is(#attention, #sentiment),
 html[data-panel="crypto-heatmap"] .hm-mac,
 html[data-panel="us-macro"] #crypto-heatmap :is(.p-head, .p-tool, .hm-src, .hm-body > :not(.hm-under), .hm-under > .mv) { display: none; }
 /* the panel's own name is the screen's title; the part's is in the switch */
+html[data-panel] .main > #exchanges.sec { margin-top: 0; }
 html[data-panel] .main > .sec:not(#attention) > .sec-head { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
 .ps { display: flex; height: 44px; padding: 4px; border-radius: 999px; background: rgb(118 118 128 / .24); }
@@ -62,7 +63,6 @@ html:not([data-seg]) .pb { position: static; }
   html[data-seg="market"] .ab > .sec-upd { visibility: hidden; }
   html[data-panel] .main > .sec { margin-top: 0; }
   html[data-panel="us-macro"] .mac { grid-column: 1 / -1; max-width: none; } .hub.kit .panel:has(> .p-body > .mac), html[data-panel="us-macro"] .hub.kit .panel { max-width: 720px; }
-  html[data-panel="us-macro"] .mac-t { font-size: 22px; }
 }
 @media (min-width: 1024px) and (pointer: fine) { .ab { height: 56px; } .ab > .ps { height: 36px; padding: 2px; } }
 @media (min-width: 1024px) and (max-width: 1279px) { .ab { gap: 12px; } .ab > .ps { width: 240px; } .ab .pb { gap: 0; } .ab .pb a { padding: 0 8px; } .ab .pb a::after { right: 8px; left: 8px; } }
@@ -78,8 +78,10 @@ html:not([data-seg]) .pb { position: static; }
 /* ---------- one desk (Dec 31, 2026; HUB-NOTES.md): a panel is a card like the Terminal's beside it ---------- */
 .hub.kit .panel { border-radius: 16px; }
 @media (min-width: 641px) {
-  .hub.kit .panel .p-title { font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; }
+  .hub.kit .panel .p-title, html[data-panel="us-macro"] .mac-t { font: 600 17px/1.3 var(--swarm-font-body); letter-spacing: 0; }
   .hub.kit .panel > .p-head { min-height: 48px; padding: 12px 16px 0 20px; } .hub.kit .panel .p-tool { top: 4px; }
+  /* what the header says at its right end stops before the table's icon */
+  .hub.kit .panel:has(.p-body .p-tool) > .p-head { padding-right: 60px; }
 }
 @media (min-width: 1024px) and (pointer: fine) { .hub.kit .seg { padding: 0; } .hub.kit .seg button { padding: 0 12px; border: 2px solid transparent; background-clip: padding-box; font-size: 13px; } }
 .hub .foot { margin-top: 32px; padding: 16px 0; }
@@ -97,8 +99,6 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] .panel > .p-head { padding: 12px 0 4px; }
   html[data-panel] .panel:is(.snt, .xch) > .p-head > .p-title { display: flex; align-items: center; min-height: 44px; }
   /* its switch ends before the table icon */
-  html[data-panel] #tao.panel.bt-tao > .p-head { padding-right: 32px; }
-  html[data-panel] #tao.panel.bt-tao > .p-head > .p-title { margin-right: 0; }
   html[data-panel] .panel.snt > .p-head > .p-src { position: static; flex-basis: 100%; }
   html[data-panel] .main .xch-tb :is(tr, th, td) { padding-inline: 0; }
   html[data-panel] .panel .p-title, html[data-panel="us-macro"] .mac-t { font: 800 20px/1.2 var(--swarm-font-display); letter-spacing: -.02em; }
@@ -110,6 +110,8 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] .main .seg { gap: 0; padding: 4px; border: 0; border-radius: 999px; background: rgb(118 118 128 / .24); }
   html[data-panel] .main .seg button { min-width: 48px; height: 36px; padding: 0 14px; border-radius: 999px; font-size: 15px; }
   html[data-panel] .main .seg button::after { inset: -4px 0; }
+  html[data-panel] .main .dca-amt { height: 44px; padding-left: 16px; border: 0; border-radius: 999px; background: rgb(118 118 128 / .24); }
+  html[data-panel] .main .dca-amt input { border-radius: 0 999px 999px 0; }
   html[data-panel] .main .seg button[aria-checked="true"] { background: #F5F5F7; color: #0B0B0D; }
 
   html[data-panel] .main :is(.c-top, .c-bar) > .ctrls { flex: 1 1 100%; margin-left: 0; }
@@ -124,7 +126,7 @@ html:not([data-seg]) .pb { position: static; }
   html[data-panel] .main .hm .mv-tb tbody tr { height: 44px; }
   html[data-panel] .main :is(.mv-tb, .sh-x, .sh-wx, .tv, .mac-tb, .xch-tb) thead th { font-size: 13px; }
   html[data-panel] .main .mac-tb :is(th, td) { padding-block: 12px; }
-  html[data-panel] .main :is(.sh-sn, .sh-own, .sh-lim > summary, .sh-lim dl, .sm-sn, .sm-k, .tile-k, .tile-s, .tile-cu, .tile-d, .xch-k, .c-unit, .snt-cap) { font-size: 13px; }
+  html[data-panel] .main :is(.sh-sn, .sh-own, .sh-lim > summary, .sh-lim dl, .tile-k, .tile-s, .tile-cu, .tile-d, .xch-k, .c-unit, .snt-cap) { font-size: 13px; }
   html[data-panel] .main .tile-u { font-size: max(.6em, 13px); }
 }
 @media (max-width: 399px) { .ps a { font-size: 14px; } }

@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pathCommands, pathPoints } from "./hub-path-points.mjs";
-import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, candleMode, closeAverages, highestClose, indexAtOrAfter, movingAverage, parseCandles, rangeStats, sliceRange } from "../lib/hub/candles.ts";
+import { DAY_MS, TAO_DEFAULT_RANGE, TAO_RANGES, candleDays, closeAverages, highestClose, joinDays, movingAverage, parseCandles, rangeStats, sliceRange } from "../lib/hub/candles.ts";
 import {
   AVG_LABELS,
   AVG_RANGES,
@@ -17,7 +17,6 @@ import {
   taoTableRows,
   taoTiles,
   triPct,
-  volumeBinDays,
 } from "../lib/hub/charts/taoPrice.ts";
 import { signedPct, usdPrice } from "../lib/hub/format.ts";
 import { FIRST_HALVING } from "../lib/hub/bittensor.ts";
@@ -72,29 +71,49 @@ test("stats: range change (last close / first open - 1), high and low wicks with
   assert.equal(triPct(null), "n/a");
 });
 
-test("candle or line: candles only when a body (min(16, slot x 0.72)) is at least 7 px; the slot threshold is 9.72 px", () => {
-  assert.equal(candleMode(9.72).mode, "line");
-  assert.equal(candleMode(9.73).mode, "candles");
-  assert.equal(candleMode(7 / 0.72).mode, "candles");
-  assert.equal(candleMode(40).bodyW, 16);
-  assert.equal(candleMode(0).mode, "line");
-  // 90 days: candles from the 1,000 px design (a 10.4 px slot), the line at 760 and on phones
+test("always candles: a day's, or 3 days', a week's, two or four weeks' where a day would be under 4 px; never a line (Jan 2, 2027)", () => {
+  assert.deepEqual(candleDays(40), { days: 1, bodyW: 16 });
+  assert.equal(candleDays(4 / 0.72).days, 1);
+  assert.equal(candleDays(5.5).days, 3);
+  assert.equal(candleDays(1).days, 7);
+  assert.equal(candleDays(0.7).days, 14);
+  assert.equal(candleDays(0).days, 28, "a chart with no room takes the longest");
   const at = (w, range) => layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w);
-  const hasCandles = (m) => m.nodes.some((n) => n.c === "m-hollow-up" || n.c === "m-down");
-  assert.ok(hasCandles(at(1000, "90D")));
-  assert.ok(!hasCandles(at(760, "90D")));
-  assert.ok(hasCandles(at(760, "30D")));
-  assert.ok(!hasCandles(at(358, "30D")), "phones draw the close line at every range");
-  assert.ok(!hasCandles(at(1040, "1Y")) && !hasCandles(at(1040, "ALL")));
+  const bodies = (m) => m.nodes.filter((n) => n.t === "rect" && (n.c === "m-up" || n.c === "m-down"));
+  for (const w of [1000, 760, 408, 324]) {
+    for (const range of TAO_RANGES) {
+      const m = at(w, range);
+      assert.ok(!m.nodes.some((n) => /viz-price|m-hollow/.test(n.c ?? "")), `${w} ${range}: no line, no hollow body`);
+      assert.equal(bodies(m).length, m.hits.length, `${w} ${range}: one body a candle`);
+      assert.ok(bodies(m).every((b) => b.w >= 3.9 && b.w <= 16), `${w} ${range}: ${bodies(m)[0].w} px`);
+      assert.ok(bodies(m).length >= 20, `${w} ${range}: ${bodies(m).length} candles`);
+    }
+  }
+  assert.equal(at(1000, "30D").hits.length, 30);
+  assert.equal(at(1000, "90D").hits.length, 90);
 });
 
-test("halving: the candle whose UTC day holds block 7,103,975 (Dec 15, 2025), drawn at 1Y and ALL only", () => {
-  const i = indexAtOrAfter(candles, FIRST_HALVING.ts);
-  assert.equal(i, 665);
-  assert.equal(iso(candles[i][0]), "2025-12-15");
-  assert.equal(indexAtOrAfter(candles, candles[0][0] - 1), -1);
-  assert.equal(indexAtOrAfter(candles, candles.at(-1)[0] + DAY_MS), -1);
-  assert.equal(indexAtOrAfter([], 5), -1);
+test("joined candles: the calendar's own periods, their open, high, low, close and volume by hand, every day in one", () => {
+  const S = sliceRange(candles, "1Y");
+  const week = joinDays(S, 7);
+  assert.equal(new Date(week[1].k[0]).getUTCDay(), 1, "weeks from their Monday");
+  assert.equal(week[0].from, 0);
+  assert.equal(week.at(-1).to, S.length - 1);
+  week.forEach((w, i) => {
+    if (i) assert.equal(w.from, week[i - 1].to + 1);
+    const days = S.slice(w.from, w.to + 1);
+    assert.ok(days.length <= 7);
+    assert.deepEqual(w.k.slice(0, 5), [days[0][0], days[0][1], Math.max(...days.map((d) => d[2])), Math.min(...days.map((d) => d[3])), days.at(-1)[4]]);
+    assert.ok(Math.abs(w.k[5] - days.reduce((a, d) => a + d[5], 0)) < 1e-6);
+  });
+  assert.deepEqual(joinDays(S, 1).map((w) => w.k), S.map((k) => [...k]), "a day's candle is the day's");
+  // none across the joint of two markets
+  const joint = S[100][0];
+  assert.ok(joinDays(S, 28, joint).every((w) => S[w.to][0] < joint || S[w.from][0] >= joint));
+  assert.deepEqual(joinDays([], 7), []);
+});
+
+test("halving: at the candle that holds block 7,103,975's UTC day (Dec 15, 2025), drawn at 1Y and ALL only", () => {
   // one word on its reference line (the date is in the tooltip)
   assert.equal(HALVING_LABEL, "Halving");
   const label = (range, w = 1000) => layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w).nodes.find((n) => n.t === "text" && n.s === HALVING_LABEL);
@@ -102,15 +121,26 @@ test("halving: the candle whose UTC day holds block 7,103,975 (Dec 15, 2025), dr
   assert.ok(label("ALL") && label("ALL", 324), "phones too");
   assert.equal(label("90D"), undefined);
   assert.equal(label("30D"), undefined);
+  // the line stands on that candle: its tooltip's days hold Dec 15, 2025
+  for (const w of [1000, 324]) {
+    const m = layoutTaoPrice({ candles, range: "ALL", halving: FIRST_HALVING, partial: true }, w);
+    const line = m.nodes.find((n) => n.t === "line" && n.c === "viz-ref");
+    const hit = m.hits.find((h) => Math.abs(h.cx - line.x1) < 0.2);
+const [, from, to] = /^(\w+ \d+(?:, \d+)?) to (\w+ \d+, \d+)/.exec(hit.tip.name);
+    const end = Date.parse(`${to} UTC`);
+    const start = Date.parse(`${/,/.test(from) ? from : `${from}, ${new Date(end).getUTCFullYear()}`} UTC`);
+    assert.ok(start <= FIRST_HALVING.ts && FIRST_HALVING.ts < end + DAY_MS, hit.tip.name);
+  }
 });
 
-test("layout: no NaN, one hit a day snapping in x, today's candle in progress, labels inside and apart", () => {
+test("layout: no NaN, one hit a candle snapping in x, today's candle in progress, labels inside and apart", () => {
   for (const w of [1000, 1040, 760, 520, 358, 300]) {
     for (const range of TAO_RANGES) {
       const m = layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w);
       assert.ok(!/NaN|Infinity/.test(JSON.stringify(m)), `${w} ${range}`);
       assert.equal(m.hitMode, "x");
-      assert.equal(m.hits.length, sliceRange(candles, range).length);
+      const slice = sliceRange(candles, range);
+      assert.equal(m.hits.length, joinDays(slice, candleDays((m.w - (w < 600 ? 66 : 70)) / slice.length).days).length);
       const texts = m.nodes.filter((n) => n.t === "text" && /^(Sep|Oct|Nov|Dec|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug)( \d+)?( \d{4})?$|^\d{4}$/.test(n.s));
       const boxes = texts.map((n) => ({ x: n.x - n.s.length * 3.3, y: n.y - 11, w: n.s.length * 6.6, h: 12, priority: 0 }));
       for (let a = 0; a < boxes.length; a++) for (let b = a + 1; b < boxes.length; b++) assert.ok(!overlaps(boxes[a], boxes[b]), `${w} ${range}: x ticks collide`);
@@ -141,7 +171,7 @@ test("layout: no NaN, one hit a day snapping in x, today's candle in progress, l
   assert.ok(m.nodes.some((n) => n.t === "text" && /^[\d.]+K TAO$/.test(n.s)));
 });
 
-test("the plot holds what it draws: the wicks with candles, the closes on the line; the range's high and low are in the tooltips", () => {
+test("the plot holds what it draws: every wick; the range's high and low are in the tooltips", () => {
   for (const w of [1000, 760, 520, 358, 324, 300]) {
     for (const range of TAO_RANGES) {
       const m = layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w);
@@ -169,17 +199,18 @@ test("the price axis carries at least 3 labelled prices at every range and width
   }
 });
 
-test("volume: one bar a day while a day is 2.5 px or wider, else weekly or wider bins (far fewer marks on phones)", () => {
-  assert.equal(volumeBinDays(10), 1);
-  assert.equal(volumeBinDays(2.5), 1);
-  assert.equal(volumeBinDays(0.75), 7);
-  assert.equal(volumeBinDays(0.27), 14);
-  assert.equal(volumeBinDays(0.05), 30);
-  const all = layoutTaoPrice({ candles, range: "ALL", halving: FIRST_HALVING, partial: true }, 324);
-  const bars = all.nodes.filter((n) => n.t === "rect" && /tao-vol/.test(n.c));
-  assert.ok(bars.length <= 80, `${bars.length} volume bars at ALL on a phone`);
-  assert.ok(bars.every((b) => b.w >= 1));
-  assert.equal(all.hits.length, candles.length, "the crosshair still reads every day");
+test("volume: a bar for every candle, under it and as wide, holding all of its days", () => {
+  for (const w of [1000, 760, 324]) {
+    for (const range of TAO_RANGES) {
+      const m = layoutTaoPrice({ candles, range, halving: FIRST_HALVING, partial: true }, w);
+      const bars = m.nodes.filter((n) => n.t === "rect" && /tao-vol/.test(n.c));
+      const bodies = m.nodes.filter((n) => n.t === "rect" && (n.c === "m-up" || n.c === "m-down"));
+      assert.deepEqual(bars.map((b) => [b.k, b.x, b.w]), bodies.map((b) => [b.k, b.x, b.w]), `${w} ${range}`);
+      const sum = m.hits.reduce((a, h) => a + Number(h.tip.rows.find((r) => /^volume/.test(r.b)).a.replace(/[^\d]/g, "")), 0);
+      const all = sliceRange(candles, range).reduce((a, k) => a + k[5], 0);
+      assert.ok(Math.abs(sum / all - 1) < 1e-4, `${w} ${range}: ${sum} of ${all}`);
+    }
+  }
 });
 
 test("stat tiles: the range's change and highest trade, the same numbers the old answer line gave; labels of 4 words at most", () => {
@@ -313,7 +344,7 @@ test("50D and 200D lines: drawn on 90D, 1Y and ALL only, never on 30D; solid pat
         assert.ok(lines.every((n) => plain(n.d)), `${w} ${range}: plain line paths`);
         // drawn under the price marks, inside the price pane
         const first = m.nodes.findIndex((n) => /^tao-a/.test(n.c ?? ""));
-        const marks = m.nodes.findIndex((n) => /m-wick|viz-price|m-hollow|m-down/.test(n.c ?? ""));
+        const marks = m.nodes.findIndex((n) => /m-wick|m-up|m-down/.test(n.c ?? ""));
         assert.ok(first < marks, `${w} ${range}: lines under the price`);
         const ys = lines.flatMap((n) => pathPoints(n.d).map((p) => p[1]));
         assert.ok(ys.every((y) => y >= 0 && y <= (w < 600 ? 318 : 462)), `${w} ${range}: inside the figure`);

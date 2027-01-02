@@ -145,7 +145,7 @@ export default async function ShortsPanel({
       unavailableText={CHAIN_DOWN}
       width="full"
       className="bt-shorts"
-      tiles={tiles ? <StatTiles items={tiles} /> : undefined}
+      tiles={tiles && !mapOn ? <StatTiles items={tiles} /> : undefined}
       table={
         data && subnetRows.length ? (
           <TableView caption={`Shorts by subnet at block ${num(data.block)}`} columns={SUBNET_COLUMNS} rows={subnetRows} />
@@ -154,7 +154,7 @@ export default async function ShortsPanel({
     >
       {data ? (
         <>
-          {mapOn ? <ShortsHeatmap items={mapItems} day={day} /> : null}
+          {mapOn ? <ShortsHeatmap items={mapItems} day={day} tiles={tiles ? <StatTiles items={tiles} /> : null} /> : null}
           {any ? (
             <ShortsTable
               rows={shortsRows(data, names)}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { EMISSION_TOP, emissionTiles, emissionUnit, emissionUsdCell, type EmissionInput } from "@/lib/hub/charts/emission";
+import { EMISSION_TOP, emissionTiles, emissionUsdCell, type EmissionInput } from "@/lib/hub/charts/emission";
 import { compactUsd, num, sharePct } from "@/lib/hub/format";
 import { liveEmission, liveTaoUsd } from "@/lib/hub/live";
 import { useLiveMids } from "../liveData";
@@ -49,12 +49,6 @@ export function EmissionTiles(props: Priced) {
       ]}
     />
   );
-}
-
-/** The unit line over the bars: "Emission share, TAO and USD a day" (no USD named without a TAO price). */
-export function EmissionUnit(props: Priced) {
-  const input = useLiveInput(props);
-  return <p className="c-unit">{emissionUnit(input.taoUsd)}</p>;
 }
 
 export function EmissionFigure(props: Priced & { title: string; summary: string }) {

@@ -763,9 +763,9 @@ test("the View switch: Tiles first; the crypto heatmap opens on Bubbles, the sub
 test("no JavaScript: no switch, the tiles as they were", () => {
   const css = read(`${HUB}charts-heatmap.css`);
   assert.ok(css.includes("html:not([data-js]) .hm .hm-view { display: none; }"));
-  // the c-unit for Bubbles only while it is shown; the server renders Tiles
+  // what the tiles' size is stands in the legend's caption, not in a line of its own (Jan 2, 2027)
   const hm = read(`${C}Heatmap.tsx`);
-  assert.ok(hm.includes('<p className="c-unit">Area: market cap</p>'));
+  assert.ok(hm.includes("caption: `${win.label} change, size by market cap`,"));
 });
 
 test("the Bubbles code is its own chunk, loaded only while Bubbles is the view; client files say so", () => {
@@ -839,8 +839,8 @@ test("the ad's lines and the panel's labels: no dashes, no cadence", () => {
   // the panel's labels: the size switch's phone labels, the field's caption
   const hm = read(`${C}Heatmap.tsx`);
   assert.ok(hm.includes('caption: "24H change, size by move",'));
-  // the subnet field's unit line: size, not area (the size rule squeezes the moves, area is not proportional to them)
-  assert.ok(hm.includes('<p className="c-unit">{`Size: ${win.label} move`}</p>'));
+  // the subnet field's caption: size, not area (the size rule squeezes the moves, area is not proportional to them)
+  assert.ok(hm.includes("caption: `${win.label} change, size by move`,"));
   assert.ok(!/area by move|Area: \$\{win\.label\} move/.test(hm));
   assert.ok(hm.includes('<Seg label={view === "bubbles" ? "Bubbles: largest by" : "Tile size"} options={MARKET_SIZES} value={by} onChange={setBy} />'));
 });

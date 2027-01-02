@@ -4,8 +4,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   EMISSION_TOP,
-  EMISSION_UNIT,
-  EMISSION_UNIT_TAO,
   compactEmission,
   emissionAnswer,
   emissionInput,
@@ -14,7 +12,6 @@ import {
   emissionTable,
   emissionTableParts,
   emissionTiles,
-  emissionUnit,
   emissionUsdCell,
   layoutEmission,
   subnetsPerDayTao,
@@ -126,7 +123,7 @@ function labels(m) {
 /** Where each bar's rounded end starts (x0 + length - 4), in row order. */
 const barEnds = (m) => m.nodes.filter((n) => n.t === "path" && /m-cat1/.test(n.c)).map((n) => Number(n.d.match(/H([\d.]+)A/)[1]));
 
-test("emission labels: \"13.85% · 499 τ · $80.4K\", middle dots, never a dash; the unit line names TAO and USD a day", () => {
+test("emission labels: \"13.85% · 499 τ · $80.4K\", middle dots, never a dash; no unit line over the bars, each bar says its own", () => {
   assert.equal(emissionLabel(0.1385, 498.7, 161.2), "13.85% · 499 τ · $80.4K");
   assert.equal(emissionLabel(0.1385, 498.7, null), "13.85% · 499 τ");
   assert.equal(emissionLabel(0.6195, 2230.2, 184.31), "61.95% · 2.23K τ · $411K");
@@ -134,12 +131,7 @@ test("emission labels: \"13.85% · 499 τ · $80.4K\", middle dots, never a dash
   assert.equal(emissionTail(512.481, 184.31), "· 512 τ · $94.5K");
   assert.equal(emissionTail(0, 184.31), null);
   assert.equal(emissionTail(Number.NaN, 184.31), null);
-  assert.equal(EMISSION_UNIT, "Emission share, TAO and USD a day");
-  assert.equal(EMISSION_UNIT_TAO, "Emission share, TAO a day");
-  assert.equal(emissionUnit(184.31), EMISSION_UNIT);
-  assert.equal(emissionUnit(null), EMISSION_UNIT_TAO);
-  assert.equal(emissionUnit(0), EMISSION_UNIT_TAO, "a zero price is no price");
-  for (const s of [EMISSION_UNIT, EMISSION_UNIT_TAO, emissionLabel(0.1385, 498.7, 161.2)]) assert.ok(!/[–—]|\s-\s/.test(s), s);
+  assert.ok(!/[–—]|\s-\s/.test(emissionLabel(0.1385, 498.7, 161.2)));
   // the Dec 2 bars and Other as they read at $184.31
   assert.deepEqual(labels(layoutEmission(compactEmission(input), 520)), [
     "14.24% · 512 τ · $94.5K",
@@ -149,11 +141,9 @@ test("emission labels: \"13.85% · 499 τ · $80.4K\", middle dots, never a dash
     "4.84% · 174 τ · $32.1K",
     "61.95% · 2.23K τ · $411K",
   ]);
-  // the client puts the unit line over the bars at the live TAO price, like the bars' own USD
   const live = read("app/(swarm)/swarm/hub/_components/charts/EmissionLive.tsx");
-  assert.match(live, /export function EmissionUnit\(props: Priced\) \{\n  const input = useLiveInput\(props\);\n  return <p className="c-unit">\{emissionUnit\(input\.taoUsd\)\}<\/p>;/);
+  assert.ok(!/EmissionUnit|c-unit/.test(live));
   const tsx = read("app/(swarm)/swarm/hub/_components/BittensorSection.tsx");
-  assert.match(tsx, /legend=\{input \? <EmissionUnit input=\{input\} at=\{usdAt\} \/> : undefined\}/);
   assert.ok(!/Daily TAO share/.test(tsx + live + read("lib/hub/charts/emission.ts")));
 });
 

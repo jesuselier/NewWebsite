@@ -1,11 +1,11 @@
-// TAO price: daily candles (or the close line) and a volume pane, 30D / 90D / 1Y / ALL (BUILD-SPEC 7.5). Before
+// TAO price: candles (of one day, or of more where a day is too narrow for one) and a volume pane, 30D / 90D / 1Y / ALL (BUILD-SPEC 7.5). Before
 // Hyperliquid's first TAO candle (Feb 19, 2024) the candles are MEXC spot TAO/USDT's (lib/hub/taoEarly.ts, put in front
 // by the server: candles.ts withEarlyCandles), so ALL starts on Mar 4, 2023 as TAO DCA's and TAO vs BTC's do (Jesus, Dec
 // 15, 2026: "tao price & tao vs btc should be the same"); `h0` says where Hyperliquid's begin.
 // Pure layout (BUILD-SPEC section 5): data and a width in, a ChartModel out (lib/hub/viz/model.ts): plain numbers and
 // strings, the stat tiles' values, the svg's hidden summary, hit regions with tooltips, table rows. No React, no DOM; run-time imports only from the
 // hub's pure modules by .ts path.
-import { candleMode, closeAverages, highestClose, indexAtOrAfter, rangeStats, sliceRange, type RangeStats, type TaoRange } from "../candles.ts";
+import { candleDays, closeAverages, highestClose, joinDays, rangeStats, sliceRange, type RangeStats, type TaoRange } from "../candles.ts";
 import { compact, num, signedPct, usdPrice, utcDay } from "../format.ts";
 import { axisNum, linear, niceStep, timeTicks } from "../viz/scale.ts";
 import { linePath, r1, textWidth } from "../viz/marks.ts";
@@ -31,17 +31,6 @@ export type TaoPriceInput = {
 /** A candle that opened before Hyperliquid's first (`h0`): MEXC spot's, from the seed. */
 export function isEarly(t: number, h0: number | null | undefined): boolean {
   return typeof h0 === "number" && t < h0;
-}
-
-/** The panel's source line when the range starts on MEXC's candles: TAO DCA's own words (charts/dca.ts
- * DCA_SOURCE_EARLY), and TAO vs BTC's (taoBtc.ts). */
-export const SOURCE_EARLY = "MEXC spot, then Hyperliquid perp";
-/** The source line when every candle in the range is Hyperliquid's (at most 5 words, as TAO DCA's). */
-export const TAO_SOURCE = "Hyperliquid TAO perp daily candles";
-
-/** The key row's source line for a range's candles (TaoPrice.tsx, the same place as TAO DCA's and TAO vs BTC's). */
-export function taoSource(slice: Candle[], h0: number | null | undefined): string {
-  return slice.length && isEarly(slice[0][0], h0) ? SOURCE_EARLY : TAO_SOURCE;
 }
 
 /** Where a series' candles switch from MEXC's to Hyperliquid's: the last MEXC day and the first Hyperliquid day (ms;
@@ -78,13 +67,16 @@ export function recordTile(candles: Candle[], partial: boolean, px: number | nul
   return { change: px !== null && px > 0 ? px / rec.close - 1 : null, close: rec.close, t: rec.t };
 }
 
-/** Below this plot width the chart is the phone variant: the close line at every range, shorter panes. */
+/** Below this plot width the chart is the phone variant: shorter panes. */
 export const TAO_PHONE_W = 600;
 
 /** "Dec 15, 2025" (UTC). */
 export function utcDate(ms: number): string {
   return `${utcDay(ms)}, ${new Date(ms).getUTCFullYear()}`;
 }
+
+/** "Dec 15 to Dec 21, 2026". */
+const daySpan = (t0: number, t1: number): string => `${new Date(t0).getUTCFullYear() === new Date(t1).getUTCFullYear() ? utcDay(t0) : utcDate(t0)} to ${utcDate(t1)}`;
 
 /** A signed change, sign and colour only (no triangle): "+2.4%", "-18.3%", "0.0%"; "n/a" when unknown. */
 export function triPct(x: number | null, decimals = 1): string {
@@ -209,34 +201,15 @@ export function taoTableCaption(candles: Candle[], range: TaoRange, lines: boole
   return `TAO daily prices${lines ? ", 50D and 200D averages," : ""} in US dollars and volume in TAO, ${rangeSpan(slice, range, h0, true)}, newest first${lines && range === "ALL" ? `; ${AVG_NEW} before 50 or 200 closes` : ""}${early}`;
 }
 
-/** Days per volume bar: one a day while a day's slot is at least 2.5 px, else a week, two weeks or 30 days. */
-export function volumeBinDays(slotPx: number): number {
-  return [1, 7, 14, 30].find((b) => b * slotPx >= 2.5) ?? 30;
-}
-
-/**
- * The volume bars' first and last index in a range of `n` candles, `bin` days each: counted from the range's first
- * candle, or, when the range holds MEXC's days and then Hyperliquid's (`joint`: Hyperliquid's first index, above 0),
- * from the joint both ways, so no bar averages one venue's volume with the other's (the first bar may be shorter).
- */
-export function volumeBins(n: number, bin: number, joint = 0): { i0: number; i1: number }[] {
-  const edges: number[] = [];
-  for (let e = joint; e > 0; e -= bin) edges.unshift(e);
-  edges.unshift(0);
-  for (let e = Math.max(joint, 0) + bin; e < n; e += bin) edges.push(e);
-  return edges.filter((e) => e < n).map((e, k, a) => ({ i0: e, i1: k + 1 < a.length ? a[k + 1] - 1 : n - 1 }));
-}
-
 /** The halving's reference line label (its date is in the tooltip). */
 export const HALVING_LABEL = "Halving";
 
 /**
  * The chart at a width: a price pane (right axis in USD, horizontal grid) over a separate volume pane (its own scale,
- * one tick, "300K TAO"). Candles while a body is at least 7 px wide (up hollow, down filled), else the close as a 1.5 px
- * line with an end dot; phones always draw the line. No caption and no annotation: the ticks carry the units and the
- * tiles the range's change and high. Volume bars are binned (weekly and up) where a day would be under 2.5 px. The
- * first halving is a 1px reference line labelled "Halving" when in range. One hit per day ("x" mode: the crosshair
- * snaps to the day).
+ * one tick, "300K TAO"), the same candles in both: of a day, or of 3 days, a week, two or four where a day would be too
+ * narrow for one (candles.ts candleDays). No caption and no annotation: the ticks carry the units and the tiles the
+ * range's change and high. The first halving is a 1px reference line labelled "Halving" when in range. One hit per
+ * candle ("x" mode: the crosshair snaps to it).
  */
 export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel {
   const W = Math.max(240, Math.round(width));
@@ -253,21 +226,20 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
   if (!n) return { w: W, h: H, nodes: [{ t: "text", x: W / 2, y: H / 2, s: "No candles", c: "t-empty", a: "middle" }], hits: [], hitMode: "x" };
 
   const iw = W - m.l - m.r;
-  const slot = iw / n;
-  const cm = candleMode(slot);
-  const candles = !phone && cm.mode === "candles";
-  const bodyW = cm.bodyW;
+  const { days, bodyW } = candleDays(iw / n);
+  const F = joinDays(S, days, input.h0 ?? null);
+  const slot = iw / F.length;
+  const body = Math.min(bodyW, slot * 0.72);
   const stats = rangeStats(S);
-  // the 50D and 200D lines on 90D, 1Y and ALL: each candle's averages, sliced as the candles are
+  // the 50D and 200D lines on 90D, 1Y and ALL: each candle's averages are those of its last day
   const first = all.length - n;
   const avgs = AVG_RANGES.includes(input.range) ? (input.avgs ?? taoAverages(all, input.partial)) : null;
-  const a50 = avgs ? avgs.d50.slice(first, first + n) : [];
-  const a200 = avgs ? avgs.d200.slice(first, first + n) : [];
+  const a50 = avgs ? F.map((f) => avgs.d50[first + f.to]) : [];
+  const a200 = avgs ? F.map((f) => avgs.d200[first + f.to]) : [];
   const avgVals = [...a50, ...a200].filter((v): v is number => v !== null && Number.isFinite(v));
-  // the domain holds what is drawn: the wicks with candles, the closes with the line, and the average lines
-  const closes = S.map((k) => k[4]);
-  const lo = Math.min(candles ? stats.low : Math.min(...closes), ...avgVals);
-  const hi = Math.max(candles ? stats.high : Math.max(...closes), ...avgVals);
+  // the domain holds what is drawn: the wicks and the average lines
+  const lo = Math.min(stats.low, ...avgVals);
+  const hi = Math.max(stats.high, ...avgVals);
   const span = hi - lo || hi * 0.02 || 1;
   const pad = span * 0.06;
   const y0 = lo - pad;
@@ -288,30 +260,17 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: r1(py), y2: r1(py), c: "viz-grid" });
     if (labelled(v)) nodes.push({ t: "text", x: W - m.r + 10, y: r1(py + 4), s: `$${axisNum(v, yt.step)}`, c: "t-tick" });
   }
-  // volume pane: baseline, bars (a day each, or binned), one tick at the tallest bar, in TAO. Before Hyperliquid's first
-  // day the volume is MEXC spot's, as the candles above it: the bins meet at that day, so no bar mixes the two venues
-  const bin = volumeBinDays(slot);
-  const joint = typeof input.h0 === "number" && isEarly(S[0][0], input.h0) ? S.findIndex((k) => k[0] >= (input.h0 as number)) : -1;
-  const bars = volumeBins(n, bin, joint > 0 ? joint : 0).map(({ i0, i1 }) => {
-    let sum = 0;
-    for (let i = i0; i <= i1; i++) sum += S[i][5];
-    return { i0, i1, v: sum / (i1 - i0 + 1) };
-  });
-  const vmax = Math.max(...bars.map((b) => b.v), 0) || 1;
+  // volume pane: baseline, a bar a candle, one tick at the tallest, in TAO
+  const vmax = Math.max(...F.map((f) => f.k[5]), 0) || 1;
   const vy = (v: number) => vb - (v / vmax) * VH;
   nodes.push({ t: "line", x1: m.l, x2: W - m.r, y1: vb, y2: vb, c: "viz-axis" });
   nodes.push({ t: "text", x: W - m.r + 8, y: r1(vy(vmax) + 4), s: `${compact(vmax)} TAO`, c: "t-tick" });
-  const dayW = Math.max(1, candles ? bodyW : Math.min(slot * 0.7, 6));
-  // plain rects (a few px wide, rounding would not show); a day's bar is keyed to the day so the hovered one lights
-  // up, a binned bar to its bin (the tooltip gives the day's own volume)
-  bars.forEach((b, j) => {
-    const hgt = Math.max(0.5, vb - vy(b.v));
-    const left = bin === 1 ? x(b.i0) - dayW / 2 : x(b.i0) - slot / 2 + 0.5;
-    const w = bin === 1 ? dayW : Math.max(1, (b.i1 - b.i0 + 1) * slot - 1);
-    nodes.push({ t: "rect", x: r1(left), y: r1(vb - hgt), w: r1(w), h: r1(hgt), c: "m-other tao-vol", k: bin === 1 ? `d${b.i0}` : `v${j}` });
+  F.forEach((f, i) => {
+    const hgt = Math.max(0.5, vb - vy(f.k[5]));
+    nodes.push({ t: "rect", x: r1(x(i) - body / 2), y: r1(vb - hgt), w: r1(body), h: r1(hgt), c: "m-other tao-vol", k: `d${i}` });
   });
   // the first halving: a reference line and one word, kept inside the figure
-  const hIdx = indexAtOrAfter(S, input.halving.ts);
+  const hIdx = input.halving.ts < S[0][0] ? -1 : F.findLastIndex((f) => f.k[0] <= input.halving.ts);
   if (hIdx >= 0) {
     const hx = r1(x(hIdx));
     nodes.push({ t: "line", x1: hx, x2: hx, y1: m.t - 8, y2: vb, c: "viz-ref" });
@@ -329,28 +288,17 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     if (p50) nodes.push({ t: "path", d: p50, c: "tao-a50" });
     if (p200) nodes.push({ t: "path", d: p200, c: "tao-a200" });
   }
-  // price marks
-  if (candles) {
-    S.forEach((k, i) => {
-      const [, o, h, l, c] = k;
-      const up = c >= o;
-      const cx = r1(x(i));
-      const top = y(Math.max(o, c));
-      const bh = Math.max(1, Math.abs(y(o) - y(c)));
-      const key = `d${i}`;
-      nodes.push({ t: "line", x1: cx, x2: cx, y1: r1(y(h)), y2: r1(y(l)), c: up ? "m-wick-up" : "m-wick-down", k: key });
-      if (up) nodes.push({ t: "rect", x: r1(x(i) - bodyW / 2 + 0.5), y: r1(top + 0.5), w: r1(bodyW - 1), h: r1(Math.max(0.5, bh - 1)), rx: 1, c: "m-hollow-up", k: key });
-      else nodes.push({ t: "rect", x: r1(x(i) - bodyW / 2), y: r1(top), w: r1(bodyW), h: r1(bh), rx: 1, c: "m-down", k: key });
-    });
-  } else {
-    nodes.push({ t: "path", d: linePath(S.map((k, i) => [x(i), y(k[4])])), c: "viz-price", k: "close" });
-    nodes.push({ t: "circle", cx: r1(x(n - 1)), cy: r1(y(S[n - 1][4])), r: 4, c: "m-price ring2", k: "close" });
-  }
-  // x ticks: days, months or years, each at the first candle on or after it, kept inside the plot
+  F.forEach(({ k: [, o, h, l, c] }, i) => {
+    const up = c >= o;
+    const key = `d${i}`;
+    nodes.push({ t: "line", x1: r1(x(i)), x2: r1(x(i)), y1: r1(y(h)), y2: r1(y(l)), c: up ? "m-wick-up" : "m-wick-down", k: key });
+    nodes.push({ t: "rect", x: r1(x(i) - body / 2), y: r1(y(Math.max(o, c))), w: r1(body), h: r1(Math.max(1, Math.abs(y(o) - y(c)))), rx: 1, c: up ? "m-up" : "m-down", k: key });
+  });
+  // x ticks: days, months or years, each at the candle it is in, kept inside the plot
   const tt = timeTicks(S[0][0], S[n - 1][0], phone ? 3 : 7);
   let lastRight = -Infinity;
   for (const tk of tt) {
-    const i = S.findIndex((k) => k[0] >= tk.t);
+    const i = F.findLastIndex((f) => f.k[0] <= tk.t);
     if (i < 0) continue;
     const half = textWidth(tk.label, 11) / 2;
     const tx = Math.max(m.l + half, Math.min(W - m.r - half, x(i)));
@@ -359,13 +307,13 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
     nodes.push({ t: "text", x: r1(tx), y: H - 6, s: tk.label, c: "t-tick", a: "middle" });
   }
 
-  // one hit per day: the crosshair, a dot on the close (line mode) and the day's numbers
-  const hits: Hit[] = S.map((k, i) => {
-    const [t, o, h, l, c, v] = k;
-    const prev = first + i > 0 ? all[first + i - 1][4] : null;
-    const today = input.partial && i === n - 1;
+  // one hit per candle: the crosshair and its numbers
+  const hits: Hit[] = F.map(({ k: [t, o, h, l, c, v], from, to }, i) => {
+    const prev = first + from > 0 ? all[first + from - 1][4] : null;
+    const today = input.partial && to === n - 1;
     // a MEXC day (before Hyperliquid's first): its close and volume are MEXC spot's, as TAO DCA's and TAO vs BTC's say
     const mexc = isEarly(t, input.h0);
+    const when = from === to ? utcDate(t) : daySpan(t, S[to][0]);
     return {
       key: `d${i}`,
       x: r1(x(i) - slot / 2),
@@ -374,10 +322,9 @@ export function layoutTaoPrice(input: TaoPriceInput, width: number): ChartModel 
       h: vb - m.t,
       cx: r1(x(i)),
       cy: r1(y(c)),
-      dots: candles ? undefined : [{ x: r1(x(i)), y: r1(y(c)) }],
       tip: {
         value: usdPrice(c),
-        name: today ? `${utcDate(t)}, in progress (last price)` : `${utcDate(t)}, ${mexc ? "MEXC close" : "close"} (UTC day)`,
+        name: today ? `${when}, in progress (last price)` : from === to ? `${when}, ${mexc ? "MEXC close" : "close"} (UTC day)` : `${when}${mexc ? ", MEXC" : ""}`,
         rows: [
           ...(prev ? [{ a: signedPct(c / prev - 1, 2), b: "vs previous close" }] : []),
           { a: usdPrice(o), b: "open" },

@@ -180,9 +180,9 @@ test("every class a chart layout names has a rule in the hub's CSS (an unstyled 
       }
     }
   }
-  assert.ok(named.size >= 50 && named.has("t-tick") && named.has("t-empty"), `only ${named.size} classes found: the scan is broken`);
-  // the branches of a conditional are read (the Perps bars, Stake flow's bars and values, the candle wicks)
-  for (const cls of ["m-long", "m-short", "t-pos", "t-neg", "m-wick-up", "m-wick-down"]) assert.ok(named.has(cls), `${cls} not read`);
+  assert.ok(named.size >= 40 && named.has("t-tick") && named.has("t-empty"), `only ${named.size} classes found: the scan is broken`);
+  // the branches of a conditional are read (the Perps bars, Stake flow's daily bars, the candle wicks)
+  for (const cls of ["m-long", "m-short", "m-wick-up", "m-wick-down"]) assert.ok(named.has(cls), `${cls} not read`);
   assert.ok(!named.has("up") && !named.has("start"), "a compared value or a type is not a class");
   const missing = [...named].filter(([cls]) => !new RegExp(`\\.${cls.replace(/[^\w-]/g, "\\$&")}(?![\\w-])`).test(css));
   assert.deepEqual(missing.map(([cls, f]) => `${cls} (${f})`), []);

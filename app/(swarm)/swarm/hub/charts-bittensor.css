@@ -25,18 +25,7 @@
   .tao-p .tile-kl:has(+ .tile-ks) { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .tao-p .tile-ks { display: inline; }
 }
-/* the key's row, TAO vs BTC's too (Dec 15, 2026: "tao price & tao vs btc should be the same"): the key at its left, then
-   at its right the source line (TAO DCA's .c-src words) with the range toggle after it from a 600 px panel (under the
-   chart below that). When the row is too narrow for both the right group takes the next line, still at the right. Its
-   size never changes with the range: on 30D, where no average is drawn, the key (TAO price's) or the 200D's key (TAO vs
-   BTC's) keeps its place unseen, and the source line's box is as wide as its longer words (SourceLine.tsx: both words
-   drawn unseen from its data attributes in the same grid cell, never read and not in the page's text), so a range
-   never rewraps the row or moves the toggle */
-.tao-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; margin-left: auto; }
-.tao-src { display: grid; text-align: right; }
-.tao-src > span, .tao-src::before, .tao-src::after { grid-area: 1 / 1; }
-.tao-src::before { content: attr(data-w0); visibility: hidden; }
-.tao-src::after { content: attr(data-w1); visibility: hidden; }
+/* the average lines' key, which keeps its place unseen on 30D, where none is drawn: a range never moves the chart */
 .tao-bar[data-avg="off"] .legend, .tb-bar[data-avg="off"] .legend li:nth-child(2) { visibility: hidden; }
 /* the averages: solid neutral lines, told apart by weight and token, never by dashes: the 50D in tick colour at 2 px,
    the 200D a 1 px reference line (--viz-ref; TAO vs BTC's 200D too), both 5.47:1 on the panel (the B2 review: the 50D
@@ -47,80 +36,30 @@
 .c-svg .tao-a200 { stroke: var(--viz-ref); stroke-width: 1px; }
 .tao-p .lk-line.k-tick { border-top-width: 2px; }
 .tao-p .lk-line.k-ref, .tb-p .lk-line.k-ref { border-top-width: 1px; }
-/* phones (Dec 14, 2026): the range toggle sits under the chart at the right, so the plot starts one row sooner; one
-   of the two toggles TaoPrice renders shows, by the panel's width */
-.tao-ctl-under { display: none; }
-@container (max-width: 599px) {
-  .tao-ctl-top { display: none; }
-  .tao-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
-}
 /* phones: the toggle's buttons narrow to fit, never below a 44 px target */
-@container (max-width: 439px) { .c-top .seg button, .tao-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
+@container (max-width: 439px) { .c-top .seg button { min-width: 44px; padding: 0 9px; } }
 /* the hovered day's volume bar lights up in tick colour */
 .c-svg .tao-vol.on { fill: var(--viz-tick); }
-/* the USD or BTC switch (Dec 16, 2026: TAO vs BTC became TAO price's BTC view, charts/TaoView.tsx): in the header right
-   after the title at every width, the hub's segmented control; where the header is too narrow for both (the smallest
-   phones) it wraps under the title. The header keeps the table icon's room with its padding at every width,
-   phones too (there the title's own margin keeps it, which would push the switch past the icon), and an age note goes
-   to the header's right end. Each view's box (.tao-v: .tao-p for USD, .tb-p for BTC, the two panels' classes before the
-   merge) adds no box of its own, so the figure lays out as the panel's. */
+/* the USD or BTC switch (Dec 16, 2026: TAO vs BTC became TAO price's BTC view, charts/TaoView.tsx), beside the ranges.
+   Each view's box (.tao-v: .tao-p for USD, .tb-p for BTC) adds no box of its own, so the figure lays out as the panel's. */
 .tao-sw { display: flex; }
 .tao-v { display: contents; }
-.hub .bt-tao > .p-head { justify-content: flex-start; }
-.hub .bt-tao > .p-head > .p-meta { margin-left: auto; }
-@media (max-width: 640px) {
-  .hub .bt-tao > .p-head { padding-right: 58px; }
-  .hub .bt-tao > .p-head > .p-title { margin-right: 0; }
-}
-/* the smallest phones (under 380 px): the switch's buttons as narrow as the section's other phone switches (9 px
-   padding, still 44 px wide) and a 10 px gap after the title, so the switch stays on the title's row at 360 px (the fix
-   review of Dec 16, 2026: it wrapped under the title below about 372 px, the header 46 px taller). From 340 px down it
-   wraps under the title, clear of the icon. */
-@media (max-width: 379px) {
-  .hub .bt-tao > .p-head { column-gap: 10px; }
-  .hub .bt-tao .tao-sw .seg button { min-width: 44px; padding: 0 9px; }
-}
 
-/* ---------- Largest subnets, 30 days: ten small multiples (BUILD-SPEC 7.6) ----------
-   5 x 2 when the panel body is 880 px or wider (the server's widest variant), 2 x 5 below: ten panels never leave an
-   orphan in a last row. No frame round it inside the panel's (Dec 28, 2026): each cell draws its right and bottom rules, and nothing
-   clips the hover card (no overflow: hidden). Cells are not containers: the variant rules in hub.css query .p-body. */
-.sm { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 14px; }
-@container (max-width: 599px) { .sm { margin-top: 12px; } }
-.sm-cell { min-width: 0; padding: 12px 12px 8px; border-right: 1px solid var(--swarm-line); border-bottom: 1px solid var(--swarm-line); }
-.sm-cell:nth-child(5n) { border-right: 0; }
-.sm-cell:nth-last-child(-n + 5):nth-child(5n + 1), .sm-cell:nth-last-child(-n + 5):nth-child(5n + 1) ~ .sm-cell { border-bottom: 0; }
-@container (max-width: 879px) {
-  .sm { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .sm-cell:nth-child(5n) { border-right: 1px solid var(--swarm-line); }
-  .sm-cell:nth-child(2n) { border-right: 0; }
-  .sm-cell:nth-last-child(-n + 5):nth-child(5n + 1), .sm-cell:nth-last-child(-n + 5):nth-child(5n + 1) ~ .sm-cell { border-bottom: 1px solid var(--swarm-line); }
-  .sm-cell:nth-last-child(-n + 2):nth-child(2n + 1), .sm-cell:nth-last-child(-n + 2):nth-child(2n + 1) ~ .sm-cell { border-bottom: 0; }
-}
-.sm-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.sm-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 14px/1.3 var(--swarm-font-body); color: var(--swarm-text); }
-.sm-sn { margin-right: 6px; font: 500 12px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.sm-v { flex: none; display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; font: 600 13px/1.3 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text); }
-.sm-k { font: 500 11px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
-.sm-cell .c-plot { margin-top: 6px; }
-/* the hover card keeps its own width beside a narrow panel instead of wrapping to the panel's */
-.sm-cell .tip { width: max-content; }
-.c-svg .sm-t { font-size: 11px; }
-.c-over .viz-dot.dot-up { fill: var(--viz-up); }
-.c-over .viz-dot.dot-down { fill: var(--viz-down); }
+/* ---------- Largest subnets, 30 days: ten cards of candles (charts/SubnetMultiples.tsx) ----------
+   5 x 2 when the panel body is 880 px or wider, 2 x 5 below: ten cards never leave an orphan in a last row. No box round
+   a card; its ground shows under the pointer, and its edge stands on the panel's. */
+.sm { --up: var(--viz-up); --dn: var(--viz-down); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 16px -12px -12px; }
+.sm-cell { display: grid; gap: 12px; min-width: 0; padding: 12px; border-radius: 12px; color: var(--swarm-text); text-decoration: none; transition: background-color .16s ease; }
+.sm-h { display: flex; align-items: center; gap: 8px; min-width: 0; font: 600 15px/1.2 var(--swarm-font-body); font-variant-numeric: tabular-nums; }
+.sm-name { flex: 1 1 auto; min-width: 0; }
+.sm-name b { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.sm-name i { display: block; margin-top: 2px; font: 400 13px/1.2 var(--swarm-font-body); font-style: normal; color: var(--swarm-text-muted); white-space: nowrap; }
+.sm-c { display: block; height: 136px; }
 .sm-new { color: var(--swarm-text-muted); }
-/* narrow cells (5 columns from an 880 to 1,039 px body, 2 columns on phones): the name over its 30D change */
-@container (min-width: 880px) and (max-width: 1039px) {
-  .sm-cell { padding: 10px 10px 6px; }
-  .sm-h { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .sm-v { font-size: 12px; }
-}
-@container (max-width: 599px) {
-  .sm-cell { padding: 10px 10px 6px; }
-  .sm-h { flex-direction: column; align-items: flex-start; gap: 1px; }
-  .sm-v { font-size: 12px; }
-}
-
+@media (hover: hover) { a.sm-cell:hover { background: rgb(255 255 255 / .05); } }
+a.sm-cell:focus-visible { outline: 2px solid var(--swarm-text); outline-offset: -2px; }
+@container (max-width: 879px) { .sm { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 599px) { .sm { gap: 4px; } .sm-cell { padding: 8px 12px 12px; } .sm-c { height: 96px; } }
 
 /* ---------- one subnet's detail (SubnetDetail.tsx, under the heatmap) and the subnets' logos (ScreenerLogo.tsx) ---------- */
 .hm-sn { --up: var(--viz-up); --dn: var(--viz-down); }
@@ -175,10 +114,16 @@ html:not([data-js]) .scr-lw .scr-logo { opacity: 1; }
 .sum-cc .cc-top > .tiles .tile { display: block; }
 .sum-cc .cc-top > .tiles .tile-v { margin-top: 4px; gap: 4px 8px; }
 .sum-cc .cc-read { margin-top: 16px; }
+/* with a mouse, the ranges are the size they are on every other panel */
+@media (min-width: 1024px) and (pointer: fine) {
+  .sum-cc .cc-top .sn-pick { padding: 0; }
+  .sum-cc .cc-top .sn-pick button { min-height: 36px; min-width: 48px; padding: 0 12px; border: 2px solid transparent; background-clip: padding-box; font-size: 13px; }
+  .sum-cc .pk-l { display: none; } .sum-cc .pk-s { display: inline; }
+}
 .sum-cc .cc-box { grid-template-rows: clamp(300px, calc(100dvh - 400px), 640px) 34px; }
 @media (max-width: 767px) {
   .sum-cc .cc-top > .tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 1 0 100%; gap: 16px; }
-  .sum-cc .cc-box { grid-template-rows: clamp(260px, calc(100dvh - 500px), 420px) 32px; }
+  .sum-cc .cc-box { grid-template-rows: clamp(200px, calc(100dvh - 564px), 420px) 32px; }
 }
 
 /* ---------- Emission share (em- classes, BUILD-SPEC 7.7) ----------
@@ -311,14 +256,6 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
 /* phones: Volatility 30D reads "Vol 30D", "90%", "BTC 84%", three lines as its row's split tile; the unit "TAO" (22 px
    beside a 42 px value in a 61 px tile at 390 px) is kept for screen readers only (final review fixes, Dec 15, 2026) */
 @container (max-width: 439px) { .tb-p .tile-v .tile-u { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } }
-/* the key's row: TAO price's (.tao-end, .tao-src above); the toggle at its right from a 600 px panel body, under the
-   chart below that */
-.tb-ctl-under { display: none; }
-@container (max-width: 599px) {
-  .tb-ctl-top { display: none; }
-  .tb-ctl-under { display: flex; justify-content: flex-end; margin-top: 12px; }
-}
-@container (max-width: 439px) { .tb-ctl-under .seg button { min-width: 44px; padding: 0 9px; } }
 /* the plot: the ratio a 1.5 px cream line, its 200D average a 1 px reference line (.tao-a200, the TAO price's own);
    solid lines, never dashes, told apart by colour and weight */
 
@@ -378,6 +315,8 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
 /* Dec 17, 2026: runtime 508's pool tax burn, a line of the key under the chart's keys (charts/SupplyLive.tsx BurnKey;
    the panel holds five tiles already): the legend's type, its lead in the label colour, no mark (nothing of it is drawn) */
 .bt-burn { margin-top: 8px; }
+/* room for both: one row, what burns at its right end */
+@container (min-width: 1040px) { .bt-sup-keys > * { display: flex; justify-content: space-between; gap: 32px; } .bt-burn { margin-top: 0; } }
 .bt-burn .bt-burn-h { color: var(--viz-label); }
 .bt-burn-go a {
   position: relative; display: inline-flex; align-items: center; gap: 6px;
@@ -410,6 +349,23 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
 /* the table's subnet names on one line (as .em-p and .hm): on a narrow phone the table scrolls in its own box,
    the signed flow second so it shows without scrolling (fix round: names broke mid-word, "Quantu / m") */
 .bt-flow .tv tbody th { white-space: nowrap; overflow-wrap: normal; }
+/* 1D and 7D: what went in beside what went out, one under the other where there is no room. A row is a logo, a name, its bar
+   right after it and the amount; on phones the bar stands under the name. Both columns' bars have the same room, so one
+   length is one amount */
+.c-body > .fl { display: grid; gap: 24px 64px; margin-top: 24px; }
+.fl h4 { margin: 0 0 4px; font: 600 13px/1.3 var(--swarm-font-body); color: var(--swarm-text-muted); }
+.fl ul { margin: 0; padding: 0; list-style: none; }
+.fl li { display: grid; grid-template-columns: 28px 120px minmax(0, 1fr) 84px; align-items: center; column-gap: 12px; height: 44px; font: 600 15px/1.2 var(--swarm-font-body); color: var(--swarm-text); }
+.fl b { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.fl i { display: block; height: 12px; border-radius: 4px; background: var(--viz-long); }
+.fl section[data-way="out"] i { background: var(--viz-short); }
+.fl li > .num { text-align: right; white-space: nowrap; }
+@container (min-width: 880px) { .fl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 599px) {
+  .fl li { grid-template: "l n v" 20px "l b b" 6px / 28px minmax(0, 1fr) auto; align-content: center; row-gap: 6px; height: 52px; }
+  .fl li > .sn-logo { grid-area: l; } .fl b { grid-area: n; } .fl i { grid-area: b; height: 6px; } .fl li > .num { grid-area: v; }
+}
+@media (forced-colors: active) { .fl i { forced-color-adjust: none; } }
 
 /* ---------- Subnet shorts (Dec 16, 2026): bt-shorts, sh- classes (ShortsPanel.tsx, charts/ShortsTable.tsx) ----------
    Every rule here is scoped to bt-shorts or an sh- class. No gold: P&L in the hub's up and down tones (.chg), Overdue
@@ -449,12 +405,10 @@ html:not([data-js]) .hub .seg button { pointer-events: none; cursor: default; }
 .sh-x .sh-od { color: var(--viz-div-neg-3); }
 .sh-none { margin: 14px 0 0; font: 500 14px/1.4 var(--swarm-font-body); color: var(--swarm-text-muted); }
 /* the shorts heatmap (Dec 17, 2026, charts/ShortsHeatmap.tsx): the subnet heatmap's figure, tiles, logos and colours
-   (.hm, charts-heatmap.css) in a box of its own inside the panel body, so the panel keeps its head and footnote; its
-   unit and, while a long is open, the Shorts and Longs switch over it, as the subnet heatmap's bar (not .c-bar: hub.css
-   hides every .c-bar while the table view is open, this rule hides the figure alone). The table view stands in for the
+   (.hm, charts-heatmap.css) in a box of its own inside the panel body, so the panel keeps its head and footnote. While a
+   long is open, the Shorts and Longs switch stands at the end of the tiles' row. The table view stands in for the
    figure while it is open, as on every chart; the table of open shorts under it stays */
 .sh-hm { min-width: 0; margin-top: 16px; }
-.sh-hm-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 36px; }
 .bt-shorts .c-body:has(details.tv[open]) .sh-hm { display: none; }
 @container (max-width: 599px) { .sh-hm { margin-top: 12px; } }
 /* the box's right edge fades over 28 px while there is more to the right (where an animation can follow the scroll it
