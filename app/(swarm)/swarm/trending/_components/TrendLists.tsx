@@ -13,7 +13,7 @@ import Logo from "../../subnets/_components/Logo";
 import { Under } from "../../subnets/_components/Named";
 import { ScoreChip } from "../../subnets/_components/Score";
 import Shape from "../../subnets/_components/Shape";
-import { usePrices } from "../../whales/_components/bits";
+import { Amount, usePrices } from "../../whales/_components/bits";
 import { warmNet } from "../../whales/_components/SubnetCard";
 import { useTrend } from "./useTrend";
 
@@ -91,10 +91,10 @@ function Line({ r, day, when, ch, px, cap, vol, low, base, onLook }: { r: TrendR
     <button type="button" className="tr-row" data-peek={r.n} onPointerDown={() => warmNet(r.n)} onClick={() => onLook(r.n)}>
       {who}
       <span className="tr-sh"><Shape shape={day} label={`${r.name}, the past 24 hours`} /></span>
-      <span className="tr-ch">{ch === null ? <strong>New</strong> : <strong className={moveTone(ch, 1)}>{signedPct(ch, 1)}</strong>}<i>{px}</i></span>
+      <span className="tr-ch">{ch === null ? <strong>New</strong> : <strong className={moveTone(ch, 1)}>{signedPct(ch, 1)}</strong>}<i><Amount says={px} /></i></span>
       <span className="tr-in">
-        {cap === null ? null : <span><i className="pk-l">Market cap</i><i className="pk-s">Cap</i> <b>{cap}</b></span>}
-        {vol === null ? null : <span data-low={low || undefined}><i className="pk-l">{low ? "Low volume" : "Volume"}</i><i className="pk-s">{low ? "Low vol" : "Vol"}</i> <b>{vol}</b>{!low && r.busy !== null && r.busy >= BUSY ? <em>{timesText(r.busy)} normal</em> : null}</span>}
+        {cap === null ? null : <span><i className="pk-l">Market cap</i><i className="pk-s">Cap</i> <b><Amount says={cap} /></b></span>}
+        {vol === null ? null : <span data-low={low || undefined}><i className="pk-l">{low ? "Low volume" : "Volume"}</i><i className="pk-s">{low ? "Low vol" : "Vol"}</i> <b><Amount says={vol} /></b>{!low && r.busy !== null && r.busy >= BUSY ? <em>{timesText(r.busy)} normal</em> : null}</span>}
         {r.score !== null && r.verdict ? <span className="tr-so">{r.why ? null : <i className="tr-l" aria-hidden="true">Score</i>}<ScoreChip score={r.score} verdict={r.verdict} why={r.why} /></span> : null}
       </span>
     </button>

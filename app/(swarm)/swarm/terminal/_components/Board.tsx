@@ -11,7 +11,7 @@ import { useLabels } from "../../_member/labels";
 import { useNow } from "../../hub/_components/clock";
 import Shape from "../../subnets/_components/Shape";
 import { useTrend } from "../../trending/_components/useTrend";
-import { usePrices } from "../../whales/_components/bits";
+import { Amount, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
 import { useStarred } from "../../whales/_components/starred";
 import { warmNet } from "../../whales/_components/SubnetCard";
@@ -48,7 +48,7 @@ function Row({ r, px, tao, day, on, onNet, head, foot }: RowProps) {
   return (
     <button type="button" className="bd-row" data-peek={r.n} aria-current={on || undefined} onPointerDown={() => warmNet(r.n)} onClick={() => onNet(r.n)}>
       <Mark row={r} size={32} />
-      <span><b>{r.name}</b><i><Tick value={tao}>{px}</Tick></i></span>
+      <span><b>{r.name}</b><i><Tick value={tao}><Amount says={px} /></Tick></i></span>
       <span className="bd-sh" aria-hidden="true">{day ? <Day shape={day} by={day.length > 32 ? 3 : 1} label="" /> : null}</span>
       <span>{head}<i>{foot}</i></span>
     </button>

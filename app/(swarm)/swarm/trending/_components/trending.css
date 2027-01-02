@@ -56,8 +56,8 @@ div.tr-row { cursor: default; }
 /* what does not fit on the line goes as a whole word, never half of one */
 .trp .tr-in > span:not(.tr-so) { display: flex; flex-wrap: wrap; gap: 8px 4px; height: 1.3em; overflow: hidden; white-space: nowrap; } .trp .tr-in em:not(.so-why) { margin: 0; }
 .trp .tr-in > .tr-so { grid-column: 3; display: flex; align-items: center; gap: 8px; }
-.trp .tr-in .pk-l { display: none; } .trp .tr-in .pk-s { display: inline; }
-.trp .tr-so .so-why { margin: 0; font-size: 13px; }
+.trp .tr-in :is(.pk-l, .u-tao) { display: none; } @media (max-width: 399px), (min-width: 1024px) and (max-width: 1439px) { .trp .tr-ch .u-tao { display: none; } } .trp .tr-in .pk-s { display: inline; }
+.trp .tr-so .so-why { margin: 0; font-size: 13px; } @media (min-width: 1280px) and (max-width: 1459px) { .trp .tr-so .so-why { display: none; } }
 /* side by side they are one height, each with its own scroll */
 @media (min-width: 1024px) and (max-width: 1279px) {
   .trp .tr-two > :is(.tr-hot, .tr-tape) { display: flex; flex-direction: column; height: max(560px, calc(100dvh - 96px)); padding: 16px 16px 0; }

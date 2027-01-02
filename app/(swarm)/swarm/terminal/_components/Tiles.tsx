@@ -22,7 +22,7 @@ import { ScoreChip } from "../../subnets/_components/Score";
 import { setUnit } from "../../subnets/_components/unit";
 import { HotList, NewList } from "../../trending/_components/TrendLists";
 import { AlertsBell, LevelBell } from "../../_member/Alerts";
-import { Change, Net, NetStar, usePrices } from "../../whales/_components/bits";
+import { Amount, Change, Net, NetStar, usePrices } from "../../whales/_components/bits";
 import { useSubnets } from "../../whales/_components/follow";
 import Moves from "../../whales/_components/Moves";
 import NetTrades from "../../whales/_components/NetTrades";
@@ -169,7 +169,7 @@ function PriceHead({ t, desk, title }: Props & { title: string }) {
     <>
       {row && t.kind === "chart" ? <NetStar n={row.n} name={row.name} /> : null}
       <NetMenu view={desk.view} n={t.n ?? 0} title={title} zero={t.kind === "chart"} onPick={(n) => desk.pick(t.id, n)}>
-        {px !== null && !said ? <span className="tm-px"><Tick value={tao ? usd : now!.px}>{tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")}</Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
+        {px !== null && !said ? <span className="tm-px"><Tick value={tao ? usd : now!.px}><Amount says={tao || unit === "usd" ? usdPrice(px) : priceText(px, "tao")} /></Tick> <Pct by={by} none={row ? noChange(row, "d1") : ""} /></span> : null}
       </NetMenu>
       {row && t.kind === "chart" ? <LinkIcons links={row.links} name={row.name} /> : null}
       {row && said ? <Faces t={t} desk={desk} /> : null}
@@ -468,7 +468,7 @@ function MoversTile({ t, desk }: Props) {
   return (
     <>
       <CutLine t={t} desk={desk} left={among.length} of={view.rows.length} />
-      <div className="wh-bar"><Pick label="Which way" value={way} options={WAYS} onPick={setWay} /><p className="tm-count">{all.length} of {among.length} subnets</p></div>
+      <div className="wh-bar"><Pick label="Which way" value={way} options={WAYS} onPick={setWay} /><p className="tm-count">{all.length} of {among.length}<span> subnets</span></p></div>
       <ul className="tm-rows">
         {all.slice(0, narrow ? 12 : 40).map(({ r, by }) => (
           <li key={r.n}>
@@ -511,7 +511,7 @@ export function TeamList({ view, span, rows, onNet }: { view: WhaleView; span: S
   const shown = open ? all : all.slice(0, rows);
   return (
     <>
-      <div className="wh-bar"><Pick label="Which teams" value={way} options={TEAM_WAYS} onPick={setWay} /><p className="tm-count">{all.length} of {known.length} teams</p></div>
+      <div className="wh-bar"><Pick label="Which teams" value={way} options={TEAM_WAYS} onPick={setWay} /><p className="tm-count">{all.length} of {known.length}<span> teams</span></p></div>
       <ul className="tm-rows">
         {shown.map(({ n, by, part }) => (
           <li key={n}>

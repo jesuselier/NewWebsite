@@ -62,13 +62,13 @@ export default function Swap({ row, sell, desk }: { row: TermRow | null; sell: b
         <label className="tsw-box">
           <input type="text" inputMode="decimal" autoComplete="off" value={typed} aria-label={`You pay, in ${sell ? row.name : "TAO"}`} onFocus={(e) => e.target.select()} onChange={(e) => { const v = e.target.value.replace(/[^\d.,]/g, ""); if (v.length <= 14) setText(v); }} />
           {coin(sell)}
-          <i>Pay {worth(pay, sell)}</i>
+          <i><span className="tsw-w">Pay </span>{worth(pay, sell)}</i>
           {held === null ? null : <i>{num(held, held < 1 ? 4 : held < 10_000 ? 2 : 0)} held</i>}
         </label>
         <p className="tsw-box" aria-live="polite">
           <output>{got ? amount(got.get) : pool ? "0" : ""}</output>
           {coin(!sell)}
-          <i>Get {got ? worth(got.get, !sell) : null}</i>
+          <i><span className="tsw-w">Get </span>{got ? worth(got.get, !sell) : null}</i>
           {got ? <i data-tone={got.impact >= 0.05 ? "risk" : got.impact >= 0.01 ? "mid" : undefined}>{got.impact < 0.0001 ? "No" : `${num(got.impact * 100, 2)}%`} impact</i> : null}
         </p>
       </div>

@@ -193,7 +193,8 @@
 .whp .wh-two { gap: 12px; }
 .whp.dk .wh-left { padding: 12px 16px 0; } .whp .wh-left > .sn-pick { margin: 0 -4px; } .whp.dk .wh-left > .sn-pick button { padding: 0 4px; } .whp .wh-left > .sg-find { margin: 8px -4px 0; }
 .whp .wh-left h2 { margin-top: 16px; font-size: 13px; }
-.whp .wh-whales .wh-who { display: flex; align-items: baseline; gap: 8px; } .whp .wh-whales .wh-who b { flex: none; max-width: 100%; font-size: 15px; } .whp .wh-whales .wh-who i { margin: 0; font-size: 13px; }
+/* what it is stands beside its name whole, or goes to a line that isn't shown */
+.whp .wh-whales .wh-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; height: 20px; overflow: hidden; } .whp .wh-whales .wh-who b { flex: none; max-width: 100%; font-size: 15px; } .whp .wh-whales .wh-who i { flex: none; margin: 0; font-size: 13px; }
 .whp .wh-whales strong { font: 600 15px/1.3 var(--swarm-font-body); } .whp .wh-whales .wh-by { font-size: 13px; }
 .whp .wh-left .wh-whales .wh-list li > button:first-child { gap: 4px 8px; padding: 8px; }
 .whp .wh-left .sg-all { margin-bottom: 16px; }
@@ -223,7 +224,7 @@
 /* a narrow card, on a phone or in a small tile of the terminal: a row is two lines */
 .wh-card, .tm-body { container: wh / inline-size; }
 /* on a laptop the tile beside the chart: when it was stays, whose it was goes first (Dec 30, 2026; it was the other way round) */
-@container wh (max-width: 319px) { .wh-flow p > i { display: none; } }
+@container wh (max-width: 319px) { .wh-flow p > i, .wh-flow .u-tao { display: none; } }
 @container wh (max-width: 239px) { .wh-flow p { gap: 8px; font-size: 13px; } .wh-trades button { grid-template-columns: 32px 52px minmax(0, 1fr) auto; } .wh-t { font-size: 13px; } }
 @container wh (max-width: 211px) { .wh-own .wh-trades button > i { display: none; } }
 @container wh (max-width: 620px) {
@@ -235,7 +236,7 @@
   .wh-whales .wh-list li > button:first-child { grid-template: "n w v" auto "n t c" auto / 24px minmax(0, 1fr) auto; gap: 8px; padding: 12px 8px; }
   .wh-whales .wh-n { grid-area: n; align-self: start; } .wh-whales .wh-who { grid-area: w; } .wh-whales strong { grid-area: v; } .wh-tops { grid-area: t; } .wh-by { grid-area: c; }
   .wh-whales .wh-n:empty + .wh-who { grid-area: 1 / 1 / 2 / 3; } .wh-whales .wh-n:empty ~ .wh-tops { grid-area: 2 / 1 / 3 / 3; }
-  .wh-cols { display: none; }
+  .wh-cols, .wh-whales .wh-by .u-tao { display: none; }
 }
 @container wh (min-width: 621px) and (max-width: 919px) { .wh-tops > span:not(:only-child) b { display: none; } }
 @container wh (max-width: 380px) {
