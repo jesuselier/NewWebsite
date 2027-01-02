@@ -34,6 +34,7 @@ import { useKeys } from "./keys";
 import { OPEN_TILE, backToOld, keepLayout, keptNow, moveIn, putBack, useNarrow, useReady, useSaved, useSmall } from "./store";
 import Safe from "./Safe";
 import { useSteady } from "./useSteady";
+import { useTurned } from "./useTurned";
 import { TileBody, TileHead, hasHead, titleOf, type Desk } from "./Tiles";
 import { WalletStars } from "./WatchWallets";
 
@@ -219,6 +220,7 @@ export default function Terminal({ view, whales, base }: { view: TermView; whale
     told: layout.tiles.some((t) => t.kind === "feed"),
   };
   const zone = useSwipe<HTMLDivElement>(inTabs(layout.tiles).map((t) => t.id), tab?.id ?? "", go, narrow && layout.tiles.length > 0);
+  useTurned(narrow && tab?.kind === "chart");
   const edited = open?.is === "edit" ? layout.tiles.find((t) => t.id === open.id) : undefined;
   const packed = layout.tiles.length >= MAX_TILES;
   /** A button's way to another layout; null: there is none. */

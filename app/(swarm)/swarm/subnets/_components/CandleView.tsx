@@ -259,7 +259,7 @@ function Chart<K extends string>({ name, ranges, range, onRange, candles, open, 
       </div>
       {c.length ? (
         <>
-          {tools?.bar ?? <dl className="cc-read" data-on={sel ? "" : undefined} aria-live="off">
+          {tools?.bar ?? <dl className="cc-read" data-on={sel ? "" : undefined} aria-live="off" onClick={sel ? clear : undefined}>
             {sel ? (
               <>
                 <div className="cc-when">

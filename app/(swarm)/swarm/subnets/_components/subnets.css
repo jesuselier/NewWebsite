@@ -358,7 +358,7 @@
 .cc-y { position: relative; container-type: size; grid-area: y; font: 400 15px/1 var(--swarm-font-body); font-variant-numeric: tabular-nums; color: var(--swarm-text-muted); }
 .cc-y > * { position: absolute; left: 10px; translate: 0 -50%; white-space: nowrap; }
 /* the scale leaves out a price the one now would stand on: under 20 px apart, however tall the chart is (--far, in % of it) */
-.cc-y span { max-width: clamp(0px, calc((var(--far) * 1cqh - 20px) * 99), 99px); overflow-x: clip; }
+.cc-y span { max-width: clamp(0px, calc((var(--far) * 1cqh - 20px) * 9999), 99px); overflow-x: clip; }
 .cc-y b { left: 4px; padding: 4px 8px; border-radius: 8px; font-weight: 600; color: var(--ink); }
 .cc-y i { font-style: normal; } .cc-y b.up { background: var(--up); color: var(--ink); } .cc-y b.dn { background: var(--dn); color: var(--ink); }
 .cc-x { position: relative; grid-area: x; font: 400 15px/1 var(--swarm-font-body); color: var(--swarm-text-muted); }

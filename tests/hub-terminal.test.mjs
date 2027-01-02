@@ -461,3 +461,16 @@ test("every subnet opens on the Terminal from every page, and the keyboard and t
   assert.match(title, /if \(document\.visibilityState === "visible"\) return;/);
   assert.match(title, /px === null \|\| lost \? null/);
 });
+
+test("a phone on its side: the chart has the whole screen, and nothing moves under a finger (Jan 2, 2027)", () => {
+  const at = (p) => readFileSync(new URL(`../app/(swarm)/swarm/terminal/_components/${p}`, import.meta.url), "utf8");
+  const css = at("terminal.css");
+  const side = "(max-width: 1023px) and (max-height: 500px) and (orientation: landscape)";
+  assert.ok(at("useTurned.ts").includes(`const SIDE = "${side}";`), "the same words in both");
+  const from = css.indexOf(`@media ${side} {`);
+  assert.ok(from > 0);
+  const block = css.slice(from, css.indexOf("\n}\n", from));
+  assert.match(block, /html:has\(\.tm-tile\[data-kind="chart"\]\) \.tb \{ display: none; \}/);
+  assert.match(block, /\.cc-read\[data-on\] \{[^}]*height: 44px; margin: -44px 0 0;/, "over the line with the name, as tall as it is");
+  assert.match(at("Terminal.tsx"), /useTurned\(narrow && tab\?\.kind === "chart"\);/);
+});
