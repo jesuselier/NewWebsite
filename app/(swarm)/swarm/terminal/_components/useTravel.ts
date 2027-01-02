@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { halfDaysUrl } from "@/lib/hub/deskAsk";
+import { halfDaysUrl, minutesUrl } from "@/lib/hub/deskAsk";
 import { fineBack, fineCandles, hadOf, NONE_HAD, rateOf, ratesOf } from "@/lib/hub/fineCandles";
 import { FIRST_FRAME, frameOf, opensWith, type FrameKey } from "@/lib/hub/frames";
 import { HALF, halfFile, joinHalves, joinRows, soldOf, type Halved, type Halves } from "@/lib/hub/halfHours";
+import { unpackMinutes, type Minutes } from "@/lib/hub/minutes";
 import { joinPast, moved, pastCandles, pastFile, pastRates, TAO_STEPS, taoPast, trackOf, unpackBars, unpackNear, windowOf, withPast, zoomed, type PastNet, type PastTao, type PastTimes, type View } from "@/lib/hub/pastChart";
 import { DAY, HOUR, MINUTE, startOf, WEEK, withLive, type SubCandle } from "@/lib/hub/subnetCandles";
 import { withBars, type Bar } from "@/lib/hub/taoPrice";
 import type { ChartData } from "@/lib/hub/terminal";
 import type { Roam } from "../../subnets/_components/useRoam";
-import { reachBack, useFine, useOldBars, useTaoBars } from "./fine";
+import { whileSeen } from "../../_member/whileSeen";
+import { reachBack, useFine, useOldBars, useTaoBars, weHave } from "./fine";
 
 // ---------- the older prices: files that never change (public/swarm/past), read once by a browser that needs them
 
@@ -94,6 +96,36 @@ function useHalves(v: string | null, n: number, first: number, on: boolean, at: 
   return got?.key === key ? got.of : "wait";
 }
 
+/** A subnet's minutes of the last two days (minutes.ts), asked for again every quarter of an hour: the newest 45 the browser reads itself. */
+const QUARTER = 15 * MINUTE;
+function useMinutes(n: number, first: number, on: boolean): Halved | "wait" | "failed" {
+  const key = `${n} ${first}`;
+  const [got, setGot] = useState<{ key: string; of: Halved | "failed" } | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let here = true;
+    let timer = 0;
+    const ask = () => {
+      clearTimeout(timer);
+      readUrl<Minutes | null>(minutesUrl(n), `minutes ${n} ${Math.floor(Date.now() / QUARTER)}`).then(
+        (x) => here && setGot({ key, of: x ? unpackMinutes(x, first) : { points: [], sold: new Map() } }),
+        () => {
+          if (!here) return;
+          setGot((was) => (was?.key === key && was.of !== "failed" ? was : { key, of: "failed" }));
+          timer = window.setTimeout(ask, AGAIN);
+        },
+      );
+    };
+    const stop = whileSeen(ask, QUARTER);
+    return () => {
+      here = false;
+      stop();
+      clearTimeout(timer);
+    };
+  }, [n, first, key, on]);
+  return got?.key === key ? got.of : "wait";
+}
+
 // ---------- the window a member moves over them
 
 const NONE: readonly SubCandle[] = [];
@@ -111,7 +143,7 @@ type Win = { of: string; view: View };
 const DRAWN = 2;
 /** The most candles side by side; on a small screen as many as it has room for. */
 const MOST = 360;
-/** And of a subnet's minutes: older ones than 45 are read one by one from a node with little time for each reader. The rest of the day is there to be dragged in. */
+/** And of a subnet's minutes when ours did not come: older ones than 45 are then read one by one from a node with little time for each reader. */
 const MOST_READ = 120;
 /** The price a day and a week ago comes with the chart (terminal.ts ChartData.opens). */
 const OPENS: Readonly<Record<number, string>> = { [DAY]: "1d", [WEEK]: "7d" };
@@ -125,7 +157,7 @@ const OPENS: Readonly<Record<number, string>> = { [DAY]: "1d", [WEEK]: "7d" };
  *   1h to 30D   the chart's own answer, and the files of older readings
  *   30m         a subnet: ours, 90 days of them (useHalves) and the past day in the chart's own answer, and the blocks
  *               since, read by the browser itself (fine.ts). TAO: Hyperliquid's own
- *   1m          a subnet: the blocks read by the browser. TAO: Hyperliquid's own
+ *   1m          a subnet: ours, two days of them (useMinutes), and the newest blocks read by the browser. TAO: Hyperliquid's own
  */
 export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange }: { n: number; unit: "usd" | "tao"; data: ChartData | null; /** The frame the tile keeps. */ chosen: FrameKey | undefined; /** A moment to have in sight where the frame can, so long ago (ms). */ ago?: number; at: number; price: number | null; bars: readonly Bar[] | null; onRange: (key: FrameKey) => void }) {
   const [win, setWin] = useState<Win | null>(null);
@@ -159,16 +191,32 @@ export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange
   const first = since?.first ?? 0;
   const halfOn = short === HALF;
   const halves = useHalves(since?.half ?? null, n, first, halfOn && since !== undefined, at);
-  const old = typeof halves === "string" ? null : halves;
-  const had = useMemo(() => hadOf([...(old?.points ?? []), ...near].map((x) => x.t), new Map([...(old?.sold ?? []), ...sold]), HALF), [near, sold, old]);
+  const minutes = useMinutes(n, first, short === MINUTE && since !== undefined);
+  const ours = halfOn ? halves : minutes;
+  const old = typeof ours === "string" ? null : ours;
+  /** Older ones are there already, so a window may be wide. (A subnet of today has no minutes of ours yet.) */
+  const kept = halfOn || !!old?.points.length;
+  const had = useMemo(() => {
+    if (!halfOn) return old ? hadOf(old.points.map((x) => x.t), old.sold, MINUTE) : NONE_HAD;
+    return hadOf([...(old?.points ?? []), ...near].map((x) => x.t), new Map([...(old?.sold ?? []), ...sold]), HALF);
+  }, [near, sold, old, halfOn]);
   // (of half hours only the newest, until it is known which of the others are ours)
-  const fine = useFine(n, since ? short : 0, short === HALF && near.length ? HALF : span, first, short === HALF ? had : undefined);
-  const taos = useTaoBars(sinceTao || unit === "usd" ? short : 0, mine !== null);
+  const fine = useFine(n, since ? short : 0, short === HALF && near.length ? HALF : span, first, had);
+  useEffect(() => weHave(n, short, had), [n, short, had]);
+  const taos = useTaoBars(sinceTao || unit === "usd" ? short : 0);
   const bars90 = useOldBars(halfOn && (sinceTao !== undefined || unit === "usd"));
+  // what one TAO cost then: of half hours from its half hours; of minutes from its minutes, and where those are not there
+  // (the exchange lends them, and at times says no) from the chart's own readings, ten minutes apart
+  const rates = useMemo(() => {
+    if (unit === "tao") return null;
+    if (halfOn) return bars90 && ratesOf(bars90, HALF);
+    const exact = taos.sets.get(MINUTE)?.rates ?? [];
+    return [...near.filter((x) => !exact.length || x.t < exact[0][0]).map((x) => [x.t, x.usd] as const), ...exact];
+  }, [unit, halfOn, bars90, taos, near]);
   const oldRow = useMemo(() => {
-    if (!old?.points.length || (unit === "usd" && !bars90)) return NONE;
-    return fineCandles([], old.points, HALF, unit === "tao" ? () => 1 : rateOf(ratesOf(bars90!, HALF)), old.sold);
-  }, [old, unit, bars90]);
+    if (!old?.points.length || (unit === "usd" && !rates?.length)) return NONE;
+    return fineCandles([], old.points, halfOn ? HALF : MINUTE, rates ? rateOf(rates) : () => 1, old.sold);
+  }, [old, unit, rates, halfOn]);
   const brief = useMemo((): SubCandle[] => {
     if (!short) return [];
     const tao = taos.sets.get(short);
@@ -178,10 +226,11 @@ export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange
     }
     const reads = fine.reads.values();
     // a subnet's price is in TAO: in dollars, each at what one TAO cost at that moment
-    const rate = unit === "tao" ? () => 1 : rateOf(tao?.rates ?? near.map((x) => [x.t, x.usd]));
-    if (short === MINUTE) return fineCandles(reads, [], short, rate);
+    const rate = unit === "tao" ? () => 1 : rateOf((halfOn ? tao?.rates : rates) ?? near.map((x) => [x.t, x.usd]));
+    // (of ours there are whole minutes only: where both have one, ours)
+    if (short === MINUTE) return joinRows(oldRow, fineCandles(reads, [], short, rate), Infinity);
     return joinRows(oldRow, fineCandles(reads, near, short, rate, sold), near.length ? startOf(near[0].t, short) + short : Infinity);
-  }, [short, sinceTao, unit, near, sold, oldRow, bars90, fine, taos]);
+  }, [short, sinceTao, unit, near, sold, oldRow, bars90, fine, taos, halfOn, rates]);
 
   /** Every candle of the frame there is, the newest one at the price now. */
   const row = useMemo(() => {
@@ -210,12 +259,12 @@ export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange
   }, [row, step, w.t0, w.n]);
   const candles = useMemo(() => row.slice(start, start + count), [row, start, count]);
 
-  // the ones a drag would bring in are read before it gets there: half a window of them, and a whole one once somebody drags (of minutes never more than half)
-  const want = Math.max(first, at - fineBack(step), startOf(w.t0 - w.n * step * (mine && short !== MINUTE ? 1 : 0.5), step));
-  // (half hours that are ours are not asked for, so not before it is known which those are)
-  const ahead = since && short && row.length && (short === MINUTE || halves !== "wait") && (mine || fine.whole) ? want : null;
+  // the ones a drag would bring in are read before it gets there: half a window of them, and a whole one once somebody drags (of minutes that are not ours never more than half)
+  const want = Math.max(first, at - fineBack(step), startOf(w.t0 - w.n * step * (mine && kept ? 1 : 0.5), step));
+  // (those that are ours are not asked for, so not before it is known which those are)
+  const ahead = since && short && row.length && ours !== "wait" && (mine || fine.whole) ? want : null;
   useEffect(() => {
-    if (ahead !== null) reachBack(n, short, ahead, short === HALF ? had : NONE_HAD);
+    if (ahead !== null) reachBack(n, short, ahead, had);
   }, [n, short, ahead, had]);
 
   /** As it opened, at the newest candle; and with a candle from its very beginning on. */
@@ -230,7 +279,7 @@ export function useTravel({ n, unit, data, chosen, ago, at, price, bars, onRange
         shown: full || !candles.length ? null : [Math.max(first, candles[0][0]), Math.min(candles[candles.length - 1][0] + step, w.live ? Math.max(at, candles[candles.length - 1][0]) + MINUTE : Infinity)],
         turn,
         move: (by) => go((view) => moved(view, by, track)),
-        zoom: (by, x, width) => go((view) => zoomed(view, by, x, track, Math.min(since && short === MINUTE ? MOST_READ : MOST, Math.max(90, width / 2.6)))),
+        zoom: (by, x, width) => go((view) => zoomed(view, by, x, track, Math.min(since && !kept && short ? MOST_READ : MOST, Math.max(90, width / 2.6)))),
         back: () => go((view) => ({ n: view.n, end: null })),
       }
     : undefined;

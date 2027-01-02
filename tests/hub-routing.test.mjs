@@ -172,7 +172,7 @@ test("martinezaccess.com: every rule is today's, plus only the /swarm/hub, /swar
   });
   assert.deepEqual(Object.keys(config).sort(), ["headers", "images", "outputFileTracingIncludes", "redirects", "rewrites"]);
   // the days of notes and the whales' books that came with the site go with the one route that reads each
-  assert.deepEqual(config.outputFileTracingIncludes, { "/swarm/api/hub/deeds/*": ["./data/deeds/*"], "/swarm/api/hub/whales/books": ["./data/books/*"] });
+  assert.deepEqual(config.outputFileTracingIncludes, { "/swarm/api/hub/deeds/*": ["./data/deeds/*"], "/swarm/api/hub/minutes/*": ["./data/minutes/*"], "/swarm/api/hub/whales/books": ["./data/books/*"] });
 });
 
 test("headers: the perps' logo files and the charts' older prices a year in every cache, never on martinezaccess.com", async () => {

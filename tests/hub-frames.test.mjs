@@ -318,7 +318,7 @@ test("the blocks are read by the member's browser from Bittensor's own nodes, on
   const t = read("app/(swarm)/swarm/terminal/_components/useTravel.ts");
   assert.match(t, /const short = step < HOUR \? step : 0;/);
   assert.match(t, /useFine\(n, since \? short : 0,/);
-  assert.match(t, /useTaoBars\(sinceTao \|\| unit === "usd" \? short : 0,/);
+  assert.match(t, /useTaoBars\(sinceTao \|\| unit === "usd" \? short : 0\)/);
   // our server's part is TAO's own candles, kept by the CDN
   const route = read("app/(swarm)/swarm/api/hub/tao/[frame]/route.ts");
   assert.match(route, /s-maxage=\$\{keep\}/);

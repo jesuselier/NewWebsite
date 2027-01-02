@@ -14,8 +14,8 @@ import { readLive, subscribeLive } from "../../hub/_components/liveStore";
 
 // The blocks behind a chart of minutes or half hours (Dec 30, 2026; lib/hub/fineCandles.ts says which and why), read by
 // the member's own browser from Bittensor's public nodes, only while such a chart is open and in sight. The light node
-// knows the last 256 blocks and answers for 45 minutes of them in about a second; the archive node knows every block and
-// is asked for what is older, when a member goes there. New blocks come with the prices the page hears anyway.
+// knows the last 256 blocks and answers for 45 minutes of them in about a second; older minutes and half hours are ours
+// (lib/hub/minutes.ts, halfHours.ts), and the archive node, which knows every block, is asked for what is missing in them. New blocks come with the prices the page hears anyway.
 
 /** The light node is asked for blocks no older than this. */
 const KNOWN = 236;
@@ -218,6 +218,11 @@ export function useFine(n: number, step: number, span: number, first: number, ha
   useEffect(() => (step ? follow(`${n} ${step}`, span, first, had) : undefined), [n, step]);
   return useSyncExternalStore(listen, () => fineOf(n, step), () => NOTHING);
 }
+/** What the server has read itself came in the meantime: the browser does not ask for it. */
+export function weHave(n: number, step: number, had: Had): void {
+  const l = lines.get(`${n} ${step}`);
+  if (l) l.had = had;
+}
 /** Further back: a member drags there, or is about to. */
 export function reachBack(n: number, step: number, from: number, had: Had): void {
   const l = lines.get(`${n} ${step}`);
@@ -231,14 +236,14 @@ export function reachBack(n: number, step: number, from: number, had: Had): void
 
 // ---------- TAO's own minutes and half hours: Hyperliquid's candles, through our server (a member's browser asks no one new)
 
-type Frame = "1m" | "1m-day" | "30m" | "30m-old";
+type Frame = "1m" | "1m-old" | "30m" | "30m-old";
 /** A minute that ended is in the answer after it. */
 const SOON = 40_000;
 const kept = new Map<Frame, { at: number; read: Promise<readonly Bar[]> }>();
 function barsOf(frame: Frame): Promise<readonly Bar[]> {
   const was = kept.get(frame);
   if (was && Date.now() - was.at < (frame === "1m" ? SOON - 5_000 : frame === "30m-old" ? Infinity : 10 * MINUTE)) return was.read;
-  const read = fetch(taoBarsUrl(frame)).then((r) => (r.ok ? (r.json() as Promise<readonly Bar[] | { t0: number; c: string }>).then((x) => ("c" in x ? unpackBars(x, HALF) : x)) : Promise.reject(new Error(String(r.status)))));
+  const read = fetch(taoBarsUrl(frame)).then((r) => (r.ok ? (r.json() as Promise<readonly Bar[] | { t0: number; c: string }>).then((x) => ("c" in x ? unpackBars(x, frame === "1m-old" ? MINUTE : HALF) : x)) : Promise.reject(new Error(String(r.status)))));
   kept.set(frame, { at: Date.now(), read });
   read.catch(() => kept.delete(frame));
   return read;
@@ -255,17 +260,20 @@ function joined(now: readonly Bar[], old: readonly Bar[], step: number): TaoBars
 const NO_BARS: { sets: ReadonlyMap<number, TaoBars>; failed: boolean } = { sets: new Map(), failed: false };
 /**
  * TAO's candles by their length, for its own chart and for a subnet's prices in dollars: those of `step` ms are asked for
- * (0: none), and ones that came before stay. `day`: a whole day of minutes, not two hours.
+ * (0: none), and ones that came before stay. Of minutes the last two hours are there first, and two days a moment later:
+ * they came with the first drag until Jan 1, 2027, which then had to wait for them.
  */
-export function useTaoBars(step: number, day: boolean): typeof NO_BARS {
-  const more = step > MINUTE ? "30m" : day ? "1m-day" : null;
+export function useTaoBars(step: number): typeof NO_BARS {
   const [got, setGot] = useState(NO_BARS);
   useEffect(() => {
     if (!step) return;
     let on = true;
     const ask = () => {
-      Promise.all([barsOf("1m"), more ? barsOf(more) : []]).then(
-        ([now, old]) => on && setGot((was) => ({ sets: new Map(was.sets).set(step, joined(now, old, step)), failed: false })),
+      const short = barsOf("1m");
+      const put = (now: readonly Bar[], old: readonly Bar[], first: boolean) => on && setGot((was) => (first && was.sets.has(step) ? was : { sets: new Map(was.sets).set(step, joined(now, old, step)), failed: false }));
+      if (step === MINUTE) short.then((now) => put(now, [], true), () => undefined);
+      Promise.all([short, barsOf(step === MINUTE ? "1m-old" : "30m")]).then(
+        ([now, old]) => put(now, old, false),
         () => {
           if (!on) return;
           setGot((was) => ({ ...was, failed: true }));
@@ -281,7 +289,7 @@ export function useTaoBars(step: number, day: boolean): typeof NO_BARS {
       stop();
       clearTimeout(again);
     };
-  }, [step, more]);
+  }, [step]);
   return got;
 }
 /** TAO's half hours of the last 90 days, once they are wanted (null: not there yet). They come once: the newest two weeks are in the others. */
